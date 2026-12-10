@@ -1,0 +1,23 @@
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    projects: [
+      "simulator",
+      "shell",
+      "game-kit",
+      "adapters/*",
+      "ai-service",
+      "benchmark",
+      "emulator",
+      "platform",
+      {
+        test: {
+          name: "repo",
+          include: ["tests/**/*.test.ts"],
+          environment: "node",
+        },
+      },
+    ],
+  },
+});

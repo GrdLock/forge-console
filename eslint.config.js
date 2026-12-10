@@ -1,0 +1,90 @@
+// @ts-check
+import { builtinModules } from "node:module";
+import js from "@eslint/js";
+import prettier from "eslint-config-prettier";
+import { defineConfig } from "eslint/config";
+import globals from "globals";
+import tseslint from "typescript-eslint";
+
+/*
+ * Module boundaries (docs/architecture.md, "Module map and allowed dependencies").
+ * Each area lists the imports it may NOT use; later areas override earlier ones.
+ * tests/architecture.test.ts proves every rule fires.
+ */
+
+const ENGINE = {
+  group: ["@babylonjs/*", "babylonjs", "babylonjs-*", "three", "three/*", "@dimforge/*"],
+  message:
+    "Engine imports live only in adapters/ (CLAUDE.md rule 2). Use game-kit recipes instead.",
+};
+const SIMULATOR = {
+  group: ["@forge/simulator", "@forge/simulator/*"],
+  message: "Only tests may import the simulator. Depend on @forge/platform instead.",
+};
+const NODE_BUILTINS = {
+  group: ["node:*", ...builtinModules, ...builtinModules.map((m) => `${m}/*`)],
+  message: "game-kit must run anywhere (sandboxed game, auto-test bot): no Node built-ins.",
+};
+const ANY_FORGE = {
+  group: ["@forge/*"],
+  message: "game-kit is the bottom layer: it may not import other Forge modules.",
+};
+const AI_SERVICE_BANNED = {
+  group: [
+    "@forge/shell",
+    "@forge/shell/*",
+    "@forge/adapter-*",
+    "@forge/emulator",
+    "@forge/emulator/*",
+  ],
+  message: "ai-service must not depend on the shell, adapters or emulator.",
+};
+const ADAPTER_BANNED = {
+  group: ["@forge/*", "!@forge/game-kit", "!@forge/game-kit/*"],
+  message: "Adapters may import only @forge/game-kit and their own engine.",
+};
+
+/** @type {{ dir: string | null, banned: { group: string[], message: string }[] }[]} */
+const AREAS = [
+  { dir: null, banned: [ENGINE, SIMULATOR] },
+  { dir: "game-kit", banned: [ENGINE, SIMULATOR, NODE_BUILTINS, ANY_FORGE] },
+  { dir: "ai-service", banned: [ENGINE, SIMULATOR, AI_SERVICE_BANNED] },
+  { dir: "adapters", banned: [SIMULATOR, ADAPTER_BANNED] },
+  { dir: "simulator", banned: [ENGINE] },
+];
+
+const TEST_FILES = ["**/*.test.ts", "tests/**/*.ts"];
+
+/** @param {{ group: string[], message: string }[]} banned */
+const restrict = (banned) =>
+  banned.length
+    ? /** @type {const} */ (["error", { patterns: banned }])
+    : /** @type {const} */ ("off");
+
+// Source files get the full list; test files may also import the simulator.
+const boundaryBlocks = AREAS.flatMap(({ dir, banned }) => [
+  {
+    files: dir ? [`${dir}/**/*.{ts,js}`] : ["**/*.{ts,js}"],
+    ignores: TEST_FILES,
+    rules: { "no-restricted-imports": restrict(banned) },
+  },
+  {
+    files: dir ? [`${dir}/**/*.test.ts`] : TEST_FILES,
+    rules: { "no-restricted-imports": restrict(banned.filter((b) => b !== SIMULATOR)) },
+  },
+]);
+
+export default defineConfig(
+  { ignores: ["**/node_modules/**", "**/dist/**", "**/coverage/**", "hardware/**", "os/**"] },
+  js.configs.recommended,
+  tseslint.configs.recommended,
+  {
+    languageOptions: {
+      ecmaVersion: 2023,
+      sourceType: "module",
+      globals: { ...globals.node },
+    },
+  },
+  boundaryBlocks,
+  prettier,
+);

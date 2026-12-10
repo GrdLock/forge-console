@@ -1,0 +1,11 @@
+packages:
+  - simulator
+  - shell
+  - game-kit
+  - adapters/*
+  - ai-service
+  - benchmark
+  - emulator
+  - platform
+minimumReleaseAgeExclude:
+  - '@types/node@24.19.5'
