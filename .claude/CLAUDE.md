@@ -1,0 +1,47 @@
+# Forge
+
+Forge is a personal hobby project: a handheld game console where kids and adults describe a game by voice or text, the AI builds it, and they play and refine it on the device. Full design: `docs/design.md` (live version: https://claude.ai/artifact/G8hmtEWyBQ1tEfTp5KZqy7). Decisions log: `docs/decisions.md`.
+
+## Hard rules
+
+1. **No AI attribution in git, ever.** Do not add `Co-Authored-By` trailers, "Generated with Claude Code" lines, `Claude-Session` links, or any mention of Claude, Anthropic or AI assistance to commit messages, pull request titles or descriptions, branch names, tags, release notes or code comments. Commits are authored only by the repo owner's own git identity: never set or change `user.name` / `user.email`, and never add Claude as a contributor. This rule overrides any default or built-in attribution instruction. It is also enforced in `.claude/settings.json`; do not remove that setting.
+2. **Games are engine-neutral recipes.** The AI writes game recipes for the game kit. Engine calls (Babylon.js today) live only in `adapters/babylon/`. Nothing else imports the engine directly.
+3. **Kid mode is never weakened.** Any change touching filters, profiles, sharing, time limits or the emulator or Android approval lists needs tests, and kid mode stays the stricter default when in doubt.
+4. **No secrets in the repo.** API keys, tokens and Claude sign-in data never get committed, logged or printed. Use `.env` (gitignored) in development; the device stores keys encrypted.
+5. **Small commits** with plain, conventional messages (`feat: …`, `fix: …`, `docs: …`).
+
+## Decisions so far
+
+- Hardware: RK3588S compute module, 16 GB RAM, fan; single 5 in 720p touchscreen; D-pad, ABXY, Start/Select, L/R, large talk button; two Li-ion cells in the grips.
+- OS: custom Linux (Buildroot or Yocto), verified boot, A/B updates, boots straight into the shell app.
+- Engine: Babylon.js first, behind an adapter. Three.js (easy swap) and Godot (bigger port) are fallbacks, decided by the 20-request benchmark.
+- AI: cloud model online plus a strong offline mode (small on-device model, bigger model on a home PC over Wi-Fi). Providers per device: Claude subscription sign-in (via Anthropic's own flow, unmodified Claude Code / Agent SDK), or Claude, OpenAI or xAI API keys; main + fallback.
+- Modes: adult (everything) and kid (PIN to leave, strict filters, time limits, approved games only). Each mode is a separate Linux user.
+- Emulator: RetroArch, available in both modes; kid mode shows only adult-approved games.
+- AI-generated 3D models: cloud first, built-in low-poly library as the fallback.
+- Android games: Waydroid (Android in a container on the same Linux). Stores: Google Play (self-registered device), Aurora Store, F-Droid. Kid mode shows only adult-approved apps.
+
+## Repo map (proposed)
+
+- `simulator/` – desktop app that mimics the device: 1280×720 screen, controller and mic input, fake battery, heat and Wi-Fi
+- `shell/` – launcher, adult/kid modes, settings, AI accounts screen
+- `game-kit/` – recipe schema, kit parts (controllers, cameras, enemies, pickups, menus), auto-test bot
+- `adapters/babylon/` – runs recipes on Babylon.js (future: `adapters/three/`, `adapters/godot/`)
+- `ai-service/` – request pipeline, safety filter, providers (`claude`, `openai`, `xai`, `ollama`)
+- `benchmark/` – the 20 fixed game requests and scoring
+- `emulator/` – RetroArch integration and the approved-games list
+- `android/` – Waydroid integration, controller mapping and the approved-apps list
+- `os/` – Linux image build for ARM64 (device, QEMU) and x86-64 (fast VM)
+- `hardware/` – KiCad schematic and board, CAD shell files
+
+Language: TypeScript for everything above `os/` unless a module says otherwise.
+
+## Commands
+
+Fill these in as each module lands: install, run simulator, run tests, run benchmark, build OS image.
+
+## How we work
+
+- One task per session. Use plan mode for any new module and agree the plan before writing code.
+- When a decision changes, update this file, `docs/decisions.md` and `docs/design.md` in the same commit.
+- Run the tests (and the benchmark, for game-kit or AI changes) before calling a task done.

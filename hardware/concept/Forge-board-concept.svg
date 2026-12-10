@@ -1,0 +1,202 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1190 920" font-family="Helvetica, Arial, sans-serif" xmlns:c2pa="http://c2pa.org/manifest">
+<rect width="1190" height="920" fill="#fff"/>
+<rect x="16" y="16" width="1158" height="888" fill="none" stroke="#1d2430" stroke-width="1.5"/>
+<text x="40" y="58" font-size="22" font-weight="bold" fill="#1d2430">Main board concept: one board, two sides</text>
+<text x="40" y="82" font-size="13" fill="#5b6270">194 x 84 mm, 4-layer, 1.6 mm thick. Placement sketch only: real layout comes from the KiCad schematic.</text>
+<text x="40" y="126" font-size="13" font-weight="bold" letter-spacing="1" fill="#1d2430">FRONT SIDE (faces the screen and buttons)</text>
+<path d="M251.8,131.99999999999997 H727.8000000000001 A91.8,91.8 0 0 1 819.6,223.79999999999995 V325.7999999999999 A91.8,91.8 0 0 1 727.8000000000001,417.5999999999999 H251.8 A91.8,91.8 0 0 1 160.0,325.7999999999999 V223.79999999999995 A91.8,91.8 0 0 1 251.8,131.99999999999997 Z" fill="#1f6b45" stroke="#0f3a25" stroke-width="2"/>
+<path d="M251.8,131.99999999999997 H727.8000000000001 A91.8,91.8 0 0 1 819.6,223.79999999999995 V325.7999999999999 A91.8,91.8 0 0 1 727.8000000000001,417.5999999999999 H251.8 A91.8,91.8 0 0 1 160.0,325.7999999999999 V223.79999999999995 A91.8,91.8 0 0 1 251.8,131.99999999999997 Z" fill="none" stroke="#e8e4c9" stroke-width="0.8" stroke-dasharray="1 0" transform="translate(489.8,274.79999999999995) scale(0.985) translate(-489.8,-274.79999999999995)" opacity="0.5"/>
+<circle cx="177.0" cy="274.79999999999995" r="10.88" fill="#d9b45a"/><circle cx="177.0" cy="274.79999999999995" r="5.44" fill="#111"/>
+<circle cx="802.6" cy="274.79999999999995" r="10.88" fill="#d9b45a"/><circle cx="802.6" cy="274.79999999999995" r="5.44" fill="#111"/>
+<circle cx="292.6" cy="148.99999999999994" r="10.88" fill="#d9b45a"/><circle cx="292.6" cy="148.99999999999994" r="5.44" fill="#111"/>
+<circle cx="687.0" cy="148.99999999999994" r="10.88" fill="#d9b45a"/><circle cx="687.0" cy="148.99999999999994" r="5.44" fill="#111"/>
+<circle cx="489.8" cy="403.99999999999994" r="10.88" fill="#d9b45a"/><circle cx="489.8" cy="403.99999999999994" r="5.44" fill="#111"/>
+<rect x="309.6" y="155.79999999999995" width="360.4" height="210.79999999999998" rx="8" fill="none" stroke="#e8e4c9" stroke-width="1.2" stroke-dasharray="7 6" opacity="0.8"/>
+<text x="489.8" y="254.39999999999995" text-anchor="middle" fill="#e8e4c9" font-size="15" opacity="0.85">DISPLAY MOUNTS HERE</text>
+<text x="489.8" y="274.4" text-anchor="middle" fill="#e8e4c9" font-size="11" opacity="0.7">foam pad, FPC folds down to J1</text>
+<polyline points="228.0,240.8 279.0,240.8 333.4,295.2 421.8,295.2" fill="none" stroke="#3f9a68" stroke-width="2.4" stroke-linejoin="round" opacity="0.9"/>
+<polyline points="751.6,240.8 700.6,240.8 666.6,281.6 557.8,281.6" fill="none" stroke="#3f9a68" stroke-width="2.4" stroke-linejoin="round" opacity="0.9"/>
+<polyline points="228.0,356.4 279.0,356.4 313.0,322.4 421.8,322.4" fill="none" stroke="#3f9a68" stroke-width="2.4" stroke-linejoin="round" opacity="0.9"/>
+<polyline points="442.2,400.6 442.2,363.2" fill="none" stroke="#3f9a68" stroke-width="2.4" stroke-linejoin="round" opacity="0.9"/>
+<polyline points="537.4,400.6 537.4,363.2" fill="none" stroke="#3f9a68" stroke-width="2.4" stroke-linejoin="round" opacity="0.9"/>
+<polyline points="619.0,393.8 619.0,363.2" fill="none" stroke="#3f9a68" stroke-width="2.4" stroke-linejoin="round" opacity="0.9"/>
+<polyline points="659.8,322.4 591.8,322.4" fill="none" stroke="#3f9a68" stroke-width="2.4" stroke-linejoin="round" opacity="0.9"/>
+<polyline points="279.0,281.6 292.6,281.6 319.8,261.2" fill="none" stroke="#3f9a68" stroke-width="2.4" stroke-linejoin="round" opacity="0.9"/>
+<circle cx="228.0" cy="215.29999999999995" r="10.88" fill="#d9b45a"/><circle cx="228.0" cy="215.29999999999995" r="6.7456000000000005" fill="#1f6b45"/><circle cx="228.0" cy="215.29999999999995" r="4.5696" fill="#d9b45a"/>
+<circle cx="228.0" cy="266.29999999999995" r="10.88" fill="#d9b45a"/><circle cx="228.0" cy="266.29999999999995" r="6.7456000000000005" fill="#1f6b45"/><circle cx="228.0" cy="266.29999999999995" r="4.5696" fill="#d9b45a"/>
+<circle cx="202.5" cy="240.79999999999995" r="10.88" fill="#d9b45a"/><circle cx="202.5" cy="240.79999999999995" r="6.7456000000000005" fill="#1f6b45"/><circle cx="202.5" cy="240.79999999999995" r="4.5696" fill="#d9b45a"/>
+<circle cx="253.50000000000003" cy="240.79999999999995" r="10.88" fill="#d9b45a"/><circle cx="253.50000000000003" cy="240.79999999999995" r="6.7456000000000005" fill="#1f6b45"/><circle cx="253.50000000000003" cy="240.79999999999995" r="4.5696" fill="#d9b45a"/>
+<circle cx="751.6" cy="206.79999999999995" r="12.24" fill="#d9b45a"/><circle cx="751.6" cy="206.79999999999995" r="7.5888" fill="#1f6b45"/><circle cx="751.6" cy="206.79999999999995" r="5.1408" fill="#d9b45a"/>
+<circle cx="751.6" cy="274.79999999999995" r="12.24" fill="#d9b45a"/><circle cx="751.6" cy="274.79999999999995" r="7.5888" fill="#1f6b45"/><circle cx="751.6" cy="274.79999999999995" r="5.1408" fill="#d9b45a"/>
+<circle cx="717.6" cy="240.79999999999995" r="12.24" fill="#d9b45a"/><circle cx="717.6" cy="240.79999999999995" r="7.5888" fill="#1f6b45"/><circle cx="717.6" cy="240.79999999999995" r="5.1408" fill="#d9b45a"/>
+<circle cx="785.6" cy="240.79999999999995" r="12.24" fill="#d9b45a"/><circle cx="785.6" cy="240.79999999999995" r="7.5888" fill="#1f6b45"/><circle cx="785.6" cy="240.79999999999995" r="5.1408" fill="#d9b45a"/>
+<circle cx="228.0" cy="356.4" r="21.08" fill="#d9b45a"/><circle cx="228.0" cy="356.4" r="13.0696" fill="#1f6b45"/><circle cx="228.0" cy="356.4" r="8.853599999999998" fill="#d9b45a"/>
+<circle cx="442.2" cy="400.59999999999997" r="8.84" fill="#d9b45a"/><circle cx="442.2" cy="400.59999999999997" r="5.4807999999999995" fill="#1f6b45"/><circle cx="442.2" cy="400.59999999999997" r="3.7127999999999997" fill="#d9b45a"/>
+<circle cx="537.4" cy="400.59999999999997" r="8.84" fill="#d9b45a"/><circle cx="537.4" cy="400.59999999999997" r="5.4807999999999995" fill="#1f6b45"/><circle cx="537.4" cy="400.59999999999997" r="3.7127999999999997" fill="#d9b45a"/>
+<text x="228.0" y="182.99999999999994" text-anchor="middle" fill="#f1efe2" font-size="11" font-weight="bold">D-PAD</text>
+<text x="751.6" y="172.79999999999995" text-anchor="middle" fill="#f1efe2" font-size="11" font-weight="bold">ABXY</text>
+<text x="228.0" y="390.4" text-anchor="middle" fill="#f1efe2" font-size="11" font-weight="bold">TALK</text>
+<text x="442.2" y="381.9" text-anchor="middle" fill="#f1efe2" font-size="11" font-weight="bold">SEL</text>
+<text x="537.4" y="381.9" text-anchor="middle" fill="#f1efe2" font-size="11" font-weight="bold">START</text>
+<rect x="581.6" y="385.29999999999995" width="74.8" height="17.0" rx="1.5" fill="#e9e6dc" stroke="#8d8a7c" stroke-width="1"/>
+<text x="619.0" y="380.29999999999995" text-anchor="middle" fill="#f1efe2" font-size="10.5">J1 · Display FPC</text>
+<rect x="347.00000000000006" y="386.99999999999994" width="40.8" height="13.6" rx="1.5" fill="#e9e6dc" stroke="#8d8a7c" stroke-width="1"/>
+<text x="367.40000000000003" y="381.99999999999994" text-anchor="middle" fill="#f1efe2" font-size="10.5">J2 · Touch</text>
+<rect x="649.5999999999999" y="312.2" width="20.4" height="20.4" rx="1.5" fill="#17181c" stroke="#8b9099" stroke-width="1"/>
+<rect x="646.5999999999999" y="315.28" width="3" height="2" fill="#d9b45a"/>
+<rect x="670.0" y="315.28" width="3" height="2" fill="#d9b45a"/>
+<rect x="646.5999999999999" y="319.36" width="3" height="2" fill="#d9b45a"/>
+<rect x="670.0" y="319.36" width="3" height="2" fill="#d9b45a"/>
+<rect x="646.5999999999999" y="323.44" width="3" height="2" fill="#d9b45a"/>
+<rect x="670.0" y="323.44" width="3" height="2" fill="#d9b45a"/>
+<rect x="646.5999999999999" y="327.52" width="3" height="2" fill="#d9b45a"/>
+<rect x="670.0" y="327.52" width="3" height="2" fill="#d9b45a"/>
+<text x="659.8" y="307.2" text-anchor="middle" fill="#f1efe2" font-size="10.5">U5 · Audio codec</text>
+<rect x="680.2" y="349.59999999999997" width="13.6" height="13.6" rx="1.5" fill="#17181c" stroke="#8b9099" stroke-width="1"/>
+<rect x="677.2" y="351.32" width="3" height="2" fill="#d9b45a"/>
+<rect x="693.8" y="351.32" width="3" height="2" fill="#d9b45a"/>
+<rect x="677.2" y="354.03999999999996" width="3" height="2" fill="#d9b45a"/>
+<rect x="693.8" y="354.03999999999996" width="3" height="2" fill="#d9b45a"/>
+<rect x="677.2" y="356.76" width="3" height="2" fill="#d9b45a"/>
+<rect x="693.8" y="356.76" width="3" height="2" fill="#d9b45a"/>
+<rect x="677.2" y="359.47999999999996" width="3" height="2" fill="#d9b45a"/>
+<rect x="693.8" y="359.47999999999996" width="3" height="2" fill="#d9b45a"/>
+<text x="687.0" y="344.59999999999997" text-anchor="middle" fill="#f1efe2" font-size="10.5">U6 · Amp</text>
+<rect x="765.1999999999999" y="315.59999999999997" width="20.4" height="13.6" rx="1.5" fill="#e9e6dc" stroke="#8d8a7c" stroke-width="1"/>
+<text x="775.4" y="310.59999999999997" text-anchor="middle" fill="#f1efe2" font-size="10.5">J3 · Speaker</text>
+<rect x="273.05" y="275.65" width="11.9" height="11.9" rx="1.5" fill="#17181c" stroke="#8b9099" stroke-width="1"/>
+<rect x="270.05" y="277.03" width="3" height="2" fill="#d9b45a"/>
+<rect x="284.95" y="277.03" width="3" height="2" fill="#d9b45a"/>
+<rect x="270.05" y="279.40999999999997" width="3" height="2" fill="#d9b45a"/>
+<rect x="284.95" y="279.40999999999997" width="3" height="2" fill="#d9b45a"/>
+<rect x="270.05" y="281.78999999999996" width="3" height="2" fill="#d9b45a"/>
+<rect x="284.95" y="281.78999999999996" width="3" height="2" fill="#d9b45a"/>
+<rect x="270.05" y="284.16999999999996" width="3" height="2" fill="#d9b45a"/>
+<rect x="284.95" y="284.16999999999996" width="3" height="2" fill="#d9b45a"/>
+<text x="279.0" y="270.65" text-anchor="middle" fill="#f1efe2" font-size="10.5">U7 · IMU</text>
+<rect x="289.2" y="308.79999999999995" width="20.4" height="13.6" rx="1.5" fill="#e9e6dc" stroke="#8d8a7c" stroke-width="1"/>
+<text x="299.4" y="303.79999999999995" text-anchor="middle" fill="#f1efe2" font-size="10.5">J6 · Rumble</text>
+<rect x="293.45" y="392.0999999999999" width="11.9" height="10.2" rx="1.5" fill="#17181c" stroke="#8b9099" stroke-width="1"/>
+<rect x="290.45" y="393.13999999999993" width="3" height="2" fill="#d9b45a"/>
+<rect x="305.34999999999997" y="393.13999999999993" width="3" height="2" fill="#d9b45a"/>
+<rect x="290.45" y="395.1799999999999" width="3" height="2" fill="#d9b45a"/>
+<rect x="305.34999999999997" y="395.1799999999999" width="3" height="2" fill="#d9b45a"/>
+<rect x="290.45" y="397.2199999999999" width="3" height="2" fill="#d9b45a"/>
+<rect x="305.34999999999997" y="397.2199999999999" width="3" height="2" fill="#d9b45a"/>
+<rect x="290.45" y="399.25999999999993" width="3" height="2" fill="#d9b45a"/>
+<rect x="305.34999999999997" y="399.25999999999993" width="3" height="2" fill="#d9b45a"/>
+<text x="299.4" y="387.0999999999999" text-anchor="middle" fill="#f1efe2" font-size="10.5">M1 · Mic</text>
+<rect x="681.05" y="392.0999999999999" width="11.9" height="10.2" rx="1.5" fill="#17181c" stroke="#8b9099" stroke-width="1"/>
+<rect x="678.05" y="393.13999999999993" width="3" height="2" fill="#d9b45a"/>
+<rect x="692.95" y="393.13999999999993" width="3" height="2" fill="#d9b45a"/>
+<rect x="678.05" y="395.1799999999999" width="3" height="2" fill="#d9b45a"/>
+<rect x="692.95" y="395.1799999999999" width="3" height="2" fill="#d9b45a"/>
+<rect x="678.05" y="397.2199999999999" width="3" height="2" fill="#d9b45a"/>
+<rect x="692.95" y="397.2199999999999" width="3" height="2" fill="#d9b45a"/>
+<rect x="678.05" y="399.25999999999993" width="3" height="2" fill="#d9b45a"/>
+<rect x="692.95" y="399.25999999999993" width="3" height="2" fill="#d9b45a"/>
+<text x="687.0" y="387.0999999999999" text-anchor="middle" fill="#f1efe2" font-size="10.5">M2 · Mic</text>
+<rect x="384.40000000000003" y="150.35999999999999" width="6.8" height="4.08" rx="1.5" fill="#f2f2f2" stroke="#999" stroke-width="1"/>
+<text x="387.8" y="167.44" text-anchor="middle" fill="#f1efe2" font-size="10.5">D1 · LED</text>
+<text x="40" y="487.59999999999997" font-size="13" font-weight="bold" letter-spacing="1" fill="#1d2430">BACK SIDE (faces the back shell, seen from behind, so left and right swap)</text>
+<path d="M251.8,513.5999999999999 H727.8000000000001 A91.8,91.8 0 0 1 819.6,605.3999999999999 V707.3999999999999 A91.8,91.8 0 0 1 727.8000000000001,799.1999999999998 H251.8 A91.8,91.8 0 0 1 160.0,707.3999999999999 V605.3999999999999 A91.8,91.8 0 0 1 251.8,513.5999999999999 Z" fill="#1f6b45" stroke="#0f3a25" stroke-width="2"/>
+<path d="M251.8,513.5999999999999 H727.8000000000001 A91.8,91.8 0 0 1 819.6,605.3999999999999 V707.3999999999999 A91.8,91.8 0 0 1 727.8000000000001,799.1999999999998 H251.8 A91.8,91.8 0 0 1 160.0,707.3999999999999 V605.3999999999999 A91.8,91.8 0 0 1 251.8,513.5999999999999 Z" fill="none" stroke="#e8e4c9" stroke-width="0.8" stroke-dasharray="1 0" transform="translate(489.8,656.3999999999999) scale(0.985) translate(-489.8,-656.3999999999999)" opacity="0.5"/>
+<circle cx="802.6" cy="656.3999999999999" r="10.88" fill="#d9b45a"/><circle cx="802.6" cy="656.3999999999999" r="5.44" fill="#111"/>
+<circle cx="177.0" cy="656.3999999999999" r="10.88" fill="#d9b45a"/><circle cx="177.0" cy="656.3999999999999" r="5.44" fill="#111"/>
+<circle cx="687.0" cy="530.5999999999999" r="10.88" fill="#d9b45a"/><circle cx="687.0" cy="530.5999999999999" r="5.44" fill="#111"/>
+<circle cx="292.6" cy="530.5999999999999" r="10.88" fill="#d9b45a"/><circle cx="292.6" cy="530.5999999999999" r="5.44" fill="#111"/>
+<circle cx="489.8" cy="785.5999999999999" r="10.88" fill="#d9b45a"/><circle cx="489.8" cy="785.5999999999999" r="5.44" fill="#111"/>
+<rect x="656.4" y="567.9999999999999" width="129.2" height="204.0" rx="6" fill="none" stroke="#f0a44b" stroke-width="1.4" stroke-dasharray="6 5"/>
+<text x="721.0" y="751.5999999999999" text-anchor="middle" fill="#f6c27c" font-size="10.5">cell in grip</text>
+<rect x="194.00000000000003" y="567.9999999999999" width="129.2" height="204.0" rx="6" fill="none" stroke="#f0a44b" stroke-width="1.4" stroke-dasharray="6 5"/>
+<text x="258.6" y="751.5999999999999" text-anchor="middle" fill="#f6c27c" font-size="10.5">cell in grip</text>
+<polyline points="489.8,710.8 489.8,738.0 367.4,738.0 353.8,758.4" fill="none" stroke="#3f9a68" stroke-width="2.4" stroke-linejoin="round" opacity="0.9"/>
+<polyline points="595.2,656.4 632.6,690.4 632.6,744.8" fill="none" stroke="#3f9a68" stroke-width="2.4" stroke-linejoin="round" opacity="0.9"/>
+<polyline points="384.4,622.4 367.4,622.4" fill="none" stroke="#3f9a68" stroke-width="2.4" stroke-linejoin="round" opacity="0.9"/>
+<polyline points="489.8,581.6 489.8,530.6" fill="none" stroke="#3f9a68" stroke-width="2.4" stroke-linejoin="round" opacity="0.9"/>
+<polyline points="353.8,676.8 353.8,636.0" fill="none" stroke="#3f9a68" stroke-width="2.4" stroke-linejoin="round" opacity="0.9"/>
+<polyline points="384.4,676.8 364.0,676.8" fill="none" stroke="#3f9a68" stroke-width="2.4" stroke-linejoin="round" opacity="0.9"/>
+<polyline points="595.2,588.4 700.6,561.2 734.6,530.6" fill="none" stroke="#3f9a68" stroke-width="2.4" stroke-linejoin="round" opacity="0.9"/>
+<polyline points="384.4,588.4 279.0,561.2 245.0,530.6" fill="none" stroke="#3f9a68" stroke-width="2.4" stroke-linejoin="round" opacity="0.9"/>
+<polyline points="571.4,527.2 571.4,581.6" fill="none" stroke="#3f9a68" stroke-width="2.4" stroke-linejoin="round" opacity="0.9"/>
+<polyline points="625.8,615.6 595.2,615.6" fill="none" stroke="#3f9a68" stroke-width="2.4" stroke-linejoin="round" opacity="0.9"/>
+<polyline points="693.8,690.4 632.6,656.4 595.2,656.4" fill="none" stroke="#3f9a68" stroke-width="2.4" stroke-linejoin="round" opacity="0.9"/>
+<polyline points="285.8,690.4 340.2,690.4 353.8,687.0" fill="none" stroke="#3f9a68" stroke-width="2.4" stroke-linejoin="round" opacity="0.9"/>
+<rect x="384.40000000000003" y="581.5999999999999" width="210.79999999999998" height="136.0" rx="5" fill="#1b1d22" stroke="#9aa0aa" stroke-width="1.2"/>
+<rect x="459.2" y="618.9999999999999" width="61.199999999999996" height="61.199999999999996" rx="3" fill="#3a3d44" stroke="#c9ccd2" stroke-width="0.8"/>
+<rect x="404.8" y="595.1999999999999" width="20.4" height="108.8" rx="2" fill="#2a2c31" stroke="#6b707a"/>
+<rect x="554.4" y="595.1999999999999" width="20.4" height="108.8" rx="2" fill="#2a2c31" stroke="#6b707a"/>
+<rect x="435.4" y="690.3999999999999" width="27.2" height="23.8" rx="1.5" fill="#2a2c31" stroke="#6b707a"/>
+<rect x="517.0" y="690.3999999999999" width="27.2" height="23.8" rx="1.5" fill="#2a2c31" stroke="#6b707a"/>
+<circle cx="489.8" cy="649.5999999999999" r="61.199999999999996" fill="none" stroke="#7fb7ff" stroke-width="1.4" stroke-dasharray="7 5"/>
+<text x="489.8" y="647.5999999999999" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">U1  RK3588S</text>
+<text x="489.8" y="663.5999999999999" text-anchor="middle" fill="#c9ccd2" font-size="10.5">compute module</text>
+<rect x="340.2" y="608.7999999999998" width="27.2" height="27.2" rx="1.5" fill="#17181c" stroke="#8b9099" stroke-width="1"/>
+<rect x="337.2" y="613.2399999999999" width="3" height="2" fill="#d9b45a"/>
+<rect x="367.40000000000003" y="613.2399999999999" width="3" height="2" fill="#d9b45a"/>
+<rect x="337.2" y="618.6799999999998" width="3" height="2" fill="#d9b45a"/>
+<rect x="367.40000000000003" y="618.6799999999998" width="3" height="2" fill="#d9b45a"/>
+<rect x="337.2" y="624.1199999999999" width="3" height="2" fill="#d9b45a"/>
+<rect x="367.40000000000003" y="624.1199999999999" width="3" height="2" fill="#d9b45a"/>
+<rect x="337.2" y="629.5599999999998" width="3" height="2" fill="#d9b45a"/>
+<rect x="367.40000000000003" y="629.5599999999998" width="3" height="2" fill="#d9b45a"/>
+<text x="353.8" y="603.7999999999998" text-anchor="middle" fill="#f1efe2" font-size="10.5">U2 · PMIC</text>
+<rect x="343.6" y="666.5999999999998" width="20.4" height="20.4" rx="1.5" fill="#17181c" stroke="#8b9099" stroke-width="1"/>
+<rect x="340.6" y="669.6799999999998" width="3" height="2" fill="#d9b45a"/>
+<rect x="364.0" y="669.6799999999998" width="3" height="2" fill="#d9b45a"/>
+<rect x="340.6" y="673.7599999999998" width="3" height="2" fill="#d9b45a"/>
+<rect x="364.0" y="673.7599999999998" width="3" height="2" fill="#d9b45a"/>
+<rect x="340.6" y="677.8399999999998" width="3" height="2" fill="#d9b45a"/>
+<rect x="364.0" y="677.8399999999998" width="3" height="2" fill="#d9b45a"/>
+<rect x="340.6" y="681.9199999999998" width="3" height="2" fill="#d9b45a"/>
+<rect x="364.0" y="681.9199999999998" width="3" height="2" fill="#d9b45a"/>
+<text x="353.8" y="661.5999999999998" text-anchor="middle" fill="#f1efe2" font-size="10.5">U3 · Charger</text>
+<rect x="347.0" y="714.1999999999999" width="13.6" height="13.6" rx="1.5" fill="#17181c" stroke="#8b9099" stroke-width="1"/>
+<rect x="344.0" y="715.92" width="3" height="2" fill="#d9b45a"/>
+<rect x="360.6" y="715.92" width="3" height="2" fill="#d9b45a"/>
+<rect x="344.0" y="718.64" width="3" height="2" fill="#d9b45a"/>
+<rect x="360.6" y="718.64" width="3" height="2" fill="#d9b45a"/>
+<rect x="344.0" y="721.3599999999999" width="3" height="2" fill="#d9b45a"/>
+<rect x="360.6" y="721.3599999999999" width="3" height="2" fill="#d9b45a"/>
+<rect x="344.0" y="724.0799999999999" width="3" height="2" fill="#d9b45a"/>
+<rect x="360.6" y="724.0799999999999" width="3" height="2" fill="#d9b45a"/>
+<text x="353.8" y="709.1999999999999" text-anchor="middle" fill="#f1efe2" font-size="10.5">U4 · Fuel gauge</text>
+<rect x="473.65000000000003" y="506.79999999999984" width="32.3" height="23.8" rx="1.5" fill="#c8ccd3" stroke="#6d727b" stroke-width="1"/>
+<text x="489.8" y="543.5999999999998" text-anchor="middle" fill="#f1efe2" font-size="10.5">J4 · USB-C</text>
+<rect x="389.50000000000006" y="505.0999999999999" width="23.8" height="40.8" rx="1.5" fill="#e9e6dc" stroke="#8d8a7c" stroke-width="1"/>
+<text x="401.40000000000003" y="558.8999999999999" text-anchor="middle" fill="#f1efe2" font-size="10.5">J5 · Headphone</text>
+<rect x="561.1999999999999" y="513.5999999999999" width="20.4" height="13.6" rx="1.5" fill="#2c2e33" stroke="#9a9fa8" stroke-width="1"/>
+<text x="571.4" y="540.1999999999999" text-anchor="middle" fill="#f1efe2" font-size="10.5">SW1 · Power</text>
+<rect x="722.7" y="516.9999999999999" width="23.8" height="13.6" rx="1.5" fill="#2c2e33" stroke="#9a9fa8" stroke-width="1"/>
+<text x="734.6" y="543.5999999999999" text-anchor="middle" fill="#f1efe2" font-size="10.5">SW2 · L</text>
+<rect x="233.10000000000002" y="516.9999999999999" width="23.8" height="13.6" rx="1.5" fill="#2c2e33" stroke="#9a9fa8" stroke-width="1"/>
+<text x="245.00000000000003" y="543.5999999999999" text-anchor="middle" fill="#f1efe2" font-size="10.5">SW3 · R</text>
+<rect x="608.8000000000001" y="749.8999999999999" width="47.6" height="44.199999999999996" rx="1.5" fill="#e9e6dc" stroke="#8d8a7c" stroke-width="1"/>
+<text x="632.6" y="744.8999999999999" text-anchor="middle" fill="#f1efe2" font-size="10.5">J7 · microSD</text>
+<rect x="615.5999999999999" y="609.6499999999999" width="20.4" height="11.9" rx="1.5" fill="#e9e6dc" stroke="#8d8a7c" stroke-width="1"/>
+<text x="625.8" y="604.6499999999999" text-anchor="middle" fill="#f1efe2" font-size="10.5">J8 · Fan</text>
+<rect x="681.9" y="681.8999999999999" width="23.8" height="17.0" rx="1.5" fill="#e9e6dc" stroke="#8d8a7c" stroke-width="1"/>
+<text x="693.8" y="676.8999999999999" text-anchor="middle" fill="#f1efe2" font-size="10.5">J9 · Battery L</text>
+<rect x="273.90000000000003" y="681.8999999999999" width="23.8" height="17.0" rx="1.5" fill="#e9e6dc" stroke="#8d8a7c" stroke-width="1"/>
+<text x="285.8" y="676.8999999999999" text-anchor="middle" fill="#f1efe2" font-size="10.5">J10 · Battery R</text>
+<rect x="338.5" y="760.0999999999998" width="30.599999999999998" height="10.2" rx="1.5" fill="#e9e6dc" stroke="#8d8a7c" stroke-width="1"/>
+<text x="353.8" y="755.0999999999998" text-anchor="middle" fill="#f1efe2" font-size="10.5">J11 · Debug UART</text>
+<rect x="620.6999999999999" y="660.4799999999998" width="10.2" height="5.44" rx="1.5" fill="#f2f2f2" stroke="#999" stroke-width="1"/>
+<text x="625.8" y="655.4799999999998" text-anchor="middle" fill="#f1efe2" font-size="10.5">F1 · Fuse</text>
+<g transform="translate(850,132)" font-size="12" fill="#1d2430">
+<text font-weight="bold" letter-spacing="1" font-size="13">KEY</text>
+<circle cx="8" cy="22" r="7" fill="#d9b45a"/><circle cx="8" cy="22" r="4" fill="#1f6b45"/><circle cx="8" cy="22" r="2.6" fill="#d9b45a"/><text x="24" y="26">Button contact pad (rubber dome above)</text>
+<rect x="1" y="40" width="14" height="10" rx="1.5" fill="#17181c"/><text x="24" y="49">Chip (U)</text>
+<rect x="1" y="62" width="14" height="10" rx="1.5" fill="#e9e6dc" stroke="#8d8a7c"/><text x="24" y="71">Connector (J)</text>
+<rect x="1" y="84" width="14" height="10" rx="1.5" fill="#2c2e33"/><text x="24" y="93">Switch (SW)</text>
+<circle cx="8" cy="111" r="6" fill="#d9b45a"/><circle cx="8" cy="111" r="3" fill="#111"/><text x="24" y="115">Mounting hole, screws to shell</text>
+<line x1="0" y1="133" x2="16" y2="133" stroke="#f0a44b" stroke-width="1.6" stroke-dasharray="4 3"/><text x="24" y="137">Battery cell, glued in the grip</text>
+<line x1="0" y1="155" x2="16" y2="155" stroke="#7fb7ff" stroke-width="1.6" stroke-dasharray="4 3"/><text x="24" y="159">Fan footprint over the chip</text>
+<text y="196" font-weight="bold" letter-spacing="1" font-size="13">HOW IT FITS</text>
+<text y="218">1. Front side: just button pads and small</text><text y="234" x="14">parts, so the screen lies flat on it.</text>
+<text y="256">2. Back side: the module, power parts and</text><text y="272" x="14">every port on the top edge.</text>
+<text y="294">3. Fan blows out through the back vents.</text>
+<text y="316">4. Two cells sit in the grips and plug</text><text y="332" x="14">into J9 and J10.</text>
+<text y="354">5. J11 is a debug port for first boot.</text>
+</g>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTowODViMDBmOC05Yzk1LTRlYWMtOWViMi0wODUwZjQzNmYxZGMAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaOw8Ndrth+m2PPJfChR3mEIAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo4YzY5MzdiMy0yNGEyLTRiZDgtOWI1Yi0zOGM0YTJiMzE1MzhscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoZZVAemEPDFbRKSVvENTlxwAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggiDknAy72ak/JVJfr3CvplY0ghMvozJKMmQfhK+woihikZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaCuTF9f04pl6kkWvjdiw9vEAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIPLnQ8Ympy95AuHtdfqp5M9pjp0zQTn98YmazLcPG1QOZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GV4JZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjA4NWIwMGY4LTljOTUtNGVhYy05ZWIyLTA4NTBmNDM2ZjFkYy9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmFlNDM3ZDllLWZlMjItNDIwYy1hM2YwLTMxN2U3MzQ0OTRmNXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCCIOScDLvZqT8lUl+vcK+mVjSCEy+jMkoyZB+Er7CiKGKJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggMbODdVPvtYKRLeO0E+V3GHuU02CUE5lQfdYY8Ntr77GiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgg4yp3eH2Vt5/ESjaetTyILs/RFDLmy93csKyD1I6CFT90Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQC/D7iGsgeg76JFG/lkf86UOW5ZzezFIvTB8qxCMdSpfE/YdAvvxGVkB9F5HQGuaox5WrrvVLjUYL6HA49D8UH8=</c2pa:manifest></metadata></svg>

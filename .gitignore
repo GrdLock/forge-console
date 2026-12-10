@@ -1,0 +1,53 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Claude Code personal settings
+.claude/settings.local.json
+
+# Node / TypeScript
+node_modules/
+dist/
+build/
+out/
+coverage/
+*.tsbuildinfo
+.npm/
+.pnpm-store/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# OS build output (Buildroot / Yocto / QEMU images)
+os/output/
+os/build/
+*.img
+*.qcow2
+
+# Emulator and Android content (never commit games or ROMs)
+emulator/roms/
+*.iso
+*.apk
+
+# KiCad backups and caches
+hardware/**/*-backups/
+hardware/**/*.kicad_prl
+hardware/**/fp-info-cache
+hardware/**/_autosave-*
+
+# Benchmark run results
+benchmark/results/
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log

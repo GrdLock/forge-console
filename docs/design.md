@@ -1,0 +1,253 @@
+# Forge: System Design
+
+Last updated 2026-12-10. The live, editable version of this doc (with its diagrams) is the Claude Doc: https://claude.ai/artifact/G8hmtEWyBQ1tEfTp5KZqy7
+
+## Vision and design goals
+
+A pocket console where anyone, from age 7 up, describes a game out loud or in text, plays it seconds later, and keeps refining it by talking to the device. No PC, no code, no app store.
+
+The closest existing device is the Anbernic RG DDS, a dual-screen Android handheld whose "AI Game Workshop" generates HTML5 games. It is a retro emulator with AI added on. Forge is built around creation from the first screen.
+
+| Goal | What it means in practice |
+| --- | --- |
+| Creation first | Home screen opens on "Make a game"; playing is one button away |
+| Adult and kid modes | Adult mode has everything unlocked; kid mode is PIN-locked with content filters and time limits |
+| Games that actually work | A tested game kit the AI builds from, so output is playable far more often than raw generated code |
+| Talk to refine | "Make the jump higher", "add a boss" edits the game in place, with undo |
+| Make it yours | Draw textures on the touchscreen, record sound effects with the mic |
+| Plays existing games too | RetroArch for your own retro game backups; Android games through Waydroid |
+| Budget | Personal hobby build: aim for under about $400 in parts for the finished unit (approximate) |
+
+## System overview
+
+Five layers on the device, three services in the cloud:
+
+- **Device:** Creator OS app (home screen) → game engine and sandbox (accent) → on-device AI (speech to text, safety filter, small offline model) → Linux OS → hardware.
+- **Cloud:** coding model (writes and edits game recipes), moderation, backup and sync.
+
+The engine on the device runs games; the cloud model only writes the small recipe and script files, and everything sent out is screened on the device first.
+
+## Hardware architecture
+
+A Linux-capable ARM compute module on a custom carrier board. The module carries the hardest parts (CPU, RAM, storage, high-speed routing), so the custom board is only power, display, controls and audio. That keeps the board 4-layer and the design within reach.
+
+### Processor options
+
+| Option | 3D graphics | Weaknesses | Verdict |
+| --- | --- | --- | --- |
+| Rockchip RK3588S module, 16 GB RAM | Mali-G610 GPU with Vulkan and OpenGL ES 3.2; handles low-poly 3D at 720p | Runs hot under 3D load, needs a fan; Linux GPU driver still maturing | **Chosen** |
+| Qualcomm Snapdragon handheld chip (G3x class) | Much stronger 3D | Mostly Android; hard to buy and document as an individual | Maybe a version 2 |
+| Raspberry Pi Compute Module 5 | Simple 3D only | Too weak for decent 3D games | Not suitable |
+| RK3588 dev board (Orange Pi 5, Radxa ROCK 5B) | Same chip as the chosen module | Too big for a handheld | Software prototype |
+
+### Core components
+
+| Block | Proposed part | Notes |
+| --- | --- | --- |
+| Display | 5 inch IPS, 720p, capacitive touch | MIPI DSI; touch is needed for drawing |
+| Controls | D-pad, A/B/X/Y, Start/Select, L/R shoulder buttons | Rubber domes under 3D-printed caps; shoulders press tactile switches |
+| Talk button | Large push-to-talk key under the left thumb + 2 MEMS mics | The main way kids describe games |
+| Audio | Codec + amplifier, 1 speaker, headphone jack | |
+| Battery | Two protected Li-ion cells in the grips, about 5000 mAh total | Fuse and temperature sensor on the pack |
+| Charging | USB-C with power delivery | Same port for data |
+| Wireless | Wi-Fi + Bluetooth (on or beside the module) | Ready-made module, no radio design |
+| Storage | 64 GB eMMC on the module + microSD slot | |
+| Cooling | Copper heat plate + small fan over the chip | Vents out the back |
+| Extras | Rumble motor, status LED, motion sensor (tilt controls) | |
+
+Expect roughly 3 to 4 hours of 3D play per charge.
+
+The battery is the part to treat with real care, since there is no outside review on this build: use cells with built-in protection, copy a charger chip's reference design exactly (or use a ready-made charger module), and add a fuse and a temperature sensor.
+
+### Size and layout
+
+About 200 × 92 × 26.5 mm with grips, close to a Nintendo Switch Lite but thicker for the fan. Front: screen in the middle, D-pad upper left, talk button lower left, ABXY upper right, speaker lower right, Start/Select under the screen. Top edge: L/R, power, USB-C, headphone jack, vents.
+
+Concept files: [hardware/concept/](../hardware/concept/).
+
+### Board
+
+One board, about 194 × 84 mm, 4-layer, 1.6 mm. Front side: button pads, screen/touch/speaker/mic connectors, audio codec and amp, motion sensor. Back side: the compute module (with the fan over it), PMIC, charger, fuel gauge, fuse, USB-C, headphone jack, power and L/R switches, microSD, battery connectors, fan connector and a debug UART. See [hardware/concept/Forge-board-concept.png](../hardware/concept/Forge-board-concept.png) and [docs/hardware/board-fab-process.md](hardware/board-fab-process.md).
+
+## Software stack
+
+A small, locked-down Linux image boots straight into one full-screen app. Users never see a desktop, a file manager or a browser.
+
+| Layer | Choice | Why |
+| --- | --- | --- |
+| Bootloader | U-Boot with verified boot | Standard for ARM boards; signed images stop tampering |
+| Operating system | Custom Linux built with Buildroot or Yocto | Boots in seconds, only what the device needs |
+| Updates | A/B partitions with over-the-air updates (e.g. RAUC or Mender) | A failed update rolls back instead of bricking |
+| Graphics | DRM/KMS + Vulkan and OpenGL ES drivers, no desktop | Full-screen, fast, low memory |
+| Shell app | Creator OS home: make, play, my games, gallery, settings | The product people actually see |
+| Game runtime | Babylon.js first, behind an engine adapter; custom game kit on top | See [engine-comparison.md](engine-comparison.md) |
+| Sandbox | Each game runs in its own process with no network or file access | A broken game can't harm the device or leak data |
+| Emulation | RetroArch | See [android-and-emulation.md](android-and-emulation.md) |
+| Android | Waydroid container | See [android-and-emulation.md](android-and-emulation.md) |
+
+### Why a game kit matters
+
+Letting the AI write whole games from scratch is why many AI-made games come out broken, and 3D makes that worse. The AI builds from a game kit made and tuned by hand once: character controllers, cameras, enemies, pickups, health and menus that already feel good. The AI writes a short, engine-neutral **recipe** (parts, level layout, "when X happens, do Y" rules) plus small scripts only for what is unique to that game. A thin adapter turns recipes into a running game on the chosen engine, so the engine can be swapped without losing games.
+
+A starter library of 20 to 30 templates (3D platformer, kart racer, first-person explorer, top-down adventure, 2D platformer, puzzle) gives the AI proven starting points. Art is the hardest part of 3D: start with a large built-in library of low-poly models, then add cloud text-to-3D generation.
+
+### Adult and kid modes
+
+Each mode is its own profile with its own games and settings. Leaving kid mode always needs the adult PIN.
+
+| Feature | Adult mode | Kid mode |
+| --- | --- | --- |
+| Getting in | Default profile, optional PIN | Own profile; leaving it needs the adult PIN |
+| AI content rules | The cloud model's normal limits | Strict filter on requests and output; age-appropriate only |
+| Game library | All games, plus imports from a PC or microSD | Only games made in kid mode or approved by an adult |
+| Emulator and Android | Everything | Only games and apps an adult has approved |
+| Sharing | Anything | Off, or to approved devices only |
+| Settings and dev tools | Full access: Wi-Fi, terminal, file transfer, AI accounts | Hidden |
+| Time limits | None | Daily limits set in adult mode |
+| Activity history | Private | Adult can see what was asked for and made |
+
+Each mode is a separate Linux user with its own folder, so kid mode can't reach adult games or settings.
+
+## AI game-creation pipeline
+
+A hybrid: a strong cloud model writes and edits games; small on-device models handle speech, safety checks and quick tweaks offline; a bigger model on a home PC (over Wi-Fi) is the stronger offline option.
+
+### The create, play, refine loop
+
+1. **Describe.** Hold the talk button and say what you want. On-device speech-to-text turns it into text; raw voice never leaves the device.
+2. **Check the request.** An on-device filter screens it: strict in kid mode, light in adult mode.
+3. **Plan.** The model picks a template and writes a short plan in plain words: "A cat who jumps on clouds and collects fish. Want that?"
+4. **Build.** It writes the game recipe and any small scripts, and picks 3D models, music and sounds from the library (or generates models in the cloud).
+5. **Auto-test.** The device loads the game in the sandbox, runs a bot through it and checks for crashes, softlocks and unwinnable levels. Failures go back to the model without the player seeing them.
+6. **Play.** Target: under 30 seconds from request to playable.
+7. **Refine.** "Make it harder", "add a dragon", or edit by hand. Each change is a small edit with unlimited undo.
+8. **Save and share.** Games save locally; in kid mode, sharing needs an adult's approval.
+
+### Model choices
+
+| Job | Where it runs | Candidates |
+| --- | --- | --- |
+| Speech to text | On device | Whisper-family small model |
+| Safety screening | On device, then again in the cloud | Small classifier + rules; provider moderation |
+| Writing and editing games | Cloud (or home PC offline) | Claude, OpenAI or xAI; local model via Ollama on a PC |
+| Quick offline tweaks | On device | A 1 to 4 billion parameter quantized model on the NPU |
+| 3D models and art | Cloud first | Built-in low-poly library; cloud text-to-3D |
+
+AI accounts are covered in [ai-providers.md](ai-providers.md).
+
+### Running costs
+
+Cloud AI costs a little every time a game is made or changed; for one household likely a few dollars to a few tens of dollars a month (approximate). Use a monthly spending cap and cache the game kit's docs in each request. The 20-request benchmark compares cost per game across models; the cheapest model that passes wins.
+
+## Kid mode safety
+
+Kid mode is protected in layers, so one missed filter doesn't let something through:
+
+- Voice is turned into text on the device; recordings never leave it
+- Requests pass the on-device filter, then the provider's moderation
+- The model gets kid-specific instructions with every request
+- Every game's text and art is checked before it can be played
+- No web browser, no chat with other people, no in-game purchases
+- Emulator games and Android apps appear only after an adult approves them
+
+From adult mode you can see what was asked for and made, change filter strictness, and set time limits. Product certifications (FCC, CPSIA, COPPA) are aimed at devices that are sold, so this personal build leaves them out.
+
+## Roadmap
+
+| Phase | When | What | Rough parts cost | Gate to move on |
+| --- | --- | --- | --- | --- |
+| 0. Simulator | Now | All software on the PC: simulator, game kit, AI service, modes, benchmark, OS image in VMs | $0 | Most benchmark requests give a playable game |
+| 1. Software prototype | Months 1 to 3 | RK3588 dev board, touchscreen, USB gamepad; real speed, Waydroid, NPU model | $250 to $500 | Benchmark passes on real hardware |
+| 2. Hardware prototype | Months 3 to 7 | Custom carrier board for the RK3588S module, 3D-printed shell, 1 or 2 units | $300 to $800 | Board boots, battery stays cool |
+| 3. Family testing | Months 7 to 10 | Board v2 with fixes; adult and kid modes in daily use | $150 to $400 | Kids keep coming back to it |
+| 4. Finished unit | Months 10 to 18 | Resin-printed, painted shell; polished game kit | $100 to $300 | Done |
+
+Each phase starts once the gate before it is passed, so custom hardware money is only spent after the software is proven.
+
+## The build plan: start here
+
+Work in this order: one-time setup, then 9 Claude Code sessions that build the whole system on your PC (Phase 0), then the dev board, then custom hardware. Each step has a clear "done when" so you always know whether to move on.
+
+### Step 1: one-time setup (about an hour)
+
+- [ ] In D:\git\forge-console, move `setup\claude-settings.json` to `.claude\settings.json`, then delete the `setup` folder and the two leftover files in `.git`
+- [ ] Set your git name and email for the repo (`git config user.name`, `git config user.email`)
+- [ ] Create a private GitHub repo named forge-console, make the first commit, push
+- [ ] Install on the PC: Node.js LTS, pnpm, Python 3, VS Code, Claude Code. Later, for session 9: WSL2 with Ubuntu, and QEMU
+- [ ] Open a terminal in the repo, run `claude`, then `/status` to check the project settings loaded and `/model opus`
+- [ ] In the claude.ai Project "AI Handheld", keep this doc and `docs/decisions.md` as project files so every chat there knows the plan
+
+### Which tool and model for what
+
+| Work | Where | Model |
+| --- | --- | --- |
+| Writing and changing code, running tests, git | Claude Code in the repo | See each session below |
+| Architecture, recipe format, game kit core, auto-test bot | Claude Code, plan mode | Opus, high effort |
+| Big features (Babylon adapter, templates) | Claude Code | `opusplan` (Opus plans, Sonnet builds) |
+| UI screens, settings, AI provider connectors, RetroArch, tests | Claude Code | Sonnet |
+| Quick helper jobs, file cleanup, small scripts | Claude Code | Haiku |
+| Linux image, boot and driver problems | Claude Code | Opus, high effort; Fable only when truly stuck |
+| Design questions, "should we do X", research, parts choices | claude.ai Project "AI Handheld" | Opus |
+| Schematic, board and CAD reviews | claude.ai Project (upload files or screenshots) | Opus |
+| Updating this plan and decisions | The Claude Doc, from any chat in the Project | Any |
+
+Switch models in Claude Code with `/model opus`, `/model opusplan`, `/model sonnet` or `/model haiku`, and effort with `/effort high`. Leave effort at medium unless the table says high.
+
+### Step 2: Phase 0, build it all on the PC (9 sessions)
+
+One session per row, in order. Start each in plan mode (Shift+Tab), agree the plan, then let it build. Paste the starting prompt as your first message.
+
+| # | Session | Model | Starting prompt | Done when |
+| --- | --- | --- | --- | --- |
+| 1 | Architecture and tooling | Opus, high, plan mode | "Read CLAUDE.md and docs/. Set up the monorepo (pnpm workspaces, TypeScript, Vitest, ESLint) and write docs/architecture.md: how the simulator, shell, game kit, adapter and AI service talk to each other." | `pnpm test` runs; architecture doc committed |
+| 2 | Game recipe format and game kit core | Opus, high, plan mode | "Design the engine-neutral game recipe format (JSON schema + validator) and the first kit parts: player controller, camera, pickups, enemy, goal. Write 3 sample recipes." | Sample recipes validate; kit parts have tests |
+| 3 | Babylon adapter and first 3 templates | `opusplan` | "Build adapters/babylon so recipes run in a browser. Templates: 3D platformer, top-down adventure, kart racer." | All 3 sample games play with a gamepad |
+| 4 | AI service and providers | Sonnet | "Build ai-service: request pipeline, kid/adult instructions, a stub safety filter, and providers for Claude, OpenAI, xAI and Ollama behind one interface. Output must be a valid recipe." | "Make a cat platformer" gives a playable game with each provider you have a key for |
+| 5 | Launcher, modes and settings | Sonnet | "Build the shell: home screen, adult and kid modes, PIN, time limits, approved lists, AI accounts screen." | Kid mode restrictions pass their tests |
+| 6 | Simulator window | Sonnet | "Build the simulator: 1280×720 device frame, on-screen buttons, gamepad mapping, PC mic as the talk button with local speech-to-text, fake battery/heat/Wi-Fi." | Full loop works by voice: talk → game → play → refine |
+| 7 | Auto-test bot and benchmark | Opus, high | "Build the auto-test bot (crash, softlock, unwinnable checks) and the 20-request benchmark with a pass-rate and cost-per-game report." | Benchmark report runs for each model |
+| 8 | RetroArch integration | Sonnet | "Integrate RetroArch: launch games from the shell, controller mapping, kid-mode approved games." | A game launches from the home screen; kid mode hides unapproved ones |
+| 9 | Linux OS image | Opus, high (Fable if stuck) | "In WSL2, build the Buildroot image for ARM64 (QEMU) and x86-64 (VM) that boots straight into the shell, with A/B updates." | Image boots to the shell in both VMs; an update rolls back cleanly |
+
+Gate to Phase 1: at least 16 of the 20 benchmark requests come out playable (a suggested bar; adjust once you see real results).
+
+### Step 3: Phase 1, the dev board
+
+Buy: an RK3588 dev board with 16 GB RAM (Orange Pi 5 or Radxa ROCK 5B), a 5 inch touchscreen, a heatsink and fan, a USB gamepad, a USB mic, the board's power supply, and a microSD card or eMMC module.
+
+| Session | Model | Done when |
+| --- | --- | --- |
+| Bring up the OS image on the board | Opus, high; Fable for stubborn boot or driver problems | Boots to the shell on the touchscreen |
+| GPU speed and tuning | Opus | The 3 templates run smoothly at 720p |
+| Local AI on the NPU | Sonnet | Offline tweaks work without internet |
+| Waydroid and Android stores | Sonnet | A Play Store or Aurora game runs; kid approvals work |
+| Benchmark on real hardware | Sonnet | Passes the Phase 1 gate |
+
+### Step 4: Phases 2 to 4, custom hardware
+
+1. **Schematic** (Claude Code + KiCad, Opus high): start from the compute module maker's reference carrier board, then add power, audio, buttons and connectors. Review it in the claude.ai Project before layout.
+2. **Board layout and checks**: run ERC and DRC, simulate the power circuits, 3D fit check in the shell, community review. See `docs/hardware/board-fab-process.md`.
+3. **Shell** (Claude Code, Sonnet): turn the concept model into a printable shell with real mounting points; test-print at home.
+4. **Order**: upload the files to JLCPCB or PCBWay with assembly; buy the module, screen and cells separately.
+5. **Build and test**: first power-up on a current-limited supply through the debug port, then board v2 with fixes, family testing, and the finished resin shell.
+
+### Habits for every session
+
+- One task per session; `/clear` before the next one, `/compact` if a session runs long
+- End each session by updating CLAUDE.md, `docs/decisions.md` and the design doc if anything changed, then commit
+- Paste only the useful part of an error log, never the whole thing
+- No Claude attribution ever appears in commits; if one slips through, amend the commit before pushing
+- Big decisions get a quick sanity check in the claude.ai Project before Claude Code builds them
+
+More detail: [claude-workflow.md](claude-workflow.md).
+
+## Open decisions
+
+None right now. All decisions are logged in [decisions.md](decisions.md).
+
+## Checklist
+
+- [ ] Step 1: one-time setup
+- [ ] Step 2: Phase 0 sessions 1 to 9 on the PC
+- [ ] Step 3: dev board, then the Phase 1 gate
+- [ ] Step 4: custom board, shell and family testing
