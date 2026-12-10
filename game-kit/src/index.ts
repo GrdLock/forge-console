@@ -1,2 +1,13 @@
 /** Engine-neutral game recipe schema, kit parts and the auto-test bot. No engine, DOM or Node imports. */
 export const MODULE_NAME = "@forge/game-kit";
+
+export * from "./input.ts";
+export * from "./math/vec3.ts";
+export * from "./parts/body.ts";
+export * from "./parts/camera.ts";
+export * from "./parts/enemy.ts";
+export * from "./parts/goal.ts";
+export * from "./parts/pickup.ts";
+export * from "./parts/player-kart.ts";
+export * from "./parts/player-platformer.ts";
+export * from "./parts/player-topdown.ts";
