@@ -15,7 +15,7 @@ Forge is a personal hobby project: a handheld game console where kids and adults
 - Hardware: RK3588S compute module, 16 GB RAM, fan; single 5 in 720p touchscreen; D-pad, ABXY, Start/Select, L/R, large talk button; two Li-ion cells in the grips.
 - OS: custom Linux (Buildroot or Yocto), verified boot, A/B updates, boots straight into the shell app.
 - App runtime: Electron, on the PC simulator and on the device (full screen under the `cage` kiosk compositor). Each game runs in its own sandboxed renderer with no network or file access; the AI service runs in its own process and is the only one that holds keys. See `docs/architecture.md`.
-- Game recipes: JSON, format v1, Zod schema in `game-kit/src/recipe/schema.ts` is the source of truth (JSON Schema generated into `game-kit/schema/`). Y up, +X right, +Z forward, metres, degrees. Declarative rules only (scripts deferred). Runtime contract is frame in, commands out. See `docs/recipe-format.md`.
+- Game recipes: JSON, format v1. The Zod schema is the source of truth: core sections in `game-kit/src/recipe/schema.ts`, and kit parts, rule actions and events as self-contained definitions in a registry (`game-kit/src/kit/`, built-ins listed in `kit/builtin.ts`). JSON Schema generated into `game-kit/schema/`. Y up, +X right, +Z forward, metres, degrees. Declarative rules only (scripts deferred). Runtime contract is frame in, commands out. See `docs/recipe-format.md`.
 - Engine: Babylon.js first, behind an adapter. Three.js (easy swap) and Godot (bigger port) are fallbacks, decided by the 20-request benchmark.
 - AI: cloud model online plus a strong offline mode (small on-device model, bigger model on a home PC over Wi-Fi). Providers per device: Claude subscription sign-in (via Anthropic's own flow, unmodified Claude Code / Agent SDK), or Claude, OpenAI or xAI API keys; main + fallback.
 - Modes: adult (everything) and kid (PIN to leave, strict filters, time limits, approved games only). Each mode is a separate Linux user.
@@ -30,7 +30,7 @@ Allowed imports between modules are in `docs/architecture.md` and enforced by li
 - `platform/` – the device interface (buttons, touch, mic, battery, heat, Wi-Fi, storage, profile); the simulator implements it on a PC, Linux services on the device. Production code depends on this, never on `simulator/`
 - `simulator/` – desktop app that mimics the device: 1280×720 screen, controller and mic input, fake battery, heat and Wi-Fi
 - `shell/` – launcher, adult/kid modes, settings, AI accounts screen
-- `game-kit/` – recipe schema, kit parts (controllers, cameras, enemies, pickups, menus), auto-test bot
+- `game-kit/` – recipe schema, part registry (`kit/`), kit parts (`parts/`: controllers, cameras, enemies, pickups, goals), rule actions (`actions/`), auto-test bot
 - `adapters/babylon/` – runs recipes on Babylon.js (future: `adapters/three/`, `adapters/godot/`)
 - `ai-service/` – request pipeline, safety filter, providers (`claude`, `openai`, `xai`, `ollama`)
 - `benchmark/` – the 20 fixed game requests and scoring

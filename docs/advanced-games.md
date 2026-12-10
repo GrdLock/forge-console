@@ -11,9 +11,9 @@ Forge starts with simple, pre-structured games built from kit parts and "when X,
 
 ## Changes to make now, while they are cheap
 
-### 1. Kit part registry (session 2b, before session 3)
+### 1. Kit part registry (session 2b, before session 3): done
 
-Today the player controllers, cameras, entities, goals and actions are fixed lists in the Zod schema (`discriminatedUnion`) and `switch` statements in `runtime/session.ts`. Replace them with a registry:
+Done on 2026-12-10: see "Adding a part" in [recipe-format.md](recipe-format.md). Until then, the player controllers, cameras, entities, goals and actions were fixed lists in the Zod schema (`discriminatedUnion`) and `switch` statements in `runtime/session.ts`. Replace them with a registry:
 
 - Each part registers its own Zod settings schema, defaults and limits, its runtime behaviour (step, touch, events) and its docs for the AI.
 - The recipe schema and the generated JSON Schema are built from the registry.

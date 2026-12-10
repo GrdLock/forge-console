@@ -2,7 +2,7 @@
 
 A **recipe** is a short JSON file that describes a whole game: which kit parts it uses and how they're tuned, the level layout, and "when X happens, do Y" rules. The AI writes recipes; it never writes engine code. The game kit (`game-kit/`) validates and runs them, and an engine adapter (`adapters/babylon/`) draws them. Written in Phase 0, session 2 (2026-12-10).
 
-- Source of truth: the Zod schema in `game-kit/src/recipe/schema.ts`
+- Source of truth: the core sections in `game-kit/src/recipe/schema.ts`, plus each kit part's own definition (see [Adding a part](#adding-a-part))
 - JSON Schema (generated, committed): `game-kit/schema/recipe.v1.schema.json`. Regenerate with `pnpm schema`; a test fails if it drifts
 - Samples: `game-kit/samples/` (Cat Cloud Jump, Forest Gem Quest, Beach Kart Race)
 
@@ -79,6 +79,15 @@ Every setting has a default and hard limits. A value outside the limits is **rej
 
 All pickups can `respawn` after some seconds. Every goal except `survive` takes an optional `timeLimit`. Buttons: A jumps or accelerates, B attacks or brakes, X dashes, L and R turn the camera.
 
+### Adding a part
+
+Parts, rule actions and events are registered, not hard-coded (`game-kit/src/kit/`). Each is one self-contained file that defines its settings (a Zod schema with defaults and limits), its behaviour, the text a player sees and a one-line description for the AI:
+
+- `definePlayer`, `defineCamera`, `defineEntity` (or `definePickup` for pickups), `defineGoal`, `defineAction`, `defineEvent` in `kit/define.ts`. The examples are in `parts/` and `actions/`.
+- Parts act on the game only through the context the session hands them (`kit/context.ts`): score, health, hits, bounces, events, commands, showing and removing things.
+- A built-in part is its file plus one line in `BUILT_IN` (`kit/builtin.ts`); then run `pnpm schema`. Tests can build their own kit with `createKit([...BUILT_IN, myPart])` and change nothing else (`kit/registry.test.ts` does this).
+- Within each phase of a frame, entities run by their part's `priority` (pickups 0, enemies 1), then in recipe order.
+
 ## Rules
 
 ```json
@@ -101,7 +110,7 @@ Small per-game scripts are not in version 1; they arrive in version 2 with varia
 2. **Structure:** the Zod schema (types, ranges, unknown fields, lengths).
 3. **Meaning:** unique ids, targets that exist, a reach goal that points at a zone, enough pickups for a collect goal, a defeatable enemy for a defeat goal, race checkpoints that are zones, patrol enemies with a path, `giveUpRadius` ≥ `aggroRadius`, a spawn above `killY`, and the size limits after `repeat`.
 
-**Kid mode:** `collectPlayerText(recipe)` returns every string a player will see (title, description, HUD label, messages) for the safety filter. A test walks the JSON Schema and fails if a new free-text field appears that this function doesn't cover.
+**Kid mode:** `collectPlayerText(recipe)` returns every string a player will see (title, description, HUD label, messages, and any field a part lists in `playerText`) for the safety filter. `createKit` refuses a part with a free-text field it doesn't list, or with text inside a list, and refuses a part that reuses a built-in's name. A test also walks the JSON Schema and fails if a new free-text field appears.
 
 ## Runtime contract (for adapters)
 
