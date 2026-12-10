@@ -1,0 +1,118 @@
+{
+  "$schema": "../schema/recipe.v1.schema.json",
+  "formatVersion": 1,
+  "meta": {
+    "title": "Cat Cloud Jump",
+    "description": "A cat hops across fluffy clouds, collects fish, bops a crab and reaches the flag.",
+    "template": "platformer-3d"
+  },
+  "world": { "gravity": 20, "sky": "day", "killY": -15, "music": "lib:happy-tune" },
+  "player": {
+    "controller": { "part": "player.platformer", "jumpHeight": 2.5, "doubleJump": true },
+    "model": "lib:cat",
+    "spawn": [0, 1, 0],
+    "health": 3,
+    "lives": 3
+  },
+  "camera": { "part": "camera.follow", "distance": 7, "height": 3 },
+  "level": [
+    { "id": "start-cloud", "size": [6, 1, 6], "position": [0, -0.5, 0], "material": "cloud" },
+    { "id": "cloud-a", "size": [4, 1, 4], "position": [0, 0.5, 8], "material": "cloud" },
+    {
+      "id": "lift",
+      "size": [3, 0.5, 3],
+      "material": "cloud",
+      "motion": {
+        "path": [
+          [0, 1, 14],
+          [0, 3.5, 14]
+        ],
+        "speed": 1.5
+      }
+    },
+    { "id": "cloud-b", "size": [4, 1, 4], "position": [0, 3.5, 20], "material": "cloud" },
+    {
+      "id": "thorns",
+      "role": "hazard",
+      "size": [1, 0.5, 1],
+      "position": [-1.5, 4.25, 21],
+      "model": "lib:thorn-bush"
+    },
+    {
+      "id": "bonus-cloud",
+      "hidden": true,
+      "size": [3, 1, 3],
+      "position": [5, 3.5, 20],
+      "material": "#ffe9a8"
+    },
+    { "id": "goal-cloud", "size": [6, 1, 6], "position": [0, 5.5, 28], "material": "cloud" },
+    {
+      "id": "flag",
+      "role": "zone",
+      "size": [2, 3, 2],
+      "position": [0, 7.5, 29],
+      "model": "lib:flag"
+    }
+  ],
+  "entities": [
+    {
+      "id": "fish",
+      "part": "pickup.collectible",
+      "position": [0, 1.5, 2],
+      "value": 10,
+      "model": "lib:fish",
+      "repeat": { "count": 3, "step": [0, 0, 3] }
+    },
+    {
+      "id": "fish-high",
+      "tag": "fish",
+      "part": "pickup.collectible",
+      "position": [0, 4.5, 20],
+      "value": 10,
+      "model": "lib:fish"
+    },
+    {
+      "id": "fish-bonus",
+      "tag": "fish",
+      "part": "pickup.collectible",
+      "position": [5, 4.5, 20],
+      "value": 50,
+      "model": "lib:golden-fish",
+      "hidden": true
+    },
+    {
+      "id": "crab",
+      "part": "enemy",
+      "behaviour": "patrol",
+      "defeatBy": "stomp",
+      "speed": 1.5,
+      "model": "lib:crab",
+      "path": [
+        [-1.5, 1, 8],
+        [1.5, 1, 8]
+      ]
+    },
+    { "id": "heart", "part": "pickup.health", "position": [2, 6.5, 27], "model": "lib:heart" }
+  ],
+  "goal": { "part": "goal.reach", "target": "flag" },
+  "rules": [
+    {
+      "when": { "event": "game.start" },
+      "do": [{ "action": "message", "text": "Help the cat reach the flag!" }]
+    },
+    {
+      "when": { "event": "pickup.collected", "target": "fish", "count": 4 },
+      "do": [
+        { "action": "message", "text": "So many fish! A golden cloud appeared." },
+        { "action": "show", "target": "bonus-cloud" },
+        { "action": "show", "target": "fish-bonus" },
+        { "action": "sound", "sound": "lib:sparkle" }
+      ]
+    },
+    {
+      "when": { "event": "enemy.defeated" },
+      "do": [{ "action": "sound", "sound": "lib:boing" }]
+    }
+  ],
+  "hud": { "counter": { "target": "fish", "label": "Fish" } }
+}

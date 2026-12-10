@@ -1,0 +1,151 @@
+{
+  "$schema": "../schema/recipe.v1.schema.json",
+  "formatVersion": 1,
+  "meta": {
+    "title": "Forest Gem Quest",
+    "description": "Find three gems hidden in the forest to open the gate. Watch out for slimes!",
+    "template": "topdown-adventure"
+  },
+  "world": { "sky": "day", "killY": -10, "music": "lib:forest-walk" },
+  "player": {
+    "controller": { "part": "player.topdown", "maxSpeed": 5, "dash": true },
+    "model": "lib:explorer",
+    "spawn": [0, 1, -16],
+    "health": 3,
+    "lives": 3
+  },
+  "camera": { "part": "camera.topdown", "height": 16, "pitch": 60 },
+  "level": [
+    { "id": "ground", "size": [40, 1, 40], "position": [0, -0.5, 0], "material": "grass" },
+    {
+      "id": "tree-south",
+      "tag": "tree",
+      "role": "decor",
+      "size": [1, 4, 1],
+      "position": [-18, 2, -19],
+      "model": "lib:pine-tree",
+      "repeat": { "count": 10, "step": [4, 0, 0] }
+    },
+    {
+      "id": "tree-north",
+      "tag": "tree",
+      "role": "decor",
+      "size": [1, 4, 1],
+      "position": [-18, 2, 19],
+      "model": "lib:pine-tree",
+      "repeat": { "count": 10, "step": [4, 0, 0] }
+    },
+    {
+      "id": "fence",
+      "size": [16, 1.5, 0.5],
+      "position": [-11, 0.75, 10],
+      "material": "wood",
+      "repeat": { "count": 2, "step": [22, 0, 0] }
+    },
+    {
+      "id": "gate",
+      "size": [6, 3, 1],
+      "position": [0, 1.5, 10],
+      "material": "wood",
+      "model": "lib:wooden-gate"
+    },
+    { "id": "exit", "role": "zone", "size": [4, 3, 3], "position": [0, 1.5, 14] },
+    {
+      "id": "pond",
+      "role": "decor",
+      "shape": "cylinder",
+      "size": [6, 0.2, 6],
+      "position": [10, 0.1, -10],
+      "material": "water"
+    },
+    {
+      "id": "thorns",
+      "role": "hazard",
+      "size": [3, 1, 3],
+      "position": [-10, 0.5, 0],
+      "material": "#2f6b2f",
+      "model": "lib:thorn-bush"
+    }
+  ],
+  "entities": [
+    {
+      "id": "gem-1",
+      "tag": "gem",
+      "part": "pickup.collectible",
+      "position": [-12, 0.5, -6],
+      "value": 100,
+      "model": "lib:gem-blue"
+    },
+    {
+      "id": "gem-2",
+      "tag": "gem",
+      "part": "pickup.collectible",
+      "position": [12, 0.5, -2],
+      "value": 100,
+      "model": "lib:gem-green"
+    },
+    {
+      "id": "gem-3",
+      "tag": "gem",
+      "part": "pickup.collectible",
+      "position": [6, 0.5, 6],
+      "value": 100,
+      "model": "lib:gem-red"
+    },
+    {
+      "id": "slime-1",
+      "tag": "slime",
+      "part": "enemy",
+      "behaviour": "chase",
+      "defeatBy": "attack",
+      "health": 2,
+      "position": [-4, 0, -9],
+      "aggroRadius": 5,
+      "giveUpRadius": 9,
+      "chaseSpeed": 3,
+      "model": "lib:slime"
+    },
+    {
+      "id": "slime-2",
+      "tag": "slime",
+      "part": "enemy",
+      "behaviour": "chase",
+      "defeatBy": "attack",
+      "health": 2,
+      "position": [13, 0, 7],
+      "aggroRadius": 5,
+      "giveUpRadius": 9,
+      "chaseSpeed": 3,
+      "model": "lib:slime"
+    },
+    {
+      "id": "beetle",
+      "part": "enemy",
+      "behaviour": "patrol",
+      "defeatBy": "none",
+      "speed": 2,
+      "model": "lib:beetle",
+      "path": [
+        [-4, 0, 3],
+        [4, 0, 3]
+      ]
+    },
+    { "id": "heart", "part": "pickup.health", "position": [0, 0.5, 0], "model": "lib:heart" }
+  ],
+  "goal": { "part": "goal.reach", "target": "exit" },
+  "rules": [
+    {
+      "when": { "event": "game.start" },
+      "do": [{ "action": "message", "text": "Find the 3 gems to open the gate." }]
+    },
+    {
+      "when": { "event": "pickup.collected", "target": "gem", "count": 3 },
+      "do": [
+        { "action": "despawn", "target": "gate" },
+        { "action": "message", "text": "The gate is open!" },
+        { "action": "sound", "sound": "lib:gate-open" }
+      ]
+    }
+  ],
+  "hud": { "counter": { "target": "gem", "label": "Gems" } }
+}

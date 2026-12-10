@@ -99,7 +99,7 @@ export const levelObjectSchema = z
       .enum(["solid", "hazard", "zone", "decor"])
       .default("solid")
       .describe(
-        "solid: can be stood on. hazard: hurts on touch. zone: invisible trigger area (goals, checkpoints). decor: looks only",
+        "solid: can be stood on. hazard: hurts on touch. zone: trigger area for goals and checkpoints, invisible unless it has a model. decor: looks only",
       ),
     size: sizeSchema.default([1, 1, 1]).describe("Size [x, y, z], metres"),
     position: vec3Schema.default(ORIGIN).describe("Centre [x, y, z], metres"),
