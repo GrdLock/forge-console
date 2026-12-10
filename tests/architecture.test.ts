@@ -1,0 +1,163 @@
+/**
+ * Proves the module-boundary lint rules in eslint.config.js actually fire,
+ * so a config change can't silently drop CLAUDE.md rule 2 or the layering in
+ * docs/architecture.md.
+ */
+import { ESLint } from "eslint";
+import { describe, expect, it } from "vitest";
+
+const eslint = new ESLint({ cwd: process.cwd() });
+
+/** Lint one line of code as if it lived at `filePath`; return the boundary violations. */
+async function boundaryErrors(filePath: string, code: string): Promise<string[]> {
+  const [result] = await eslint.lintText(`${code}\nexport {};\n`, { filePath });
+  return (result?.messages ?? [])
+    .filter((m) => m.ruleId === "no-restricted-imports")
+    .map((m) => m.message);
+}
+
+const cases: { file: string; code: string; allowed: boolean; why: string }[] = [
+  // Engine imports (CLAUDE.md rule 2)
+  {
+    file: "adapters/babylon/src/scene.ts",
+    code: 'import "@babylonjs/core";',
+    allowed: true,
+    why: "the adapter owns the engine",
+  },
+  {
+    file: "game-kit/src/kit.ts",
+    code: 'import "@babylonjs/core";',
+    allowed: false,
+    why: "game-kit is engine-neutral",
+  },
+  {
+    file: "shell/src/launcher.ts",
+    code: 'import "@babylonjs/core";',
+    allowed: false,
+    why: "only adapters touch the engine",
+  },
+  {
+    file: "ai-service/src/pipeline.ts",
+    code: 'import "three";',
+    allowed: false,
+    why: "only adapters touch the engine",
+  },
+  {
+    file: "simulator/src/frame.ts",
+    code: 'import "@babylonjs/core";',
+    allowed: false,
+    why: "only adapters touch the engine",
+  },
+  {
+    file: "game-kit/src/kit.test.ts",
+    code: 'import "@babylonjs/core";',
+    allowed: false,
+    why: "tests keep the engine ban",
+  },
+
+  // game-kit is the bottom layer and must run anywhere
+  {
+    file: "game-kit/src/kit.ts",
+    code: 'import "node:fs";',
+    allowed: false,
+    why: "no Node built-ins in game-kit",
+  },
+  {
+    file: "game-kit/src/kit.ts",
+    code: 'import "path";',
+    allowed: false,
+    why: "no Node built-ins in game-kit",
+  },
+  {
+    file: "game-kit/src/kit.ts",
+    code: 'import "@forge/ai-service";',
+    allowed: false,
+    why: "game-kit imports no Forge modules",
+  },
+  {
+    file: "game-kit/src/kit.ts",
+    code: 'import "@forge/platform";',
+    allowed: false,
+    why: "game-kit imports no Forge modules",
+  },
+
+  // ai-service
+  {
+    file: "ai-service/src/pipeline.ts",
+    code: 'import "@forge/shell";',
+    allowed: false,
+    why: "ai-service doesn't depend on the shell",
+  },
+  {
+    file: "ai-service/src/pipeline.ts",
+    code: 'import "@forge/adapter-babylon";',
+    allowed: false,
+    why: "ai-service doesn't depend on adapters",
+  },
+  {
+    file: "ai-service/src/pipeline.ts",
+    code: 'import "@forge/game-kit";',
+    allowed: true,
+    why: "ai-service validates recipes with game-kit",
+  },
+  {
+    file: "ai-service/src/pipeline.ts",
+    code: 'import "node:crypto";',
+    allowed: true,
+    why: "ai-service runs in Node",
+  },
+
+  // adapters
+  {
+    file: "adapters/babylon/src/scene.ts",
+    code: 'import "@forge/game-kit";',
+    allowed: true,
+    why: "adapters run recipes",
+  },
+  {
+    file: "adapters/babylon/src/scene.ts",
+    code: 'import "@forge/shell";',
+    allowed: false,
+    why: "adapters import only game-kit",
+  },
+  {
+    file: "adapters/babylon/src/scene.ts",
+    code: 'import "@forge/platform";',
+    allowed: false,
+    why: "adapters import only game-kit",
+  },
+
+  // simulator
+  {
+    file: "shell/src/launcher.ts",
+    code: 'import "@forge/simulator";',
+    allowed: false,
+    why: "the shell depends on platform, not the simulator",
+  },
+  {
+    file: "shell/src/launcher.ts",
+    code: 'import "@forge/platform";',
+    allowed: true,
+    why: "the shell talks to the device through platform",
+  },
+  {
+    file: "shell/src/launcher.test.ts",
+    code: 'import "@forge/simulator";',
+    allowed: true,
+    why: "tests may drive the simulator",
+  },
+  {
+    file: "tests/end-to-end.test.ts",
+    code: 'import "@forge/simulator";',
+    allowed: true,
+    why: "tests may drive the simulator",
+  },
+];
+
+describe("module boundaries", () => {
+  it.each(cases)("$file: $code → $why", async ({ file, code, allowed }) => {
+    const errors = await boundaryErrors(file, code);
+    if (allowed) expect(errors).toEqual([]);
+    else expect(errors).not.toEqual([]);
+  });
+});
