@@ -1,6 +1,6 @@
 # Forge
 
-Forge is a personal hobby project: a handheld game console where kids and adults describe a game by voice or text, the AI builds it, and they play and refine it on the device. Full design: `docs/design.md` (live version: https://claude.ai/artifact/G8hmtEWyBQ1tEfTp5KZqy7). Decisions log: `docs/decisions.md`.
+Forge is a personal hobby project: a handheld game console where kids and adults describe a game by voice or text, the AI builds it, and they play and refine it on the device. Full design: `docs/design.md`. Decisions log: `docs/decisions.md`. The `.md` files in this repo are the master copies; the old claude.ai design doc is retired.
 
 ## Hard rules
 

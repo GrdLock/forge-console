@@ -1,6 +1,6 @@
 # Forge: System Design
 
-Last updated 2026-12-10. The live, editable version of this doc (with its diagrams) is the Claude Doc: https://claude.ai/artifact/G8hmtEWyBQ1tEfTp5KZqy7
+Last updated 2026-12-10. This file is the master copy of the design. The earlier Claude Doc version on claude.ai is retired and no longer kept up to date.
 
 ## Vision and design goals
 
@@ -189,7 +189,7 @@ Work in this order: one-time setup, then 9 Claude Code sessions that build the w
 | Linux image, boot and driver problems | Claude Code | Opus, high effort; Fable only when truly stuck |
 | Design questions, "should we do X", research, parts choices | claude.ai Project "AI Handheld" | Opus |
 | Schematic, board and CAD reviews | claude.ai Project (upload files or screenshots) | Opus |
-| Updating this plan and decisions | The Claude Doc, from any chat in the Project | Any |
+| Updating this plan and decisions | `docs/design.md` and `docs/decisions.md` in the repo, via Claude Code; then refresh the copies in the Project | Any |
 
 Switch models in Claude Code with `/model opus`, `/model opusplan`, `/model sonnet` or `/model haiku`, and effort with `/effort high`. Leave effort at medium unless the table says high.
 
