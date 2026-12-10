@@ -280,6 +280,13 @@ export function createSession(recipe: Recipe): GameSession {
       }
       commands.push({ type: "move", id: l.obj.id, position: l.position, yaw: l.obj.rotation[1] });
     }
+    for (const p of pickups) {
+      if (p.removed) continue;
+      const r = tickPickup(p.entity, p.state, dt);
+      p.state = r.state;
+      if (r.respawned && p.visible)
+        commands.push({ type: "visible", id: p.entity.id, visible: true });
+    }
     for (const e of enemies) {
       if (!e.visible || e.removed || e.state.defeated) continue;
       e.state = stepEnemy(e.entity, e.state, player.position, dt);
@@ -289,13 +296,6 @@ export function createSession(recipe: Recipe): GameSession {
         position: e.state.position,
         yaw: e.state.yaw,
       });
-    }
-    for (const p of pickups) {
-      if (p.removed) continue;
-      const r = tickPickup(p.entity, p.state, dt);
-      p.state = r.state;
-      if (r.respawned && p.visible)
-        commands.push({ type: "visible", id: p.entity.id, visible: true });
     }
 
     const hurt = (amount: number, push: Vec3 | null) => {
