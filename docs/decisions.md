@@ -4,7 +4,7 @@ Newest first. When a decision changes, add a new entry rather than editing the o
 
 | Date | Decision | Notes |
 | --- | --- | --- |
-| 2026-12-10 | The repo `.md` files are the **master docs** | The claude.ai design doc is retired; the Project keeps copies of `design.md` and `decisions.md` |
+| 2026-12-10 | The repo `.md` files are the **master docs** | The claude.ai design doc is retired; the claude.ai Project is linked to the GitHub repo and reads the files from there |
 | 2026-12-10 | Repo is **public** on GitHub: GrdLock/forge-console | Commits use the GrdLock noreply email; secrets stay in `.env` (gitignored) |
 | 2026-12-10 | Name: **Forge** | |
 | 2026-12-10 | Android games through **Waydroid** | Stores: Google Play (self-registered device), Aurora Store, F-Droid. Kid mode shows only adult-approved apps. Prove out on the dev board in Phase 1 |

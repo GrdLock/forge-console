@@ -175,7 +175,7 @@ Work in this order: one-time setup, then 9 Claude Code sessions that build the w
 - [x] Create a public GitHub repo named forge-console (GrdLock/forge-console), make the first commit, push
 - [x] Install on the PC: Node.js LTS, pnpm, Python 3, VS Code, Claude Code. Later, for session 9: WSL2 with Ubuntu (done), and QEMU (install inside Ubuntu before session 9)
 - [x] Open a terminal in the repo, run `claude`, then `/status` to check the project settings loaded and `/model opus`
-- [x] In the claude.ai Project "AI Handheld", keep this doc and `docs/decisions.md` as project files so every chat there knows the plan
+- [x] In the claude.ai Project "AI Handheld", link the GitHub repo so every chat there reads this doc and `docs/decisions.md`
 
 ### Which tool and model for what
 
@@ -189,7 +189,7 @@ Work in this order: one-time setup, then 9 Claude Code sessions that build the w
 | Linux image, boot and driver problems | Claude Code | Opus, high effort; Fable only when truly stuck |
 | Design questions, "should we do X", research, parts choices | claude.ai Project "AI Handheld" | Opus |
 | Schematic, board and CAD reviews | claude.ai Project (upload files or screenshots) | Opus |
-| Updating this plan and decisions | `docs/design.md` and `docs/decisions.md` in the repo, via Claude Code; then refresh the copies in the Project | Any |
+| Updating this plan and decisions | `docs/design.md` and `docs/decisions.md` in the repo, via Claude Code; the Project reads them from GitHub once pushed | Any |
 
 Switch models in Claude Code with `/model opus`, `/model opusplan`, `/model sonnet` or `/model haiku`, and effort with `/effort high`. Leave effort at medium unless the table says high.
 

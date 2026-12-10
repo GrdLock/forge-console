@@ -4,7 +4,7 @@
 
 - **claude.ai Project "AI Handheld":** planning, research, drawings, design reviews, schematic and CAD reviews.
 - **Claude Code** in this repo: all building. Reads `CLAUDE.md` every session.
-- **Design doc:** `docs/design.md` in this repo is the master copy. The earlier claude.ai Claude Doc is retired. After changing `design.md` or `decisions.md`, refresh the copies kept as files in the claude.ai Project.
+- **Design doc:** `docs/design.md` in this repo is the master copy. The earlier claude.ai Claude Doc is retired. The claude.ai Project is linked to the GitHub repo, so it reads the pushed files directly; push changes to `main` for the Project to see them.
 
 ## Rules
 
