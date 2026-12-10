@@ -170,12 +170,12 @@ Work in this order: one-time setup, then 9 Claude Code sessions that build the w
 
 ### Step 1: one-time setup (about an hour)
 
-- [ ] In D:\git\forge-console, move `setup\claude-settings.json` to `.claude\settings.json`, then delete the `setup` folder and the two leftover files in `.git`
-- [ ] Set your git name and email for the repo (`git config user.name`, `git config user.email`)
-- [ ] Create a private GitHub repo named forge-console, make the first commit, push
-- [ ] Install on the PC: Node.js LTS, pnpm, Python 3, VS Code, Claude Code. Later, for session 9: WSL2 with Ubuntu, and QEMU
-- [ ] Open a terminal in the repo, run `claude`, then `/status` to check the project settings loaded and `/model opus`
-- [ ] In the claude.ai Project "AI Handheld", keep this doc and `docs/decisions.md` as project files so every chat there knows the plan
+- [x] In D:\git\forge-console, move `setup\claude-settings.json` to `.claude\settings.json`, then delete the `setup` folder and the two leftover files in `.git`
+- [x] Set your git name and email for the repo (`git config user.name`, `git config user.email`)
+- [x] Create a public GitHub repo named forge-console (GrdLock/forge-console), make the first commit, push
+- [x] Install on the PC: Node.js LTS, pnpm, Python 3, VS Code, Claude Code. Later, for session 9: WSL2 with Ubuntu (done), and QEMU (install inside Ubuntu before session 9)
+- [x] Open a terminal in the repo, run `claude`, then `/status` to check the project settings loaded and `/model opus`
+- [x] In the claude.ai Project "AI Handheld", keep this doc and `docs/decisions.md` as project files so every chat there knows the plan
 
 ### Which tool and model for what
 
@@ -247,7 +247,7 @@ None right now. All decisions are logged in [decisions.md](decisions.md).
 
 ## Checklist
 
-- [ ] Step 1: one-time setup
+- [x] Step 1: one-time setup
 - [ ] Step 2: Phase 0 sessions 1 to 9 on the PC
 - [ ] Step 3: dev board, then the Phase 1 gate
 - [ ] Step 4: custom board, shell and family testing

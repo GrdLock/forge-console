@@ -4,6 +4,7 @@ Newest first. When a decision changes, add a new entry rather than editing the o
 
 | Date | Decision | Notes |
 | --- | --- | --- |
+| 2026-12-10 | Repo is **public** on GitHub: GrdLock/forge-console | Commits use the GrdLock noreply email; secrets stay in `.env` (gitignored) |
 | 2026-12-10 | Name: **Forge** | |
 | 2026-12-10 | Android games through **Waydroid** | Stores: Google Play (self-registered device), Aurora Store, F-Droid. Kid mode shows only adult-approved apps. Prove out on the dev board in Phase 1 |
 | 2026-12-09 | No Claude or AI attribution anywhere in git | Rule 1 in CLAUDE.md; enforced in `.claude/settings.json` |
