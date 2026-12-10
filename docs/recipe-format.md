@@ -91,7 +91,7 @@ All pickups can `respawn` after some seconds. Every goal except `survive` takes 
 - **Actions:** `addScore`, `heal`, `damage`, `show`, `hide`, `despawn`, `boost`, `message`, `sound`, `win`, `lose`.
 - Events caused by actions are not fed back into the rules, so rules can't loop.
 
-Small per-game scripts are not in version 1; see `decisions.md`.
+Small per-game scripts are not in version 1; they arrive in version 2 with variables, levels and save data. See [advanced-games.md](advanced-games.md).
 
 ## Validation
 

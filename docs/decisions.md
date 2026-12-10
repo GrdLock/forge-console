@@ -4,6 +4,8 @@ Newest first. When a decision changes, add a new entry rather than editing the o
 
 | Date | Decision | Notes |
 | --- | --- | --- |
+| 2026-12-10 | Plan for **advanced games** without a rewrite | Part registry (session 2b), room in the engine contract for physics objects, animations and levels (session 3), AI service as a tool loop (session 4), stretch benchmark tier (session 7), recipe v2 with variables, levels, save data and sandboxed scripts (session 7b). See [advanced-games.md](advanced-games.md) |
+| 2026-12-10 | Optional adult-only **freeform** game type deferred | Decide after recipe v2 is in use; never available in kid mode |
 | 2026-12-10 | Recipe format v1 uses **declarative rules only**; small per-game scripts are deferred | Running scripts in the game sandbox belongs with the adapter; scripts will arrive as a new format version with a migration |
 | 2026-12-10 | Kit runtime contract: **frame in, commands out** | The adapter owns rendering, audio and player collision; the kit owns movement feel, cameras, kinematic enemies and platforms, touches, rules, score and outcome. Deterministic, so the bot and tests drive games like the adapter does. See [recipe-format.md](recipe-format.md) |
 | 2026-12-10 | Recipe world conventions: **Y up, +X right, +Z forward**, metres, degrees; settings in human terms (`jumpHeight` in metres, not a velocity) | Babylon's default system, and "right is +X" is easiest for the AI. Out-of-range values are rejected, not clamped, so the AI learns the limits |

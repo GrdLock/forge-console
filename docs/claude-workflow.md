@@ -29,11 +29,13 @@ Switch with `/model <alias>`; set effort with `/effort`. Leave effort at medium 
 
 1. Repo, CLAUDE.md and architecture
 2. Game recipe format and game kit core
+   - 2b. Kit part registry
 3. Babylon adapter and the first 3 templates
 4. AI service with Claude, OpenAI, xAI and home-PC providers
 5. Launcher, adult and kid modes, settings
 6. Simulator window, controller and mic input
-7. Auto-test bot and the 20-request benchmark
+7. Auto-test bot and the 20-request benchmark (plus stretch requests)
+   - 7b. Recipe format v2: variables, levels, save data, scripts
 8. RetroArch integration
 9. Linux image in QEMU (ARM64) and a fast x86 VM
 

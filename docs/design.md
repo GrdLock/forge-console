@@ -92,6 +92,8 @@ Letting the AI write whole games from scratch is why many AI-made games come out
 
 A starter library of 20 to 30 templates (3D platformer, kart racer, first-person explorer, top-down adventure, 2D platformer, puzzle) gives the AI proven starting points. Art is the hardest part of 3D: start with a large built-in library of low-poly models, then add cloud text-to-3D generation.
 
+Simple games come first; the path to advanced games (part registry, a richer engine contract, an AI tool loop, recipe v2 with variables, levels and scripts) is in [advanced-games.md](advanced-games.md).
+
 ### Adult and kid modes
 
 Each mode is its own profile with its own games and settings. Leaving kid mode always needs the adult PIN.
@@ -194,7 +196,7 @@ Work in this order: one-time setup, then 9 Claude Code sessions that build the w
 
 Switch models in Claude Code with `/model opus`, `/model opusplan`, `/model sonnet` or `/model haiku`, and effort with `/effort high`. Leave effort at medium unless the table says high.
 
-### Step 2: Phase 0, build it all on the PC (9 sessions)
+### Step 2: Phase 0, build it all on the PC (11 sessions)
 
 One session per row, in order. Start each in plan mode (Shift+Tab), agree the plan, then let it build. Paste the starting prompt as your first message.
 
@@ -202,11 +204,13 @@ One session per row, in order. Start each in plan mode (Shift+Tab), agree the pl
 | --- | --- | --- | --- | --- |
 | 1 | Architecture and tooling | Opus, high, plan mode | "Read CLAUDE.md and docs/. Set up the monorepo (pnpm workspaces, TypeScript, Vitest, ESLint) and write docs/architecture.md: how the simulator, shell, game kit, adapter and AI service talk to each other." | `pnpm test` runs; architecture doc committed |
 | 2 | Game recipe format and game kit core | Opus, high, plan mode | "Design the engine-neutral game recipe format (JSON schema + validator) and the first kit parts: player controller, camera, pickups, enemy, goal. Write 3 sample recipes." | Sample recipes validate; kit parts have tests |
-| 3 | Babylon adapter and first 3 templates | `opusplan` | "Build adapters/babylon so recipes run in a browser. Templates: 3D platformer, top-down adventure, kart racer." | All 3 sample games play with a gamepad |
-| 4 | AI service and providers | Sonnet | "Build ai-service: request pipeline, kid/adult instructions, a stub safety filter, and providers for Claude, OpenAI, xAI and Ollama behind one interface. Output must be a valid recipe." | "Make a cat platformer" gives a playable game with each provider you have a key for |
+| 2b | Kit part registry | Opus, high, plan mode | "Read docs/advanced-games.md. Replace the fixed part, goal, camera, action and event lists in game-kit with a registry, so a new part is one self-contained file. Keep the samples working unchanged." | Existing tests and samples pass; a test-only part needs no change outside its own file |
+| 3 | Babylon adapter and first 3 templates | `opusplan` | "Build adapters/babylon so recipes run in a browser. Templates: 3D platformer, top-down adventure, kart racer. Leave room in the contract for physics objects, named animations and loading levels (see docs/advanced-games.md), stubbed if needed." | All 3 sample games play with a gamepad; templates are recipes, not special cases in the adapter |
+| 4 | AI service and providers | `opusplan` | "Build ai-service as a tool loop: the model can validate the recipe, run checks and fix errors within a cost and time budget. Add kid/adult instructions, a stub safety filter, and providers for Claude, OpenAI, xAI and Ollama behind one interface. Output must be a valid recipe." | "Make a cat platformer" gives a playable game with each provider you have a key for |
 | 5 | Launcher, modes and settings | Sonnet | "Build the shell: home screen, adult and kid modes, PIN, time limits, approved lists, AI accounts screen." | Kid mode restrictions pass their tests |
 | 6 | Simulator window | Sonnet | "Build the simulator: 1280×720 device frame, on-screen buttons, gamepad mapping, PC mic as the talk button with local speech-to-text, fake battery/heat/Wi-Fi." | Full loop works by voice: talk → game → play → refine |
-| 7 | Auto-test bot and benchmark | Opus, high | "Build the auto-test bot (crash, softlock, unwinnable checks) and the 20-request benchmark with a pass-rate and cost-per-game report." | Benchmark report runs for each model |
+| 7 | Auto-test bot and benchmark | Opus, high | "Build the auto-test bot (crash, softlock, unwinnable checks) and the 20-request benchmark with a pass-rate and cost-per-game report, plus about 5 stretch requests for advanced games tracked separately." | Benchmark report runs for each model |
+| 7b | Recipe format v2 | Opus, high, plan mode | "Read docs/advanced-games.md. Add recipe v2: variables and conditions in rules, multiple levels and menus, save data, and sandboxed scripts with a step budget. Migrate v1 recipes." | v1 samples migrate unchanged; the stretch benchmark scores go up |
 | 8 | RetroArch integration | Sonnet | "Integrate RetroArch: launch games from the shell, controller mapping, kid-mode approved games." | A game launches from the home screen; kid mode hides unapproved ones |
 | 9 | Linux OS image | Opus, high (Fable if stuck) | "In WSL2, build the Buildroot image for ARM64 (QEMU) and x86-64 (VM) that boots straight into the shell, with A/B updates." | Image boots to the shell in both VMs; an update rolls back cleanly |
 
@@ -249,6 +253,6 @@ None right now. All decisions are logged in [decisions.md](decisions.md).
 ## Checklist
 
 - [x] Step 1: one-time setup
-- [ ] Step 2: Phase 0 sessions 1 to 9 on the PC
+- [ ] Step 2: Phase 0 sessions 1 to 9 (with 2b and 7b) on the PC
 - [ ] Step 3: dev board, then the Phase 1 gate
 - [ ] Step 4: custom board, shell and family testing
