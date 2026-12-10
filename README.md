@@ -13,6 +13,7 @@ Phase 0: building the PC simulator and the core software. No hardware has been o
 | Doc | What it covers |
 | --- | --- |
 | [docs/design.md](docs/design.md) | Full system design: vision, hardware, software, AI pipeline, modes, roadmap |
+| [docs/architecture.md](docs/architecture.md) | How the software modules fit together: processes, allowed imports, contracts, kid-mode enforcement |
 | [docs/decisions.md](docs/decisions.md) | Every decision made so far, with dates |
 | [docs/engine-comparison.md](docs/engine-comparison.md) | Babylon.js vs Three.js vs Godot (and the others considered) |
 | [docs/ai-providers.md](docs/ai-providers.md) | Claude subscription sign-in, API keys, offline models |
@@ -28,6 +29,7 @@ Concept hardware files (3D model, drawing sheet, board layout sketch) are in [ha
 
 | Folder | Purpose |
 | --- | --- |
+| `platform/` | The device interface (buttons, mic, battery, Wi-Fi, storage, profile) |
 | `simulator/` | Desktop app that mimics the device on a PC |
 | `shell/` | Launcher, adult and kid modes, settings, AI accounts |
 | `game-kit/` | Recipe schema, kit parts, auto-test bot |
@@ -38,3 +40,12 @@ Concept hardware files (3D model, drawing sheet, board layout sketch) are in [ha
 | `android/` | Waydroid integration and approved-apps list |
 | `os/` | Linux image build (ARM64 device and QEMU, x86-64 VM) |
 | `hardware/` | KiCad, CAD and concept files |
+
+## Development
+
+Needs Node.js 24+ and pnpm.
+
+```
+pnpm install
+pnpm check   # format, lint, typecheck and tests (what CI runs)
+```

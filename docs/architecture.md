@@ -1,0 +1,169 @@
+# Forge software architecture
+
+How the simulator, shell, game kit, adapter and AI service fit together and talk to each other. Written in Phase 0, session 1 (2026-12-10). The module boundaries described here are enforced by lint (`eslint.config.js`) and proven by `tests/architecture.test.ts`.
+
+## In one paragraph
+
+Forge is one **Electron** app. Its main process (the **shell**) owns the screen, the profiles and every other process. The launcher UI is one renderer. Each game runs in its **own locked-down renderer** with no network and no file access, loading the **Babylon adapter**, the **game kit** and that game's **recipe**. The **AI service** runs in a separate Node process: it is the only thing that talks to AI providers and the only thing that holds keys. Everything the shell needs from the hardware (buttons, mic, battery, Wi-Fi, storage) comes through the **platform** interface, which the **simulator** implements on a PC and Linux services implement on the device. The same shell code runs in both places.
+
+## Processes on the device
+
+```mermaid
+flowchart TB
+  subgraph Electron["Forge app (Electron, full screen under cage)"]
+    Main["Shell main process<br/>windows · profiles · PIN · time limits<br/>approved lists · game manager · message router"]
+    Launcher["Launcher renderer<br/>home · make · play · my games · settings"]
+    Game["Game renderer (one per running game)<br/>adapter + game kit + recipe<br/>sandbox, no network, no files"]
+    AI["AI service (utilityProcess)<br/>pipeline · safety filter · providers · keys"]
+    Bot["Auto-test bot (hidden game renderer)<br/>same sandbox, driven by the bot"]
+  end
+  Platform["Platform service<br/>simulator on PC · Linux services on device"]
+  Retro["RetroArch (native process)"]
+  Droid["Waydroid (container, Phase 1)"]
+  Cloud["AI providers<br/>Claude · OpenAI · xAI · home PC (Ollama)"]
+
+  Launcher <-- "typed IPC" --> Main
+  Game <-- "narrow game API" --> Main
+  Bot <-- "narrow game API + test hooks" --> Main
+  Main <-- "MessagePort" --> AI
+  Main <-- "platform interface" --> Platform
+  Main -- "launch / stop" --> Retro
+  Main -- "launch / stop" --> Droid
+  AI -- "HTTPS" --> Cloud
+```
+
+| Process | Code | Can do | Cannot do |
+| --- | --- | --- | --- |
+| Shell main | `shell/` (main) | Open windows, start and stop games, read and write the active profile's data, enforce mode rules, launch RetroArch and Waydroid | Talk to AI providers; hold API keys |
+| Launcher renderer | `shell/` (UI) | Show the UI, send typed requests to main | Use Node, files or the network directly |
+| Game renderer | `adapters/babylon/` + `game-kit/` + recipe | Draw the game; receive input; ask main to save or exit | Use the network, files, Node, other games, or the AI service |
+| AI service | `ai-service/` | Call AI providers; read its own encrypted key store; run the safety filter; validate recipes with `game-kit` | Touch the screen, files outside its store, or games |
+| Auto-test bot | `game-kit/` (bot) in a hidden game renderer | Drive a game with fake input and report crashes, softlocks, unwinnable levels | Anything a game can't |
+| Platform service | `simulator/` on PC; Linux services on device | Report buttons, touch, mic audio, battery, heat, Wi-Fi, storage; switch the OS user | Anything game- or AI-related |
+
+How a game renderer is locked down (built in sessions 3 and 5):
+- `sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, and a preload that exposes only the game API below.
+- Its own Electron session with every network request cancelled and no permissions granted, except the gamepad.
+- Content is served from a custom `forge-game://<game-id>/` protocol that can only read that one game's recipe, the kit, the adapter and approved assets.
+- A crash or hang kills only that renderer. The shell shows "this game stopped" and offers to send it back to the AI to fix.
+
+## Module map and allowed dependencies
+
+| Module | Package | Runs in | May import | May not import |
+| --- | --- | --- | --- | --- |
+| `game-kit/` | `@forge/game-kit` | Game renderer, bot, ai-service (validation) | Nothing from Forge; plain TypeScript only | Engines, Node built-ins, any other `@forge/*` |
+| `adapters/babylon/` | `@forge/adapter-babylon` | Game renderer | `@forge/game-kit`, `@babylonjs/*` | Any other `@forge/*` |
+| `ai-service/` | `@forge/ai-service` | Node (`utilityProcess`) | `@forge/game-kit`, `@forge/platform` types, provider SDKs, Node | `@forge/shell`, adapters, `@forge/emulator`, engines |
+| `platform/` | `@forge/platform` | Everywhere (types and small helpers) | Nothing heavy | Engines, simulator |
+| `shell/` | `@forge/shell` | Electron main and launcher renderer | `@forge/platform`, `@forge/game-kit`, `@forge/ai-service` (types and client), `@forge/emulator` | Engines, `@forge/simulator` |
+| `simulator/` | `@forge/simulator` | Electron on a PC | `@forge/platform`, `@forge/shell` | Engines |
+| `emulator/` | `@forge/emulator` | Shell main | `@forge/platform` | Engines, simulator |
+| `benchmark/` | `@forge/benchmark` | Node (PC only) | Anything it needs to drive the full loop | Engines directly |
+
+Rules that apply everywhere:
+- **Only `adapters/` imports a game engine** (CLAUDE.md rule 2). A future `adapters/three/` follows the same rule.
+- **Only tests import the simulator.** Production code depends on `@forge/platform`, so it can't tell a PC from the device.
+- **`game-kit` is the bottom layer.** It must run inside a sandboxed game, in the bot and in ai-service, so it can't use Node, the DOM directly or any other module.
+
+`android/` (Phase 1) will follow the same rules as `emulator/`. `os/` and `hardware/` are not TypeScript and are outside the workspace.
+
+## Contracts between modules
+
+Each contract is a TypeScript type owned by one package. Messages that cross a process boundary are plain JSON with a `type` field and a version, and are checked at runtime on arrival.
+
+| Contract | Owner | Used by | Shape (filled in by the session shown) |
+| --- | --- | --- | --- |
+| **Game recipe** | `game-kit` | ai-service (writes), adapter (runs), bot (tests), shell (stores) | JSON + JSON Schema + validator: template, kit parts and settings, level layout, "when X, do Y" rules, small scripts that use only kit commands, asset references. Versioned so old games still load. *Session 2* |
+| **Kit runtime API** | `game-kit` | Adapters | The engine-neutral calls a recipe needs (spawn, move, collide, score, play sound, win, lose). Each adapter implements it. *Sessions 2 and 3* |
+| **Platform interface** | `platform` | shell, emulator, simulator, device services | Input events (D-pad, ABXY, Start/Select, L/R, talk button, touch), mic audio stream, battery %, charging, temperature, fan, Wi-Fi state, storage, the active profile and switching it. *Sessions 5 and 6* |
+| **AI service API** | `ai-service` | shell, benchmark | `plan(request)` → short plain-words plan; `build(plan)` → recipe; `refine(recipe, request)` → recipe diff. Each takes the mode (adult or kid) and returns cost, provider used and filter decisions. Errors are typed: blocked by filter, provider down, invalid recipe after retries. *Session 4* |
+| **Game API** (sandbox preload) | `shell` | Game renderer | In: input events, pause, resume. Out: `ready`, `save(state)`, `exit(result)`, `error`. Test-only hooks (step frame, read state) are present only in the bot's renderer. *Sessions 3, 5 and 7* |
+| **Shell IPC** | `shell` | Launcher renderer, simulator | Typed request and response messages between the launcher and main: list games, start game, create, refine, undo, settings, PIN check. *Session 5* |
+
+## The create, play, refine loop
+
+```mermaid
+sequenceDiagram
+  actor Player
+  participant P as Platform
+  participant S as Shell main
+  participant AI as AI service
+  participant K as game-kit (validator)
+  participant B as Auto-test bot
+  participant G as Game renderer
+
+  Player->>P: Hold talk button and speak
+  P->>S: Audio
+  S->>S: Speech to text on the device (audio never leaves)
+  S->>AI: plan(text, mode)
+  AI->>AI: On-device safety filter (strict in kid mode)
+  AI->>AI: Provider call with kit docs and mode instructions
+  AI-->>S: Plan in plain words
+  S-->>Player: "A cat who jumps on clouds… Want that?"
+  Player->>S: Yes
+  S->>AI: build(plan, mode)
+  AI->>K: Validate recipe
+  K-->>AI: Errors, if any (AI retries quietly)
+  AI-->>S: Valid recipe
+  S->>B: Run the recipe headless
+  B-->>S: Pass, or crash / softlock / unwinnable
+  Note over S,AI: Failures go back to the AI quietly, up to a retry limit
+  S->>G: Start the game in its sandbox
+  Player->>G: Play
+  Player->>S: "Make the jump higher"
+  S->>AI: refine(recipe, text, mode)
+  AI-->>S: Recipe diff, validated and bot-tested the same way
+  S->>S: Save the new version (unlimited undo)
+  S->>G: Reload the game
+```
+
+Target: under 30 seconds from request to playable.
+
+## Kid mode enforcement points
+
+Kid mode is the stricter default. Every point below needs tests before it is called done (CLAUDE.md rule 3).
+
+| Where | What it enforces | Built in |
+| --- | --- | --- |
+| OS | Adult and kid are separate Linux users with separate home folders; kid mode can't read adult games, keys or settings | Session 9 |
+| Simulator | The same separation, as separate data folders per profile | Session 6 |
+| Shell main | PIN to leave kid mode; daily time limits; kid library shows only kid-made or adult-approved games; settings, dev tools and AI accounts hidden; sharing off or approved devices only | Session 5 |
+| AI service | Strict on-device filter on requests and output; kid-specific instructions on every request; provider moderation; the mode always comes from the shell, never from the request text | Session 4 |
+| game-kit / bot | Text and art in a game are checked before it can be played | Sessions 2 and 7 |
+| Emulator, Android | Only adult-approved games and apps are listed and can be launched | Session 8; Phase 1 |
+| Activity history | The adult can see what was asked for and made in kid mode | Session 5 |
+
+If any of these can't decide (missing data, a crash, an unknown mode), it falls back to the kid-mode behaviour.
+
+## Simulator vs device
+
+| Part | PC simulator (Phase 0) | Device |
+| --- | --- | --- |
+| App | Electron window showing a 1280×720 device frame with on-screen buttons | The same app full screen under `cage`, started at boot |
+| Shell, game kit, adapter, AI service | The real code | The same code |
+| Buttons and touch | Keyboard, mouse, or any USB or Xbox controller, mapped to the device buttons | Real buttons through Linux input, touchscreen |
+| Talk button and mic | A key or controller button, and the PC mic | Real button and MEMS mics |
+| Battery, heat, fan, Wi-Fi | Fake values with sliders, to test low-battery, hot and offline screens | Real sensors (power supply, thermal and network services) |
+| Profiles | Separate data folders | Separate Linux users |
+| GPU | The PC's GPU | Mali-G610 (real speed is tested only on the dev board) |
+| AI providers | The same providers; keys from `.env` in development | Keys stored encrypted on the device |
+
+## Security
+
+- **Keys** live only in the AI service's store, encrypted at rest. In development they come from `.env`, which is gitignored. Keys are never logged, printed or sent anywhere but their own provider (CLAUDE.md rule 4).
+- **Games** have no network, no files, no Node and no access to other games or the AI service. They talk only to shell main through the game API.
+- **Screening happens on the device first.** Speech becomes text on the device, and the safety filter runs before any request leaves it.
+- **The launcher** has no direct network or file access either; everything goes through typed messages to shell main.
+- **Updates** come only from signed A/B images (session 9).
+
+## Folder layout inside a package
+
+Each package keeps its source in `src/`, with `index.ts` as its public entry point and tests next to the code as `*.test.ts`. Packages export TypeScript source directly (no build step) until Electron packaging is added. Repo-wide tests, like the architecture test, live in `tests/`.
+
+## Deferred and open
+
+- **Electron packaging for ARM64 Linux** under `cage`, and the boot path into it: session 9 (QEMU) and Phase 1 (dev board).
+- **Where speech to text runs** on the PC (a local Whisper model in the simulator or in ai-service): session 6.
+- **The on-device model on the NPU** and how offline mode picks between it and the home PC: Phase 1.
+- **Waydroid** integration: Phase 1.
+- **TypeScript 7:** the repo uses TypeScript 6.0 because typescript-eslint doesn't support 7 yet. Move up once it does.

@@ -14,6 +14,7 @@ Forge is a personal hobby project: a handheld game console where kids and adults
 
 - Hardware: RK3588S compute module, 16 GB RAM, fan; single 5 in 720p touchscreen; D-pad, ABXY, Start/Select, L/R, large talk button; two Li-ion cells in the grips.
 - OS: custom Linux (Buildroot or Yocto), verified boot, A/B updates, boots straight into the shell app.
+- App runtime: Electron, on the PC simulator and on the device (full screen under the `cage` kiosk compositor). Each game runs in its own sandboxed renderer with no network or file access; the AI service runs in its own process and is the only one that holds keys. See `docs/architecture.md`.
 - Engine: Babylon.js first, behind an adapter. Three.js (easy swap) and Godot (bigger port) are fallbacks, decided by the 20-request benchmark.
 - AI: cloud model online plus a strong offline mode (small on-device model, bigger model on a home PC over Wi-Fi). Providers per device: Claude subscription sign-in (via Anthropic's own flow, unmodified Claude Code / Agent SDK), or Claude, OpenAI or xAI API keys; main + fallback.
 - Modes: adult (everything) and kid (PIN to leave, strict filters, time limits, approved games only). Each mode is a separate Linux user.
@@ -21,8 +22,11 @@ Forge is a personal hobby project: a handheld game console where kids and adults
 - AI-generated 3D models: cloud first, built-in low-poly library as the fallback.
 - Android games: Waydroid (Android in a container on the same Linux). Stores: Google Play (self-registered device), Aurora Store, F-Droid. Kid mode shows only adult-approved apps.
 
-## Repo map (proposed)
+## Repo map
 
+Allowed imports between modules are in `docs/architecture.md` and enforced by lint (`eslint.config.js`, proven by `tests/architecture.test.ts`).
+
+- `platform/` – the device interface (buttons, touch, mic, battery, heat, Wi-Fi, storage, profile); the simulator implements it on a PC, Linux services on the device. Production code depends on this, never on `simulator/`
 - `simulator/` – desktop app that mimics the device: 1280×720 screen, controller and mic input, fake battery, heat and Wi-Fi
 - `shell/` – launcher, adult/kid modes, settings, AI accounts screen
 - `game-kit/` – recipe schema, kit parts (controllers, cameras, enemies, pickups, menus), auto-test bot
@@ -34,14 +38,19 @@ Forge is a personal hobby project: a handheld game console where kids and adults
 - `os/` – Linux image build for ARM64 (device, QEMU) and x86-64 (fast VM)
 - `hardware/` – KiCad schematic and board, CAD shell files
 
-Language: TypeScript for everything above `os/` unless a module says otherwise.
+Language: TypeScript for everything above `os/` unless a module says otherwise. Node 24+, pnpm workspaces (`@forge/<module>` packages that export `src/index.ts` directly), Vitest, ESLint, Prettier. TypeScript stays on 6.0 until typescript-eslint supports 7.
 
 ## Commands
 
-Fill these in as each module lands: install, run simulator, run tests, run benchmark, build OS image.
+- Install: `pnpm install`
+- Everything CI runs (format, lint, typecheck, tests): `pnpm check`
+- Tests: `pnpm test` (watch mode: `pnpm test:watch`)
+- Lint: `pnpm lint` · Typecheck: `pnpm typecheck` · Format: `pnpm format`
+- Still to come: run simulator, run benchmark, build OS image.
 
 ## How we work
 
 - One task per session. Use plan mode for any new module and agree the plan before writing code.
 - When a decision changes, update this file, `docs/decisions.md` and `docs/design.md` in the same commit.
-- Run the tests (and the benchmark, for game-kit or AI changes) before calling a task done.
+- Run `pnpm check` (and the benchmark, for game-kit or AI changes) before calling a task done.
+- Commit straight to `main` and push; GitHub Actions runs `pnpm check` on every push and pull request.

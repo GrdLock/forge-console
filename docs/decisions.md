@@ -4,6 +4,10 @@ Newest first. When a decision changes, add a new entry rather than editing the o
 
 | Date | Decision | Notes |
 | --- | --- | --- |
+| 2026-12-10 | **Electron** is the app runtime, on the PC simulator and the device (full screen under `cage`) | Chromium has the best WebGL on Mali; each game gets its own sandboxed renderer; one codebase for simulator and device. A plain Chromium kiosk and Tauri (WebKitGTK) were considered. See [architecture.md](architecture.md) |
+| 2026-12-10 | New **`platform/`** module: the device interface | The simulator implements it on a PC, Linux services on the device; production code never imports the simulator |
+| 2026-12-10 | Monorepo: pnpm workspaces, TypeScript 6.0, Vitest, ESLint, Prettier; module boundaries enforced by lint | TypeScript stays on 6.0 until typescript-eslint supports 7 |
+| 2026-12-10 | Commit straight to `main`; GitHub Actions runs format, lint, typecheck and tests on every push | |
 | 2026-12-10 | The repo `.md` files are the **master docs** | The claude.ai design doc is retired; the claude.ai Project is linked to the GitHub repo and reads the files from there |
 | 2026-12-10 | Repo is **public** on GitHub: GrdLock/forge-console | Commits use the GrdLock noreply email; secrets stay in `.env` (gitignored) |
 | 2026-12-10 | Name: **Forge** | |

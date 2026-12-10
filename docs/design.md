@@ -71,7 +71,7 @@ One board, about 194 × 84 mm, 4-layer, 1.6 mm. Front side: button pads, screen/
 
 ## Software stack
 
-A small, locked-down Linux image boots straight into one full-screen app. Users never see a desktop, a file manager or a browser.
+A small, locked-down Linux image boots straight into one full-screen app. Users never see a desktop, a file manager or a browser. How the software modules talk to each other is in [architecture.md](architecture.md).
 
 | Layer | Choice | Why |
 | --- | --- | --- |
@@ -80,6 +80,7 @@ A small, locked-down Linux image boots straight into one full-screen app. Users 
 | Updates | A/B partitions with over-the-air updates (e.g. RAUC or Mender) | A failed update rolls back instead of bricking |
 | Graphics | DRM/KMS + Vulkan and OpenGL ES drivers, no desktop | Full-screen, fast, low memory |
 | Shell app | Creator OS home: make, play, my games, gallery, settings | The product people actually see |
+| App runtime | Electron, full screen under the `cage` kiosk compositor; the same app is the PC simulator | Chromium has the best WebGL on Mali; one sandboxed renderer per game. See [architecture.md](architecture.md) |
 | Game runtime | Babylon.js first, behind an engine adapter; custom game kit on top | See [engine-comparison.md](engine-comparison.md) |
 | Sandbox | Each game runs in its own process with no network or file access | A broken game can't harm the device or leak data |
 | Emulation | RetroArch | See [android-and-emulation.md](android-and-emulation.md) |
