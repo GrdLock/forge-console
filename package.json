@@ -13,7 +13,8 @@
     "test:watch": "vitest",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test"
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
+    "schema": "node scripts/write-recipe-schema.ts && prettier --write game-kit/schema"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

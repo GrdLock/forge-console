@@ -1,0 +1,1673 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/GrdLock/forge-console/blob/main/game-kit/schema/recipe.v1.schema.json",
+  "title": "Forge game recipe, format 1",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Editor hint; ignored by Forge",
+      "type": "string",
+      "maxLength": 200
+    },
+    "formatVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "meta": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "template": {
+          "default": "custom",
+          "description": "The starter template this game was built from",
+          "type": "string",
+          "enum": ["platformer-3d", "platformer-side", "topdown-adventure", "kart-racer", "custom"]
+        }
+      },
+      "required": ["title"],
+      "additionalProperties": false
+    },
+    "world": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "gravity": {
+          "default": 20,
+          "description": "Gravity, m/s² (20 feels snappier than real life)",
+          "type": "number",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "sky": {
+          "default": "day",
+          "type": "string",
+          "enum": ["day", "sunset", "night", "space", "underwater"]
+        },
+        "killY": {
+          "default": -20,
+          "description": "Falling below this height costs a life, metres",
+          "type": "number",
+          "minimum": -500,
+          "maximum": 500
+        },
+        "music": {
+          "type": "string",
+          "pattern": "^(lib|gen):[a-z0-9][a-z0-9-]{0,63}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "player": {
+      "type": "object",
+      "properties": {
+        "controller": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "part": {
+                  "type": "string",
+                  "const": "player.platformer"
+                },
+                "maxSpeed": {
+                  "default": 6,
+                  "description": "Top running speed, m/s",
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 20
+                },
+                "acceleration": {
+                  "default": 40,
+                  "description": "How fast the player speeds up and slows down, m/s²",
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 200
+                },
+                "airControl": {
+                  "default": 0.6,
+                  "description": "Share of acceleration available in the air (0 to 1)",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "jumpHeight": {
+                  "default": 2.5,
+                  "description": "Height of a full jump, metres",
+                  "type": "number",
+                  "minimum": 0.5,
+                  "maximum": 12
+                },
+                "coyoteTime": {
+                  "default": 0.1,
+                  "description": "Seconds after leaving a ledge when a jump still works",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.5
+                },
+                "jumpBuffer": {
+                  "default": 0.12,
+                  "description": "Seconds a jump press is remembered before landing",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.5
+                },
+                "jumpCut": {
+                  "default": 0.5,
+                  "description": "Share of upward speed kept when jump is released early (1 = no short hops)",
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 1
+                },
+                "doubleJump": {
+                  "default": false,
+                  "description": "Allow one extra jump in the air",
+                  "type": "boolean"
+                }
+              },
+              "required": ["part"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "part": {
+                  "type": "string",
+                  "const": "player.topdown"
+                },
+                "maxSpeed": {
+                  "default": 5,
+                  "description": "Top walking speed, m/s",
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 20
+                },
+                "acceleration": {
+                  "default": 50,
+                  "description": "How fast the player speeds up and slows down, m/s²",
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 200
+                },
+                "dash": {
+                  "default": true,
+                  "description": "Dash with the X button",
+                  "type": "boolean"
+                },
+                "dashSpeed": {
+                  "default": 14,
+                  "description": "Speed during a dash, m/s",
+                  "type": "number",
+                  "minimum": 2,
+                  "maximum": 40
+                },
+                "dashTime": {
+                  "default": 0.15,
+                  "description": "How long a dash lasts, seconds",
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 1
+                },
+                "dashCooldown": {
+                  "default": 0.6,
+                  "description": "Seconds before the next dash",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 5
+                }
+              },
+              "required": ["part"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "part": {
+                  "type": "string",
+                  "const": "player.kart"
+                },
+                "topSpeed": {
+                  "default": 18,
+                  "description": "Top forward speed, m/s",
+                  "type": "number",
+                  "minimum": 2,
+                  "maximum": 60
+                },
+                "acceleration": {
+                  "default": 12,
+                  "description": "Speed gained per second while holding A, m/s²",
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "braking": {
+                  "default": 25,
+                  "description": "Speed lost per second while holding B, m/s²",
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 200
+                },
+                "reverseSpeed": {
+                  "default": 5,
+                  "description": "Top reverse speed, m/s",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 20
+                },
+                "coastDrag": {
+                  "default": 4,
+                  "description": "Speed lost per second with no pedal held, m/s²",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 50
+                },
+                "steering": {
+                  "default": 110,
+                  "description": "Turn rate at speed, degrees per second",
+                  "type": "number",
+                  "minimum": 20,
+                  "maximum": 360
+                }
+              },
+              "required": ["part"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "model": {
+          "default": "lib:hero",
+          "type": "string",
+          "pattern": "^(lib|gen):[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "spawn": {
+          "description": "Start position [x, y, z] (feet), metres",
+          "minItems": 3,
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -1000,
+            "maximum": 1000
+          }
+        },
+        "yaw": {
+          "default": 0,
+          "description": "Start direction, degrees (0 = +Z, 90 = +X)",
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        "health": {
+          "default": 3,
+          "description": "Hits the player can take before losing a life",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "lives": {
+          "default": 3,
+          "description": "Tries before the game is lost",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9
+        }
+      },
+      "required": ["controller"],
+      "additionalProperties": false
+    },
+    "camera": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "part": {
+              "type": "string",
+              "const": "camera.follow"
+            },
+            "distance": {
+              "default": 7,
+              "description": "Distance behind the player, metres",
+              "type": "number",
+              "minimum": 2,
+              "maximum": 30
+            },
+            "height": {
+              "default": 3,
+              "description": "Height above the player, metres",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 20
+            },
+            "orbitSpeed": {
+              "default": 120,
+              "description": "Turn speed with L and R, degrees per second",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 360
+            },
+            "followSpeed": {
+              "default": 8,
+              "description": "How tightly the camera keeps up (higher = snappier)",
+              "type": "number",
+              "minimum": 1,
+              "maximum": 30
+            },
+            "fov": {
+              "default": 60,
+              "description": "Field of view, degrees",
+              "type": "number",
+              "minimum": 30,
+              "maximum": 110
+            }
+          },
+          "required": ["part"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "part": {
+              "type": "string",
+              "const": "camera.chase"
+            },
+            "distance": {
+              "default": 6,
+              "description": "Distance behind the player's heading, metres",
+              "type": "number",
+              "minimum": 2,
+              "maximum": 30
+            },
+            "height": {
+              "default": 2.5,
+              "description": "Height above the player, metres",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 20
+            },
+            "lookAhead": {
+              "default": 4,
+              "description": "How far ahead of the player the camera looks, metres",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 20
+            },
+            "followSpeed": {
+              "default": 6,
+              "description": "How tightly the camera keeps up (higher = snappier)",
+              "type": "number",
+              "minimum": 1,
+              "maximum": 30
+            },
+            "fov": {
+              "default": 70,
+              "description": "Field of view, degrees",
+              "type": "number",
+              "minimum": 30,
+              "maximum": 110
+            }
+          },
+          "required": ["part"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "part": {
+              "type": "string",
+              "const": "camera.topdown"
+            },
+            "height": {
+              "default": 14,
+              "description": "Height above the player, metres",
+              "type": "number",
+              "minimum": 3,
+              "maximum": 60
+            },
+            "pitch": {
+              "default": 60,
+              "description": "Angle looking down, degrees (90 = straight down)",
+              "type": "number",
+              "minimum": 30,
+              "maximum": 90
+            },
+            "yaw": {
+              "default": 0,
+              "description": "Fixed direction the camera faces, degrees",
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            "followSpeed": {
+              "default": 8,
+              "description": "How tightly the camera keeps up (higher = snappier)",
+              "type": "number",
+              "minimum": 1,
+              "maximum": 30
+            },
+            "fov": {
+              "default": 50,
+              "description": "Field of view, degrees",
+              "type": "number",
+              "minimum": 30,
+              "maximum": 110
+            }
+          },
+          "required": ["part"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "part": {
+              "type": "string",
+              "const": "camera.side"
+            },
+            "distance": {
+              "default": 12,
+              "description": "Distance from the play area, metres",
+              "type": "number",
+              "minimum": 3,
+              "maximum": 60
+            },
+            "height": {
+              "default": 2,
+              "description": "Height above the player, metres",
+              "type": "number",
+              "minimum": -10,
+              "maximum": 20
+            },
+            "followSpeed": {
+              "default": 8,
+              "description": "How tightly the camera keeps up (higher = snappier)",
+              "type": "number",
+              "minimum": 1,
+              "maximum": 30
+            },
+            "fov": {
+              "default": 50,
+              "description": "Field of view, degrees",
+              "type": "number",
+              "minimum": 30,
+              "maximum": 110
+            }
+          },
+          "required": ["part"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "level": {
+      "maxItems": 400,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+            "description": "Unique id"
+          },
+          "tag": {
+            "description": "Group name shared by several things; rules and goals can target a tag",
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+          },
+          "shape": {
+            "default": "box",
+            "type": "string",
+            "enum": ["box", "cylinder", "sphere", "ramp", "plane"]
+          },
+          "role": {
+            "default": "solid",
+            "description": "solid: can be stood on. hazard: hurts on touch. zone: invisible trigger area (goals, checkpoints). decor: looks only",
+            "type": "string",
+            "enum": ["solid", "hazard", "zone", "decor"]
+          },
+          "size": {
+            "description": "Size [x, y, z], metres",
+            "minItems": 3,
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0.05,
+              "maximum": 500
+            }
+          },
+          "position": {
+            "description": "Centre [x, y, z], metres",
+            "minItems": 3,
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            }
+          },
+          "rotation": {
+            "description": "Rotation [x, y, z], degrees",
+            "minItems": 3,
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -360,
+              "maximum": 360
+            }
+          },
+          "material": {
+            "default": "stone",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "grass",
+                  "stone",
+                  "sand",
+                  "water",
+                  "ice",
+                  "wood",
+                  "cloud",
+                  "road",
+                  "lava",
+                  "metal",
+                  "snow",
+                  "brick"
+                ]
+              },
+              {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              }
+            ],
+            "description": "A built-in material, or a colour like #ff8800"
+          },
+          "model": {
+            "description": "Model to show instead of the plain shape",
+            "type": "string",
+            "pattern": "^(lib|gen):[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "hidden": {
+            "default": false,
+            "description": "Starts hidden; a rule can show it",
+            "type": "boolean"
+          },
+          "motion": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "minItems": 2,
+                "maxItems": 16,
+                "type": "array",
+                "items": {
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -1000,
+                    "maximum": 1000
+                  }
+                },
+                "description": "Points the object moves through"
+              },
+              "speed": {
+                "default": 2,
+                "description": "Speed along the path, m/s",
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 20
+              },
+              "mode": {
+                "default": "pingpong",
+                "type": "string",
+                "enum": ["pingpong", "loop"]
+              }
+            },
+            "required": ["path"],
+            "additionalProperties": false,
+            "description": "Makes the object move (moving platforms). It starts at the first point"
+          },
+          "repeat": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 50,
+                "description": "How many copies in total, including the first"
+              },
+              "step": {
+                "description": "Offset between copies [x, y, z], metres",
+                "minItems": 3,
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -1000,
+                  "maximum": 1000
+                }
+              }
+            },
+            "required": ["count", "step"],
+            "additionalProperties": false,
+            "description": "Make a row of copies. Copies get ids <id>-1, <id>-2, … and share the tag (default: the id)"
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": false,
+        "description": "A piece of the level"
+      }
+    },
+    "entities": {
+      "maxItems": 200,
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+                "description": "Unique id"
+              },
+              "tag": {
+                "description": "Group name shared by several things; rules and goals can target a tag",
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+              },
+              "position": {
+                "description": "Where it stands [x, y, z] (its feet), metres",
+                "minItems": 3,
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -1000,
+                  "maximum": 1000
+                }
+              },
+              "yaw": {
+                "default": 0,
+                "description": "Direction it faces, degrees (0 = +Z, 90 = +X)",
+                "type": "number",
+                "minimum": -360,
+                "maximum": 360
+              },
+              "scale": {
+                "default": 1,
+                "description": "Size; 1 is about one metre",
+                "type": "number",
+                "minimum": 0.25,
+                "maximum": 5
+              },
+              "model": {
+                "description": "Model to show",
+                "type": "string",
+                "pattern": "^(lib|gen):[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              "hidden": {
+                "default": false,
+                "description": "Starts hidden and inactive; a rule can show it",
+                "type": "boolean"
+              },
+              "repeat": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 50,
+                    "description": "How many copies in total, including the first"
+                  },
+                  "step": {
+                    "description": "Offset between copies [x, y, z], metres",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": -1000,
+                      "maximum": 1000
+                    }
+                  }
+                },
+                "required": ["count", "step"],
+                "additionalProperties": false,
+                "description": "Make a row of copies. Copies get ids <id>-1, <id>-2, … and share the tag (default: the id)"
+              },
+              "part": {
+                "type": "string",
+                "const": "pickup.collectible"
+              },
+              "value": {
+                "default": 10,
+                "description": "Points added to the score",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "respawn": {
+                "default": 0,
+                "description": "Seconds until it comes back after being collected (0 = never)",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 120
+              },
+              "spin": {
+                "default": true,
+                "description": "Spin in place (a hint for the adapter)",
+                "type": "boolean"
+              },
+              "bob": {
+                "default": true,
+                "description": "Float up and down (a hint for the adapter)",
+                "type": "boolean"
+              }
+            },
+            "required": ["id", "position", "part"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+                "description": "Unique id"
+              },
+              "tag": {
+                "description": "Group name shared by several things; rules and goals can target a tag",
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+              },
+              "position": {
+                "description": "Where it stands [x, y, z] (its feet), metres",
+                "minItems": 3,
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -1000,
+                  "maximum": 1000
+                }
+              },
+              "yaw": {
+                "default": 0,
+                "description": "Direction it faces, degrees (0 = +Z, 90 = +X)",
+                "type": "number",
+                "minimum": -360,
+                "maximum": 360
+              },
+              "scale": {
+                "default": 1,
+                "description": "Size; 1 is about one metre",
+                "type": "number",
+                "minimum": 0.25,
+                "maximum": 5
+              },
+              "model": {
+                "description": "Model to show",
+                "type": "string",
+                "pattern": "^(lib|gen):[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              "hidden": {
+                "default": false,
+                "description": "Starts hidden and inactive; a rule can show it",
+                "type": "boolean"
+              },
+              "repeat": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 50,
+                    "description": "How many copies in total, including the first"
+                  },
+                  "step": {
+                    "description": "Offset between copies [x, y, z], metres",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": -1000,
+                      "maximum": 1000
+                    }
+                  }
+                },
+                "required": ["count", "step"],
+                "additionalProperties": false,
+                "description": "Make a row of copies. Copies get ids <id>-1, <id>-2, … and share the tag (default: the id)"
+              },
+              "part": {
+                "type": "string",
+                "const": "pickup.health"
+              },
+              "amount": {
+                "default": 1,
+                "description": "Health restored",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10
+              },
+              "respawn": {
+                "default": 0,
+                "description": "Seconds until it comes back after being collected (0 = never)",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 120
+              },
+              "spin": {
+                "default": true,
+                "description": "Spin in place (a hint for the adapter)",
+                "type": "boolean"
+              },
+              "bob": {
+                "default": true,
+                "description": "Float up and down (a hint for the adapter)",
+                "type": "boolean"
+              }
+            },
+            "required": ["id", "position", "part"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+                "description": "Unique id"
+              },
+              "tag": {
+                "description": "Group name shared by several things; rules and goals can target a tag",
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+              },
+              "position": {
+                "description": "Where it stands [x, y, z] (its feet), metres",
+                "minItems": 3,
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -1000,
+                  "maximum": 1000
+                }
+              },
+              "yaw": {
+                "default": 0,
+                "description": "Direction it faces, degrees (0 = +Z, 90 = +X)",
+                "type": "number",
+                "minimum": -360,
+                "maximum": 360
+              },
+              "scale": {
+                "default": 1,
+                "description": "Size; 1 is about one metre",
+                "type": "number",
+                "minimum": 0.25,
+                "maximum": 5
+              },
+              "model": {
+                "description": "Model to show",
+                "type": "string",
+                "pattern": "^(lib|gen):[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              "hidden": {
+                "default": false,
+                "description": "Starts hidden and inactive; a rule can show it",
+                "type": "boolean"
+              },
+              "repeat": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 50,
+                    "description": "How many copies in total, including the first"
+                  },
+                  "step": {
+                    "description": "Offset between copies [x, y, z], metres",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": -1000,
+                      "maximum": 1000
+                    }
+                  }
+                },
+                "required": ["count", "step"],
+                "additionalProperties": false,
+                "description": "Make a row of copies. Copies get ids <id>-1, <id>-2, … and share the tag (default: the id)"
+              },
+              "part": {
+                "type": "string",
+                "const": "pickup.life"
+              },
+              "amount": {
+                "default": 1,
+                "description": "Extra lives given",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "respawn": {
+                "default": 0,
+                "description": "Seconds until it comes back after being collected (0 = never)",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 120
+              },
+              "spin": {
+                "default": true,
+                "description": "Spin in place (a hint for the adapter)",
+                "type": "boolean"
+              },
+              "bob": {
+                "default": true,
+                "description": "Float up and down (a hint for the adapter)",
+                "type": "boolean"
+              }
+            },
+            "required": ["id", "position", "part"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+                "description": "Unique id"
+              },
+              "tag": {
+                "description": "Group name shared by several things; rules and goals can target a tag",
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+              },
+              "position": {
+                "description": "Where it stands [x, y, z] (its feet), metres",
+                "minItems": 3,
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -1000,
+                  "maximum": 1000
+                }
+              },
+              "yaw": {
+                "default": 0,
+                "description": "Direction it faces, degrees (0 = +Z, 90 = +X)",
+                "type": "number",
+                "minimum": -360,
+                "maximum": 360
+              },
+              "scale": {
+                "default": 1,
+                "description": "Size; 1 is about one metre",
+                "type": "number",
+                "minimum": 0.25,
+                "maximum": 5
+              },
+              "model": {
+                "description": "Model to show",
+                "type": "string",
+                "pattern": "^(lib|gen):[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              "hidden": {
+                "default": false,
+                "description": "Starts hidden and inactive; a rule can show it",
+                "type": "boolean"
+              },
+              "repeat": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 50,
+                    "description": "How many copies in total, including the first"
+                  },
+                  "step": {
+                    "description": "Offset between copies [x, y, z], metres",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": -1000,
+                      "maximum": 1000
+                    }
+                  }
+                },
+                "required": ["count", "step"],
+                "additionalProperties": false,
+                "description": "Make a row of copies. Copies get ids <id>-1, <id>-2, … and share the tag (default: the id)"
+              },
+              "part": {
+                "type": "string",
+                "const": "pickup.boost"
+              },
+              "kind": {
+                "default": "speed",
+                "description": "What the boost makes stronger",
+                "type": "string",
+                "enum": ["speed", "jump"]
+              },
+              "multiplier": {
+                "default": 1.5,
+                "description": "How much stronger, e.g. 1.5 = 50% more",
+                "type": "number",
+                "minimum": 1,
+                "maximum": 3
+              },
+              "seconds": {
+                "default": 3,
+                "description": "How long the boost lasts, seconds",
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 30
+              },
+              "respawn": {
+                "default": 0,
+                "description": "Seconds until it comes back after being collected (0 = never)",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 120
+              },
+              "spin": {
+                "default": true,
+                "description": "Spin in place (a hint for the adapter)",
+                "type": "boolean"
+              },
+              "bob": {
+                "default": true,
+                "description": "Float up and down (a hint for the adapter)",
+                "type": "boolean"
+              }
+            },
+            "required": ["id", "position", "part"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+                "description": "Unique id"
+              },
+              "tag": {
+                "description": "Group name shared by several things; rules and goals can target a tag",
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+              },
+              "position": {
+                "description": "Where it stands [x, y, z] (its feet); patrol enemies start on their path",
+                "minItems": 3,
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -1000,
+                  "maximum": 1000
+                }
+              },
+              "yaw": {
+                "default": 0,
+                "description": "Direction it faces, degrees (0 = +Z, 90 = +X)",
+                "type": "number",
+                "minimum": -360,
+                "maximum": 360
+              },
+              "scale": {
+                "default": 1,
+                "description": "Size; 1 is about one metre",
+                "type": "number",
+                "minimum": 0.25,
+                "maximum": 5
+              },
+              "model": {
+                "description": "Model to show",
+                "type": "string",
+                "pattern": "^(lib|gen):[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              "hidden": {
+                "default": false,
+                "description": "Starts hidden and inactive; a rule can show it",
+                "type": "boolean"
+              },
+              "repeat": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 50,
+                    "description": "How many copies in total, including the first"
+                  },
+                  "step": {
+                    "description": "Offset between copies [x, y, z], metres",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": -1000,
+                      "maximum": 1000
+                    }
+                  }
+                },
+                "required": ["count", "step"],
+                "additionalProperties": false,
+                "description": "Make a row of copies. Copies get ids <id>-1, <id>-2, … and share the tag (default: the id)"
+              },
+              "part": {
+                "type": "string",
+                "const": "enemy"
+              },
+              "behaviour": {
+                "default": "patrol",
+                "description": "patrol: walks along `path`. chase: waits at home and runs at the player when near. guard: stands still",
+                "type": "string",
+                "enum": ["patrol", "chase", "guard"]
+              },
+              "path": {
+                "description": "Patrol points [x, y, z]; needed for patrol",
+                "minItems": 2,
+                "maxItems": 16,
+                "type": "array",
+                "items": {
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -1000,
+                    "maximum": 1000
+                  }
+                }
+              },
+              "pathMode": {
+                "default": "pingpong",
+                "description": "pingpong: back and forth. loop: from the last point back to the first",
+                "type": "string",
+                "enum": ["pingpong", "loop"]
+              },
+              "speed": {
+                "default": 2.5,
+                "description": "Walking speed, m/s",
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 15
+              },
+              "chaseSpeed": {
+                "default": 3.5,
+                "description": "Running speed while chasing, m/s",
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 15
+              },
+              "aggroRadius": {
+                "default": 6,
+                "description": "A chaser starts chasing when the player is this close, metres",
+                "type": "number",
+                "minimum": 1,
+                "maximum": 40
+              },
+              "giveUpRadius": {
+                "default": 10,
+                "description": "A chaser gives up beyond this distance, metres",
+                "type": "number",
+                "minimum": 1,
+                "maximum": 60
+              },
+              "damage": {
+                "default": 1,
+                "description": "Health the player loses on touch",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5
+              },
+              "knockback": {
+                "default": 6,
+                "description": "How hard the player is pushed away on touch, m/s",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 20
+              },
+              "defeatBy": {
+                "default": "stomp",
+                "description": "stomp: jump on it. attack: press B next to it. none: can't be defeated",
+                "type": "string",
+                "enum": ["stomp", "attack", "none"]
+              },
+              "health": {
+                "default": 1,
+                "description": "Hits needed to defeat it",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10
+              },
+              "points": {
+                "default": 50,
+                "description": "Points for defeating it",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              }
+            },
+            "required": ["id", "part"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "goal": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "part": {
+              "type": "string",
+              "const": "goal.reach"
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+              "description": "Id of the zone (a level object with role zone) to reach"
+            },
+            "timeLimit": {
+              "description": "Lose when this many seconds pass without winning",
+              "type": "number",
+              "minimum": 5,
+              "maximum": 3600
+            }
+          },
+          "required": ["part", "target"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "part": {
+              "type": "string",
+              "const": "goal.collect"
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+              "description": "Id or tag of the pickups to collect"
+            },
+            "count": {
+              "description": "How many to collect; leave out to collect them all",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "timeLimit": {
+              "description": "Lose when this many seconds pass without winning",
+              "type": "number",
+              "minimum": 5,
+              "maximum": 3600
+            }
+          },
+          "required": ["part", "target"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "part": {
+              "type": "string",
+              "const": "goal.defeat"
+            },
+            "target": {
+              "description": "Id or tag of the enemies to defeat; leave out for every enemy that can be defeated",
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+            },
+            "timeLimit": {
+              "description": "Lose when this many seconds pass without winning",
+              "type": "number",
+              "minimum": 5,
+              "maximum": 3600
+            }
+          },
+          "required": ["part"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "part": {
+              "type": "string",
+              "const": "goal.survive"
+            },
+            "seconds": {
+              "type": "number",
+              "minimum": 5,
+              "maximum": 3600,
+              "description": "Stay alive this long to win"
+            }
+          },
+          "required": ["part", "seconds"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "part": {
+              "type": "string",
+              "const": "goal.race"
+            },
+            "checkpoints": {
+              "minItems": 2,
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+              },
+              "description": "Zone ids in driving order. The first one is the start and finish line"
+            },
+            "laps": {
+              "default": 3,
+              "description": "Laps to finish",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "timeLimit": {
+              "description": "Lose when this many seconds pass without winning",
+              "type": "number",
+              "minimum": 5,
+              "maximum": 3600
+            }
+          },
+          "required": ["part", "checkpoints"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "rules": {
+      "default": [],
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "when": {
+            "type": "object",
+            "properties": {
+              "event": {
+                "type": "string",
+                "enum": [
+                  "game.start",
+                  "pickup.collected",
+                  "enemy.defeated",
+                  "player.hurt",
+                  "player.fell",
+                  "zone.entered",
+                  "checkpoint.passed",
+                  "lap.completed",
+                  "timer.elapsed"
+                ]
+              },
+              "target": {
+                "description": "Only events about this id or tag (pickup, enemy or zone)",
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+              },
+              "count": {
+                "description": "Fire once, when the matching event has happened this many times",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 500
+              },
+              "seconds": {
+                "description": "For timer.elapsed: fire once at this many seconds into the game",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600
+              },
+              "once": {
+                "description": "Fire only the first time",
+                "type": "boolean"
+              }
+            },
+            "required": ["event"],
+            "additionalProperties": false,
+            "description": "When this happens…"
+          },
+          "do": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string",
+                      "const": "addScore"
+                    },
+                    "amount": {
+                      "type": "integer",
+                      "minimum": -1000,
+                      "maximum": 1000
+                    }
+                  },
+                  "required": ["action", "amount"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string",
+                      "const": "heal"
+                    },
+                    "amount": {
+                      "default": 1,
+                      "description": "Health restored",
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 10
+                    }
+                  },
+                  "required": ["action"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string",
+                      "const": "damage"
+                    },
+                    "amount": {
+                      "default": 1,
+                      "description": "Health lost",
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 10
+                    }
+                  },
+                  "required": ["action"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string",
+                      "const": "show"
+                    },
+                    "target": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+                      "description": "Id or tag of the level objects or entities"
+                    }
+                  },
+                  "required": ["action", "target"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string",
+                      "const": "hide"
+                    },
+                    "target": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+                      "description": "Id or tag of the level objects or entities"
+                    }
+                  },
+                  "required": ["action", "target"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string",
+                      "const": "despawn"
+                    },
+                    "target": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+                      "description": "Id or tag of the level objects or entities"
+                    }
+                  },
+                  "required": ["action", "target"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string",
+                      "const": "boost"
+                    },
+                    "kind": {
+                      "default": "speed",
+                      "type": "string",
+                      "enum": ["speed", "jump"]
+                    },
+                    "multiplier": {
+                      "default": 1.5,
+                      "description": "How much stronger",
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 3
+                    },
+                    "seconds": {
+                      "default": 3,
+                      "description": "How long, seconds",
+                      "type": "number",
+                      "minimum": 0.5,
+                      "maximum": 30
+                    }
+                  },
+                  "required": ["action"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string",
+                      "const": "message"
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "description": "Short text shown on screen"
+                    },
+                    "seconds": {
+                      "default": 3,
+                      "description": "How long it stays up, seconds",
+                      "type": "number",
+                      "minimum": 0.5,
+                      "maximum": 15
+                    }
+                  },
+                  "required": ["action", "text"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string",
+                      "const": "sound"
+                    },
+                    "sound": {
+                      "type": "string",
+                      "pattern": "^(lib|gen):[a-z0-9][a-z0-9-]{0,63}$"
+                    }
+                  },
+                  "required": ["action", "sound"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string",
+                      "const": "win"
+                    }
+                  },
+                  "required": ["action"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string",
+                      "const": "lose"
+                    }
+                  },
+                  "required": ["action"],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "description": "…do these, in order"
+          }
+        },
+        "required": ["when", "do"],
+        "additionalProperties": false,
+        "description": "When X happens, do Y"
+      }
+    },
+    "hud": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "score": {
+          "default": true,
+          "type": "boolean"
+        },
+        "health": {
+          "default": true,
+          "type": "boolean"
+        },
+        "lives": {
+          "default": true,
+          "type": "boolean"
+        },
+        "timer": {
+          "default": true,
+          "description": "Show the time left when there is a time limit",
+          "type": "boolean"
+        },
+        "counter": {
+          "description": "Show how many of something have been collected",
+          "type": "object",
+          "properties": {
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+              "description": "Tag or id of the pickups to count"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20
+            }
+          },
+          "required": ["target", "label"],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": ["formatVersion", "meta", "player", "camera", "goal"],
+  "additionalProperties": false,
+  "description": "A Forge game recipe. World: Y up, +X right, +Z forward, metres, degrees. See docs/recipe-format.md"
+}
