@@ -10,3 +10,7 @@ export const ATTACK_RANGE = 1.6;
 export const STOMP_BOUNCE_HEIGHT = 1.5;
 /** Seconds the player can't be hurt again after a hit. */
 export const INVULNERABLE_TIME = 1;
+
+/** Upward speed needed to reach `height` under `gravity`. */
+export const jumpSpeed = (height: number, gravity: number): number =>
+  Math.sqrt(2 * gravity * height);

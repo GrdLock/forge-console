@@ -134,7 +134,8 @@
                 }
               },
               "required": ["part"],
-              "additionalProperties": false
+              "additionalProperties": false,
+              "description": "Run and jump (A); B attacks. For 3D and side-on platformers"
             },
             {
               "type": "object",
@@ -185,7 +186,8 @@
                 }
               },
               "required": ["part"],
-              "additionalProperties": false
+              "additionalProperties": false,
+              "description": "Walk in any direction seen from above; X dashes, B attacks"
             },
             {
               "type": "object",
@@ -238,7 +240,8 @@
                 }
               },
               "required": ["part"],
-              "additionalProperties": false
+              "additionalProperties": false,
+              "description": "Drive: A accelerates, B brakes and reverses, the stick steers"
             }
           ]
         },
@@ -329,7 +332,8 @@
             }
           },
           "required": ["part"],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "description": "Behind and above the player; L and R turn it around them"
         },
         {
           "type": "object",
@@ -375,7 +379,8 @@
             }
           },
           "required": ["part"],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "description": "Behind the player's heading, looking ahead; for driving"
         },
         {
           "type": "object",
@@ -421,7 +426,8 @@
             }
           },
           "required": ["part"],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "description": "A fixed angle looking down on the player"
         },
         {
           "type": "object",
@@ -460,7 +466,8 @@
             }
           },
           "required": ["part"],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "description": "Side-on view of the play area, for 2.5D games"
         }
       ]
     },
@@ -736,7 +743,8 @@
               }
             },
             "required": ["id", "position", "part"],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "description": "Something to collect (coin, gem); adds value points"
           },
           {
             "type": "object",
@@ -841,7 +849,8 @@
               }
             },
             "required": ["id", "position", "part"],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "description": "Restores health"
           },
           {
             "type": "object",
@@ -946,7 +955,8 @@
               }
             },
             "required": ["id", "position", "part"],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "description": "Gives extra lives"
           },
           {
             "type": "object",
@@ -1064,7 +1074,8 @@
               }
             },
             "required": ["id", "position", "part"],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "description": "Speed or jump boost for a few seconds (boost pads, power-ups)"
           },
           {
             "type": "object",
@@ -1235,7 +1246,8 @@
               }
             },
             "required": ["id", "part"],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "description": "An enemy that patrols, chases or guards; hurts on touch; defeated by stomping or B"
           }
         ]
       }
@@ -1262,7 +1274,8 @@
             }
           },
           "required": ["part", "target"],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "description": "Win by reaching a zone (a flag, an exit)"
         },
         {
           "type": "object",
@@ -1290,7 +1303,8 @@
             }
           },
           "required": ["part", "target"],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "description": "Win by collecting pickups matching target (count of them, or all)"
         },
         {
           "type": "object",
@@ -1312,7 +1326,8 @@
             }
           },
           "required": ["part"],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "description": "Win by defeating every enemy (or every one matching target)"
         },
         {
           "type": "object",
@@ -1329,7 +1344,8 @@
             }
           },
           "required": ["part", "seconds"],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "description": "Win by staying alive for seconds"
         },
         {
           "type": "object",
@@ -1363,7 +1379,8 @@
             }
           },
           "required": ["part", "checkpoints"],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "description": "Win by driving laps through checkpoint zones in order"
         }
       ]
     },
@@ -1386,10 +1403,11 @@
                   "player.hurt",
                   "player.fell",
                   "zone.entered",
+                  "timer.elapsed",
                   "checkpoint.passed",
-                  "lap.completed",
-                  "timer.elapsed"
-                ]
+                  "lap.completed"
+                ],
+                "description": "game.start: the game begins (once). pickup.collected: a pickup is collected; target is its id or tag. enemy.defeated: an enemy is defeated; target is its id or tag. player.hurt: the player is hit and loses health. player.fell: the player falls below world.killY. zone.entered: the player walks into a zone; target is its id or tag. timer.elapsed: fires once, when.seconds into the game. checkpoint.passed: a race checkpoint is passed in order; target is its id or tag. lap.completed: a race lap is completed"
               },
               "target": {
                 "description": "Only events about this id or tag (pickup, enemy or zone)",
@@ -1437,7 +1455,8 @@
                     }
                   },
                   "required": ["action", "amount"],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "description": "Add points (negative takes them away)"
                 },
                 {
                   "type": "object",
@@ -1455,7 +1474,8 @@
                     }
                   },
                   "required": ["action"],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "description": "Restore the player's health, up to the maximum"
                 },
                 {
                   "type": "object",
@@ -1473,7 +1493,8 @@
                     }
                   },
                   "required": ["action"],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "description": "Take health from the player"
                 },
                 {
                   "type": "object",
@@ -1489,7 +1510,8 @@
                     }
                   },
                   "required": ["action", "target"],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "description": "Show hidden things (they also start to collide and act)"
                 },
                 {
                   "type": "object",
@@ -1505,7 +1527,8 @@
                     }
                   },
                   "required": ["action", "target"],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "description": "Hide things (they stop colliding and acting until shown)"
                 },
                 {
                   "type": "object",
@@ -1521,7 +1544,8 @@
                     }
                   },
                   "required": ["action", "target"],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "description": "Remove things for good (open a gate)"
                 },
                 {
                   "type": "object",
@@ -1551,7 +1575,8 @@
                     }
                   },
                   "required": ["action"],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "description": "Give the player a speed or jump boost for a while"
                 },
                 {
                   "type": "object",
@@ -1575,7 +1600,8 @@
                     }
                   },
                   "required": ["action", "text"],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "description": "Show a short message on screen"
                 },
                 {
                   "type": "object",
@@ -1590,7 +1616,8 @@
                     }
                   },
                   "required": ["action", "sound"],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "description": "Play a sound"
                 },
                 {
                   "type": "object",
@@ -1601,7 +1628,8 @@
                     }
                   },
                   "required": ["action"],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "description": "Win the game now"
                 },
                 {
                   "type": "object",
@@ -1612,7 +1640,8 @@
                     }
                   },
                   "required": ["action"],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "description": "Lose the game now"
                 }
               ]
             },

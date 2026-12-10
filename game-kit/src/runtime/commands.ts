@@ -12,8 +12,8 @@
  * - Hidden things are invisible and don't collide; removed things are gone for good.
  */
 import type { Vec3 } from "../math/vec3.ts";
-import type { Outcome } from "../parts/goal.ts";
-import type { GameEventType } from "../recipe/schema.ts";
+
+export type Outcome = "running" | "won" | "lost";
 
 export interface PlayerObservation {
   /** Feet (bottom centre), after last frame's move. */
@@ -59,8 +59,9 @@ export interface HudState {
 }
 
 export interface GameEvent {
-  readonly type: GameEventType;
-  /** The pickup, enemy or zone the event is about. */
+  /** A registered event name, e.g. `pickup.collected`. */
+  readonly type: string;
+  /** The thing the event is about (a pickup, enemy or zone), when there is one. */
   readonly id?: string;
   readonly tag?: string;
 }

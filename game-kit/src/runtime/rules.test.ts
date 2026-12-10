@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ruleSchema } from "../recipe/schema.ts";
+import { ruleSchema } from "../kit/builtin.ts";
 import type { GameEvent } from "./commands.ts";
 import { initialRuleState, matchEvent, matchTimers } from "./rules.ts";
 

@@ -1,30 +1,33 @@
 import { describe, expect, it } from "vitest";
 import { NO_INPUT, makeInput } from "../input.ts";
 import { type Vec3, distance, distanceXZ } from "../math/vec3.ts";
-import {
-  type CameraSettings,
-  type CameraState,
-  cameraSettings,
-  initialCameraState,
-  lerpAngle,
-  stepCamera,
-} from "./camera.ts";
+import { defaultKit } from "../kit/builtin.ts";
+import type { CameraPartDef } from "../kit/define.ts";
+import { type CameraState, initialCameraState, lerpAngle, stepCamera } from "./camera-base.ts";
 
 const DT = 1 / 60;
-const parse = (part: string, extra: object = {}): CameraSettings =>
-  cameraSettings.parse({ part, ...extra });
+
+/** A camera part from the default kit with its parsed settings. */
+interface Camera {
+  readonly def: CameraPartDef;
+  readonly settings: never;
+}
+function parse(part: string, extra: object = {}): Camera {
+  const def = defaultKit.registry.cameras.get(part)!;
+  return { def, settings: def.settings.parse({ part, ...extra }) as never };
+}
 
 function settle(
-  settings: CameraSettings,
+  { def, settings }: Camera,
   position: Vec3,
   yaw: number,
   seconds = 5,
   start?: CameraState,
 ) {
-  let state = start ?? initialCameraState(settings, yaw);
-  let pose = stepCamera(settings, state, { position, yaw }, NO_INPUT, DT).pose;
+  let state = start ?? initialCameraState(def, settings, yaw);
+  let pose = stepCamera(def, settings, state, { position, yaw }, NO_INPUT, DT).pose;
   for (let t = 0; t < seconds; t += DT) {
-    const r = stepCamera(settings, state, { position, yaw }, NO_INPUT, DT);
+    const r = stepCamera(def, settings, state, { position, yaw }, NO_INPUT, DT);
     state = r.state;
     pose = r.pose;
   }
@@ -33,7 +36,9 @@ function settle(
 
 describe("cameras", () => {
   it("rejects unknown camera parts", () => {
-    expect(cameraSettings.safeParse({ part: "camera.drone" }).success).toBe(false);
+    const camera = defaultKit.recipeSchema.shape.camera;
+    expect(camera.safeParse({ part: "camera.drone" }).success).toBe(false);
+    expect(camera.safeParse({ part: "camera.side" }).success).toBe(true);
   });
 
   it("follow: sits behind and above the player and looks at them", () => {
@@ -49,14 +54,22 @@ describe("cameras", () => {
   it("follow: snaps on the first frame, then smooths toward a moving player", () => {
     const s = parse("camera.follow");
     const first = stepCamera(
-      s,
-      initialCameraState(s),
+      s.def,
+      s.settings,
+      initialCameraState(s.def, s.settings),
       { position: [0, 0, 0], yaw: 0 },
       NO_INPUT,
       DT,
     );
     expect(first.pose.position[2]).toBeCloseTo(-7);
-    const moved = stepCamera(s, first.state, { position: [0, 0, 10], yaw: 0 }, NO_INPUT, DT);
+    const moved = stepCamera(
+      s.def,
+      s.settings,
+      first.state,
+      { position: [0, 0, 10], yaw: 0 },
+      NO_INPUT,
+      DT,
+    );
     expect(moved.pose.position[2]).toBeGreaterThan(-7);
     expect(moved.pose.position[2]).toBeLessThan(3);
     const settled = settle(s, [0, 0, 10], 0, 5, first.state);
@@ -66,8 +79,9 @@ describe("cameras", () => {
   it("follow: L and R orbit around the player", () => {
     const s = parse("camera.follow");
     const r = stepCamera(
-      s,
-      initialCameraState(s),
+      s.def,
+      s.settings,
+      initialCameraState(s.def, s.settings),
       { position: [0, 0, 0], yaw: 0 },
       makeInput({ r: true }),
       0.5,

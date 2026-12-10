@@ -1,12 +1,14 @@
 /**
- * Top-down player controller: walk in 8 directions, optional dash on X. Attacks (B) are
- * handled by the game session, since they involve enemies.
+ * Top-down player controller: walk in 8 directions, optional dash on X. B attacks: the
+ * session passes the hit to nearby entities.
  */
 import { z } from "zod";
 import { type GameInput, NO_INPUT, pressed } from "../input.ts";
 import { type Vec3, forwardFromYaw, moveTowardVec, scale, yawOf } from "../math/vec3.ts";
+import type { MoveContext, MoveResult } from "../kit/context.ts";
+import { definePlayer } from "../kit/define.ts";
 import { setting } from "../schema-helpers.ts";
-import { type MoveContext, type MoveResult, cameraRelativeMove } from "./player-platformer.ts";
+import { cameraRelativeMove } from "./player-platformer.ts";
 
 export const topdownSettings = z.strictObject({
   part: z.literal("player.topdown"),
@@ -74,3 +76,11 @@ export function stepTopdown(
     jumped: false,
   };
 }
+
+export const topdownPart = definePlayer({
+  settings: topdownSettings,
+  description: "Walk in any direction seen from above; X dashes, B attacks",
+  canAttack: true,
+  init: initialTopdownState,
+  step: stepTopdown,
+});

@@ -3,8 +3,12 @@
  * kit says), so their behaviour is the same on every engine and in the auto-test bot.
  */
 import { z } from "zod";
+import { defineEntity } from "../kit/define.ts";
+import type { EntityThing, PlayContext } from "../kit/context.ts";
+import { nextPathIndex } from "../math/path.ts";
 import {
   type Vec3,
+  add,
   distanceXZ,
   moveTowardVec,
   normalize,
@@ -13,7 +17,15 @@ import {
   yawOf,
 } from "../math/vec3.ts";
 import { intSetting, setting, vec3Schema } from "../schema-helpers.ts";
-import { ATTACK_RANGE, PLAYER_HEIGHT, PLAYER_RADIUS } from "./body.ts";
+import {
+  ATTACK_RANGE,
+  PLAYER_HEIGHT,
+  PLAYER_RADIUS,
+  STOMP_BOUNCE_HEIGHT,
+  jumpSpeed,
+} from "./body.ts";
+
+export { nextPathIndex } from "../math/path.ts";
 
 export const enemySettings = z.strictObject({
   part: z.literal("enemy"),
@@ -123,19 +135,6 @@ export function stepEnemy(
   return { ...state, mode, position, yaw, pathIndex, pathDir };
 }
 
-export function nextPathIndex(
-  count: number,
-  index: number,
-  dir: 1 | -1,
-  mode: "pingpong" | "loop",
-): { pathIndex: number; pathDir: 1 | -1 } {
-  if (mode === "loop") return { pathIndex: (index + 1) % count, pathDir: 1 };
-  const next = index + dir;
-  if (next >= count) return { pathIndex: count - 2, pathDir: -1 };
-  if (next < 0) return { pathIndex: 1, pathDir: 1 };
-  return { pathIndex: next, pathDir: dir };
-}
-
 export type ContactResult = "none" | "stomp" | "hurt";
 
 /**
@@ -191,3 +190,74 @@ export function knockbackVelocity(
   const push = scaleVec(away, settings.knockback);
   return [push[0], settings.knockback > 0 ? 4 : 0, push[2]];
 }
+
+/** Defeat an enemy: points, then the core records it, emits `enemy.defeated` and removes it. */
+function defeat(thing: EntityThing<EnemySettings>, ctx: PlayContext) {
+  ctx.addScore(thing.entity.points);
+  ctx.defeated(thing);
+}
+
+export const enemyPart = defineEntity({
+  settings: enemySettings,
+  description: "An enemy that patrols, chases or guards; hurts on touch; defeated by stomping or B",
+  base: {
+    position: vec3Schema
+      .optional()
+      .describe("Where it stands [x, y, z] (its feet); patrol enemies start on their path"),
+  },
+  traits: { defeatable: (e) => e.defeatBy !== "none" },
+  priority: 1,
+  init: (e): EnemyState => initialEnemyState(e, e.position ?? [0, 0, 0], e.yaw),
+  update(thing, ctx) {
+    if (!thing.visible || thing.state.defeated) return;
+    thing.state = stepEnemy(thing.entity, thing.state, ctx.player.position, ctx.dt);
+    ctx.command({
+      type: "move",
+      id: thing.id,
+      position: thing.state.position,
+      yaw: thing.state.yaw,
+    });
+  },
+  touch(thing, ctx) {
+    const { entity, state } = thing;
+    const player = ctx.player;
+    const contact = resolveContact(entity, state, entity.scale, player);
+    if (contact === "stomp") {
+      const r = hitEnemy(state);
+      thing.state = r.state;
+      if (r.defeated) defeat(thing, ctx);
+      ctx.bounce([
+        player.velocity[0],
+        jumpSpeed(STOMP_BOUNCE_HEIGHT, ctx.game.world.gravity),
+        player.velocity[2],
+      ]);
+    } else if (contact === "hurt") {
+      ctx.hurt(entity.damage, knockbackVelocity(entity, state, player.position));
+    }
+  },
+  hit(thing, ctx) {
+    const { entity } = thing;
+    if (entity.defeatBy !== "attack") return;
+    if (!inAttackRange(thing.state, entity.scale, ctx.player.position)) return;
+    const r = hitEnemy(thing.state);
+    thing.state = r.state;
+    if (r.defeated) defeat(thing, ctx);
+  },
+  offset: (e, by) => (e.path ? { ...e, path: e.path.map((p) => add(p, by)) } : e),
+  check(e, _view, err) {
+    if (e.behaviour === "patrol" && !e.path)
+      err(
+        `${e.source}.path`,
+        "missing_path",
+        `${e.source} patrols, so it needs a path of at least 2 points`,
+      );
+    if (e.behaviour !== "patrol" && !e.position)
+      err(`${e.source}.position`, "missing_position", `${e.source} needs a position`);
+    if (e.giveUpRadius < e.aggroRadius)
+      err(
+        `${e.source}.giveUpRadius`,
+        "radius_order",
+        `${e.source}.giveUpRadius (${e.giveUpRadius}) must be at least aggroRadius (${e.aggroRadius})`,
+      );
+  },
+});

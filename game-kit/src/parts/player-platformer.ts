@@ -15,7 +15,13 @@ import {
   scale,
   yawOf,
 } from "../math/vec3.ts";
+import type { MoveContext, MoveResult } from "../kit/context.ts";
+import { definePlayer } from "../kit/define.ts";
 import { setting } from "../schema-helpers.ts";
+import { jumpSpeed } from "./body.ts";
+
+export type { MoveContext, MoveResult } from "../kit/context.ts";
+export { jumpSpeed } from "./body.ts";
 
 export const platformerSettings = z.strictObject({
   part: z.literal("player.platformer"),
@@ -56,30 +62,6 @@ export const initialPlatformerState = (facingYaw = 0): PlatformerState => ({
   facingYaw,
   prevInput: NO_INPUT,
 });
-
-export interface MoveContext {
-  /** Velocity the adapter measured after last frame's move. */
-  readonly velocity: Vec3;
-  readonly grounded: boolean;
-  /** World gravity, m/s² (positive number). */
-  readonly gravity: number;
-  /** Camera yaw in degrees: the stick is read relative to it. */
-  readonly cameraYaw: number;
-  /** Active boost multipliers (1 = none). */
-  readonly speedMultiplier: number;
-  readonly jumpMultiplier: number;
-}
-
-export interface MoveResult<S> {
-  readonly state: S;
-  readonly velocity: Vec3;
-  readonly facingYaw: number;
-  readonly jumped: boolean;
-}
-
-/** Upward speed needed to reach `height` under `gravity`. */
-export const jumpSpeed = (height: number, gravity: number): number =>
-  Math.sqrt(2 * gravity * height);
 
 /** Stick direction on the ground plane, relative to the camera. Length 0 to 1. */
 export function cameraRelativeMove(input: GameInput, cameraYaw: number): Vec3 {
@@ -149,3 +131,11 @@ export function stepPlatformer(
     jumped,
   };
 }
+
+export const platformerPart = definePlayer({
+  settings: platformerSettings,
+  description: "Run and jump (A); B attacks. For 3D and side-on platformers",
+  canAttack: true,
+  init: initialPlatformerState,
+  step: stepPlatformer,
+});

@@ -1,22 +1,18 @@
 /**
  * Checks that need the whole recipe: unique ids, references that resolve, goals that can be
- * met on paper, and size limits after `repeat`. Runs after the structural (Zod) check.
+ * met on paper, and size limits after `repeat`. Runs after the structural (Zod) check. Each
+ * part adds its own checks through its definition.
  */
+import type { ReportError } from "../kit/context.ts";
+import type { Registry } from "../kit/registry.ts";
+import { recipeView } from "../kit/view.ts";
 import type { RecipeError } from "./errors.ts";
-import {
-  type ExpandedRecipe,
-  expandRecipe,
-  expandedCounts,
-  goalTotals,
-  isEnemy,
-  isPickup,
-  matchesTarget,
-} from "./expand.ts";
+import { type ExpandedRecipe, expandRecipeWith, expandedCounts } from "./expand.ts";
 import { LIMITS, type Recipe } from "./schema.ts";
 
-export function checkRecipe(recipe: Recipe): RecipeError[] {
+export function checkRecipeWith(recipe: Recipe, registry: Registry): RecipeError[] {
   const errors: RecipeError[] = [];
-  const err = (path: string, code: string, message: string) => errors.push({ path, code, message });
+  const err: ReportError = (path, code, message) => errors.push({ path, code, message });
 
   // Limits first: expanding a huge recipe would waste time.
   const counts = expandedCounts(recipe);
@@ -34,14 +30,22 @@ export function checkRecipe(recipe: Recipe): RecipeError[] {
     );
   if (errors.length) return errors;
 
-  const game = expandRecipe(recipe);
+  const game = expandRecipeWith(recipe, registry);
+  const view = recipeView(game, registry);
   checkIds(game, err);
-  checkGoal(game, err);
-  checkEnemies(game, err);
-  checkRules(game, err);
+  registry.goals.get(game.goal.part)?.check?.(game.goal as never, view, err);
+
+  const checked = new Set<string>();
+  for (const e of game.entities) {
+    if (checked.has(e.source)) continue;
+    checked.add(e.source);
+    registry.entities.get(e.part)?.check?.(e as never, view, err);
+  }
+
+  checkRules(game, registry, view.known, err);
 
   const counter = game.hud.counter;
-  if (counter && !game.entities.some((e) => isPickup(e) && matchesTarget(e, counter.target)))
+  if (counter && view.collectables(counter.target).length === 0)
     err(
       "hud.counter.target",
       "unknown_target",
@@ -58,9 +62,7 @@ export function checkRecipe(recipe: Recipe): RecipeError[] {
   return errors;
 }
 
-type Err = (path: string, code: string, message: string) => void;
-
-function checkIds(game: ExpandedRecipe, err: Err) {
+function checkIds(game: ExpandedRecipe, err: ReportError) {
   const seen = new Map<string, string>();
   for (const thing of [...game.level, ...game.entities]) {
     const first = seen.get(thing.id);
@@ -76,90 +78,12 @@ function checkIds(game: ExpandedRecipe, err: Err) {
   }
 }
 
-function checkGoal(game: ExpandedRecipe, err: Err) {
-  const goal = game.goal;
-  const zone = (id: string) => game.level.find((o) => o.id === id && o.role === "zone");
-  switch (goal.part) {
-    case "goal.reach":
-      if (!zone(goal.target))
-        err(
-          "goal.target",
-          "unknown_zone",
-          `goal.target "${goal.target}" must be the id of a level object with role "zone"`,
-        );
-      break;
-    case "goal.collect": {
-      const available = goalTotals(game).collect;
-      if (available === 0)
-        err("goal.target", "unknown_target", `goal.target "${goal.target}" matches no pickup`);
-      else if (goal.count !== undefined && goal.count > available)
-        err(
-          "goal.count",
-          "not_enough",
-          `goal.count is ${goal.count}, but only ${available} pickups match "${goal.target}"`,
-        );
-      break;
-    }
-    case "goal.defeat":
-      if (goalTotals(game).defeat === 0)
-        err(
-          "goal.target",
-          "nothing_to_defeat",
-          goal.target === undefined
-            ? `goal.defeat needs at least one enemy whose defeatBy is not "none"`
-            : `goal.target "${goal.target}" matches no enemy that can be defeated`,
-        );
-      break;
-    case "goal.race": {
-      const seen = new Set<string>();
-      goal.checkpoints.forEach((id, i) => {
-        if (!zone(id))
-          err(
-            `goal.checkpoints[${i}]`,
-            "unknown_zone",
-            `checkpoint "${id}" must be the id of a level object with role "zone"`,
-          );
-        if (seen.has(id))
-          err(
-            `goal.checkpoints[${i}]`,
-            "duplicate_checkpoint",
-            `checkpoint "${id}" is listed twice`,
-          );
-        seen.add(id);
-      });
-      break;
-    }
-    case "goal.survive":
-      break;
-  }
-}
-
-function checkEnemies(game: ExpandedRecipe, err: Err) {
-  const done = new Set<string>();
-  for (const e of game.entities) {
-    if (!isEnemy(e) || done.has(e.source)) continue;
-    done.add(e.source);
-    if (e.behaviour === "patrol" && !e.path)
-      err(
-        `${e.source}.path`,
-        "missing_path",
-        `${e.source} patrols, so it needs a path of at least 2 points`,
-      );
-    if (e.behaviour !== "patrol" && !e.position)
-      err(`${e.source}.position`, "missing_position", `${e.source} needs a position`);
-    if (e.giveUpRadius < e.aggroRadius)
-      err(
-        `${e.source}.giveUpRadius`,
-        "radius_order",
-        `${e.source}.giveUpRadius (${e.giveUpRadius}) must be at least aggroRadius (${e.aggroRadius})`,
-      );
-  }
-}
-
-function checkRules(game: ExpandedRecipe, err: Err) {
-  const things = [...game.level, ...game.entities];
-  const known = (target: string) => things.some((t) => matchesTarget(t, target));
-
+function checkRules(
+  game: ExpandedRecipe,
+  registry: Registry,
+  known: (target: string) => boolean,
+  err: ReportError,
+) {
   game.rules.forEach((rule, i) => {
     const at = `rules[${i}]`;
     const { when } = rule;
@@ -178,12 +102,15 @@ function checkRules(game: ExpandedRecipe, err: Err) {
         `${at}: when.seconds only works with the timer.elapsed event`,
       );
     rule.do.forEach((action, j) => {
-      if ("target" in action && !known(action.target))
-        err(
-          `${at}.do[${j}].target`,
-          "unknown_target",
-          `${at}.do[${j}].target "${action.target}" matches no id or tag`,
-        );
+      for (const field of registry.actions.get(action.action)?.targets ?? []) {
+        const target = (action as unknown as Record<string, unknown>)[field];
+        if (typeof target === "string" && !known(target))
+          err(
+            `${at}.do[${j}].${field}`,
+            "unknown_target",
+            `${at}.do[${j}].${field} "${target}" matches no id or tag`,
+          );
+      }
     });
   });
 }

@@ -34,3 +34,7 @@ export const assetRefSchema = z
 
 /** Text a player sees. Kept short so it is easy to screen in kid mode. */
 export const playerText = (max: number) => z.string().trim().min(1).max(max);
+
+/** What a boost makes stronger. */
+export const boostKind = z.enum(["speed", "jump"]);
+export type BoostKind = z.output<typeof boostKind>;

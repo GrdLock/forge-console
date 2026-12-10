@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RecipeError } from "./errors.ts";
-import { expandRecipe, goalTotals } from "./expand.ts";
+import { defaultKit, expandRecipe } from "../kit/builtin.ts";
+import { recipeView } from "../kit/view.ts";
 import { minimalRecipe } from "./fixtures.ts";
 import { formatErrors, validateRecipe } from "./validate.ts";
 
@@ -26,10 +27,10 @@ describe("validateRecipe: structure", () => {
     expect(r.recipe.world.gravity).toBe(20);
     expect(r.recipe.world.killY).toBe(-20);
     expect(r.recipe.player.lives).toBe(3);
-    expect(
-      r.recipe.player.controller.part === "player.platformer" &&
-        r.recipe.player.controller.jumpHeight,
-    ).toBe(2.5);
+    expect(r.recipe.player.controller).toMatchObject({
+      part: "player.platformer",
+      jumpHeight: 2.5,
+    });
     expect(r.recipe.hud.score).toBe(true);
     expect(r.recipe.rules).toEqual([]);
     expect(r.recipe.level[0]!.role).toBe("solid");
@@ -280,7 +281,8 @@ describe("expandRecipe", () => {
     if (!r.ok) throw new Error(formatErrors(r.errors));
     const game = expandRecipe(r.recipe);
     const crab2 = game.entities.find((e) => e.id === "crab-2");
-    expect(crab2?.part === "enemy" && crab2.path).toEqual([
+    expect(crab2).toMatchObject({ part: "enemy" });
+    expect((crab2 as { path?: unknown }).path).toEqual([
       [3, 0, 14],
       [-3, 0, 14],
     ]);
@@ -295,6 +297,8 @@ describe("expandRecipe", () => {
       edited((rec) => (rec.goal = { part: "goal.collect", target: "coin" })),
     );
     if (!r.ok) throw new Error(formatErrors(r.errors));
-    expect(goalTotals(expandRecipe(r.recipe))).toEqual({ collect: 3, defeat: 0 });
+    const view = recipeView(expandRecipe(r.recipe), defaultKit.registry);
+    expect(view.collectables("coin")).toHaveLength(3);
+    expect(view.defeatables()).toHaveLength(1);
   });
 });

@@ -2,12 +2,11 @@
  * Expands `repeat` into separate copies and fills in tags, giving the flat list of things
  * the runtime, the adapter and the semantic checks work with.
  */
+import type { Registry } from "../kit/registry.ts";
 import { type Vec3, add, scale } from "../math/vec3.ts";
 import type { Entity, LevelObject, Recipe } from "./schema.ts";
 
-type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
-
-interface Expanded {
+export interface Expanded {
   /** Unique id; copies made by `repeat` get `<id>-1`, `<id>-2`, … */
   readonly id: string;
   /** Group name: the authored tag, or the authored id when no tag was given. */
@@ -17,9 +16,7 @@ interface Expanded {
 }
 
 export type ExpandedLevelObject = Omit<LevelObject, "repeat" | "tag" | "id"> & Expanded;
-export type ExpandedEntity = DistributiveOmit<Entity, "repeat" | "tag" | "id"> & Expanded;
-export type ExpandedEnemy = Extract<ExpandedEntity, { part: "enemy" }>;
-export type ExpandedPickup = Exclude<ExpandedEntity, { part: "enemy" }>;
+export type ExpandedEntity = Omit<Entity, "repeat" | "tag" | "id"> & Expanded;
 
 export interface ExpandedRecipe extends Omit<Recipe, "level" | "entities"> {
   readonly level: ExpandedLevelObject[];
@@ -44,17 +41,17 @@ export function expandLevelObject(obj: LevelObject, index: number): ExpandedLeve
   });
 }
 
-export function expandEntity(entity: Entity, index: number): ExpandedEntity[] {
+export function expandEntity(entity: Entity, index: number, registry: Registry): ExpandedEntity[] {
   const { repeat, tag, ...rest } = entity;
   const source = `entities[${index}]`;
-  const base = { ...rest, tag: tag ?? entity.id, source } as ExpandedEntity;
+  const base: ExpandedEntity = { ...rest, tag: tag ?? entity.id, source };
   if (!repeat) return [base];
+  const offset = registry.entities.get(entity.part)?.offset;
   return Array.from({ length: repeat.count }, (_, i) => {
     const by = scale(repeat.step, i);
-    const copy = { ...base, id: `${entity.id}-${i + 1}` } as ExpandedEntity;
-    if (copy.position) copy.position = add(copy.position, by);
-    if (copy.part === "enemy" && copy.path) copy.path = offsetPath(copy.path, by)!;
-    return copy;
+    let copy: ExpandedEntity = { ...base, id: `${entity.id}-${i + 1}` };
+    if (copy.position) copy = { ...copy, position: add(copy.position, by) };
+    return offset ? (offset(copy, by) as ExpandedEntity) : copy;
   });
 }
 
@@ -65,36 +62,16 @@ export function expandedCounts(recipe: Recipe): { level: number; entities: numbe
   return { level: count(recipe.level), entities: count(recipe.entities) };
 }
 
-export function expandRecipe(recipe: Recipe): ExpandedRecipe {
+export function expandRecipeWith(recipe: Recipe, registry: Registry): ExpandedRecipe {
   return {
     ...recipe,
     level: recipe.level.flatMap(expandLevelObject),
-    entities: recipe.entities.flatMap(expandEntity),
+    entities: recipe.entities.flatMap((e, i) => expandEntity(e, i, registry)),
   };
 }
 
 /** Whether a thing is named by a target (its id or its tag). */
-export const matchesTarget = (thing: { id: string; tag: string }, target: string): boolean =>
-  thing.id === target || thing.tag === target;
-
-export const isEnemy = (e: ExpandedEntity): e is ExpandedEnemy => e.part === "enemy";
-export const isPickup = (e: ExpandedEntity): e is ExpandedPickup => e.part !== "enemy";
-
-/** What "all" means for the recipe's goal: matching pickups and defeatable enemies. */
-export function goalTotals(recipe: ExpandedRecipe): { collect: number; defeat: number } {
-  const goal = recipe.goal;
-  const collect =
-    goal.part === "goal.collect"
-      ? recipe.entities.filter((e) => isPickup(e) && matchesTarget(e, goal.target)).length
-      : 0;
-  const defeat =
-    goal.part === "goal.defeat"
-      ? recipe.entities.filter(
-          (e) =>
-            isEnemy(e) &&
-            e.defeatBy !== "none" &&
-            (goal.target === undefined || matchesTarget(e, goal.target)),
-        ).length
-      : 0;
-  return { collect, defeat };
-}
+export const matchesTarget = (
+  thing: { readonly id?: string | undefined; readonly tag?: string | undefined },
+  target: string,
+): boolean => thing.id === target || thing.tag === target;

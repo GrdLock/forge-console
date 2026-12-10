@@ -5,8 +5,9 @@
 import { z } from "zod";
 import { type GameInput, NO_INPUT } from "../input.ts";
 import { clamp, forwardFromYaw, moveToward, scale } from "../math/vec3.ts";
+import type { MoveContext, MoveResult } from "../kit/context.ts";
+import { definePlayer } from "../kit/define.ts";
 import { setting } from "../schema-helpers.ts";
-import type { MoveContext, MoveResult } from "./player-platformer.ts";
 
 export const kartSettings = z.strictObject({
   part: z.literal("player.kart"),
@@ -76,3 +77,11 @@ export function stepKart(
     jumped: false,
   };
 }
+
+export const kartPart = definePlayer({
+  settings: kartSettings,
+  description: "Drive: A accelerates, B brakes and reverses, the stick steers",
+  canAttack: false,
+  init: initialKartState,
+  step: stepKart,
+});
