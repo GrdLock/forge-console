@@ -4,6 +4,10 @@ Newest first. When a decision changes, add a new entry rather than editing the o
 
 | Date | Decision | Notes |
 | --- | --- | --- |
+| 2026-12-10 | Recipe format v1 uses **declarative rules only**; small per-game scripts are deferred | Running scripts in the game sandbox belongs with the adapter; scripts will arrive as a new format version with a migration |
+| 2026-12-10 | Kit runtime contract: **frame in, commands out** | The adapter owns rendering, audio and player collision; the kit owns movement feel, cameras, kinematic enemies and platforms, touches, rules, score and outcome. Deterministic, so the bot and tests drive games like the adapter does. See [recipe-format.md](recipe-format.md) |
+| 2026-12-10 | Recipe world conventions: **Y up, +X right, +Z forward**, metres, degrees; settings in human terms (`jumpHeight` in metres, not a velocity) | Babylon's default system, and "right is +X" is easiest for the AI. Out-of-range values are rejected, not clamped, so the AI learns the limits |
+| 2026-12-10 | **Zod 4** is the single source of the recipe schema; the JSON Schema is generated from it and committed | One source for types, validator and the JSON Schema the AI reads. Zod needs no `eval`, so it also runs in the sandboxed game renderer (Ajv needs code generation) |
 | 2026-12-10 | **Electron** is the app runtime, on the PC simulator and the device (full screen under `cage`) | Chromium has the best WebGL on Mali; each game gets its own sandboxed renderer; one codebase for simulator and device. A plain Chromium kiosk and Tauri (WebKitGTK) were considered. See [architecture.md](architecture.md) |
 | 2026-12-10 | New **`platform/`** module: the device interface | The simulator implements it on a PC, Linux services on the device; production code never imports the simulator |
 | 2026-12-10 | Monorepo: pnpm workspaces, TypeScript 6.0, Vitest, ESLint, Prettier; module boundaries enforced by lint | TypeScript stays on 6.0 until typescript-eslint supports 7 |

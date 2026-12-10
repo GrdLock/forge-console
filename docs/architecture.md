@@ -73,8 +73,8 @@ Each contract is a TypeScript type owned by one package. Messages that cross a p
 
 | Contract | Owner | Used by | Shape (filled in by the session shown) |
 | --- | --- | --- | --- |
-| **Game recipe** | `game-kit` | ai-service (writes), adapter (runs), bot (tests), shell (stores) | JSON + JSON Schema + validator: template, kit parts and settings, level layout, "when X, do Y" rules, small scripts that use only kit commands, asset references. Versioned so old games still load. *Session 2* |
-| **Kit runtime API** | `game-kit` | Adapters | The engine-neutral calls a recipe needs (spawn, move, collide, score, play sound, win, lose). Each adapter implements it. *Sessions 2 and 3* |
+| **Game recipe** | `game-kit` | ai-service (writes), adapter (runs), bot (tests), shell (stores) | JSON + JSON Schema + validator (`validateRecipe`): template, kit parts and settings, level layout, "when X, do Y" rules, asset references. Versioned (`formatVersion`) with migrations so old games still load. Small scripts are deferred to a later format version. Done in session 2: see [recipe-format.md](recipe-format.md) |
+| **Kit runtime API** | `game-kit` | Adapters | Frame in, commands out: each frame the adapter passes input and the player's physics state to `session.step` and carries out the commands (player velocity, teleport, move, show and hide, camera, sound, message, HUD, outcome). Defined in session 2 (`game-kit/src/runtime/commands.ts`, see [recipe-format.md](recipe-format.md)); the Babylon side is session 3 |
 | **Platform interface** | `platform` | shell, emulator, simulator, device services | Input events (D-pad, ABXY, Start/Select, L/R, talk button, touch), mic audio stream, battery %, charging, temperature, fan, Wi-Fi state, storage, the active profile and switching it. *Sessions 5 and 6* |
 | **AI service API** | `ai-service` | shell, benchmark | `plan(request)` → short plain-words plan; `build(plan)` → recipe; `refine(recipe, request)` → recipe diff. Each takes the mode (adult or kid) and returns cost, provider used and filter decisions. Errors are typed: blocked by filter, provider down, invalid recipe after retries. *Session 4* |
 | **Game API** (sandbox preload) | `shell` | Game renderer | In: input events, pause, resume. Out: `ready`, `save(state)`, `exit(result)`, `error`. Test-only hooks (step frame, read state) are present only in the bot's renderer. *Sessions 3, 5 and 7* |
@@ -129,7 +129,7 @@ Kid mode is the stricter default. Every point below needs tests before it is cal
 | Simulator | The same separation, as separate data folders per profile | Session 6 |
 | Shell main | PIN to leave kid mode; daily time limits; kid library shows only kid-made or adult-approved games; settings, dev tools and AI accounts hidden; sharing off or approved devices only | Session 5 |
 | AI service | Strict on-device filter on requests and output; kid-specific instructions on every request; provider moderation; the mode always comes from the shell, never from the request text | Session 4 |
-| game-kit / bot | Text and art in a game are checked before it can be played | Sessions 2 and 7 |
+| game-kit / bot | Text and art in a game are checked before it can be played (`collectPlayerText` gives the filter every player-visible string; a test fails if a new free-text field is missed) | Sessions 2 and 7 |
 | Emulator, Android | Only adult-approved games and apps are listed and can be launched | Session 8; Phase 1 |
 | Activity history | The adult can see what was asked for and made in kid mode | Session 5 |
 

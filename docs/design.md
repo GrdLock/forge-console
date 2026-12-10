@@ -88,7 +88,7 @@ A small, locked-down Linux image boots straight into one full-screen app. Users 
 
 ### Why a game kit matters
 
-Letting the AI write whole games from scratch is why many AI-made games come out broken, and 3D makes that worse. The AI builds from a game kit made and tuned by hand once: character controllers, cameras, enemies, pickups, health and menus that already feel good. The AI writes a short, engine-neutral **recipe** (parts, level layout, "when X happens, do Y" rules) plus small scripts only for what is unique to that game. A thin adapter turns recipes into a running game on the chosen engine, so the engine can be swapped without losing games.
+Letting the AI write whole games from scratch is why many AI-made games come out broken, and 3D makes that worse. The AI builds from a game kit made and tuned by hand once: character controllers, cameras, enemies, pickups, health and menus that already feel good. The AI writes a short, engine-neutral **recipe** (parts, level layout, "when X happens, do Y" rules) plus small scripts only for what is unique to that game. A thin adapter turns recipes into a running game on the chosen engine, so the engine can be swapped without losing games. The recipe format and the first kit parts are described in [recipe-format.md](recipe-format.md).
 
 A starter library of 20 to 30 templates (3D platformer, kart racer, first-person explorer, top-down adventure, 2D platformer, puzzle) gives the AI proven starting points. Art is the hardest part of 3D: start with a large built-in library of low-poly models, then add cloud text-to-3D generation.
 
