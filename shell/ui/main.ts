@@ -108,6 +108,25 @@ function back(): void {
 }
 
 async function render(): Promise<void> {
+  if (state.switching) {
+    // The device is restarting the app as the other mode's user; there is nothing to press.
+    clearInterval(poller);
+    poller = undefined;
+    app.replaceChildren(
+      h(
+        "main",
+        { class: "switching" },
+        h(
+          "h1",
+          {},
+          state.switching === "kid" ? "Switching to kid mode…" : "Switching to adult mode…",
+        ),
+        h("p", { class: "muted" }, "One moment."),
+      ),
+    );
+    app.style.cssText = "display:flex;flex-direction:column;height:100%";
+    return;
+  }
   const body = await build();
   const kid = state.mode === "kid";
   const time = state.time;
