@@ -1,0 +1,219 @@
+{
+  "version": 1,
+  "models": {
+    "hero": {
+      "file": "models/hero.glb",
+      "animations": {
+        "idle": "idle",
+        "move": "move",
+        "jump": "jump",
+        "attack": "attack",
+        "hurt": "hurt"
+      },
+      "source": "quaternius-platformer"
+    },
+    "explorer": {
+      "file": "models/explorer.glb",
+      "animations": {
+        "idle": "idle",
+        "move": "move",
+        "jump": "jump",
+        "attack": "attack",
+        "hurt": "hurt"
+      },
+      "source": "kaykit-adventurers"
+    },
+    "cat": {
+      "file": "models/cat.glb",
+      "animations": {
+        "idle": "idle",
+        "move": "move",
+        "jump": "jump",
+        "attack": "attack"
+      },
+      "source": "quaternius-cat"
+    },
+    "kart": {
+      "file": "models/kart.glb",
+      "source": "kenney-car"
+    },
+    "kart-red": {
+      "file": "models/kart-red.glb",
+      "source": "kenney-car"
+    },
+    "slime": {
+      "file": "models/slime.glb",
+      "animations": {
+        "idle": "idle",
+        "move": "move",
+        "attack": "attack",
+        "hurt": "hurt"
+      },
+      "source": "quaternius-slime"
+    },
+    "crab": {
+      "file": "models/crab.glb",
+      "animations": {
+        "idle": "idle",
+        "move": "move",
+        "attack": "attack",
+        "hurt": "hurt"
+      },
+      "source": "quaternius-platformer"
+    },
+    "beetle": {
+      "file": "models/beetle.glb",
+      "animations": {
+        "idle": "idle",
+        "move": "idle",
+        "attack": "attack",
+        "hurt": "hurt"
+      },
+      "source": "quaternius-platformer"
+    },
+    "star": {
+      "file": "models/star.glb",
+      "source": "kenney-platformer"
+    },
+    "key": {
+      "file": "models/key.glb",
+      "source": "kenney-platformer"
+    },
+    "fish": {
+      "file": "models/fish.glb",
+      "source": "kenney-survival"
+    },
+    "golden-fish": {
+      "file": "models/golden-fish.glb",
+      "source": "kenney-survival"
+    },
+    "gem-blue": {
+      "file": "models/gem-blue.glb",
+      "source": "kenney-platformer"
+    },
+    "gem-green": {
+      "file": "models/gem-green.glb",
+      "source": "kenney-platformer"
+    },
+    "gem-red": {
+      "file": "models/gem-red.glb",
+      "source": "kenney-platformer"
+    },
+    "heart": {
+      "file": "models/heart.glb",
+      "source": "kenney-platformer"
+    },
+    "seashell": {
+      "file": "models/seashell.glb",
+      "source": "kenney-platformer"
+    },
+    "boost-pad": {
+      "file": "models/boost-pad.glb",
+      "source": "quaternius-platformer"
+    },
+    "flag": {
+      "file": "models/flag.glb",
+      "source": "quaternius-platformer"
+    },
+    "start-arch": {
+      "file": "models/start-arch.glb",
+      "source": "kenney-toy-car"
+    },
+    "palm-tree": {
+      "file": "models/palm-tree.glb",
+      "source": "kenney-nature"
+    },
+    "pine-tree": {
+      "file": "models/pine-tree.glb",
+      "source": "kenney-platformer"
+    },
+    "wooden-gate": {
+      "file": "models/wooden-gate.glb",
+      "source": "kenney-platformer"
+    },
+    "thorn-bush": {
+      "file": "models/thorn-bush.glb",
+      "source": "kenney-nature"
+    }
+  },
+  "sounds": {
+    "ding": {
+      "file": "sounds/ding.ogg",
+      "source": "kenney-interface-sounds"
+    },
+    "go": {
+      "file": "sounds/go.ogg",
+      "volume": 0.7,
+      "source": "kenney-digital-audio"
+    },
+    "sparkle": {
+      "file": "sounds/sparkle.ogg",
+      "volume": 0.6,
+      "source": "kenney-digital-audio"
+    },
+    "boing": {
+      "file": "sounds/boing.ogg",
+      "volume": 0.6,
+      "source": "kenney-digital-audio"
+    },
+    "gate-open": {
+      "file": "sounds/gate-open.ogg",
+      "source": "kenney-rpg-audio"
+    },
+    "lap-bell": {
+      "file": "sounds/lap-bell.ogg",
+      "source": "kenney-impact-sounds"
+    },
+    "pickup": {
+      "file": "sounds/pickup.ogg",
+      "volume": 0.6,
+      "source": "kenney-digital-audio"
+    },
+    "pop": {
+      "file": "sounds/pop.ogg",
+      "source": "kenney-interface-sounds"
+    },
+    "hurt": {
+      "file": "sounds/hurt.ogg",
+      "source": "kenney-impact-sounds"
+    },
+    "fall": {
+      "file": "sounds/fall.ogg",
+      "volume": 0.6,
+      "source": "kenney-digital-audio"
+    },
+    "jump": {
+      "file": "sounds/jump.ogg",
+      "volume": 0.4,
+      "source": "kenney-digital-audio"
+    },
+    "swoosh": {
+      "file": "sounds/swoosh.ogg",
+      "source": "kenney-rpg-audio"
+    },
+    "win": {
+      "file": "sounds/win.ogg",
+      "volume": 0.7,
+      "source": "kenney-music-jingles"
+    },
+    "lose": {
+      "file": "sounds/lose.ogg",
+      "volume": 0.7,
+      "source": "kenney-digital-audio"
+    }
+  },
+  "music": {
+    "happy-tune": {
+      "file": "music/happy-tune.ogg",
+      "source": "oga-flowerbed-fields"
+    },
+    "surf-rock": {
+      "file": "music/surf-rock.ogg",
+      "source": "oga-pure-raceway"
+    },
+    "forest-walk": {
+      "file": "music/forest-walk.ogg",
+      "source": "oga-calm-track"
+    }
+  }
+}

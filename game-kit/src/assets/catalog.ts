@@ -29,12 +29,11 @@ export interface AssetEntry {
 const MOVES: readonly PlayerAnimation[] = ["idle", "move", "jump", "attack", "hurt"];
 const CREATURE: readonly PlayerAnimation[] = ["idle", "move", "attack", "hurt"];
 
-const character = (name: string, description: string): AssetEntry => ({
-  name,
-  kind: "character",
-  description,
-  animations: MOVES,
-});
+const character = (
+  name: string,
+  description: string,
+  animations: readonly PlayerAnimation[] = MOVES,
+): AssetEntry => ({ name, kind: "character", description, animations });
 const vehicle = (name: string, description: string): AssetEntry => ({
   name,
   kind: "vehicle",
@@ -69,34 +68,34 @@ const sound = (name: string, description: string): AssetEntry => ({
 
 export const ASSET_CATALOG: readonly AssetEntry[] = [
   // Player characters
-  character("hero", "a cheerful adventurer in a tunic"),
-  character("explorer", "an explorer with a backpack and hat"),
-  character("cat", "a small orange cat"),
+  character("hero", "a cheerful round-headed hero in blue"),
+  character("explorer", "a hooded ranger with a cape and quiver"),
+  character("cat", "a small grey cat", ["idle", "move", "jump", "attack"]),
   // Vehicles
-  vehicle("kart", "a blue go-kart"),
-  vehicle("kart-red", "a red go-kart"),
+  vehicle("kart", "a purple go-kart with a helmeted driver"),
+  vehicle("kart-red", "a pink go-kart with a helmeted driver"),
   // Enemies
-  enemy("slime", "a bouncy green slime"),
-  enemy("crab", "a red beach crab"),
-  enemy("beetle", "a shiny beetle"),
+  enemy("slime", "a green slime with little horns"),
+  enemy("crab", "a beach crab"),
+  enemy("beetle", "a buzzing bee-like bug that flies"),
   // Pickups
-  pickup("star", "a spinning gold star"),
+  pickup("star", "a gold star"),
   pickup("key", "a gold key"),
-  pickup("fish", "a blue fish"),
+  pickup("fish", "an orange fish"),
   pickup("golden-fish", "a shiny golden fish, for a bonus"),
   pickup("gem-blue", "a blue gem"),
   pickup("gem-green", "a green gem"),
   pickup("gem-red", "a red gem"),
   pickup("heart", "a red heart that heals"),
-  pickup("seashell", "a pink seashell"),
-  pickup("boost-pad", "a glowing arrow pad on the ground"),
+  pickup("seashell", "a pink beach treasure (a pink gem)"),
+  pickup("boost-pad", "a flat orange arrow on the ground"),
   // Props
   prop("flag", "a finish flag on a pole"),
-  prop("start-arch", "a start and finish arch over a road"),
+  prop("start-arch", "a chequered start and finish arch"),
   prop("palm-tree", "a tall palm tree"),
   prop("pine-tree", "a pine tree"),
-  prop("wooden-gate", "a wooden gate"),
-  prop("thorn-bush", "a spiky thorn bush"),
+  prop("wooden-gate", "a wooden door that swings open"),
+  prop("thorn-bush", "a dark green thorny bush"),
   // Music
   music("happy-tune", "bright and bouncy, for platformers"),
   music("surf-rock", "fast and sunny, for races"),
