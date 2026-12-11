@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { fileSecret, fileStore, localDate } from "./node.ts";
+import { fileSecret, fileStore, fileStoreReader, localDate } from "./node.ts";
 
 const dirs: string[] = [];
 const tempDir = () => {
@@ -53,6 +53,50 @@ describe("file store", () => {
       expect(statSync(join(dir, "secret.hex")).mode & 0o777).toBe(0o600);
     },
   );
+});
+
+describe("a store two users share", () => {
+  it.skipIf(process.platform === "win32")(
+    "is open to the folder's group and to nobody else, whatever the umask",
+    async () => {
+      const dir = join(tempDir(), "kid");
+      const before = process.umask(0o077);
+      try {
+        await fileStore(dir, "kid", { shared: true }).set("games/x", "{}");
+      } finally {
+        process.umask(before);
+      }
+      expect(statSync(join(dir, "kid.json")).mode & 0o777).toBe(0o660);
+    },
+  );
+});
+
+describe("reading another process's store", () => {
+  it("sees what was written since the last look, and has no way to write", async () => {
+    const dir = tempDir();
+    const reader = fileStoreReader(dir, "adult");
+    expect(await reader.get("games/a")).toBeUndefined();
+    const owner = fileStore(dir, "adult");
+    await owner.set("games/a", "one");
+    await owner.set("settings", "s");
+    expect(await reader.get("games/a")).toBe("one");
+    expect(await reader.keys("games/")).toEqual(["games/a"]);
+    await owner.delete("games/a");
+    expect(await reader.get("games/a")).toBeUndefined();
+    expect(Object.keys(reader).sort()).toEqual(["get", "keys"]);
+  });
+
+  it("reads a damaged or odd file as empty", async () => {
+    const dir = tempDir();
+    const reader = fileStoreReader(dir, "adult");
+    for (const text of ["{not json", "[1,2]", "null", '"text"']) {
+      writeFileSync(join(dir, "adult.json"), text);
+      expect(await reader.get("games/a")).toBeUndefined();
+      expect(await reader.keys()).toEqual([]);
+    }
+    writeFileSync(join(dir, "adult.json"), '{"games/a":{"not":"a string"},"games/b":"ok"}');
+    expect(await reader.keys()).toEqual(["games/b"]);
+  });
 });
 
 describe("file secret", () => {
