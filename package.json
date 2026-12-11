@@ -21,7 +21,11 @@
     "launcher": "pnpm --filter @forge/shell launcher",
     "simulator": "pnpm --filter @forge/simulator start",
     "device": "pnpm --filter @forge/device start",
-    "device:build": "pnpm --filter @forge/device build"
+    "device:build": "pnpm --filter @forge/device build",
+    "os:setup": "node scripts/os.ts setup",
+    "os:build": "node scripts/os.ts build",
+    "os:run": "node scripts/os.ts run",
+    "os:test": "node scripts/os.ts test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
