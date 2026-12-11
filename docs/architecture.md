@@ -44,7 +44,7 @@ flowchart TB
 How a game renderer is locked down (built in sessions 3 and 5):
 - `sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, and a preload that exposes only the game API below.
 - Its own Electron session with every network request cancelled and no permissions granted, except the gamepad.
-- Content is served from a custom `forge-game://<game-id>/` protocol that can only read that one game's recipe, the kit, the adapter and approved assets.
+- Content is served from a custom `forge-game://<game-id>/` protocol that can only read that one game's recipe, the kit, the adapter and approved assets. The Havok physics WebAssembly file is one of those assets: the shell hands its URL to `loadHavok`.
 - A crash or hang kills only that renderer. The shell shows "this game stopped" and offers to send it back to the AI to fix.
 
 ## Module map and allowed dependencies
@@ -74,7 +74,7 @@ Each contract is a TypeScript type owned by one package. Messages that cross a p
 | Contract | Owner | Used by | Shape (filled in by the session shown) |
 | --- | --- | --- | --- |
 | **Game recipe** | `game-kit` | ai-service (writes), adapter (runs), bot (tests), shell (stores) | JSON + JSON Schema + validator (`validateRecipe`), built from the part registry: template, kit parts and settings, level layout, "when X, do Y" rules, asset references. Versioned (`formatVersion`) with migrations so old games still load. Small scripts are deferred to a later format version. Done in session 2: see [recipe-format.md](recipe-format.md) |
-| **Kit runtime API** | `game-kit` | Adapters | Frame in, commands out: each frame the adapter passes input and the player's physics state to `session.step` and carries out the commands (player velocity, teleport, move, show and hide, camera, sound, message, HUD, outcome). Defined in session 2 (`game-kit/src/runtime/commands.ts`, see [recipe-format.md](recipe-format.md)); the Babylon side is session 3 |
+| **Kit runtime API** | `game-kit` | Adapters | Frame in, commands out: each frame the adapter passes input and the player's physics state to `session.step` and carries out the commands (player velocity, teleport, move, show and hide, camera, sound, message, HUD, outcome). Also physics objects (spawn, push, bodies and contacts back), named animations and level load/unload, for later recipe formats. Defined in session 2, widened and implemented on Babylon + Havok in session 3 (`game-kit/src/runtime/commands.ts`, `adapters/babylon/`, see [recipe-format.md](recipe-format.md)) |
 | **Platform interface** | `platform` | shell, emulator, simulator, device services | Input events (D-pad, ABXY, Start/Select, L/R, talk button, touch), mic audio stream, battery %, charging, temperature, fan, Wi-Fi state, storage, the active profile and switching it. *Sessions 5 and 6* |
 | **AI service API** | `ai-service` | shell, benchmark | `plan(request)` → short plain-words plan; `build(plan)` → recipe; `refine(recipe, request)` → recipe diff. Each takes the mode (adult or kid) and returns cost, provider used and filter decisions. Errors are typed: blocked by filter, provider down, invalid recipe after retries. *Session 4* |
 | **Game API** (sandbox preload) | `shell` | Game renderer | In: input events, pause, resume. Out: `ready`, `save(state)`, `exit(result)`, `error`. Test-only hooks (step frame, read state) are present only in the bot's renderer. *Sessions 3, 5 and 7* |

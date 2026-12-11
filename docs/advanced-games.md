@@ -22,7 +22,9 @@ Done on 2026-12-10: see "Adding a part" in [recipe-format.md](recipe-format.md).
 
 Done when: the existing parts, actions and the three samples work unchanged through the registry, and adding a test-only part needs no change outside its own file.
 
-### 2. Room in the engine contract (session 3)
+### 2. Room in the engine contract (session 3): done
+
+Done on 2026-12-10: see "Runtime contract" in [recipe-format.md](recipe-format.md). Havok runs physics objects; the session already asks for player animations; levels are built through `levelContent`, and `level.load` / `level.unload` swap them. Until then:
 
 The adapter only handles the player's collisions today, and everything else moves kinematically. Design the adapter for these now, even if only stubbed:
 

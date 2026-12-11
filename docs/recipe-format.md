@@ -129,7 +129,10 @@ Small per-game scripts are not in version 1; they arrive in version 2 with varia
 `createSession(recipe)` returns a session. Each frame the adapter calls `session.step(dt, input, observations)` and carries out the returned commands. See `game-kit/src/runtime/commands.ts`.
 
 - **In:** `GameInput` (stick and buttons) and what the adapter's physics did to the player: position (feet), velocity, grounded.
-- **Out:** `player.velocity`, `player.facing`, `player.teleport`, `move` (enemies and moving platforms), `visible`, `remove`, `camera`, `sound`, `message`, `hud`, `outcome`, plus the frame's events.
+- **Out:** `player.velocity`, `player.facing`, `player.teleport`, `player.animation`, `move` (enemies and moving platforms), `visible`, `remove`, `camera`, `sound`, `message`, `hud`, `outcome`, plus the frame's events.
+- **Room for later formats** (recipe v1 never sends these, but adapters handle them): `physics.spawn` and `physics.push` for physics objects the adapter's physics owns, with `observations.physics` reporting their bodies and contacts back; `animation` to play a named animation on a thing; `level.load` / `level.unload`. Adapters build every level, the first included, from `levelContent(game, id)` (`game-kit/src/runtime/levels.ts`; v1 has one level, `main`).
+- **Player animations:** the session asks for `idle`, `move`, `jump`, `fall`, `attack` and `hurt` when the player's state changes. A model without a named animation ignores it.
 - **The adapter owns** rendering, audio and the player's collision with solids. **The kit owns** movement feel (it integrates gravity and jumps), cameras, enemies and moving platforms (kinematic), pickups and touch tests, rules, score, health, lives and the outcome.
 - Sizes used for touch tests: player 1.6 m tall with a 0.4 m radius (`game-kit/src/parts/body.ts`). Adapters should size the player collider to match.
+- The Babylon adapter (`adapters/babylon/`) runs all of this on Havok physics at a fixed 60 ticks per second; `pnpm play` opens it in a browser.
 - Deterministic: the same recipe, input and observations give the same commands. `game-kit/src/testing/fake-world.ts` is a minimal stand-in adapter used by the tests (and later the auto-test bot).

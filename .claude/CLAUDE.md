@@ -16,7 +16,9 @@ Forge is a personal hobby project: a handheld game console where kids and adults
 - OS: custom Linux (Buildroot or Yocto), verified boot, A/B updates, boots straight into the shell app.
 - App runtime: Electron, on the PC simulator and on the device (full screen under the `cage` kiosk compositor). Each game runs in its own sandboxed renderer with no network or file access; the AI service runs in its own process and is the only one that holds keys. See `docs/architecture.md`.
 - Game recipes: JSON, format v1. The Zod schema is the source of truth: core sections in `game-kit/src/recipe/schema.ts`, and kit parts, rule actions and events as self-contained definitions in a registry (`game-kit/src/kit/`, built-ins listed in `kit/builtin.ts`). JSON Schema generated into `game-kit/schema/`. Y up, +X right, +Z forward, metres, degrees. Declarative rules only (scripts deferred). Runtime contract is frame in, commands out. See `docs/recipe-format.md`.
-- Engine: Babylon.js first, behind an adapter. Three.js (easy swap) and Godot (bigger port) are fallbacks, decided by the 20-request benchmark.
+- Engine: Babylon.js first, behind an adapter. Three.js (easy swap) and Godot (bigger port) are fallbacks, decided by the 20-request benchmark. Havok (WebAssembly) runs all physics in the Babylon adapter, the player included; the kit still owns movement feel.
+- Templates: ordinary recipes in `game-kit/templates/` (3D platformer, top-down adventure, kart racer); samples in `game-kit/samples/`. No adapter special-cases a template or part (a test checks).
+- Runtime contract has room for later formats: physics objects, named animations, level load/unload (`game-kit/src/runtime/commands.ts`, `levels.ts`).
 - AI: cloud model online plus a strong offline mode (small on-device model, bigger model on a home PC over Wi-Fi). Providers per device: Claude subscription sign-in (via Anthropic's own flow, unmodified Claude Code / Agent SDK), or Claude, OpenAI or xAI API keys; main + fallback.
 - Modes: adult (everything) and kid (PIN to leave, strict filters, time limits, approved games only). Each mode is a separate Linux user.
 - Emulator: RetroArch, available in both modes; kid mode shows only adult-approved games.
@@ -48,6 +50,7 @@ Language: TypeScript for everything above `os/` unless a module says otherwise. 
 - Tests: `pnpm test` (watch mode: `pnpm test:watch`)
 - Lint: `pnpm lint` · Typecheck: `pnpm typecheck` · Format: `pnpm format`
 - Regenerate the recipe JSON Schema after changing the Zod schema: `pnpm schema`
+- Play recipes in the browser (templates and samples, keyboard or gamepad): `pnpm play`, then open http://localhost:5173
 - Still to come: run simulator, run benchmark, build OS image.
 
 ## How we work
