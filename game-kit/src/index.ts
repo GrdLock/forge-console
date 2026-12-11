@@ -37,5 +37,6 @@ export * from "./recipe/schema.ts";
 export * from "./recipe/text.ts";
 export * from "./recipe/validate.ts";
 export * from "./runtime/commands.ts";
+export * from "./runtime/levels.ts";
 export * from "./runtime/rules.ts";
 export * from "./runtime/session.ts";
