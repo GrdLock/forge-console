@@ -1,10 +1,10 @@
-# Game recipe format (version 1)
+# Game recipe format (version 2)
 
-A **recipe** is a short JSON file that describes a whole game: which kit parts it uses and how they're tuned, the level layout, and "when X happens, do Y" rules. The AI writes recipes; it never writes engine code. The game kit (`game-kit/`) validates and runs them, and an engine adapter (`adapters/babylon/`) draws them. Written in Phase 0, session 2 (2026-12-10).
+A **recipe** is a short JSON file that describes a whole game: which kit parts it uses and how they're tuned, the level layout, and "when X happens, do Y" rules. The AI writes recipes; it never writes engine code. The game kit (`game-kit/`) validates and runs them, and an engine adapter (`adapters/babylon/`) draws them. Written in Phase 0, session 2 (2026-12-10); format 2 (variables, conditions, levels, menus, save data and scripts) added in session 7b (2026-12-11). Format 2 only adds fields: every version 1 recipe is a valid version 2 recipe, and plays exactly the same.
 
 - Source of truth: the core sections in `game-kit/src/recipe/schema.ts`, plus each kit part's own definition (see [Adding a part](#adding-a-part))
-- JSON Schema (generated, committed): `game-kit/schema/recipe.v1.schema.json`. Regenerate with `pnpm schema`; a test fails if it drifts
-- Templates: `game-kit/templates/` (3D platformer, top-down adventure, kart racer). Samples: `game-kit/samples/` (Cat Cloud Jump, Forest Gem Quest, Beach Kart Race)
+- JSON Schema (generated, committed): `game-kit/schema/recipe.v2.schema.json` (and the frozen `recipe.v1.schema.json`). Regenerate with `pnpm schema`; a test fails if it drifts
+- Templates: `game-kit/templates/` (3D platformer, top-down adventure, kart racer). Samples: `game-kit/samples/` (Cat Cloud Jump, Forest Gem Quest, Beach Kart Race, and Key Dungeon, which uses every format 2 feature)
 
 ## World conventions
 
@@ -34,7 +34,7 @@ The samples in `game-kit/samples/` are finished games built from them. Both are 
 
 | Field | Required | What it is |
 | --- | --- | --- |
-| `formatVersion` | Yes | `1` |
+| `formatVersion` | Yes | `2` (a `1` is migrated) |
 | `meta` | Yes | `title` (40 chars), optional `description` (200 chars), `template` |
 | `world` | No | `gravity` (20), `sky`, `killY` (falling below it costs a life), `music` |
 | `player` | Yes | `controller` (a player part), `model`, `spawn`, `yaw`, `health`, `lives` |
@@ -43,7 +43,13 @@ The samples in `game-kit/samples/` are finished games built from them. Both are 
 | `entities` | No | Pickups and enemies, each with `id`, `part`, `position` and its part's settings |
 | `goal` | Yes | A goal part |
 | `rules` | No | Up to 50 "when X, do Y" rules |
-| `hud` | No | Which of score, health, lives, timer to show, plus an optional collected-items counter |
+| `hud` | No | Which of score, health, lives, timer to show, plus an optional collected-items counter and up to 3 `variables` (`{var, label}`) |
+| `variables` | No | Format 2: up to 20 named numbers (see [Format 2](#format-2-variables-levels-menus-save-data-and-scripts)) |
+| `next` | No | Format 2: the level that meeting the top-level goal leads to |
+| `levels` | No | Format 2: up to 8 more levels |
+| `menus` | No | Format 2: up to 8 menus |
+| `save` | No | Format 2: `level` and `bestScore` (both `false` by default) |
+| `scripts` | No | Format 2: up to 10 named scripts, 4000 characters each |
 
 Every setting has a default and hard limits. A value outside the limits is **rejected, not clamped**, so the AI sees the limit in the error and fixes it. Unknown fields are rejected too.
 
@@ -112,29 +118,57 @@ Parts, rule actions and events are registered, not hard-coded (`game-kit/src/kit
 ```
 
 - **Events:** `game.start`, `pickup.collected`, `enemy.defeated`, `player.hurt`, `player.fell`, `zone.entered`, `checkpoint.passed`, `lap.completed`, `timer.elapsed` (with `seconds`).
-- **Filters:** `target` (id or tag); `count` fires once on the nth match; `once` fires only the first time.
-- **Actions:** `addScore`, `heal`, `damage`, `show`, `hide`, `despawn`, `boost`, `message`, `sound`, `win`, `lose`.
-- Events caused by actions are not fed back into the rules, so rules can't loop.
+  Format 2 adds `condition`, `level.started` and `level.completed`.
+- **Filters:** `target` (id or tag, or a level id for the level events); `count` fires once on the nth match; `once` fires only the first time. Format 2 adds `if` (a condition) and `level` (only while that level is being played).
+- **Actions:** `addScore`, `heal`, `damage`, `show`, `hide`, `despawn`, `boost`, `message`, `sound`, `win`, `lose`. Format 2 adds `set`, `add`, `goto`, `menu`, `save`, `run`, and the `if` item.
+- Events caused by actions are not fed back into the rules in the same frame, so rules can't loop. Level events are queued to the next frame.
 
-Small per-game scripts are not in version 1; they arrive in version 2 with variables, levels and save data. See [advanced-games.md](advanced-games.md).
+## Format 2: variables, levels, menus, save data and scripts
+
+See `game-kit/samples/key-dungeon.json` for all of these in one small game.
+
+**Variables.** `"variables": { "coins": { "initial": 0, "min": 0, "max": 99, "save": true } }`. Names are lowerCamelCase, up to 24 characters, and can't be `score`, `health`, `lives`, `time`, `best` or `level`. Values are numbers only, kept within `min` and `max`. `set` and `add` (`amount` defaults to 1, and may be negative) change them; a `message` can show one with `{coins}`, and `hud.variables` shows up to 3.
+
+**Conditions** read variables and the built-in numbers `score`, `health`, `lives`, `time` (seconds played) and `best` (the best score saved): `{ "var": "keys", "op": ">=", "value": 3 }` (ops `== != < <= > >=`, default `==`), or `{ "all": [...] }`, `{ "any": [...] }`, `{ "not": {...} }`. They are used:
+
+- in a rule's `when.if`, which must also be true for the rule to fire;
+- by the `condition` event, which fires each time its `when.if` turns true (a rising edge, checked every frame);
+- in an `if` item inside a `do` list: `{ "action": "if", "test": {...}, "then": [...], "else": [...] }`. `then` and `else` hold plain actions only, so there's no nesting;
+- in a menu option's `if`, which greys the option out while false.
+
+**Levels.** The top-level `level`, `entities`, `player.spawn` and `goal` are the level `main`. `levels` adds up to 8 more, each `{ id, title?, level, entities, spawn, yaw, goal?, next?, sky?, music? }`. Meeting a level's goal goes to its `next` level; the last level's goal wins the game. `goto` jumps to any level. Ids are unique across the whole game, and a rule can target things in any level. Score, health, lives and variables carry over, and each thing keeps whether it was removed or shown, so a hub you return to is as you left it. A level without a goal is a hub: the player must leave it with a `goto`.
+
+**Menus.** `{ id, title, text?, options: [{ label, if?, do }] }`, with 1 to 6 options. The `menu` action opens one (at `game.start` for a title screen, or on `zone.entered` for a shop). An open menu pauses the game; the D-pad moves the highlight, skipping greyed-out options, and A picks. Picking runs the option's `do` and closes the menu. Menu text can show variables with `{name}`.
+
+**Save data.** Variables marked `save: true`, plus `best` (with `save.bestScore`) and the furthest level reached (with `save.level`). It is saved when a level is completed, when the game ends, and by the `save` action. Save data is at most 32 named numbers (`cleanSaveData` refuses anything else). `createSession(recipe, { saved })` starts from it, and `session.saveData()` reads it.
+
+**Scripts** are for logic that rules can't express. `"scripts": { "boss-down": "addScore(100 * vars.swords);" }` and `{ "action": "run", "script": "boss-down" }`. Forge Script is a small language that looks like JavaScript and runs in the kit's own interpreter (`game-kit/src/script/`):
+
+- `let`, `const`, numbers, `true`, `false`, `null`, text in quotes, objects and lists, `+ - * / %`, comparisons (`==` and `!=` are strict), `&& || !`, `? :`, `if`, `else`, `while`, `for (…; …; …)`, `break`, `continue`, `return`, and `//` comments. No functions, classes, `new`, `this`, imports or closures.
+- It reads `vars.<name>` (and can set it), `score`, `health`, `lives`, `time`, `best`, `level`, `event` (the event that ran the rule) and `player` (`position`, `velocity`, `grounded`), plus `random()` (seeded: the same game plays the same), `min`, `max`, `abs`, `floor`, `ceil`, `round` and `sqrt`.
+- Every rule action except `run` is a function: `addScore(5)`, `show("door")`, `message({ text: "Hi" })`. Arguments are checked against the action's own schema when called.
+- **Step budget:** every step counts. A run may take 5000 steps and a frame 20000; running over stops the script with an error, and the game goes on. A script error is a `script.error` event, which the auto-test bot reports as a crash.
+- **Kid mode:** text can't be joined or built in a script, and any text a script shows must be a literal written in it, so `collectPlayerText` sees every string the player can see.
+- A script with a syntax error fails validation with its line and column.
 
 ## Validation
 
 `validateRecipe(json)` runs three steps and returns either the recipe with defaults filled in, or up to 20 errors, each with a `path`, a `code` and a plain message for the AI:
 
-1. **Version:** a missing or newer `formatVersion` is rejected with a clear message; older versions are migrated step by step (`game-kit/src/recipe/migrate.ts`).
+1. **Version:** a missing or newer `formatVersion` is rejected with a clear message; older versions are migrated step by step (`game-kit/src/recipe/migrate.ts`). Version 1 to 2 changes only `formatVersion` (and a `$schema` link to the v1 schema).
 2. **Structure:** the Zod schema (types, ranges, unknown fields, lengths).
-3. **Meaning:** unique ids, targets that exist, a reach goal that points at a zone, enough pickups for a collect goal, a defeatable enemy for a defeat goal, race checkpoints that are zones, patrol enemies with a path, `giveUpRadius` ≥ `aggroRadius`, a spawn above `killY`, and the size limits after `repeat`.
+3. **Meaning:** unique ids (across all levels), targets that exist, variables, levels, menus and scripts that exist, scripts that parse, variable limits, a reach goal that points at a zone, enough pickups for a collect goal, a defeatable enemy for a defeat goal, race checkpoints that are zones, patrol enemies with a path, `giveUpRadius` ≥ `aggroRadius`, a spawn above `killY`, and the size limits after `repeat`.
 
-**Kid mode:** `collectPlayerText(recipe)` returns every string a player will see (title, description, HUD label, messages, and any field a part lists in `playerText`) for the safety filter. `createKit` refuses a part with a free-text field it doesn't list, or with text inside a list, and refuses a part that reuses a built-in's name. A test also walks the JSON Schema and fails if a new free-text field appears.
+**Kid mode:** `collectPlayerText(recipe)` returns every string a player will see (title, description, HUD labels, messages, level titles, menu titles, text and option labels, every text literal in every script, and any field a part lists in `playerText`) for the safety filter. `createKit` refuses a part with a free-text field it doesn't list, or with text inside a list, and refuses a part that reuses a built-in's name. A test also walks the JSON Schema and fails if a new free-text field appears.
 
 ## Runtime contract (for adapters)
 
-`createSession(recipe)` returns a session. Each frame the adapter calls `session.step(dt, input, observations)` and carries out the returned commands. See `game-kit/src/runtime/commands.ts`.
+`createSession(recipe, { saved? })` returns a session. Each frame the adapter calls `session.step(dt, input, observations)` and carries out the returned commands. See `game-kit/src/runtime/commands.ts`.
 
 - **In:** `GameInput` (stick and buttons) and what the adapter's physics did to the player: position (feet), velocity, grounded.
 - **Out:** `player.velocity`, `player.facing`, `player.teleport`, `player.animation`, `move` (enemies and moving platforms), `visible`, `remove`, `camera`, `sound`, `message`, `hud`, `outcome`, plus the frame's events.
-- **Room for later formats** (recipe v1 never sends these, but adapters handle them): `physics.spawn` and `physics.push` for physics objects the adapter's physics owns, with `observations.physics` reporting their bodies and contacts back; `animation` to play a named animation on a thing; `level.load` / `level.unload`. Adapters build every level, the first included, from `levelContent(game, id)` (`game-kit/src/runtime/levels.ts`; v1 has one level, `main`).
+- **Format 2** sends `level.unload` and `level.load` (then the new level's `visible` and `remove` state and a teleport to its spawn), `menu` (title, text, options with `enabled`, the highlighted option) and `menu.close`, and `save` (the save data, for the host to keep). Adapters build every level, the first included, from `levelContent(game, id)` (`game-kit/src/runtime/levels.ts`), including its sky and music. A version 1 game never sends these.
+- **Room for later formats** (no recipe sends these yet, but adapters handle them): `physics.spawn` and `physics.push` for physics objects the adapter's physics owns, with `observations.physics` reporting their bodies and contacts back; `animation` to play a named animation on a thing.
 - **Player animations:** the session asks for `idle`, `move`, `jump`, `fall`, `attack` and `hurt` when the player's state changes. A model without a named animation ignores it.
 - **The adapter owns** rendering, audio and the player's collision with solids. **The kit owns** movement feel (it integrates gravity and jumps), cameras, enemies and moving platforms (kinematic), pickups and touch tests, rules, score, health, lives and the outcome.
 - Sizes used for touch tests: player 1.6 m tall with a 0.4 m radius (`game-kit/src/parts/body.ts`). Adapters should size the player collider to match.

@@ -44,7 +44,7 @@ Advanced games won't come out right in one AI reply. Build `ai-service` so a req
 
 Add about 5 advanced requests (for example "a dungeon crawler with keys and a boss", "a 3-level platformer with a shop"). They are tracked over time but are not part of the Phase 1 gate.
 
-## Recipe format version 2 (session 7b, after the benchmark works)
+## Recipe format version 2 (session 7b, done 2026-12-11)
 
 | Feature | What it unlocks |
 | --- | --- |
@@ -53,7 +53,7 @@ Add about 5 advanced requests (for example "a dungeon crawler with keys and a bo
 | Save data | Progress that survives closing the game |
 | Small scripts for unique logic | Anything the kit's parts and rules can't express |
 
-Scripts run in a sandboxed interpreter inside the game renderer (for example QuickJS compiled to WebAssembly) with a step budget, so a bad script can't freeze the game. Scripts can only receive kit events and send kit commands: no engine, network or file access. A migration moves every v1 recipe to v2 unchanged.
+Scripts run in the kit's own small interpreter (Forge Script, `game-kit/src/script/`) with an exact step budget, so a bad script can't freeze the game. We chose it over QuickJS: it runs synchronously inside the session, counts steps exactly, needs no WebAssembly or new dependency, and exposes only what games need. Scripts can only read game state and call rule actions: no engine, network or file access. A migration moves every v1 recipe to v2 unchanged. Details: [recipe-format.md](recipe-format.md#format-2-variables-levels-menus-save-data-and-scripts); results: [benchmark.md](benchmark.md).
 
 ## Optional: freeform games (adult mode only)
 
