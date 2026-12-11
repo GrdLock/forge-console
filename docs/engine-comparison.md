@@ -31,6 +31,10 @@
 | Raylib | C | Small and fast; AI-written C crashes more often |
 | Unity, Unreal, Bevy, O3DE | — | Too heavy, licensing issues, or AI writes them poorly |
 
+## 2D (session 10)
+
+**Decision:** PixiJS 8 (MIT) draws 2D games, behind `adapters/pixi/`. Game logic lives in the Forge game library, so the 2D engine only has to draw: PixiJS is a renderer (170 KB gzipped for a minimal bundle), while Phaser 4 (429 KB) is a whole framework whose loop, physics and scenes would fight the library, and Babylon's 2D lacks tilemaps and good text. Phaser, as a renderer only, is the fallback. Details: [plans/session-10.md](plans/session-10.md#2-2d-engine-pixijs-8).
+
 ## How the swap works
 
 1. The AI never writes engine code directly. It writes **recipes**: level layout, which kit parts to use, their settings, and "when X happens, do Y" rules.

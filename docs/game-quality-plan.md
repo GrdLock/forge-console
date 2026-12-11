@@ -64,10 +64,10 @@ One session per row, in order. When a session is done and checked, its ⬜ becom
 | Done | Session | Work | Model |
 | --- | --- | --- | --- |
 | ⬜ | 10 | Plan: game runtime 2 and the Forge game library. 2D engine choice (compare e.g. Phaser and PixiJS against Babylon's 2D), game package format (manifest, data, code modules, assets), how code games stay safe in kid mode, bot test interface, what happens to recipes and rule 2 in `CLAUDE.md`. Study Dead Hours. A small spike: the dog race in 2D on the chosen engine. Output: `docs/` updates and `docs/decisions.md`, no big code | Opus, plan mode |
-| ⬜ | 11 | 2D runtime, library core and reference game 1: 2D platformer | Opus to plan, then Sonnet to build |
-| ⬜ | 12 | Reference game 2: racing (2D or 3D, decided in 10) | Opus to plan, then Sonnet to build |
-| ⬜ | 13 | Reference game 3: top-down adventure | Opus to plan, then Sonnet to build |
-| ⬜ | 14 | AI service 2: design, questions, plan, build as code plus data, playtest loop with vision check, progress events | Opus, plan mode |
+| ⬜ | 11 | 2D runtime (PixiJS, the game worker with SES), library core (`game-lib/`) and reference game 1: 2D platformer. The safety layers come with their kid-mode tests (see [plans/session-10.md](plans/session-10.md)) | Opus to plan, then Sonnet to build |
+| ⬜ | 12 | Reference game 2: racing in 3D (decided in 10), with the Babylon scene renderer; starts from the dog-race spike's tracks, rivals and laps. Fallback: top-down on PixiJS first | Opus to plan, then Sonnet to build |
+| ⬜ | 13 | Reference game 3: top-down adventure in 2D | Opus to plan, then Sonnet to build |
+| ⬜ | 14 | AI service 2: design, questions, plan, build as code plus data (game packages, `game/1`), static code check and text screening, playtest loop with the bot test interface and a vision check, progress events | Opus, plan mode |
 | ⬜ | 15 | Asset pipeline: style sheet, sprites, tiles, backgrounds, cache, draw your own character | Opus to plan, then Sonnet to build |
 | ⬜ | 16 | Quality benchmark tier and cost per game | Sonnet |
 | ⬜ | 17 | Launcher: new home screen, guided creation, questions and plan, progress screen, and the new logo (see Brand below) | Sonnet |

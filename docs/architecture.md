@@ -6,6 +6,8 @@ How the simulator, shell, game kit, adapter and AI service fit together and talk
 
 Forge is one **Electron** app. Its main process (the **shell**) owns the screen, the profiles and every game. The launcher UI is one renderer. Each game runs in its **own locked-down renderer** with no network and no file access, loading the **Babylon adapter**, the **game kit** and that game's **recipe**. The **AI service** runs in a separate Node process: it is the only thing that talks to AI providers, and it gets the keys with each request. Everything the shell needs from the hardware (buttons, mic, battery, Wi-Fi, storage) comes through the **platform** interface, which the **simulator** implements on a PC and `device/` implements on Linux. The same shell code runs in both places.
 
+From session 11, games are also **game packages**: data plus small code modules on the **Forge game library** (`game-lib/`). In the game renderer the library and the game's code run in a **Web Worker** and send a **scene** each step; an adapter draws it (`adapters/pixi/` for 2D, `adapters/babylon/` for 3D). Recipes keep running as before. See "Game runtime 2" below and [plans/session-10.md](plans/session-10.md).
+
 On the device, adult mode and kid mode are also **separate Linux users**. The app runs as the user of the current mode, and a small root helper (the **guard**) holds what a kid-mode app must never reach: the PIN, the settings and approved lists, and the AI keys (session 9b; [os-image.md](os-image.md) has the details).
 
 ## Processes on the device
@@ -41,7 +43,7 @@ On a PC (the simulator and `pnpm device`) there is no guard process: the same gu
 | --- | --- | --- | --- |
 | Shell main | `shell/` (main) | Open windows, start and stop games, read and write the active profile's data, enforce mode rules, launch RetroArch and Waydroid | Talk to AI providers. On the device, in kid mode: read the adult's games, the settings, the PIN or the keys (its Linux user can't, and the guard won't hand them over) |
 | Launcher renderer | `shell/` (UI) | Show the UI, send typed requests to main | Use Node, files or the network directly |
-| Game renderer | `adapters/babylon/` + `game-kit/` + recipe | Draw the game; receive input; ask main to save or exit | Use the network, files, Node, other games, or the AI service |
+| Game renderer | `adapters/babylon/` + `game-kit/` + recipe; or (session 11) an adapter + `game-lib/` + a game package, the game's code in a worker | Draw the game; receive input; ask main to save or exit | Use the network, files, Node, other games, or the AI service. A package's code can't reach the page, the engine or the game API at all, only the library |
 | AI service | `ai-service/` (`src/remote/` is the part that crosses the process boundary) | Call AI providers with the keys it is given for that request; run the safety filter; validate recipes with `game-kit` | Touch the screen, games, or any data file. On the device it is its own Linux user with nothing under `/data`. The mode of a request comes from where it arrived (the socket), never from the message |
 | Guard (device only) | `shell/src/guard/` (the logic, shared with the PC) and `device/helper/guard.ts` (the root process) | Keep the PIN, the mode, settings, approved lists, history, kid time used and the encrypted keys; check the PIN and switch sessions; link approved ROMs into the kid's folder | Use the network; draw anything; run games or the AI. Root, but with only two capabilities |
 | RetroArch | Built from `os/package/forge-retroarch`; started by `emulator/` | Run one game with that mode's saves | Use the network (none in the program, none in its sandbox); see any other file on `/data` |
@@ -67,9 +69,12 @@ How a game renderer is locked down (built in sessions 3 and 5):
 | `device/` | `@forge/device` | Electron on the handheld (and in the OS image's VMs); `helper/` holds the guard and AI service entry points, which run as plain Node | `@forge/platform`, `@forge/shell`, `@forge/game-kit`, `@forge/ai-service`, `@forge/emulator`, `@forge/adapter-babylon` (game page only) | Engines directly, `@forge/simulator`, `@forge/benchmark`, provider SDKs |
 | `emulator/` | `@forge/emulator` | Shell main | `@forge/platform` | Engines, simulator |
 | `benchmark/` | `@forge/benchmark` | Node (PC only) | Anything it needs to drive the full loop | Engines directly |
+| `game-lib/` (session 11) | `@forge/game-lib` | Game worker, bot, ai-service | Nothing from Forge; plain TypeScript only | Engines, Node built-ins, the DOM, any other `@forge/*` |
+| `adapters/pixi/` (session 11) | `@forge/adapter-pixi` | Game renderer (page side) | `@forge/game-lib`, `pixi.js` | Any other `@forge/*` |
+| `spikes/` | `@forge/spike-*` | Browser dev pages and tests only; never shipped | Nothing from Forge; an engine only in the spike's `render/` folder | Engines outside `render/`, any `@forge/*`. Nothing may import a spike |
 
 Rules that apply everywhere:
-- **Only `adapters/` imports a game engine** (CLAUDE.md rule 2). A future `adapters/three/` follows the same rule.
+- **Only `adapters/` imports a game engine** (CLAUDE.md rule 2): Babylon.js for 3D, PixiJS for 2D. A future `adapters/three/` follows the same rule. A game package's code can't reach an engine: it runs in a worker that sees only the library. The one other place is a spike's `render/` folder, which never ships.
 - **Only tests import the simulator.** Production code depends on `@forge/platform`, so it can't tell a PC from the device.
 - **What the simulator and the device app share lives in neither.** The Electron host logic both need (the shell door, the play registry, game paths, window options, the input map, speech results) is `@forge/shell/host` (`shell/src/host/`); file storage is `@forge/platform/node`; the game renderer page and the two preloads are in `device/` and the simulator loads them from there.
 - **The root helper stays small.** `device/helper/guard.ts` and `device/src/guard-host.ts` may not import Electron, the AI service, the game kit or an adapter (lint), so the one program that runs as root is the guard logic, a file store and a socket, and nothing else. The built `guard.mjs` is about 40 KB.
@@ -89,6 +94,9 @@ Each contract is a TypeScript type owned by one package. Messages that cross a p
 | **AI service API** | `ai-service` | shell, benchmark | `createAiService({ main, fallback, keys })` gives `plan(request, mode)` → title, template and a plain-words plan; `build(plan, mode)` → a checked recipe; `refine(recipe, request, mode)` → a checked new recipe (the model edits with JSON Patch). Each returns cost, the provider used, the filter decision and a short log. Errors are typed (`AiError.kind`): `blocked`, `provider-down`, `invalid-after-retries`, `over-budget`, `refused`. A missing or unknown mode is kid mode. Built in session 4: see [ai-providers.md](ai-providers.md). The shell calls it through its `createAi` or `ai` option. Across the process boundary it is `@forge/ai-service/remote` (session 9b): one JSON message per request, `serveAi` on the service side and `remoteAi` on the shell side giving the same `AiService` back; error kinds and costs cross as data, and error text is scrubbed of keys before it leaves the service |
 | **Game API** (sandbox preload) | `shell` | Game renderer | In: input events, pause, resume, and the last save data with the recipe. Out: `ready`, `save(data)`, `exit(result)`, `error`. `save` takes at most 32 named numbers; main passes it to the shell, which keeps it only for the running play, in the store of the mode it is played in (kid and adult saves never mix), and treats damaged save data as a fresh start. Test-only hooks (step frame, read state) are present only in the bot's renderer. *Sessions 3, 5, 7 and 7b* |
 | **Guard protocol** | `shell` (`src/guard/`) | shell main, the device's guard helper and AI service | Everything the shell used to do straight on the adult's and the system's data is one interface (`Guard`): mode, PIN, settings, approved lists, history, kid time, AI accounts. `createLocalGuard` runs it in-process (PC); `createGuardServer` and `createRemoteGuard` carry it over a socket (device). The server takes `(role, request)` and the role is which socket the request came in on: `adult`, `kid` or `ai`. Access is one complete table (`GUARD_ACCESS`), so a new request without a decision does not compile; an unknown role, an unknown request and a request the role may not make all get the same refusal. Keys are in no answer to `adult` or `kid`. The wire is one JSON object per line with a size cap; a malformed line ends the connection. *Session 9b* |
+| **Game package** (`game/1`) | `game-lib` (session 11) | ai-service (writes), shell (stores), game renderer and bot (run) | A folder: `forge-game.json` manifest, `text.json`, `data/*.json`, `src/*.ts`, the joined `game.js`, `assets/`. Checked by a Zod schema with hard limits. See [plans/session-10.md](plans/session-10.md#4-game-package-format-game1) |
+| **Scene protocol** | `game-lib` (session 11; first cut in `spikes/dog-race/src/scene.ts`) | Game worker (sends), adapters (draw) | One plain message per step: camera, sprites (a look from the manifest or the built-in library), shapes, tile layers, text by key with number or key arguments, effects, sounds. The page checks every message on arrival and drops anything else as a fault (safety layer 4) |
+| **Bot test interface** | `game-lib` (session 11; first cut in `spikes/dog-race/src/game.ts`) | Bot (headless in the AI service), Playwright runs in dev builds | `levels`, `start(level, { seed, assist })`, `step(pad)`, `status` (outcome, time, progress), `pilot`, `facts`, `scene`. On a real page only through a test preload that shell main loads in unpackaged, non-release builds in adult mode |
 | **Shell IPC** | `shell` | Launcher renderer, simulator | Typed request and response messages between the launcher and main: state, list and play games, list and play retro games (`retro.list`, `retro.play`; the host then asks `shell.retroLaunch(playId)` and runs RetroArch), make (plan then build), refine, undo, delete, enter kid or adult mode, set PIN, settings, approvals, history, AI accounts. Every response is `{ ok, data }` or `{ ok: false, code, message }`. The mode is never in a request: shell main knows it. Defined in `shell/src/protocol.ts`, handled in `shell/src/shell.ts`. Done in session 5 (Electron carries it in session 6) |
 
 ## The create, play, refine loop
@@ -144,8 +152,33 @@ Kid mode is the stricter default. Every point below needs tests before it is cal
 | Emulator | Kid mode lists and launches only adult-approved ROMs; an unapproved or missing ROM is the same "not found"; the launch re-checks the approval; RetroArch's own menu is unreachable in kid mode (no key, no button combo, kiosk mode), so it can't load another file; saves are separate per mode; the kid time limit counts retro play | Session 8, done (`emulator/src/*.test.ts`, `shell/src/retro.test.ts`) |
 | Android | Only adult-approved apps are listed and can be launched | Phase 1 |
 | Activity history | The adult can see what was asked for and made in kid mode | Session 5, done |
+| Game packages | Code runs in a worker inside an SES compartment and can call only the library; the page shows only screened text (by key) and listed images and sounds; kid mode screens `text.json`, assets and the code (no banned forms, string literals only text keys or short ids) before play; step budget with a watchdog; the page test hook only in unpackaged, non-release builds in adult mode | Session 11, with tests for each layer |
 
 If any of these can't decide (missing data, a crash, an unknown mode), it falls back to the kid-mode behaviour.
+
+## Game runtime 2 (sessions 10 to 13)
+
+Planned in session 10 ([plans/session-10.md](plans/session-10.md)); the dog-race spike (`spikes/dog-race/`) proves the shape.
+
+```mermaid
+flowchart LR
+  subgraph Renderer["Game renderer (sandboxed, as today)"]
+    subgraph Worker["Web Worker, SES compartment"]
+      Lib["Forge game library<br/>(game-lib)"]
+      Code["Game code + data<br/>(game.js, data/*.json)"]
+    end
+    Page["Page: scene check<br/>adapter (Pixi 2D / Babylon 3D)"]
+  end
+  Main["Shell main"]
+  Page -- "pad, each frame" --> Worker
+  Worker -- "scene, each step" --> Page
+  Page <-- "game API (ready, save, exit)" --> Main
+```
+
+- The worker steps at a fixed 60 Hz and is deterministic for a seed, so the bot runs the same `game.js` headless in Node.
+- The page checks every scene: text only by key from the screened `text.json`, looks and sounds only from the manifest or the built-in library. Anything else is dropped and counted.
+- The worker has no DOM, no game API, no network, storage, clock or `Math.random`; the library gives a seeded random and the game clock.
+- A worker that misses its step budget 30 frames in a row is stopped, and the shell shows "this game stopped".
 
 ## Simulator vs device
 

@@ -53,7 +53,7 @@ Excalibur (BSD-2) and KAPLAY (MIT) were looked at too: both are frameworks with 
 - It makes session 12 the first 3D game on the library, so the Babylon scene renderer and "2D and 3D are equal" are proved by the third session, not left for later. The platformer (11) and adventure (13) are 2D.
 - Fallback: if the Babylon scene renderer slips, session 12 ships the same game top-down on Pixi first (the logic doesn't change) and the 3D view follows.
 
-The owner may prefer 2D racing; see "For the owner to decide".
+Agreed at review (2026-12-11): 3D, with the top-down Pixi fallback above.
 
 ### 4. Game package format (`game/1`)
 
@@ -110,11 +110,11 @@ Most games are mostly data plus a few hooks, as Dead Hours is.
 Code games are allowed in kid mode (that is the point), with the same strict filters. Safety comes in layers, and the line that must hold is layer 4.
 
 1. **The sandboxed renderer, unchanged.** Own process, `sandbox: true`, context isolation, no Node, an in-memory session (`forge-game-<playId>`) whose network requests are all cancelled, content only from `forge-game://` for that one game, and on the device the mode's own Linux user with no network. A crash or hang kills only that renderer.
-2. **The game code runs in a worker, not the page.** The worker has no DOM, no `forgeGame` API, no canvas of the page. Before the game loads, the worker's start-up code removes what a game has no use for (`fetch`, `XMLHttpRequest`, `WebSocket`, `importScripts`, `indexedDB`, `caches`, `Worker`, `OffscreenCanvas`, `Date`, `Math.random`), and then runs `game.js` inside a **Hardened JavaScript (SES) compartment** (`ses`, Apache-2.0) whose only globals are the library and a few safe built-ins. The library gives the game a seeded random and the game clock, so play is deterministic.
+2. **The game code runs in a worker, not the page.** The worker has no DOM, no `forgeGame` API, no canvas of the page. Before the game loads, the worker's start-up code removes what a game has no use for (`fetch`, `XMLHttpRequest`, `WebSocket`, `importScripts`, `indexedDB`, `caches`, `Worker`, `OffscreenCanvas`, `Date`, `Math.random`), and then runs `game.js` inside a **Hardened JavaScript (SES) compartment** (`ses`, Apache-2.0, pinned to an exact version: 2.4.1 when this was written) whose only globals are the library and a few safe built-ins. The library gives the game a seeded random and the game clock, so play is deterministic.
 3. **What code may call is the library, and only the library.** The library's API is the whole capability list: spawn and move entities, read input, play sounds by name, show text by key, change level, save, end the game. No way to make raw strings visible, open anything, or reach another game.
 4. **One narrow boundary: the scene message.** The page (the adapter's host) accepts from the worker only scene messages, checked on arrival like every cross-process message in Forge. Text in a scene is a key from `text.json` plus numbers (`{ text: "hud.lap", n: [2, 3] }` shows "Lap 2 of 3"); a raw string is dropped and counted as a fault. Images and sounds are only those listed in the manifest (already screened) or the built-in library. So even code that escaped layers 2 and 3 could not show the kid a word or a picture that wasn't screened.
 5. **Every visible thing is screened before play.** In kid mode the AI service runs the strict filter on all of `text.json` (as `collectPlayerText` does for recipes), the art check on every generated asset (session 15), and the static code check: imports only from the library and the game's own modules; no `eval`, `Function`, `globalThis`, `constructor`, `__proto__`, `import()` or tagged templates; **every string literal in code must be a text key or a short id** (`/^[a-z0-9._-]{1,40}$/`). Text can't hide in code, so the filter sees all of it.
-6. **Budgets.** A step may use at most 8 ms of the 16 ms frame (the library measures; the host kills a worker that misses 30 frames in a row and shows "this game stopped"). Entity, sprite and sound counts are capped by the library. Save data is at most 4 KB of numbers, booleans and short ids, kept per game and per mode, as today; damaged saves are a fresh start.
+6. **Budgets.** A step may use at most 8 ms of the 16 ms frame (the library measures; the host kills a worker that misses 30 frames in a row and shows "this game stopped"). Entity, sprite and sound counts are capped by the library. Save data is at most 4 KB of numbers, booleans and short ids (up from recipe saves' 32 named numbers, which stay as they are for recipes), kept per game and per mode, as today; damaged saves are a fresh start.
 7. **The bot and the vision check before the kid sees it** (decision 6; vision in session 14).
 
 Unchanged shell rules: kid mode plays only kid-made or approved games, kids refine only their own, the time limit counts play, the mode never comes from a request, and anything that can't decide falls back to kid behaviour. Session 18 adds per-child content levels; the manifest's `content` field is where a game declares its levels.
@@ -141,7 +141,8 @@ interface GameUnderTest {
 - **`pilot`** comes from the library per family: the racing pilot drives the racing line (the same code as the rivals), the platformer pilot follows a reach map over the tilemap (today's bot idea, moved), the adventure pilot walks A* paths to the next quest step and solves puzzles from a solution table (Dead Hours' `SOL`). A game with custom mechanics adds hints in code.
 - **`facts`** are counts and flags that answer "is what the kid asked for there?": `rivals: 3`, `vehicles.car: 1`, `pickups.bone: 24`, `laps: 3`. The AI service compares them with the plan, for free, before any vision check.
 - **What the bot checks:** no exception; a safe start; every level can be won by the pilot within its time; no softlock; the step budget; every text key, data file and asset the game uses exists; and, when `assist.invulnerable` is off, that the level can also be lost (it is a game, not a walk).
-- Headless, the bot runs `game.js` in Node in the same SES compartment. In the simulator, `?test=1` (adult mode, dev builds only) exposes the same interface on the page, so a Playwright run can play the real renderer, as Dead Hours' `playtest.mjs` does.
+- Headless, the bot runs `game.js` in Node in the same SES compartment.
+- **The test hook on a real page.** A dev build in adult mode can expose the same interface on the game page, so a Playwright run can play the real renderer, as Dead Hours' `playtest.mjs` does. It is never a URL flag a game or page can set: shell main decides when it opens the game window, and only when all three hold: the app is not packaged (`app.isPackaged` is false), the build is not a release build, and the mode (which the shell knows, never a request) is adult. Main then loads a separate test preload; without it the page has no hook to expose, whatever its URL says. Kid mode, packaged apps and release images never get it. Session 11 adds a test that proves each of the three conditions shuts it off.
 
 ### 7. New modules and rule 2
 
@@ -212,6 +213,7 @@ From the Direction section of the game-quality plan, plus the core every game ne
 ## Sessions 11 to 13 in outline
 
 - **11: 2D runtime, library core, platformer.** Build `game-lib/` (systems 1 to 21), `adapters/pixi/`, the worker host and SES, the game renderer page choosing recipe or package, the shell storing packages, `pnpm play` listing packages, and a hand-built original 2D platformer (8 to 12 levels, a world map, a boss, unlocks), mostly data. Done when the game-quality plan's reference-game rules hold (bot finishes every level; 60 fps at 1280×720; playtested).
+  - **Kid-mode tests come with the safety layers (CLAUDE.md rule 3)**, at least: a raw string in a scene is dropped and counted as a fault; an asset or sound not in the manifest or the built-in library is refused; the static code check refuses each banned form (`eval`, `Function`, `globalThis`, `constructor`, `__proto__`, `import()`, tagged templates, an import from outside the library and the game) and a string literal that is not a text key or short id; a worker that misses its step budget is stopped and the game ends with "this game stopped"; a damaged save is a fresh start; the test hook is absent in kid mode, in a packaged app and in a release build.
 - **12: racing in 3D.** Systems 22 to 30 and the Babylon scene renderer; an original racing game with 6 to 8 themed tracks, rivals with personalities, a championship and upgrades. The spike's track, rival and lap code is the starting point.
 - **13: top-down adventure in 2D.** Systems 31 to 38; an original adventure with a few areas, dialogue, an inventory, quests and puzzles.
 
@@ -219,7 +221,7 @@ Each one plans first (Opus), then builds (Sonnet), and none of them touches the 
 
 ## The spike (this session, after approval)
 
-A dog race in 2D on PixiJS, runnable in the browser. It proves the split (decision 1), the engine (decision 2), the racing logic (decision 3) and the bot interface (decision 6) on a real request, and nothing more: no package loader, no SES, no shell, no AI, no real art.
+A dog race in 2D on PixiJS, runnable in the browser. It proves the split (decision 1), the engine (decision 2), the racing logic (decision 3) and the bot interface (decision 6) on a real request, and nothing more: no package loader, no shell, no AI, no real art. Its worker calls SES `lockdown()` before loading the simulation, to show the simulation runs on hardened built-ins; compartments wait for session 11.
 
 - **Where:** `spikes/dog-race/`, its own workspace package. `src/` is the simulation (engine-neutral, no DOM: lint as `game-kit`); `render/` draws it with Pixi (its own lint area); `dev/` is a Vite page that runs the simulation in a worker and the renderer on the page.
 - **What's in it:** a closed track built from a spline (curves, a hairpin, a long straight), drawn as road with kerbs and grass; the player's dog; three rival dogs that follow a racing line with different skill; a car that is quick on straights and slow in corners; bones along the track (each one a short speed burst and a count); a 3-2-1 countdown, 3 laps, live positions, and a results screen with places. Text comes from a small text table by key. Shapes only, no art.
@@ -228,6 +230,15 @@ A dog race in 2D on PixiJS, runnable in the browser. It proves the split (decisi
 - **Run:** `pnpm spike:dog-race`, then open http://localhost:5175 (a `.claude/launch.json` entry too).
 
 Then the docs: `architecture.md`, `decisions.md`, `design.md`, the game-quality plan's later rows if these decisions change them, and `CLAUDE.md` (decisions, repo map, rule 2's wording).
+
+### What the spike showed
+
+- Built in `spikes/dog-race/` as planned; `pnpm spike:dog-race`, then http://localhost:5175. The debug line at the bottom right shows frame rate, step time, the input-to-scene delay, scene faults and whether SES is on.
+- **Step time:** about 0.015 ms a step on the PC, max under 1 ms, over a whole race of about 9,400 steps (5 racers, about 28 bones). The simulation is nowhere near the 8 ms budget.
+- **The bot:** the pilot (the rival driver) reaches the podium on the test seed; all four rivals finish three laps; dogs collect bones and the car never does; the same seed plays the same race; the time limit loses; a pilot that does nothing is found as a softlock. 17 tests.
+- **The scene check:** a raw string, an unknown key, a string argument and an unknown look are each dropped and counted.
+- **Racing feel:** across five seeds the races are close (the first four usually within about ten seconds), and the car wins some and loses some: fast on the straights, slow in the hairpin.
+- The page's input-to-scene delay is shown live; it was not measured on the dev board.
 
 ## Risks
 
@@ -241,8 +252,6 @@ Then the docs: `architecture.md`, `decisions.md`, `design.md`, the game-quality 
 | A 3D racing game is too much for one session | Session 12's plan | Ship it top-down on Pixi first; the logic is the same |
 | Two runtimes (recipes and packages) to maintain | Ongoing | Recipes are frozen: bug fixes only; golden traces guard them |
 
-## For the owner to decide
+## Agreed at review
 
-1. **Racing in 3D** (recommended above) or 2D top-down for session 12.
-2. **`ses` as a new dependency** in the game worker (Apache-2.0, by Agoric and the Endo project). The plan works without it, with one less layer.
-3. Nothing else blocks the spike.
+Reviewed by the coordinating session on 2026-12-11 and approved with these points, all written in above: racing is 3D with the top-down fallback; `ses` is added in the game worker at a pinned version; the test hook is decided by shell main and never available in kid mode, packaged apps or release builds; session 11's outline lists the kid-mode tests that come with the safety layers; the save limit for packages is 4 KB.
