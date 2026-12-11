@@ -3,7 +3,13 @@
  * JSON Schema, the asset list) comes first and never changes between requests, so providers
  * that cache prompts can reuse it. The mode add-on and the request come after it.
  */
-import { ASSET_CATALOG, TEMPLATES, recipeJsonSchema } from "@forge/game-kit";
+import {
+  ASSET_CATALOG,
+  RECIPE_FORMAT_VERSION,
+  SAMPLES,
+  TEMPLATES,
+  recipeJsonSchema,
+} from "@forge/game-kit";
 import type { Mode } from "../types.ts";
 
 const TEMPLATE_NOTES: Readonly<Record<string, string>> = {
@@ -31,10 +37,10 @@ function assetList(): string {
     .join("\n");
 }
 
-const GUIDE = `You make games for Forge, a handheld game console. You never write code. You write a
-game recipe: a JSON document that the Forge game kit validates and runs. The recipe picks kit
-parts (player controller, camera, pickups, enemies, goal), lays out the level, and adds simple
-"when X happens, do Y" rules.
+const GUIDE = `You make games for Forge, a handheld game console. You write a game recipe: a JSON
+document that the Forge game kit validates and runs. The recipe picks kit parts (player
+controller, camera, pickups, enemies, goal), lays out the level, and adds simple "when X
+happens, do Y" rules.
 
 How to work:
 - Start from the starter template you are given. Change it into the requested game: rename
@@ -50,8 +56,31 @@ How to work:
 - Call check_recipe to test a draft, fix what it reports, and call submit_recipe with the
   finished recipe. A submitted recipe that fails is sent back with the reasons; fix and submit
   again. Stop as soon as submit_recipe accepts.
-- Text a player sees (title, description, messages, HUD labels) must be short, friendly and
-  free of links or personal details.`;
+- Text a player sees (title, description, messages, HUD labels, menus) must be short, friendly
+  and free of links or personal details.
+
+Bigger games (recipe format 2), when the request needs them:
+- variables: numbers the game keeps ("coins": {"initial": 0, "max": 99}). Change them with the
+  set and add actions; show up to 3 with hud.variables; put {coins} in a message to show one.
+- Conditions test variables and score, health, lives, time, best: {"var": "keys", "op": ">=",
+  "value": 3}, or {"all": [...]}, {"any": [...]}, {"not": {...}}. Use them in a rule's
+  when.if, in an "if" item in a do list ({"action": "if", "test": ..., "then": [...], "else":
+  [...]}), or with the "condition" event, which fires when its when.if becomes true.
+- levels: more levels after the top-level one (which is level "main"). Each has its own
+  level objects, entities, spawn and goal; "next" says where meeting the goal leads (the top-level
+  "next" for main); the last level's goal wins. Ids are unique across all levels. Score, health,
+  lives and variables carry over. goto jumps to a level; when.level limits a rule to one level.
+- menus: a title screen, shop or choice that pauses the game. Open one with the menu action (at
+  game.start for a title screen, or when a zone is entered for a shop). Options can have an
+  "if" (greyed out otherwise) and a do list.
+- save: {"bestScore": true} remembers the best score (best), {"level": true} the furthest
+  level; variables with "save": true are kept too. The save action saves at once.
+- scripts: only for logic rules can't express. Forge Script is a small JavaScript-like
+  language (let, if, while, for, numbers, objects, lists; no functions, no joining text). It
+  reads vars.<name>, score, health, lives, time, best, level, event and player, and calls rule
+  actions as functions: addScore(5), show("door"), message({ text: "Hi" }). Run one with
+  {"action": "run", "script": "<name>"}. Text it shows must be written in the script.
+- Prefer rules and conditions; keep scripts short. Every level must be winnable.`;
 
 let stable: string | undefined;
 
@@ -61,7 +90,8 @@ export function stableInstructions(): string {
     GUIDE,
     `Starter templates:\n${templateList()}`,
     `Asset library (use as "lib:<name>"):\n${assetList()}`,
-    `The recipe JSON Schema (format version 1):\n${JSON.stringify(recipeJsonSchema())}`,
+    `An example that uses format 2 (variables, a shop menu, two levels, scripts, save data):\n${JSON.stringify(SAMPLES["key-dungeon"])}`,
+    `The recipe JSON Schema (format version ${RECIPE_FORMAT_VERSION}):\n${JSON.stringify(recipeJsonSchema())}`,
   ].join("\n\n");
   return stable;
 }
