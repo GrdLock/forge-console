@@ -12,6 +12,12 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["launcher"],
       "port": 5174
+    },
+    {
+      "name": "spike-dog-race",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["spike:dog-race"],
+      "port": 5175
     }
   ]
 }
