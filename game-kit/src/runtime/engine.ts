@@ -9,7 +9,7 @@
  * controller, the camera, each entity and the goal. It never switches on a part's name.
  */
 import { type GameInput, NO_INPUT, pressed } from "../input.ts";
-import { type Vec3, add, distance, moveTowardVec, pointInBox } from "../math/vec3.ts";
+import { type Vec3, add, distance, lengthXZ, moveTowardVec, pointInBox } from "../math/vec3.ts";
 import type { EntityThing, LevelView, MoveContext, PlayContext, Thing } from "../kit/context.ts";
 import type { AnyEntityPart } from "../kit/define.ts";
 import type { Registry } from "../kit/registry.ts";
@@ -37,6 +37,17 @@ import { type RuleState, initialRuleState, matchEvent, matchTimers } from "./rul
 
 /** Longest frame the session will simulate; longer gaps (a stall) are cut to this. */
 export const MAX_FRAME_TIME = 0.1;
+
+/**
+ * The player animations the session asks for (`player.animation`). Generic on purpose, so
+ * every player part gets them without code of its own; a model without one ignores it.
+ */
+export const PLAYER_ANIMATIONS = ["idle", "move", "jump", "fall", "attack", "hurt"] as const;
+export type PlayerAnimation = (typeof PLAYER_ANIMATIONS)[number];
+/** How long one-shot animations (attack, hurt) are held before movement takes over, seconds. */
+export const ONE_SHOT_TIME = 0.3;
+/** Ground speed below which the player counts as standing still, m/s. */
+const MOVE_SPEED = 0.5;
 
 /** A read-only view of a session, for the auto-test bot and tests. */
 export interface SessionSnapshot {
@@ -147,6 +158,9 @@ export function startSession(recipe: Recipe, registry: Registry): GameSession {
   let lives = game.player.lives;
   let invulnerable = 0;
   let facingYaw = game.player.yaw;
+  let animation: PlayerAnimation | null = null;
+  let oneShotLeft = 0;
+  let hurtThisFrame = false;
   const boosts: Record<BoostKind, { multiplier: number; left: number }> = {
     speed: { multiplier: 1, left: 0 },
     jump: { multiplier: 1, left: 0 },
@@ -204,6 +218,7 @@ export function startSession(recipe: Recipe, registry: Registry): GameSession {
       if (invulnerable > 0 || amount <= 0) return;
       health -= amount;
       invulnerable = INVULNERABLE_TIME;
+      hurtThisFrame = true;
       emit({ type: "player.hurt" });
       if (push) velocityOverride = push;
     },
@@ -256,9 +271,11 @@ export function startSession(recipe: Recipe, registry: Registry): GameSession {
     events = [];
     velocityOverride = null;
     ending = null;
+    hurtThisFrame = false;
     const player = obs.player;
     const mid = add(player.position, [0, PLAYER_HEIGHT / 2, 0]);
     let respawn = false;
+    const attacked = controllerDef.canAttack && pressed(input, prevInput, "b");
 
     if (!started) {
       started = true;
@@ -321,7 +338,7 @@ export function startSession(recipe: Recipe, registry: Registry): GameSession {
 
       // Entities touching the player, then the player's attack.
       for (const e of entities) if (e.visible && !e.removed) e.def.touch?.(e as never, ctx);
-      if (controllerDef.canAttack && pressed(input, prevInput, "b"))
+      if (attacked)
         for (const e of entities) if (e.visible && !e.removed) e.def.hit?.(e as never, ctx);
     }
 
@@ -360,6 +377,7 @@ export function startSession(recipe: Recipe, registry: Registry): GameSession {
       facingYaw = at.yaw;
       target = at.position;
       commands.push({ type: "player.teleport", position: at.position, yaw: at.yaw });
+      playAnimation("idle", 0);
     } else if (!result) {
       const r = controller(
         input,
@@ -374,8 +392,25 @@ export function startSession(recipe: Recipe, registry: Registry): GameSession {
         dt,
       );
       facingYaw = r.facingYaw;
-      commands.push({ type: "player.velocity", velocity: frameVelocity() ?? r.velocity });
+      const velocity = frameVelocity() ?? r.velocity;
+      commands.push({ type: "player.velocity", velocity });
       commands.push({ type: "player.facing", yaw: facingYaw });
+      oneShotLeft = Math.max(0, oneShotLeft - dt);
+      if (hurtThisFrame) playAnimation("hurt", ONE_SHOT_TIME);
+      else if (attacked) playAnimation("attack", ONE_SHOT_TIME);
+      else if (oneShotLeft === 0) {
+        const airborne = r.jumped || !player.grounded;
+        playAnimation(
+          airborne
+            ? velocity[1] > 0
+              ? "jump"
+              : "fall"
+            : lengthXZ(velocity) > MOVE_SPEED
+              ? "move"
+              : "idle",
+          0,
+        );
+      }
     }
 
     // Win or lose.
@@ -400,6 +435,14 @@ export function startSession(recipe: Recipe, registry: Registry): GameSession {
 
     prevInput = input;
     return { commands, events, outcome };
+  }
+
+  /** Ask for a player animation if it isn't already playing. */
+  function playAnimation(name: PlayerAnimation, hold: number) {
+    oneShotLeft = hold;
+    if (name === animation && hold === 0) return;
+    animation = name;
+    commands.push({ type: "player.animation", name, loop: hold === 0 && name !== "jump" });
   }
 
   function hudState(): HudState {

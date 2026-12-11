@@ -336,4 +336,62 @@ describe("game session", () => {
     }
     expect(session.snapshot()).toMatchObject({ laps: 2, outcome: "won" });
   });
+  describe("player animations", () => {
+    const names = (results: FrameResult[]) =>
+      commandsOf(results, "player.animation").map((c) => c.name);
+
+    it("asks for each animation only when it changes: fall, idle, move, jump, fall, idle", () => {
+      const { session, world } = start((r) => {
+        r.entities = [];
+      });
+      const results = play(session, world, 150, (f) =>
+        makeInput({ stick: { x: 0, y: f >= 40 && f < 60 ? 1 : 0 }, a: f >= 90 && f < 95 }),
+      );
+      const seen = names(results);
+      expect(seen[0]).toBe("fall");
+      expect(seen).toEqual(["fall", "idle", "move", "idle", "jump", "fall", "idle"]);
+      for (let i = 1; i < seen.length; i++) expect(seen[i]).not.toBe(seen[i - 1]);
+    });
+
+    it("loops idle, move and fall but not jump", () => {
+      const { session, world } = start((r) => {
+        r.entities = [];
+      });
+      const results = play(session, world, 100, (f) => makeInput({ a: f >= 40 && f < 45 }));
+      const loops = Object.fromEntries(
+        commandsOf(results, "player.animation").map((c) => [c.name, c.loop]),
+      );
+      expect(loops).toMatchObject({ fall: true, idle: true, jump: false });
+    });
+
+    it("plays attack on B and hurt on a hit, holding each for a moment", () => {
+      const { session, world } = start((r) => {
+        r.entities = [];
+      });
+      play(session, world, 30);
+      const attack = play(session, world, 30, (f) => makeInput({ b: f === 0 }));
+      expect(names(attack)).toEqual(["attack", "idle"]);
+      expect(commandsOf(attack, "player.animation")[0]!.loop).toBe(false);
+
+      const hurt = start((r) => {
+        r.entities = [{ id: "crab", part: "enemy", behaviour: "guard", position: [0, 0, 3] }];
+      });
+      play(hurt.session, hurt.world, 30);
+      hurt.world.place([0, 0, 2.7]);
+      expect(names(play(hurt.session, hurt.world, 2))[0]).toBe("hurt");
+    });
+
+    it("is idle after a respawn", () => {
+      const { session, world } = start((r) => {
+        r.entities = [];
+      });
+      play(session, world, 30);
+      world.place([50, 5, 50]);
+      expect(names(play(session, world, 5))).toEqual(["fall"]);
+      world.place([50, -30, 50]);
+      const results = play(session, world, 1);
+      expect(commandsOf(results, "player.teleport")).toHaveLength(1);
+      expect(names(results)).toEqual(["idle"]);
+    });
+  });
 });
