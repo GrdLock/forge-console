@@ -1,0 +1,60 @@
+/**
+ * What a game renderer may load from forge-game://<playId>/. Everything else is refused, so a
+ * game can read only its own recipe, the approved asset library and the bundled game runtime.
+ */
+export type GameRoute =
+  | { readonly kind: "page" }
+  | { readonly kind: "recipe" }
+  | { readonly kind: "library"; readonly path: string }
+  | { readonly kind: "app"; readonly path: string }
+  | { readonly kind: "denied" };
+
+const SAFE_SEGMENT = /^[A-Za-z0-9._@-]+$/;
+
+/** Splits a path and rejects traversal, encoded slashes, backslashes and odd characters. */
+export function safeSegments(path: string): string[] | undefined {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(path);
+  } catch {
+    return undefined;
+  }
+  if (decoded.includes("\\") || decoded.includes("\0")) return undefined;
+  const parts = decoded.split("/").filter((p) => p !== "");
+  if (parts.some((p) => p === "." || p === ".." || !SAFE_SEGMENT.test(p))) return undefined;
+  return parts;
+}
+
+/** Where the game page's own files live in the dev bundler. */
+const GAME_PAGE = "/simulator/game/";
+
+/** Files the bundler may serve to a game: its page, and packages or kit/adapter sources. */
+function isRuntimePath(path: string): boolean {
+  if (path.includes("..") || path.includes("\\") || path.includes("%") || path.includes("\0")) {
+    return false;
+  }
+  if (/(^|\/)(\.env[^/]*|\.forge|\.git|\.claude)(\/|$)/i.test(path)) return false;
+  if (path.startsWith("/@fs/")) return /\/(node_modules|adapters|game-kit)\//.test(path);
+  if (path.startsWith(GAME_PAGE)) return /^[A-Za-z0-9._\-/]+$/.test(path);
+  // Kit and adapter sources, only their src folders (never package files or anything else).
+  if (/^\/(adapters\/[a-z-]+\/src|game-kit\/(src|samples|templates))\//.test(path))
+    return /^[A-Za-z0-9._\-/]+$/.test(path);
+  return /^\/(@id|@vite|node_modules)\/[A-Za-z0-9._@+\-/]+$/.test(path);
+}
+
+export function routeGameRequest(pathname: string): GameRoute {
+  if (pathname === "/" || pathname === "/index.html") return { kind: "page" };
+  if (pathname === "/recipe.json") return { kind: "recipe" };
+  if (pathname.startsWith("/library/")) {
+    const parts = safeSegments(pathname.slice("/library/".length));
+    return parts?.length ? { kind: "library", path: parts.join("/") } : { kind: "denied" };
+  }
+  return isRuntimePath(pathname) ? { kind: "app", path: pathname } : { kind: "denied" };
+}
+
+export const GAME_SCHEME = "forge-game";
+
+/** Only a play id the shell issued may be a host. */
+export function isPlayHost(host: string, active: ReadonlySet<string>): boolean {
+  return active.has(host);
+}

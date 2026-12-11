@@ -1,0 +1,110 @@
+/**
+ * The game renderer's page: loads this game's recipe, checks it, and runs it on the Babylon
+ * adapter at the device's 1280x720. It has no network and no files; the shell serves everything
+ * from forge-game://game/. Buttons from the on-screen controls arrive as synthetic key presses,
+ * so the adapter's one input path handles them all.
+ */
+import {
+  ANIMATION_FEEDBACK,
+  EVENT_FEEDBACK,
+  OUTCOME_FEEDBACK,
+  formatErrors,
+  validateRecipe,
+} from "@forge/game-kit";
+import {
+  type LibraryManifest,
+  createBlipSound,
+  createBrowserInput,
+  createDomHud,
+  createGame,
+  createLibrarySound,
+  loadHavok,
+  loadModelLibrary,
+} from "@forge/adapter-babylon";
+import { createEngine, createScene, havokWasmUrl } from "@forge/adapter-babylon/browser";
+
+interface GameApi {
+  ready(): void;
+  exit(reason: "quit" | "error", message?: string): void;
+  onDeviceInput(fn: (e: { type: string; button?: string; pressed?: boolean }) => void): void;
+}
+const api = (window as unknown as { forgeGame: GameApi }).forgeGame;
+const LIBRARY = "/library";
+const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
+const stage = document.querySelector<HTMLElement>("#stage")!;
+const errors = document.querySelector<HTMLElement>("#errors")!;
+
+// Fit the 1280x720 screen to whatever size the host gives this window.
+const fit = () => {
+  stage.style.transform = `scale(${Math.min(innerWidth / 1280, innerHeight / 720)})`;
+};
+addEventListener("resize", fit);
+fit();
+
+function fail(message: string): void {
+  errors.style.display = "grid";
+  errors.textContent = message;
+  api.exit("error", message);
+}
+
+// Device buttons to the keys the adapter's browser input already understands.
+const KEY_FOR: Record<string, string> = {
+  up: "ArrowUp",
+  down: "ArrowDown",
+  left: "ArrowLeft",
+  right: "ArrowRight",
+  a: "Space",
+  b: "KeyJ",
+  x: "KeyK",
+  y: "KeyL",
+  l: "KeyQ",
+  r: "KeyE",
+  start: "Enter",
+};
+api.onDeviceInput((e) => {
+  if (e.type !== "button" || !e.button) return;
+  if (e.button === "select" && e.pressed) return api.exit("quit");
+  const code = KEY_FOR[e.button];
+  if (code) window.dispatchEvent(new KeyboardEvent(e.pressed ? "keydown" : "keyup", { code }));
+});
+addEventListener("keydown", (e) => e.code === "Escape" && api.exit("quit"));
+// A gamepad's Select button also leaves the game.
+let selectHeld = false;
+setInterval(() => {
+  const pad = navigator.getGamepads?.().find((p) => p);
+  const down = pad?.buttons[8]?.pressed ?? false;
+  if (down && !selectHeld) api.exit("quit");
+  selectHeld = down;
+}, 100);
+
+try {
+  const v = validateRecipe(await (await fetch("/recipe.json")).json());
+  if (!v.ok) throw new Error(formatErrors(v.errors));
+  const engine = createEngine(canvas, 1280, 720);
+  const havok = await loadHavok({ wasmUrl: havokWasmUrl });
+  const manifest = (await (await fetch(`${LIBRARY}/manifest.json`)).json()) as LibraryManifest;
+  const scene = createScene(engine);
+  const sound = createLibrarySound({ baseUrl: LIBRARY, manifest, fallback: createBlipSound() });
+  const [assets] = await Promise.all([
+    loadModelLibrary(scene, v.recipe, { baseUrl: LIBRARY, manifest }),
+    sound.preload([v.recipe, [EVENT_FEEDBACK, ANIMATION_FEEDBACK, OUTCOME_FEEDBACK]]),
+  ]);
+  const game = createGame({
+    engine,
+    scene,
+    recipe: v.recipe,
+    havok,
+    input: createBrowserInput(window),
+    hud: createDomHud(stage),
+    sound,
+    assets,
+  });
+  const wake = (): void => sound.resume();
+  window.addEventListener("keydown", wake, { once: true });
+  window.addEventListener("pointerdown", wake, { once: true });
+  game.run();
+  canvas.focus();
+  api.ready();
+} catch (e) {
+  fail(`This game could not start.\n${e instanceof Error ? e.message : String(e)}`);
+}

@@ -1,0 +1,378 @@
+/**
+ * The Forge simulator: an Electron app that looks and acts like the handheld on a PC.
+ *
+ *  - one device-frame window (frame page) with a launcher view and, while a game runs, a game view
+ *    laid over the 1280x720 screen
+ *  - shell main (the real `createShell`) behind one IPC channel that only the launcher may use
+ *  - each game in its own sandboxed renderer: own session, no network, only the gamepad, content
+ *    only from forge-game://game/ (its recipe, the approved asset library and the game runtime)
+ *  - fake battery, heat and Wi-Fi, on-screen buttons and a PC mic with local speech to text
+ *
+ * Built by `pnpm simulator` (scripts/run.ts) and started with FORGE_ROOT set to the repo root.
+ */
+import { readFile } from "node:fs/promises";
+import { join, normalize, resolve, sep } from "node:path";
+import {
+  BrowserWindow,
+  Menu,
+  WebContentsView,
+  app,
+  ipcMain,
+  protocol,
+  session,
+  type WebContents,
+} from "electron";
+import { createAiService } from "@forge/ai-service";
+import { DEVICE_BUTTONS, type Platform, type StoreId } from "@forge/platform";
+import { type DeviceStatus, type SpeechOutcome, createShell, fakeAi } from "@forge/shell";
+import { createServer } from "vite";
+import { createFakeDevice, noticesFor } from "../src/device.ts";
+import { fileSecret, fileStore, localDate } from "../src/file-platform.ts";
+import { GAME_SCHEME, routeGameRequest } from "../src/game-paths.ts";
+import { createShellDoor } from "../src/ipc.ts";
+import { createPlayRegistry } from "../src/plays.ts";
+import { createSpeechSession } from "../src/stt.ts";
+import {
+  GAME_BLOCKED_URLS,
+  GAME_WEB_PREFERENCES,
+  LAUNCHER_WEB_PREFERENCES,
+  gamePermissionAllowed,
+} from "../src/window-options.ts";
+
+const root = resolve(process.env.FORGE_ROOT ?? process.cwd());
+const dist = join(root, "simulator", "dist");
+const dataDir = process.env.FORGE_SIM_DATA ?? join(root, ".forge", "simulator");
+const libraryDir = join(root, "assets", "library");
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: GAME_SCHEME,
+    privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
+  },
+]);
+
+const MIME: Record<string, string> = {
+  ".json": "application/json",
+  ".glb": "model/gltf-binary",
+  ".gltf": "model/gltf+json",
+  ".bin": "application/octet-stream",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".ogg": "audio/ogg",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".md": "text/plain",
+};
+
+async function main(): Promise<void> {
+  await app.whenReady();
+  Menu.setApplicationMenu(null);
+
+  // --- device, platform and shell ------------------------------------------------------------
+  const device = createFakeDevice();
+  const stores: Record<StoreId, ReturnType<typeof fileStore>> = {
+    adult: fileStore(dataDir, "adult"),
+    kid: fileStore(dataDir, "kid"),
+    system: fileStore(dataDir, "system"),
+  };
+  const secret = fileSecret(dataDir);
+  const platform: Platform = {
+    store: (id) => stores[id],
+    secret: async () => secret,
+    clock: { now: () => Date.now(), localDate: () => localDate() },
+    battery: device.battery,
+    wifi: device.wifi,
+    thermal: device.thermal,
+    onInput: device.onInput,
+    onStatusChange: device.onStatusChange,
+  };
+  const fake = fakeAi();
+  const shell = await createShell({
+    platform,
+    createAi: process.env.FORGE_FAKE_AI ? () => fake.service : createAiService,
+  });
+  const plays = createPlayRegistry();
+
+  // --- the dev server that bundles the pages (frame, launcher, game, speech) ------------------
+  const vite = await createServer({
+    root,
+    configFile: false,
+    appType: "mpa",
+    publicDir: false,
+    logLevel: "warn",
+    optimizeDeps: { exclude: ["@babylonjs/havok"] },
+    server: { port: 5175, strictPort: false, hmr: false },
+  });
+  await vite.listen();
+  const address = vite.httpServer?.address();
+  const base = `http://localhost:${typeof address === "object" && address ? address.port : 5175}`;
+
+  // --- windows --------------------------------------------------------------------------------
+  const win = new BrowserWindow({
+    width: 1520,
+    height: 900,
+    minWidth: 900,
+    minHeight: 560,
+    title: "Forge simulator",
+    backgroundColor: "#0b0c10",
+    webPreferences: {
+      ...LAUNCHER_WEB_PREFERENCES,
+      preload: join(dist, "frame-preload.cjs"),
+    },
+  });
+  const launcher = new WebContentsView({
+    webPreferences: { ...LAUNCHER_WEB_PREFERENCES, preload: join(dist, "launcher-preload.cjs") },
+  });
+  win.contentView.addChildView(launcher);
+
+  let screen = { x: 0, y: 0, width: 1, height: 1 };
+  let gameView: WebContentsView | undefined;
+  let gamePlayId: string | undefined;
+  const layout = () => {
+    const b = {
+      x: Math.round(screen.x),
+      y: Math.round(screen.y),
+      width: Math.max(1, Math.round(screen.width)),
+      height: Math.max(1, Math.round(screen.height)),
+    };
+    launcher.setBounds(b);
+    gameView?.setBounds(b);
+  };
+
+  const lockNavigation = (wc: WebContents, allowed: (url: string) => boolean) => {
+    wc.setWindowOpenHandler(() => ({ action: "deny" }));
+    wc.on("will-navigate", (e, url) => allowed(url) || e.preventDefault());
+  };
+  lockNavigation(win.webContents, (u) => u.startsWith(base));
+  lockNavigation(launcher.webContents, (u) => u.startsWith(base));
+
+  // Only the launcher may use the microphone; everything else in the default session may not.
+  session.defaultSession.setPermissionRequestHandler((wc, permission, cb) =>
+    cb(wc === launcher.webContents && permission === "media"),
+  );
+  session.defaultSession.setPermissionCheckHandler(
+    (wc, permission) => wc === launcher.webContents && permission === "media",
+  );
+
+  void win.loadURL(`${base}/simulator/frame/index.html`);
+  void launcher.webContents.loadURL(`${base}/shell/ui/index.html`);
+  win.on("closed", () => app.quit());
+
+  const target = () => (gameView && !gameView.webContents.isDestroyed() ? gameView : launcher);
+
+  // --- fake hardware: status out, buttons in --------------------------------------------------
+  const statusNow = (): DeviceStatus => {
+    const s = device.state();
+    return { ...s, notices: noticesFor(s) };
+  };
+  device.onStatusChange(() => {
+    for (const wc of [win.webContents, launcher.webContents]) wc.send("forge:status", statusNow());
+  });
+  ipcMain.handle("forge:device-status", () => statusNow());
+
+  const fromFrame = (e: { sender: WebContents }) => e.sender === win.webContents;
+  ipcMain.on("forge-frame:screen", (e, rect: typeof screen) => {
+    if (!fromFrame(e) || !rect || ![rect.x, rect.y, rect.width, rect.height].every(Number.isFinite))
+      return;
+    screen = rect;
+    layout();
+  });
+  ipcMain.on("forge-frame:battery", (e, v: { percent: number; charging: boolean }) => {
+    if (fromFrame(e)) device.setBattery(Number(v.percent), Boolean(v.charging));
+  });
+  ipcMain.on("forge-frame:temperature", (e, c: number) => {
+    if (fromFrame(e)) device.setTemperature(Number(c));
+  });
+  ipcMain.on("forge-frame:wifi", (e, on: boolean) => {
+    if (fromFrame(e)) device.setWifi(Boolean(on));
+  });
+  ipcMain.on("forge-frame:input", (e, ev: unknown) => {
+    if (!fromFrame(e) || typeof ev !== "object" || ev === null) return;
+    const v = ev as Record<string, unknown>;
+    if (
+      v.type === "button" &&
+      typeof v.button === "string" &&
+      (DEVICE_BUTTONS as readonly string[]).includes(v.button) &&
+      typeof v.pressed === "boolean"
+    ) {
+      device.emit({
+        type: "button",
+        button: v.button as (typeof DEVICE_BUTTONS)[number],
+        pressed: v.pressed,
+      });
+    } else if (v.type === "stick" && typeof v.stick === "object" && v.stick) {
+      const s = v.stick as Record<string, unknown>;
+      if (Number.isFinite(s.x) && Number.isFinite(s.y)) {
+        device.emit({ type: "stick", stick: { x: Number(s.x), y: Number(s.y) } });
+      }
+    }
+  });
+  device.onInput((event) => target().webContents.send("forge:input", event));
+
+  // --- shell IPC: only the launcher ------------------------------------------------------------
+  const door = createShellDoor(shell, plays);
+  ipcMain.handle("forge:shell", (e, request: unknown) =>
+    door(e.sender === launcher.webContents, request),
+  );
+
+  // --- game windows ----------------------------------------------------------------------------
+  const closeGame = (reason?: "quit" | "stopped" | "crashed" | "error") => {
+    const view = gameView;
+    const playId = gamePlayId;
+    gameView = undefined;
+    gamePlayId = undefined;
+    if (!view) return;
+    win.contentView.removeChildView(view);
+    if (!view.webContents.isDestroyed()) view.webContents.close();
+    if (reason && playId) launcher.webContents.send("forge:game-closed", { playId, reason });
+    launcher.webContents.focus();
+  };
+
+  const proxy = async (path: string): Promise<Response> => {
+    const r = await fetch(`${base}${path}`);
+    return new Response(r.body, { status: r.status, headers: r.headers });
+  };
+
+  const openGame = (playId: string): boolean => {
+    const recipe = plays.recipeFor(playId);
+    if (recipe === undefined) return false;
+    closeGame();
+    const ses = session.fromPartition(`forge-game-${playId}`);
+    ses.setPermissionRequestHandler((_wc, permission, cb) => cb(gamePermissionAllowed(permission)));
+    ses.setPermissionCheckHandler((_wc, permission) => gamePermissionAllowed(permission));
+    ses.webRequest.onBeforeRequest({ urls: GAME_BLOCKED_URLS }, (_d, cb) => cb({ cancel: true }));
+    ses.protocol.handle(GAME_SCHEME, async (req) => {
+      const url = new URL(req.url);
+      if (url.host !== "game") return new Response("Forbidden", { status: 403 });
+      const route = routeGameRequest(url.pathname);
+      try {
+        switch (route.kind) {
+          case "page":
+            return await proxy("/simulator/game/index.html");
+          case "recipe":
+            return Response.json(recipe);
+          case "app":
+            return await proxy(route.path + url.search);
+          case "library": {
+            const file = normalize(join(libraryDir, route.path));
+            if (!file.startsWith(libraryDir + sep))
+              return new Response("Forbidden", { status: 403 });
+            const ext = file.slice(file.lastIndexOf(".")).toLowerCase();
+            return new Response(await readFile(file), {
+              headers: { "content-type": MIME[ext] ?? "application/octet-stream" },
+            });
+          }
+          default:
+            console.warn(`[game] refused ${url.pathname}`);
+            return new Response("Forbidden", { status: 403 });
+        }
+      } catch {
+        console.warn(`[game] not found ${url.pathname}`);
+        return new Response("Not found", { status: 404 });
+      }
+    });
+
+    const view = new WebContentsView({
+      webPreferences: {
+        ...GAME_WEB_PREFERENCES,
+        session: ses,
+        preload: join(dist, "game-preload.cjs"),
+      },
+    });
+    const wc = view.webContents;
+    wc.setWindowOpenHandler(() => ({ action: "deny" }));
+    wc.on("will-navigate", (e) => e.preventDefault());
+    wc.on("render-process-gone", () => closeGame("crashed"));
+    wc.on("unresponsive", () => closeGame("crashed"));
+    gameView = view;
+    gamePlayId = playId;
+    win.contentView.addChildView(view);
+    layout();
+    void wc.loadURL(`${GAME_SCHEME}://game/`);
+    wc.focus();
+    return true;
+  };
+
+  ipcMain.handle("forge:game-open", (e, playId: unknown) =>
+    e.sender === launcher.webContents && typeof playId === "string" ? openGame(playId) : false,
+  );
+  ipcMain.handle("forge:game-close", (e) => {
+    if (e.sender === launcher.webContents) closeGame();
+  });
+  ipcMain.on("forge-game:exit", (e, v: { reason?: string }) => {
+    if (gameView && e.sender === gameView.webContents) {
+      closeGame(v?.reason === "error" ? "error" : "quit");
+    }
+  });
+  ipcMain.on("forge-game:ready", () => undefined);
+
+  // --- talk button: PC mic audio to text, here, never sent anywhere ----------------------------
+  let sttWin: BrowserWindow | undefined;
+  let jobId = 0;
+  const jobs = new Map<number, (r: { text: string; error?: string }) => void>();
+  const sttWindow = (): BrowserWindow => {
+    if (sttWin && !sttWin.isDestroyed()) return sttWin;
+    sttWin = new BrowserWindow({
+      show: false,
+      webPreferences: {
+        ...LAUNCHER_WEB_PREFERENCES,
+        partition: "persist:forge-stt",
+        preload: join(dist, "stt-preload.cjs"),
+      },
+    });
+    void sttWin.loadURL(`${base}/simulator/stt/index.html`);
+    return sttWin;
+  };
+  ipcMain.on("forge-stt:result", (e, v: { id: number; text: string; error?: string }) => {
+    if (e.sender !== sttWin?.webContents) return;
+    const done = jobs.get(v.id);
+    jobs.delete(v.id);
+    done?.(v);
+  });
+  ipcMain.on("forge-stt:progress", (_e, m: string) =>
+    console.log(`[speech] ${String(m).slice(0, 200)}`),
+  );
+
+  // Test hook: FORGE_FAKE_SPEECH="make a cat platformer|yes|make it faster" answers each press of
+  // the talk button in turn, so the whole voice loop can be tested without a voice.
+  const scripted = process.env.FORGE_FAKE_SPEECH?.split("|");
+  const transcriber = {
+    transcribe: (pcm: Float32Array) =>
+      scripted
+        ? Promise.resolve(scripted.shift() ?? "")
+        : new Promise<string>((resolveText, reject) => {
+            const w = sttWindow();
+            const id = ++jobId;
+            const timer = setTimeout(() => {
+              jobs.delete(id);
+              reject(new Error("speech timed out"));
+            }, 180_000);
+            jobs.set(id, (r) => {
+              clearTimeout(timer);
+              if (r.error) reject(new Error(r.error));
+              else resolveText(r.text);
+            });
+            const send = () => w.webContents.send("forge-stt:audio", { id, pcm });
+            if (w.webContents.isLoading()) w.webContents.once("did-finish-load", send);
+            else send();
+          }),
+  };
+  ipcMain.handle("forge:transcribe", async (e, pcm: unknown): Promise<SpeechOutcome> => {
+    if (e.sender !== launcher.webContents) return { ok: false, reason: "failed" };
+    const data =
+      pcm instanceof Float32Array
+        ? pcm
+        : pcm instanceof ArrayBuffer
+          ? new Float32Array(pcm)
+          : undefined;
+    if (!data) return { ok: false, reason: "failed" };
+    const speech = createSpeechSession(transcriber);
+    speech.push(data);
+    return speech.finish();
+  });
+
+  app.on("window-all-closed", () => app.quit());
+  app.on("before-quit", () => void vite.close());
+}
+
+void main();

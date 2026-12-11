@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Forge simulator</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        user-select: none;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #0b0c10;
+        color: #d8dcea;
+        font:
+          14px system-ui,
+          sans-serif;
+        overflow: hidden;
+      }
+      #body {
+        display: grid;
+        grid-template-columns: 210px 1fr 210px;
+        grid-template-rows: 1fr auto;
+        height: 100%;
+        gap: 12px;
+        padding: 12px;
+      }
+      .side {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: 28px;
+      }
+      #stage {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 0;
+        min-height: 0;
+      }
+      #screen {
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        max-height: 100%;
+        background: #000;
+        border: 6px solid #1a1d29;
+        border-radius: 10px;
+        outline: 2px solid #2b3047;
+      }
+      button.hw {
+        background: #232739;
+        color: #e6e9f5;
+        border: 1px solid #343a55;
+        cursor: pointer;
+        font-weight: 700;
+        touch-action: none;
+      }
+      button.hw:active,
+      button.hw.on {
+        background: #ffb347;
+        color: #1a1d29;
+      }
+      .dpad {
+        display: grid;
+        grid-template-columns: repeat(3, 52px);
+        grid-template-rows: repeat(3, 52px);
+        gap: 3px;
+      }
+      .dpad button {
+        border-radius: 8px;
+        font-size: 18px;
+      }
+      .abxy {
+        display: grid;
+        grid-template-columns: repeat(3, 52px);
+        grid-template-rows: repeat(3, 52px);
+        gap: 3px;
+      }
+      .abxy button {
+        border-radius: 50%;
+        font-size: 18px;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+      }
+      .shoulder {
+        width: 90px;
+        height: 34px;
+        border-radius: 17px;
+      }
+      .small {
+        width: 74px;
+        height: 28px;
+        border-radius: 14px;
+        font-size: 12px;
+      }
+      #talk {
+        width: 180px;
+        height: 56px;
+        border-radius: 28px;
+        font-size: 16px;
+        background: #5a2230;
+        border-color: #7f3347;
+      }
+      #talk.on {
+        background: #ff5d73;
+        color: #fff;
+      }
+      #panel {
+        grid-column: 1 / 4;
+        display: flex;
+        gap: 28px;
+        align-items: center;
+        justify-content: center;
+        padding: 8px 14px;
+        background: #14172100;
+        border-top: 1px solid #1f2335;
+        flex-wrap: wrap;
+      }
+      #panel label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      #panel input[type="range"] {
+        width: 150px;
+        user-select: auto;
+      }
+      #panel b {
+        min-width: 44px;
+        display: inline-block;
+      }
+      .hint {
+        color: #7e86a3;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="body">
+      <div class="side" id="left">
+        <button class="hw shoulder" data-b="l">L</button>
+        <div class="dpad">
+          <span></span><button class="hw" data-b="up">▲</button><span></span>
+          <button class="hw" data-b="left">◀</button><span></span
+          ><button class="hw" data-b="right">▶</button> <span></span
+          ><button class="hw" data-b="down">▼</button><span></span>
+        </div>
+        <button class="hw small" data-b="select">Select</button>
+      </div>
+      <div id="stage"><div id="screen"></div></div>
+      <div class="side" id="right">
+        <button class="hw shoulder" data-b="r">R</button>
+        <div class="abxy">
+          <span></span><button class="hw" data-b="y">Y</button><span></span>
+          <button class="hw" data-b="x">X</button><span></span
+          ><button class="hw" data-b="b">B</button> <span></span
+          ><button class="hw" data-b="a">A</button><span></span>
+        </div>
+        <button class="hw small" data-b="start">Start</button>
+        <button class="hw" id="talk" data-b="talk">Hold to talk</button>
+      </div>
+      <div id="panel">
+        <label
+          >Battery <input id="battery" type="range" min="0" max="100" value="80" /><b
+            id="batteryV"
+          ></b
+        ></label>
+        <label><input id="charging" type="checkbox" /> Charging</label>
+        <label
+          >Heat <input id="heat" type="range" min="30" max="100" value="45" /><b id="heatV"></b
+        ></label>
+        <label><input id="wifi" type="checkbox" checked /> Wi-Fi</label>
+        <span class="hint" id="fan"></span>
+        <span class="hint"
+          >Keys: arrows/WASD, Space=A, J=B, K=X, L=Y, Q/E=L/R, Enter=Start, Right Shift=Select, `
+          =Talk, Esc=leave game</span
+        >
+      </div>
+    </div>
+    <script type="module" src="./frame.ts"></script>
+  </body>
+</html>

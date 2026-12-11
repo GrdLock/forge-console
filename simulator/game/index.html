@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Forge game</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #000;
+        overflow: hidden;
+      }
+      #stage {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1280px;
+        height: 720px;
+        transform-origin: top left;
+      }
+      #game {
+        width: 1280px;
+        height: 720px;
+        outline: none;
+        display: block;
+      }
+      #errors {
+        position: absolute;
+        inset: 0;
+        display: none;
+        place-items: center;
+        color: #fff;
+        font:
+          28px system-ui,
+          sans-serif;
+        text-align: center;
+        padding: 40px;
+        background: #12141c;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage"><canvas id="game" tabindex="0"></canvas></div>
+    <div id="errors"></div>
+    <script type="module" src="/simulator/game/main.ts"></script>
+  </body>
+</html>

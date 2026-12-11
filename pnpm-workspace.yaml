@@ -9,3 +9,7 @@ packages:
   - platform
 minimumReleaseAgeExclude:
   - '@types/node@24.19.5'
+allowBuilds:
+  electron: true
+  onnxruntime-node: false
+  protobufjs: false
