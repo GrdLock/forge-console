@@ -1,14 +1,16 @@
 import { type FrameResult, SAMPLES, TEMPLATES, makeInput } from "@forge/game-kit";
 import { afterEach, describe, expect, it } from "vitest";
+import { NO_SOUND } from "./audio.ts";
 import type { RunningGame } from "./game.ts";
+import { type MenuView, NO_HUD } from "./hud.ts";
 import { run, startTestGame } from "./testing/harness.ts";
 
 const all = { ...TEMPLATES, ...SAMPLES };
 const events = (results: FrameResult[]) => results.flatMap((r) => r.events.map((e) => e.type));
 
 let game: RunningGame | null = null;
-async function start(json: unknown) {
-  game = await startTestGame(json);
+async function start(json: unknown, options: Parameters<typeof startTestGame>[1] = {}) {
+  game = await startTestGame(json, options);
   return game;
 }
 afterEach(() => {
@@ -87,5 +89,44 @@ describe("determinism", () => {
       return trace;
     };
     expect(await play()).toEqual(await play());
+  });
+});
+
+describe("format 2: menus, save data and levels", () => {
+  it("draws menus, hands save data to its owner, and starts a replay from the newest save", async () => {
+    const menus: (string | null)[] = [];
+    const saves: unknown[] = [];
+    const hud = { ...NO_HUD, menu: (m: MenuView | null) => menus.push(m?.title ?? null) };
+    const g = await start(SAMPLES["key-dungeon"], {
+      hud,
+      saved: { coins: 4, best: 120 },
+      onSave: (data) => saves.push(data),
+    });
+    run(g, 2);
+    expect(g.menu).toBe("title");
+    expect(menus).toEqual(["Key Dungeon"]);
+    run(g, 2, () => makeInput({ a: true }));
+    expect(g.menu).toBeNull();
+    expect(menus).toEqual(["Key Dungeon", null]);
+    expect(g.session.snapshot().variables.coins).toBe(4);
+
+    g.apply({ type: "save", data: { coins: 9, best: 300 } });
+    expect(saves).toEqual([{ coins: 9, best: 300 }]);
+    g.restart();
+    expect(g.session.snapshot()).toMatchObject({ variables: { coins: 9 }, best: 300 });
+  });
+
+  it("switches levels: the new level's things, sky and music", async () => {
+    const music: (string | undefined)[] = [];
+    const g = await start(SAMPLES["key-dungeon"], {
+      sound: { ...NO_SOUND, music: (m) => music.push(m) },
+    });
+    const before = g.scene.clearColor.toHexString();
+    g.apply({ type: "level.load", id: "boss-room" });
+    expect(g.levelId).toBe("boss-room");
+    expect(g.node("boss")).toBeDefined();
+    expect(g.node("door")).toBeUndefined();
+    expect(g.scene.clearColor.toHexString()).not.toBe(before);
+    expect(music).toEqual(["lib:forest-walk", "lib:forest-walk"]);
   });
 });

@@ -8,6 +8,7 @@ import {
   OUTCOME_FEEDBACK,
   SAMPLES,
   TEMPLATES,
+  cleanSaveData,
   formatErrors,
   validateRecipe,
 } from "@forge/game-kit";
@@ -25,6 +26,15 @@ import {
   loadHavok,
   loadModelLibrary,
 } from "../src/index.ts";
+
+/** A game's save data from localStorage, if it is there and valid. */
+function readSave(name: string): unknown {
+  try {
+    return cleanSaveData(JSON.parse(localStorage.getItem(`forge-save:${name}`) ?? "null"));
+  } catch {
+    return null;
+  }
+}
 
 /** Where the dev server serves assets/library (vite.config.ts). */
 const LIBRARY = "/library";
@@ -95,6 +105,9 @@ async function play(name: string): Promise<void> {
     hud: createDomHud(stage),
     sound,
     assets,
+    // Save data lives in this browser's localStorage, one entry per game.
+    saved: readSave(name),
+    onSave: (data) => localStorage.setItem(`forge-save:${name}`, JSON.stringify(data)),
   });
   // Browsers start audio only after a key press or click.
   const wake = (): void => sound.resume();

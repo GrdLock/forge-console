@@ -9,7 +9,7 @@ import { TEMPLATES, defaultKit } from "@forge/game-kit";
 import { describe, expect, it } from "vitest";
 
 const SRC = join(import.meta.dirname, ".");
-const COMMAND_TYPES = new Set(["message", "sound"]);
+const COMMAND_TYPES = new Set(["message", "sound", "menu", "save"]);
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -26,7 +26,7 @@ describe("the adapter has no special cases", () => {
     ...r.cameras.keys(),
     ...r.entities.keys(),
     ...r.goals.keys(),
-    // Rule actions that share a name with a kit command (message, sound) are fine: the adapter
+    // Rule actions that share a name with a kit command (message, sound, menu, save) are fine: the adapter
     // handles the command, never the rule action.
     ...[...r.actions.keys()].filter((a) => !COMMAND_TYPES.has(a)),
     ...Object.keys(TEMPLATES),

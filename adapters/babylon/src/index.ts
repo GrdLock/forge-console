@@ -16,7 +16,7 @@ export {
   TICK,
   createGame,
 } from "./game.ts";
-export { type Hud, NO_HUD, createDomHud } from "./hud.ts";
+export { type Hud, type MenuView, NO_HUD, createDomHud } from "./hud.ts";
 export {
   type BrowserLike,
   DEAD_ZONE,

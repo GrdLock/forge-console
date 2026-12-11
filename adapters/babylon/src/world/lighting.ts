@@ -89,28 +89,37 @@ export const NO_LIGHTING_EXTRAS: Lighting = {
   dispose: () => {},
 };
 
-export function applySky(scene: Scene, sky: Sky, quality: Quality = "high"): Lighting {
+/** Colour the scene and its sky and sun lights for a sky preset (a level with its own sky). */
+export function setSkyLook(scene: Scene, sky: Sky): void {
   const s = SKIES[sky] ?? SKIES.day;
   const clear = Color3.FromHexString(s.clear);
   scene.clearColor = new Color4(clear.r, clear.g, clear.b, 1);
   scene.ambientColor = clear.scale(0.3);
-
-  const hemi = new HemisphericLight("sky", new Vector3(0, 1, 0), scene);
-  hemi.intensity = s.light;
-  hemi.diffuse = Color3.White().scale(0.9).add(clear.scale(0.1));
-  hemi.groundColor = Color3.FromHexString(s.ground);
-  hemi.specular = Color3.Black();
-
-  const sun = new DirectionalLight("sun", new Vector3(-0.4, -1, 0.3).normalize(), scene);
-  sun.intensity = s.sun;
-  sun.diffuse = Color3.FromHexString(s.sunColour);
-  sun.specular = Color3.FromHexString(s.sunColour).scale(0.4);
-  sun.position = new Vector3(40, 100, -30);
-
-  scene.fogMode = Scene.FOGMODE_LINEAR;
   scene.fogColor = clear;
+  const hemi = scene.getLightByName("sky");
+  if (hemi instanceof HemisphericLight) {
+    hemi.intensity = s.light;
+    hemi.diffuse = Color3.White().scale(0.9).add(clear.scale(0.1));
+    hemi.groundColor = Color3.FromHexString(s.ground);
+  }
+  const sun = scene.getLightByName("sun");
+  if (sun instanceof DirectionalLight) {
+    sun.intensity = s.sun;
+    sun.diffuse = Color3.FromHexString(s.sunColour);
+    sun.specular = Color3.FromHexString(s.sunColour).scale(0.4);
+  }
+}
+
+export function applySky(scene: Scene, sky: Sky, quality: Quality = "high"): Lighting {
+  const s = SKIES[sky] ?? SKIES.day;
+  const hemi = new HemisphericLight("sky", new Vector3(0, 1, 0), scene);
+  hemi.specular = Color3.Black();
+  const sun = new DirectionalLight("sun", new Vector3(-0.4, -1, 0.3).normalize(), scene);
+  sun.position = new Vector3(40, 100, -30);
+  scene.fogMode = Scene.FOGMODE_LINEAR;
   scene.fogStart = 60;
   scene.fogEnd = 180;
+  setSkyLook(scene, sky);
 
   if (quality === "low") return NO_LIGHTING_EXTRAS;
 

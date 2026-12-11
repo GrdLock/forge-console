@@ -2,7 +2,7 @@
  * Carrying out the kit's commands (game-kit runtime/commands.ts). The switch is exhaustive:
  * when the kit gains a command, this stops compiling until the adapter handles it.
  */
-import type { HudState, KitCommand, Vec3 } from "@forge/game-kit";
+import type { HudState, KitCommand, SaveData, Vec3 } from "@forge/game-kit";
 
 /** What the commands act on; game.ts provides it. */
 export interface CommandTarget {
@@ -23,6 +23,9 @@ export interface CommandTarget {
   physicsPush(command: Extract<KitCommand, { type: "physics.push" }>): void;
   levelLoad(id: string): void;
   levelUnload(id: string): void;
+  menu(command: Extract<KitCommand, { type: "menu" }>): void;
+  menuClose(): void;
+  save(data: SaveData): void;
 }
 
 export function applyCommand(target: CommandTarget, c: KitCommand): void {
@@ -61,6 +64,12 @@ export function applyCommand(target: CommandTarget, c: KitCommand): void {
       return target.levelLoad(c.id);
     case "level.unload":
       return target.levelUnload(c.id);
+    case "menu":
+      return target.menu(c);
+    case "menu.close":
+      return target.menuClose();
+    case "save":
+      return target.save(c.data);
     default:
       return unhandled(c);
   }

@@ -22,6 +22,7 @@ import {
   OUTCOME_FEEDBACK,
   type Outcome,
   type Recipe,
+  type SaveData,
   type Vec3,
   createSession,
   levelContent,
@@ -41,7 +42,7 @@ import { type AssetResolver, NO_ASSETS, buildPlayer } from "./world/actors.ts";
 import { DEG, toVector } from "./world/convert.ts";
 import { type Effects, createEffects } from "./world/effects.ts";
 import { Level } from "./world/level.ts";
-import { type Lighting, type Quality, applySky } from "./world/lighting.ts";
+import { type Lighting, type Quality, applySky, setSkyLook } from "./world/lighting.ts";
 import { Materials } from "./world/materials.ts";
 
 /** Length of one tick, seconds. */
@@ -55,7 +56,7 @@ export interface GameOptions {
   /** A recipe validated with `validateRecipe`. */
   readonly recipe: Recipe;
   readonly havok: Havok;
-  /** Where input comes from when the game runs its own loop (`run`). */
+  /** Where input comes from when the game runs its own render loop. */
   readonly input?: InputSource;
   readonly hud?: Hud;
   readonly sound?: SoundPlayer;
@@ -71,6 +72,10 @@ export interface GameOptions {
   readonly feedback?: boolean;
   /** Called after every tick with what happened. */
   readonly onFrame?: (result: FrameResult) => void;
+  /** Save data from an earlier play of this game (checked by the kit; broken data is ignored). */
+  readonly saved?: unknown;
+  /** Called when the game saves; keep the data and pass it back as `saved` next time. */
+  readonly onSave?: (data: SaveData) => void;
 }
 
 export interface RunningGame {
@@ -92,6 +97,8 @@ export interface RunningGame {
   readonly lastObservations: KitFrameObservations | null;
   /** The id of the level in the scene, or null after `level.unload`. */
   readonly levelId: string | null;
+  /** The id of the menu on screen, or null. */
+  readonly menu: string | null;
   /** Carry out a command as if the kit had sent it (tests and tools). */
   apply(command: KitCommand): void;
   /** Put the player's feet somewhere, standing still (tests and the auto-test bot). */
@@ -115,6 +122,8 @@ interface World {
   readonly effects: Effects;
   outcome: Outcome;
   lastHud: HudState | null;
+  /** The open menu's id, or null. */
+  menu: string | null;
 }
 
 export function createGame(options: GameOptions): RunningGame {
@@ -139,8 +148,11 @@ export function createGame(options: GameOptions): RunningGame {
   let running = false;
   let accumulator = 0;
 
+  /** The newest save, so "play again" starts from it too. */
+  let saved: unknown = options.saved;
+
   function build(): World {
-    const session = createSession(recipe);
+    const session = createSession(recipe, { saved });
     const game = session.game;
     const lighting = applySky(scene, game.world.sky, quality);
     const effects = createEffects(scene, quality);
@@ -166,6 +178,7 @@ export function createGame(options: GameOptions): RunningGame {
       effects,
       outcome: "running",
       lastHud: null,
+      menu: null,
     };
     hud.reset();
     sound.music(game.world.music);
@@ -242,6 +255,8 @@ export function createGame(options: GameOptions): RunningGame {
       if (!content) return;
       target.levelUnload(world.level?.id ?? id);
       world.level = new Level(content, scene, world.materials, assets, world.lighting);
+      setSkyLook(scene, content.sky);
+      sound.music(content.music);
       target.playerTeleport(content.spawn, content.yaw);
     },
     levelUnload: (id) => {
@@ -250,6 +265,18 @@ export function createGame(options: GameOptions): RunningGame {
       world.anims.clear();
       world.level.dispose();
       world.level = null;
+    },
+    menu: (c) => {
+      world.menu = c.id;
+      hud.menu({ title: c.title, text: c.text, options: c.options, selected: c.selected });
+    },
+    menuClose: () => {
+      world.menu = null;
+      hud.menu(null);
+    },
+    save: (data) => {
+      saved = data;
+      options.onSave?.(data);
     },
   };
 
@@ -352,6 +379,9 @@ export function createGame(options: GameOptions): RunningGame {
     },
     get levelId() {
       return world.level?.id ?? null;
+    },
+    get menu() {
+      return world.menu;
     },
     apply: (command) => applyCommand(target, command),
     placePlayer: (feet) => target.playerTeleport(feet, world.playerRoot.rotation.y / DEG),
