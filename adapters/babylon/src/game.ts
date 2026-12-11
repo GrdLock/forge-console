@@ -12,6 +12,7 @@ import {
   type GameInput,
   type GameSession,
   type HudState,
+  type KitCommand,
   type KitFrameObservations,
   MAIN_LEVEL,
   NO_INPUT,
@@ -76,6 +77,8 @@ export interface RunningGame {
   readonly lastObservations: KitFrameObservations | null;
   /** The id of the level in the scene, or null after `level.unload`. */
   readonly levelId: string | null;
+  /** Carry out a command as if the kit had sent it (tests and tools). */
+  apply(command: KitCommand): void;
   /** Put the player's feet somewhere, standing still (tests and the auto-test bot). */
   placePlayer(feet: Vec3): void;
   /** A level object or entity's scene node, for tests and tools. */
@@ -309,6 +312,7 @@ export function createGame(options: GameOptions): RunningGame {
     get levelId() {
       return world.level?.id ?? null;
     },
+    apply: (command) => applyCommand(target, command),
     placePlayer: (feet) => target.playerTeleport(feet, world.playerRoot.rotation.y / DEG),
     node: (id) => world.level?.things.get(id)?.node,
     get player() {

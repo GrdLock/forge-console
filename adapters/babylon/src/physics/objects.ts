@@ -81,7 +81,7 @@ export class PhysicsObjects {
   push(c: PushCommand): void {
     const o = this.objects.get(c.id);
     if (!o) return;
-    const point = c.point ? toVector(c.point) : o.mesh.getAbsolutePosition();
+    const point = c.point ? toVector(c.point) : o.mesh.position;
     o.aggregate.body.applyImpulse(toVector(c.impulse), point);
   }
 
@@ -110,7 +110,9 @@ export class PhysicsObjects {
     if (this.objects.size === 0 && this.contacts.length === 0) return undefined;
     const bodies: PhysicsBodyObservation[] = [];
     for (const o of this.objects.values()) {
-      const position = fromVector(o.mesh.getAbsolutePosition());
+      // Physics objects have no parent, so their position is already in world space (and
+      // fresh after each physics step, unlike the world matrix, which updates on render).
+      const position = fromVector(o.mesh.position);
       const v = o.aggregate.body.getLinearVelocity();
       bodies.push({
         id: o.id,
@@ -142,12 +144,15 @@ export class PhysicsObjects {
   }
 }
 
-/** Whether a body of this rough radius overlaps the player's capsule. */
+/** The character controller stops a little short of what it pushes, metres. */
+const TOUCH_GAP = 0.15;
+
+/** Whether a body of this rough radius touches the player's capsule. */
 function touchesPlayer(centre: Vec3, radius: number, feet: Vec3): boolean {
   const y = Math.min(
     Math.max(centre[1], feet[1] + PLAYER_RADIUS),
     feet[1] + PLAYER_HEIGHT - PLAYER_RADIUS,
   );
   const d = Vector3.Distance(toVector(centre), new Vector3(feet[0], y, feet[2]));
-  return d <= radius + PLAYER_RADIUS + 0.05;
+  return d <= radius + PLAYER_RADIUS + TOUCH_GAP;
 }

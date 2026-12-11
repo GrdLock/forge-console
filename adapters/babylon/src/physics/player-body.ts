@@ -73,7 +73,7 @@ export function createPlayerBody(scene: Scene, feet: Vec3): PlayerBody {
       wanted = velocity;
     },
     teleport(at) {
-      cc.setPosition(new Vector3(at[0], at[1] + half, at[2]));
+      cc.setPosition(new Vector3(at[0], at[1] + half + cc.keepDistance, at[2]));
       cc.setVelocity(Vector3.Zero());
       wanted = [0, 0, 0];
       measured = [0, 0, 0];
