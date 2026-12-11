@@ -1,6 +1,6 @@
 # The OS image
 
-The Linux system the handheld runs: it boots straight into the Forge app and updates itself with signed A/B updates. Built with Buildroot from `os/`, for two targets, and tested in virtual machines. Phase 0, session 9.
+The Linux system the handheld runs: it boots straight into the Forge app and updates itself with signed A/B updates. Built with Buildroot from `os/`, for two targets, and tested in virtual machines. Phase 0, sessions 9 and 9b (9b: the wall around kid mode).
 
 | Target | What it is for | Runs in | Bootloader |
 | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ On Windows this runs in WSL2 (Ubuntu); the `pnpm os:*` commands call it for you.
 2. `pnpm os:setup` fetches the pinned Buildroot release, checks its hash and makes a development signing key.
 3. `pnpm os:build x86_64` builds the app (`pnpm device:build`) and then the image. The first build of a target downloads and compiles everything and takes one to two hours; later builds take a few minutes.
 4. `pnpm os:run x86_64` starts it in a window. `--fresh` starts again from the built image.
-5. `pnpm os:test x86_64` runs the boot test and the update test. Add `boot` or `update` to run one.
+5. `pnpm os:test x86_64` runs the boot test, the wall test and the update test. Add `boot`, `wall` or `update` to run one.
 
 Use `aarch64` in place of `x86_64` for the ARM64 image. It has no hardware help on a PC, so everything takes several times longer.
 
@@ -30,6 +30,10 @@ In the x86-64 VM, the launcher after boot and a game made with the canned AI:
 
 ![A game running in the x86-64 VM](images/os-image-game.png)
 
+Kid mode in the same VM, during the wall test: the app is running as the kid's Linux user, and the time limit came from the guard.
+
+![Kid mode in the x86-64 VM](images/os-image-kid-mode.png)
+
 ## What is in the image
 
 - **Buildroot 2026.02 (long-term support)**, pinned by version and sha256 in `os/buildroot.version`. `os/` is a Buildroot external tree; Buildroot itself is never copied into the repo.
@@ -37,7 +41,9 @@ In the x86-64 VM, the launcher after boot and a game made with the canned AI:
 - **`cage`**, a kiosk compositor that shows exactly one app, with `seatd` for screen and input access. No desktop, no window manager, no login screen.
 - **Electron**, the official build for the target, the same version the simulator uses (a test checks), pinned by sha256. The setuid sandbox helper is left out; Chromium's sandbox uses the kernel's user namespaces instead.
 - **The Forge app** (`device/`, built by `pnpm device:build`) in `/opt/forge/app`, linked into Electron as its packaged app. Electron's own demo app is left out.
+- **RetroArch 1.22.2**, built from source with no networking code at all, and seven emulator cores, each pinned by commit and sha256 (see [android-and-emulation.md](android-and-emulation.md)). **bubblewrap**, the sandbox RetroArch always runs in.
 - Keyboard layouts and one font (DejaVu).
+- **No setuid or setgid program.** BusyBox, D-Bus and bubblewrap would each install one; `os/board/forge/device-table.txt` takes the bits away, and the boot test looks for any.
 - **RAUC** for updates, and the kernel and bootloader for the target.
 
 ### Disk layout
@@ -47,15 +53,57 @@ In the x86-64 VM, the launcher after boot and a game made with the canned AI:
 | `boot` (FAT, 64 MB) | The bootloader's files and its saved state: which slot to start and how many tries are left | The only place boot state lives |
 | `rootfs_a` (ext4) | System slot A, with its own kernel in `/boot` | Mounted read-only |
 | `rootfs_b` (ext4) | System slot B | An update is written to the slot that is not running |
-| `data` (ext4) | `/data`: the app's data (`/data/forge`) and the updater's records (`/data/rauc`) | Survives updates |
+| `data` (ext4) | `/data`: Forge's data (`/data/forge`, one folder per user, see below) and the updater's records (`/data/rauc`) | Survives updates |
 
-### How the app runs
+### Who runs what
 
-`forge-shell.service` starts `cage` with Electron on the first screen at boot. It runs as the user `forge`, which has no password, no login shell and no admin group. systemd takes away everything it does not need: it can't gain privileges, has no capabilities, sees the system read-only and can write only to `/data/forge`, which only it can read. Games still run in their own sandboxed renderers inside the app, exactly as in the simulator.
+Adult mode and kid mode are two Linux users, and the app runs as the one whose mode it is. Nothing a kid-mode app could be tricked or broken into doing reaches the adult's games, the settings, the PIN or the AI keys, because the kid's user can't open those files and nothing it can talk to will hand them over.
+
+| Program | Linux user | Network | What it can reach |
+| --- | --- | --- | --- |
+| `forge-guard` (`/opt/forge/app/guard.mjs`, plain Node) | root, with two capabilities (read any file, change a file's mode) and nothing else | none | Its own folder `/data/forge/guard`: PIN, current mode, settings, approved lists, history, kid time used, AI keys (encrypted). Reads the adult's games. Keeps the kid's ROM folder. Starts and stops the two app sessions |
+| The app in adult mode (`forge-shell@adult`) | `forge-adult` | none | `/data/forge/adult`, the kid's games (it is in the group `forge-kid`), the ROM and BIOS folders |
+| The app in kid mode (`forge-shell@kid`) | `forge-kid` | none | `/data/forge/kid` only, and reading `/data/forge/kid-roms` |
+| The AI service (`forge-ai`, `/opt/forge/app/ai.mjs`) | `forge-ai` | yes: the only Forge program with one | Nothing under `/data`. Asks the guard for the provider keys for each request |
+| RetroArch | the mode's user, inside bubblewrap | none | One game (read-only), the BIOS folder (read-only), that mode's own saves |
+
+None of the three users has a password, a login shell or an admin group.
+
+**One session at a time.** `cage` shows one app, so a mode change is the guard stopping one session and starting the other: a few seconds, with a "Switching…" screen. A new device has no PIN and starts in adult mode; after that the guard starts whichever mode was saved, and kid mode whenever it can't tell.
+
+**Who is asking is the socket, never the message.** systemd makes one socket per caller, owned by that user with mode 0600, and hands them to the service: `/run/forge-guard/adult.sock`, `kid.sock` and `ai.sock` for the guard, `/run/forge-ai/adult.sock` and `kid.sock` for the AI service. The guard answers the kid's socket with kid-mode answers only: the state, the kid's time limit, the approved lists, an approved adult game by id, and a PIN check. Keys go to the AI service's socket and nowhere else. The AI service runs a request from the kid's socket in kid mode with the guard's provider settings, whatever the message says.
+
+**Leaving kid mode.** The kid session sends the typed PIN to the guard. The guard checks it (the same PBKDF2 and lockout as in the simulator) and does the switch itself. The kid session never holds the PIN's hash and has no other way to ask for adult mode.
+
+**Each session is locked down by systemd** as in session 9: no way to gain privileges, no capabilities, the system read-only, writes only to its own data folder, and now a network namespace of its own with only a loopback device. The kid session also has the adult's folders, the guard's folder and the ROM folder made unreachable in its view of the disk. Games still run in their own sandboxed renderers inside the app.
+
+Settings that cover up parts of `/proc` (`ProtectKernelTunables`, `ProtectKernelLogs`, `ProtectHostname`, `ProtectProc`) are left out of the session unit on purpose: bubblewrap mounts a `/proc` of its own for RetroArch, and the kernel refuses that when the session's is partly hidden. They would take nothing more from a user that has no capabilities.
+
+### The data partition
+
+| Folder | Owner and mode | Holds |
+| --- | --- | --- |
+| `/data/forge` | root, 0755 | Only the folders below |
+| `/data/forge/guard` | root, 0700 | The guard's records and the secret the AI keys are encrypted with |
+| `/data/forge/adult` | `forge-adult`, 0700 | Adult games, saves and the app's own files in adult mode |
+| `/data/forge/roms` | `forge-adult`, 0700 | Game files, one folder per console |
+| `/data/forge/bios` | `forge-adult`, 0755 | BIOS files, readable by both modes |
+| `/data/forge/kid` | `forge-kid`, 0750 | Kid mode's files. `store/` inside is 2770, so the adult's user (in the group) can list and approve the kid's games |
+| `/data/forge/kid-roms` | root, group `forge-kid`, 0750 | A hard link to each approved game file. Only the guard writes it |
+
+The folders are made at boot by `prepare-data`, which also puts the owners and modes back if they were changed. The single `/data/forge/store` of a session 9 image is not carried over (no device had data yet).
+
+### Retro games
+
+RetroArch is the one part that can't run inside Chromium's sandbox, so it gets its own:
+
+- It is built with `--disable-networking`: no netplay, updater, achievements or remote commands exist in the program.
+- The app starts it only through `bwrap --unshare-all`: new user, process and network namespaces, the system read-only, and of `/data` only the game being played, the BIOS folder and the mode's own RetroArch folder (config, saves, states). The other mode's saves are not in the sandbox at all. If `bwrap` is missing, retro games are simply not available.
+- In kid mode the game file comes from `/data/forge/kid-roms`. When an adult approves a game the guard links it there and makes the file readable; when the approval goes, so does the link. So what kid mode can open is the approved list, held by the file system. A kid's sandbox holds exactly that one file, which means kid mode plays single-file games (for PlayStation a `.chd` or `.pbp`, not a `.cue` with separate tracks).
 
 Nothing on the device accepts a connection from the network: no SSH, no print server (CUPS comes along as a library Electron needs; its server and socket are removed), and name lookups only go out. The only open sockets are the resolver on the loopback address and the DHCP client. The boot test checks this.
 
-In the VMs the screen is drawn in software, so 3D games run slowly there. The real GPU driver comes with the dev board (Phase 1).
+In the VMs the screen is drawn in software, for RetroArch too, so games run slowly there. The real GPU driver comes with the dev board (Phase 1).
 
 ### Dev and release variants
 
@@ -64,7 +112,7 @@ In the VMs the screen is drawn in software, so 3D games run slowly there. The re
 - **dev** (the default): root is logged in on the serial port, with no network login of any kind. The VM tests use it to look inside the running system.
 - **release**: no console anywhere and no account that can log in.
 
-Neither variant ever shows a login prompt on the screen. The VM tests need the dev variant; a release build was checked by booting it and looking at the screen (launcher up, nothing on the serial port answers).
+Neither variant ever shows a login prompt on the screen. The VM tests need the dev variant; a release build was checked by booting it and looking at the screen (launcher up in adult mode, nothing on the serial port answers, and the socket test tool is not in the image).
 
 ## Updates
 
@@ -73,10 +121,10 @@ An update is a RAUC bundle: the new system image with a manifest, signed. The de
 A new system has to prove itself:
 
 1. After the update the bootloader starts the new slot and counts the try.
-2. When the launcher has answered its first request, the app writes `/run/forge/ready`. `forge-mark-good` sees it and tells the bootloader the system is good. Nothing else marks a system good.
+2. When the launcher has answered its first request, the app writes its session's ready file (`/run/forge-adult/ready` or `/run/forge-kid/ready`). `forge-mark-good` sees it and tells the bootloader the system is good. Nothing else marks a system good.
 3. If the app does not come up in time or keeps crashing, the device restarts. When the tries are used up the bootloader starts the old slot again, and the failed slot is marked bad. A dev image prints the app's last log lines on the serial port first, so you can see why.
 
-An app that crashes later, after the system was marked good, is simply started again.
+An app that crashes later, after the system was marked good, is simply started again, in the same mode.
 
 U-Boot (ARM64) gives a new system three tries; GRUB (x86-64) gives it one.
 
@@ -88,26 +136,37 @@ To install a bundle by hand in a dev image: copy it to `/data`, then `rauc insta
 
 `os/scripts/vm.py` starts the image in QEMU without a window and works through the serial console.
 
-- **Boot** (`test-boot.sh`): the image boots, the app comes up as the user `forge` and nobody else, the system partition is read-only, `/data/forge` is private, the system is marked good, nothing listens on the network and no service failed. Saves a screenshot to `~/forge-os/out/<target>/shots/boot.png`.
+- **Boot** (`test-boot.sh`): the image boots into adult mode, the app runs as `forge-adult` and nobody else, the guard is up, the system partition is read-only, every data folder has its owner and mode, no program is setuid, the system is marked good, nothing listens on the network and no service failed. Saves a screenshot to `~/forge-os/out/<target>/shots/boot.png`.
+- **Wall** (`test-wall.sh`), the proof for kid mode:
+  1. As the adult's user: sets a PIN, saves a made-up AI key, stores two games and two ROMs and approves one of each, then switches to kid mode. (The ROM is a tiny NES program the test writes itself.)
+  2. Kid mode is up and every app process is `forge-kid`. As that user, reading the adult's folder, the guard's folder and the ROM folder all fail, and so does changing the kid's ROM folder; nothing it can read anywhere holds the key or the unapproved game. It can't open the adult's sockets, or the socket the guard gives the keys out on. Its own socket refuses the keys, the settings, the history, changing an approval, changing the PIN, and the unapproved game. The AI service ignores a kid request that claims to be an adult's and names its own key. The app and the guard have only a loopback device; the AI service has the network.
+  3. Five wrong PINs are refused and lock the PIN; the device stays in kid mode.
+  4. The approved game is started from the launcher with the keyboard. RetroArch runs as `forge-kid` inside bubblewrap, in a network namespace of its own with only loopback, sees that one game and nothing of the adult's, the guard's or the app's, and the screen shows the game's picture. Esc goes back to the launcher.
+  5. The right PIN brings the adult session back.
+
+  Screenshots go to `~/forge-os/out/<target>/shots/wall-*.png`.
 - **Update** (`test-update.sh`): builds three bundles, then
-  1. installs a good update: the device restarts into slot B with the new version, marks it good, and the data is still there;
+  1. installs a good update: the device restarts into slot B with the new version, marks it good, and the guard still has what it was told before the update;
   2. installs a bad update (a build whose app never starts, `build.sh --broken`): the device tries it, gives up, and is back on the good system with the bad slot marked bad;
   3. offers a bundle signed with another key, and a file of random bytes: both are refused and nothing changes.
 
-CI does not build images. `tests/os.test.ts` checks what must stay true without a build: the app's service does not run as root and stays locked down, the release variant has no console or login, the Electron version matches, only a signed bundle format is accepted, and no key is in the tree.
+CI does not build images. `tests/os.test.ts` checks what must stay true without a build: the three users can't log in; both sessions run as their own user with no network, no capabilities and writes only to their own data; the guard is root with two capabilities and no network; each socket belongs to one user; only the AI service keeps the network; RetroArch is built without networking and every retro package is pinned by sha256; the release variant has no console, no login and no socket test tool; the Electron version matches; only a signed bundle format is accepted; and no key is in the tree.
 
 ## Files
 
 - `os/configs/`: Buildroot settings, one shared file and one per target. `build.sh` fails if any setting does not take effect.
 - `os/board/forge/`: files added to the system (`rootfs-overlay/`: systemd units and helper scripts), the disk layouts, the boot scripts (`boot.cmd` for U-Boot, `grub.cfg`), kernel and U-Boot settings, and the two scripts Buildroot runs (`post-build.sh`, `post-image.sh`).
-- `os/package/`: `forge-electron` and `forge-app`.
-- `os/scripts/`: setup, build, run and the tests.
+- `os/package/`: `forge-electron`, `forge-app`, `forge-retroarch` and one `forge-libretro-*` package per emulator core.
+- `os/scripts/`: setup, build, run and the tests. A dev image also carries `guardctl.mjs`, which sends one request to a Forge socket; the wall test uses it and a release image doesn't have it.
 - `os/VERSION`: the image version.
 
 ## Not done yet
 
-- **Separate Linux users for adult and kid mode, the AI service in its own process, and RetroArch in the image behind a network wall:** session 9b. Today the app is one locked-down user.
-- **Verified boot** (a signed boot chain and a system partition that is checked as it is read): Phase 1. The root of trust is in the RK3588 hardware, so it can't be built or proved in a VM. Updates are signed today; the boot chain is not.
-- **The real device:** its bootloader build, GPU driver, screen, buttons, sound, and a data partition that grows to fill the storage. Phase 1, on the dev board.
-- **Talk button, Claude sign-in and retro games** are not in the device app yet (they work in the simulator).
+- **Verified boot** (a signed boot chain and a system partition that is checked as it is read): Phase 1. The root of trust is in the RK3588 hardware, so it can't be built or proved in a VM. Updates are signed today; the boot chain is not. Until then the wall holds against the kid's user and a broken-into app, not against someone who takes the storage out.
+- **The secret the AI keys are encrypted with** is a file only root can read. It moves to the hardware's secure storage in Phase 1.
+- **The kid time limit is counted by the app.** The guard keeps the minutes used, so a kid session can't reset them, but a broken-into kid app could stop counting. The wall is about data, keys and the network.
+- **The real device:** its bootloader build, GPU driver, screen, buttons, sound, and a data partition that grows to fill the storage. Phase 1, on the dev board. RetroArch's sound and the device pad's button codes can't be proved in a VM (it has no sound card and no pad).
+- **N64, Dreamcast and PSP cores** need the real GPU driver: Phase 1.
+- **Getting game files onto the device** (microSD or Wi-Fi) has no screen yet; in a dev image they are copied to `/data/forge/roms/<console>/` by hand.
+- **Talk button and Claude sign-in** are not in the device app yet (they work in the simulator). API-key providers and the home PC work.
 - **Getting updates to the device** (download, a settings screen): later. Today a bundle is installed by hand.

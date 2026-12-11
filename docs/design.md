@@ -109,7 +109,7 @@ Each mode is its own profile with its own games and settings. Leaving kid mode a
 | Time limits | None | Daily limits set in adult mode |
 | Activity history | Private | Adult can see what was asked for and made |
 
-Each mode is a separate Linux user with its own folder, so kid mode can't reach adult games or settings.
+Each mode is a separate Linux user with its own folder, so kid mode can't reach adult games or settings. The PIN, the settings, the approved lists and the AI keys sit behind a small root helper (the guard), which switches to adult mode only for the right PIN. Built and proved in the VMs in session 9b: see [os-image.md](os-image.md).
 
 ## AI game-creation pipeline
 
@@ -214,7 +214,7 @@ One session per row, in order; ✅ marks the ones done. Start each in plan mode 
 | ✅ | 7b | Recipe format v2 | Opus, high, plan mode | "Read docs/advanced-games.md. Add recipe v2: variables and conditions in rules, multiple levels and menus, save data, and sandboxed scripts with a step budget. Migrate v1 recipes." | v1 samples migrate unchanged; the stretch benchmark scores go up |
 | ✅ | 8 | RetroArch integration | Sonnet | "Integrate RetroArch: launch games from the shell, controller mapping, kid-mode approved games." | A game launches from the home screen; kid mode hides unapproved ones |
 | ✅ | 9 | Linux OS image | Opus, high (Fable if stuck) | "In WSL2, build the Buildroot image for ARM64 (QEMU) and x86-64 (VM) that boots straight into the shell, with A/B updates." | Image boots to the shell in both VMs; an update rolls back cleanly |
-| ⬜ | 9b | OS wall for kid mode | Opus, high, plan mode | "Read docs/os-image.md and docs/architecture.md. In the OS image, make adult and kid mode separate Linux users (PIN and AI keys behind a small root helper), move the AI service into its own process, and add RetroArch behind a network and file wall. Kid-mode tests for every part." | In both VMs, a process running as the kid user cannot read adult games, settings or AI keys; a retro game runs with no network |
+| ✅ | 9b | OS wall for kid mode | Opus, high, plan mode | "Read docs/os-image.md and docs/architecture.md. In the OS image, make adult and kid mode separate Linux users (PIN and AI keys behind a small root helper), move the AI service into its own process, and add RetroArch behind a network and file wall. Kid-mode tests for every part." | In both VMs, a process running as the kid user cannot read adult games, settings or AI keys; a retro game runs with no network |
 
 Gate to Phase 1: at least 16 of the 20 benchmark requests come out playable (a suggested bar; adjust once you see real results). Session 7 results: 20/20 with haiku, sonnet and opus; see [benchmark.md](benchmark.md). Session 7b (format 2) raised the stretch scores from 20–25 to 75–95, and core stays 20/20.
 
@@ -255,6 +255,6 @@ None right now. All decisions are logged in [decisions.md](decisions.md).
 ## Checklist
 
 - [x] Step 1: one-time setup
-- [ ] Step 2: Phase 0 sessions 1 to 9 (with 2b, 4b, 7b and 9b) on the PC; all done except 9b
+- [x] Step 2: Phase 0 sessions 1 to 9 (with 2b, 4b, 7b and 9b) on the PC
 - [ ] Step 3: dev board, then the Phase 1 gate
 - [ ] Step 4: custom board, shell and family testing

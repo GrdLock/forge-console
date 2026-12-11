@@ -1,6 +1,6 @@
 # os
 
-The Linux image the handheld runs: boots straight into the Forge app (`device/`), signed A/B updates with rollback. A Buildroot external tree, built for ARM64 (the device's processor type, under QEMU) and x86-64 (a fast VM). Phase 0, session 9. The full description is in [docs/os-image.md](../docs/os-image.md).
+The Linux image the handheld runs: boots straight into the Forge app (`device/`), signed A/B updates with rollback. A Buildroot external tree, built for ARM64 (the device's processor type, under QEMU) and x86-64 (a fast VM). Adult and kid mode are separate Linux users behind a small root helper, and RetroArch runs in a sandbox with no network. Phase 0, sessions 9 and 9b. The full description is in [docs/os-image.md](../docs/os-image.md).
 
 ## Setup (once)
 
@@ -17,7 +17,7 @@ Then, from the repo on the PC:
 - `pnpm os:setup`: fetch Buildroot (pinned in `buildroot.version`) and make the development signing key
 - `pnpm os:build <aarch64|x86_64>`: build the app, then the image. First build: one to two hours
 - `pnpm os:run <target> [--fresh]`: start the image in QEMU, in a window
-- `pnpm os:test <target> [boot|update]`: boot test and update-and-rollback test
+- `pnpm os:test <target> [boot|update|wall]`: boot test, update-and-rollback test, and the kid-mode wall test (all three when none is named)
 
 Inside Linux the same scripts can be run directly: `os/scripts/build.sh x86_64`, and so on. `build.sh` also takes `--version`, `--variant dev|release` and `--broken`.
 
@@ -27,6 +27,6 @@ Buildroot, downloads, the signing key and all build output live in `~/forge-os/`
 
 - `configs/`: Buildroot settings (shared, and one file per target)
 - `board/forge/`: system files (`rootfs-overlay/`), disk layouts, boot scripts, kernel and U-Boot settings, `post-build.sh`, `post-image.sh`
-- `package/`: `forge-electron` (the official Electron build) and `forge-app` (the built app from `device/dist/app`)
-- `scripts/`: `setup.sh`, `build.sh`, `run.sh`, `test-boot.sh`, `test-update.sh`, `vm.py`
+- `package/`: `forge-electron` (the official Electron build), `forge-app` (the built app from `device/dist/app`), `forge-retroarch` (built without networking) and `forge-libretro-*` (one emulator core each, pinned by commit and sha256)
+- `scripts/`: `setup.sh`, `build.sh`, `run.sh`, `test-boot.sh`, `test-update.sh`, `test-wall.sh`, `vm.py`
 - `VERSION`: the image version

@@ -4,40 +4,47 @@ How the simulator, shell, game kit, adapter and AI service fit together and talk
 
 ## In one paragraph
 
-Forge is one **Electron** app. Its main process (the **shell**) owns the screen, the profiles and every other process. The launcher UI is one renderer. Each game runs in its **own locked-down renderer** with no network and no file access, loading the **Babylon adapter**, the **game kit** and that game's **recipe**. The **AI service** runs in a separate Node process: it is the only thing that talks to AI providers and the only thing that holds keys. Everything the shell needs from the hardware (buttons, mic, battery, Wi-Fi, storage) comes through the **platform** interface, which the **simulator** implements on a PC and Linux services implement on the device. The same shell code runs in both places.
+Forge is one **Electron** app. Its main process (the **shell**) owns the screen, the profiles and every game. The launcher UI is one renderer. Each game runs in its **own locked-down renderer** with no network and no file access, loading the **Babylon adapter**, the **game kit** and that game's **recipe**. The **AI service** runs in a separate Node process: it is the only thing that talks to AI providers, and it gets the keys with each request. Everything the shell needs from the hardware (buttons, mic, battery, Wi-Fi, storage) comes through the **platform** interface, which the **simulator** implements on a PC and `device/` implements on Linux. The same shell code runs in both places.
+
+On the device, adult mode and kid mode are also **separate Linux users**. The app runs as the user of the current mode, and a small root helper (the **guard**) holds what a kid-mode app must never reach: the PIN, the settings and approved lists, and the AI keys (session 9b; [os-image.md](os-image.md) has the details).
 
 ## Processes on the device
 
 ```mermaid
 flowchart TB
-  subgraph Electron["Forge app (Electron, full screen under cage)"]
-    Main["Shell main process<br/>windows · profiles · PIN · time limits<br/>approved lists · game manager · message router"]
+  subgraph Session["App session (on the device: Linux user forge-adult or forge-kid, no network)"]
+    Main["Shell main process<br/>windows · mode rules · time limits<br/>game manager · message router"]
     Launcher["Launcher renderer<br/>home · make · play · my games · settings"]
     Game["Game renderer (one per running game)<br/>adapter + game kit + recipe<br/>sandbox, no network, no files"]
-    AI["AI service (utilityProcess)<br/>pipeline · safety filter · providers · keys"]
-    Bot["Auto-test bot (hidden game renderer)<br/>same sandbox, driven by the bot"]
+    Retro["RetroArch (native process)<br/>on the device: in bubblewrap, no network"]
   end
-  Platform["Platform service<br/>simulator on PC · Linux services on device"]
-  Retro["RetroArch (native process)"]
+  Guard["Guard (root helper, device only)<br/>PIN · mode · settings · approved lists<br/>history · AI keys · starts the sessions"]
+  AI["AI service (own process; own Linux user on the device)<br/>pipeline · safety filter · auto-test bot · providers"]
+  Platform["Platform service<br/>simulator on PC · Linux on device"]
   Droid["Waydroid (container, Phase 1)"]
   Cloud["AI providers<br/>Claude · OpenAI · xAI · home PC (Ollama)"]
 
   Launcher <-- "typed IPC" --> Main
   Game <-- "narrow game API" --> Main
-  Bot <-- "narrow game API + test hooks" --> Main
-  Main <-- "MessagePort" --> AI
+  Main <-- "its own socket" --> Guard
+  Main <-- "its own socket (MessagePort on a PC)" --> AI
+  AI <-- "keys, per request" --> Guard
   Main <-- "platform interface" --> Platform
   Main -- "launch / stop" --> Retro
   Main -- "launch / stop" --> Droid
   AI -- "HTTPS" --> Cloud
 ```
 
+On a PC (the simulator and `pnpm device`) there is no guard process: the same guard code runs inside shell main on the mode's data files, and shell main passes the keys to the AI service with each call.
+
 | Process | Code | Can do | Cannot do |
 | --- | --- | --- | --- |
-| Shell main | `shell/` (main) | Open windows, start and stop games, read and write the active profile's data, enforce mode rules, launch RetroArch and Waydroid | Talk to AI providers; hold API keys |
+| Shell main | `shell/` (main) | Open windows, start and stop games, read and write the active profile's data, enforce mode rules, launch RetroArch and Waydroid | Talk to AI providers. On the device, in kid mode: read the adult's games, the settings, the PIN or the keys (its Linux user can't, and the guard won't hand them over) |
 | Launcher renderer | `shell/` (UI) | Show the UI, send typed requests to main | Use Node, files or the network directly |
 | Game renderer | `adapters/babylon/` + `game-kit/` + recipe | Draw the game; receive input; ask main to save or exit | Use the network, files, Node, other games, or the AI service |
-| AI service | `ai-service/` | Call AI providers; read its own encrypted key store; run the safety filter; validate recipes with `game-kit` | Touch the screen, files outside its store, or games |
+| AI service | `ai-service/` (`src/remote/` is the part that crosses the process boundary) | Call AI providers with the keys it is given for that request; run the safety filter; validate recipes with `game-kit` | Touch the screen, games, or any data file. On the device it is its own Linux user with nothing under `/data`. The mode of a request comes from where it arrived (the socket), never from the message |
+| Guard (device only) | `shell/src/guard/` (the logic, shared with the PC) and `device/helper/guard.ts` (the root process) | Keep the PIN, the mode, settings, approved lists, history, kid time used and the encrypted keys; check the PIN and switch sessions; link approved ROMs into the kid's folder | Use the network; draw anything; run games or the AI. Root, but with only two capabilities |
+| RetroArch | Built from `os/package/forge-retroarch`; started by `emulator/` | Run one game with that mode's saves | Use the network (none in the program, none in its sandbox); see any other file on `/data` |
 | Auto-test bot | `game-kit/` (bot), headless in the AI service on the kit's fake world; the Babylon adapter offers a Havok driver for the same bot | Drive a game with fake input and report crashes, softlocks, unwinnable levels | Anything a game can't |
 | Platform service | `simulator/` on PC; `device/` (reading Linux) on the device | Report buttons, touch, mic audio, battery, heat, Wi-Fi, storage; switch the OS user | Anything game- or AI-related |
 
@@ -53,11 +60,11 @@ How a game renderer is locked down (built in sessions 3 and 5):
 | --- | --- | --- | --- | --- |
 | `game-kit/` | `@forge/game-kit` | Game renderer, bot, ai-service (validation) | Nothing from Forge; plain TypeScript only | Engines, Node built-ins, any other `@forge/*` |
 | `adapters/babylon/` | `@forge/adapter-babylon` | Game renderer | `@forge/game-kit`, `@babylonjs/*` | Any other `@forge/*` |
-| `ai-service/` | `@forge/ai-service` | Node (`utilityProcess`) | `@forge/game-kit`, `@forge/platform` types, provider SDKs, Node | `@forge/shell`, adapters, `@forge/emulator`, engines |
+| `ai-service/` | `@forge/ai-service` | Node, in its own process (an Electron `utilityProcess` on a PC, a systemd service on the device) | `@forge/game-kit`, `@forge/platform` types, provider SDKs, Node | `@forge/shell`, adapters, `@forge/emulator`, engines |
 | `platform/` | `@forge/platform` | Everywhere (types and small helpers) | Nothing heavy | Engines, simulator |
 | `shell/` | `@forge/shell` | Electron main and launcher renderer | `@forge/platform`, `@forge/game-kit`, `@forge/ai-service` (types and client), `@forge/emulator` | Engines, `@forge/simulator` |
 | `simulator/` | `@forge/simulator` | Electron on a PC | `@forge/platform`, `@forge/shell` | Engines |
-| `device/` | `@forge/device` | Electron on the handheld (and in the OS image's VMs) | `@forge/platform`, `@forge/shell`, `@forge/game-kit`, `@forge/ai-service`, `@forge/adapter-babylon` (game page only) | Engines directly, `@forge/simulator`, `@forge/benchmark`, provider SDKs |
+| `device/` | `@forge/device` | Electron on the handheld (and in the OS image's VMs); `helper/` holds the guard and AI service entry points, which run as plain Node | `@forge/platform`, `@forge/shell`, `@forge/game-kit`, `@forge/ai-service`, `@forge/emulator`, `@forge/adapter-babylon` (game page only) | Engines directly, `@forge/simulator`, `@forge/benchmark`, provider SDKs |
 | `emulator/` | `@forge/emulator` | Shell main | `@forge/platform` | Engines, simulator |
 | `benchmark/` | `@forge/benchmark` | Node (PC only) | Anything it needs to drive the full loop | Engines directly |
 
@@ -65,6 +72,7 @@ Rules that apply everywhere:
 - **Only `adapters/` imports a game engine** (CLAUDE.md rule 2). A future `adapters/three/` follows the same rule.
 - **Only tests import the simulator.** Production code depends on `@forge/platform`, so it can't tell a PC from the device.
 - **What the simulator and the device app share lives in neither.** The Electron host logic both need (the shell door, the play registry, game paths, window options, the input map, speech results) is `@forge/shell/host` (`shell/src/host/`); file storage is `@forge/platform/node`; the game renderer page and the two preloads are in `device/` and the simulator loads them from there.
+- **The root helper stays small.** `device/helper/guard.ts` and `device/src/guard-host.ts` may not import Electron, the AI service, the game kit or an adapter (lint), so the one program that runs as root is the guard logic, a file store and a socket, and nothing else. The built `guard.mjs` is about 40 KB.
 - **`game-kit` is the bottom layer.** It must run inside a sandboxed game, in the bot and in ai-service, so it can't use Node, the DOM directly or any other module.
 
 `android/` (Phase 1) will follow the same rules as `emulator/`. `os/` and `hardware/` are not TypeScript and are outside the workspace.
@@ -78,8 +86,9 @@ Each contract is a TypeScript type owned by one package. Messages that cross a p
 | **Game recipe** | `game-kit` | ai-service (writes), adapter (runs), bot (tests), shell (stores) | JSON + JSON Schema + validator (`validateRecipe`), built from the part registry: template, kit parts and settings, level layout, "when X, do Y" rules, asset references. Versioned (`formatVersion`) with migrations so old games still load. Format 2 (session 7b) adds variables, conditions, levels, menus, save data and small scripts in the kit's own sandboxed interpreter with a step budget. Done in sessions 2 and 7b: see [recipe-format.md](recipe-format.md) |
 | **Kit runtime API** | `game-kit` | Adapters | Frame in, commands out: each frame the adapter passes input and the player's physics state to `session.step` and carries out the commands (player velocity, teleport, move, show and hide, camera, sound, message, HUD, outcome). Also physics objects (spawn, push, bodies and contacts back), named animations and level load/unload, for later recipe formats. Defined in session 2, widened and implemented on Babylon + Havok in session 3 (`game-kit/src/runtime/commands.ts`, `adapters/babylon/`, see [recipe-format.md](recipe-format.md)) |
 | **Platform interface** | `platform` | shell, emulator, simulator, device services | Input events (D-pad, ABXY, Start/Select, L/R, talk button, touch), mic audio stream, battery %, charging, temperature, fan, Wi-Fi state, storage, the active profile and switching it. Session 5 defined storage (a key/value store per profile), the clock and the encryption secret (`platform/src/types.ts`, with an in-memory platform for tests); session 6 added the buttons (`DEVICE_BUTTONS`, `onInput`), the mic type (16 kHz mono float PCM), thermal status and `onStatusChange`; the simulator's fake battery, heat and Wi-Fi live in `simulator/src/device.ts` |
-| **AI service API** | `ai-service` | shell, benchmark | `createAiService({ main, fallback, keys })` gives `plan(request, mode)` → title, template and a plain-words plan; `build(plan, mode)` → a checked recipe; `refine(recipe, request, mode)` → a checked new recipe (the model edits with JSON Patch). Each returns cost, the provider used, the filter decision and a short log. Errors are typed (`AiError.kind`): `blocked`, `provider-down`, `invalid-after-retries`, `over-budget`, `refused`. A missing or unknown mode is kid mode. Built in session 4: see [ai-providers.md](ai-providers.md). The shell calls `createAiService` through its `createAi` option; the MessagePort wrapper comes with the Electron wiring in session 6 |
+| **AI service API** | `ai-service` | shell, benchmark | `createAiService({ main, fallback, keys })` gives `plan(request, mode)` → title, template and a plain-words plan; `build(plan, mode)` → a checked recipe; `refine(recipe, request, mode)` → a checked new recipe (the model edits with JSON Patch). Each returns cost, the provider used, the filter decision and a short log. Errors are typed (`AiError.kind`): `blocked`, `provider-down`, `invalid-after-retries`, `over-budget`, `refused`. A missing or unknown mode is kid mode. Built in session 4: see [ai-providers.md](ai-providers.md). The shell calls it through its `createAi` or `ai` option. Across the process boundary it is `@forge/ai-service/remote` (session 9b): one JSON message per request, `serveAi` on the service side and `remoteAi` on the shell side giving the same `AiService` back; error kinds and costs cross as data, and error text is scrubbed of keys before it leaves the service |
 | **Game API** (sandbox preload) | `shell` | Game renderer | In: input events, pause, resume, and the last save data with the recipe. Out: `ready`, `save(data)`, `exit(result)`, `error`. `save` takes at most 32 named numbers; main passes it to the shell, which keeps it only for the running play, in the store of the mode it is played in (kid and adult saves never mix), and treats damaged save data as a fresh start. Test-only hooks (step frame, read state) are present only in the bot's renderer. *Sessions 3, 5, 7 and 7b* |
+| **Guard protocol** | `shell` (`src/guard/`) | shell main, the device's guard helper and AI service | Everything the shell used to do straight on the adult's and the system's data is one interface (`Guard`): mode, PIN, settings, approved lists, history, kid time, AI accounts. `createLocalGuard` runs it in-process (PC); `createGuardServer` and `createRemoteGuard` carry it over a socket (device). The server takes `(role, request)` and the role is which socket the request came in on: `adult`, `kid` or `ai`. Access is one complete table (`GUARD_ACCESS`), so a new request without a decision does not compile; an unknown role, an unknown request and a request the role may not make all get the same refusal. Keys are in no answer to `adult` or `kid`. The wire is one JSON object per line with a size cap; a malformed line ends the connection. *Session 9b* |
 | **Shell IPC** | `shell` | Launcher renderer, simulator | Typed request and response messages between the launcher and main: state, list and play games, list and play retro games (`retro.list`, `retro.play`; the host then asks `shell.retroLaunch(playId)` and runs RetroArch), make (plan then build), refine, undo, delete, enter kid or adult mode, set PIN, settings, approvals, history, AI accounts. Every response is `{ ok, data }` or `{ ok: false, code, message }`. The mode is never in a request: shell main knows it. Defined in `shell/src/protocol.ts`, handled in `shell/src/shell.ts`. Done in session 5 (Electron carries it in session 6) |
 
 ## The create, play, refine loop
@@ -127,7 +136,7 @@ Kid mode is the stricter default. Every point below needs tests before it is cal
 
 | Where | What it enforces | Built in |
 | --- | --- | --- |
-| OS | The app runs as one unprivileged, locked-down Linux user that can write only its own data (session 9, done: `tests/os.test.ts` and the VM boot test). Adult and kid as separate Linux users with separate home folders, so kid mode can't read adult games, keys or settings even if the app is broken into | Session 9b |
+| OS | Adult and kid mode are separate, unprivileged, locked-down Linux users with separate data folders and no network. The PIN, settings, approved lists, history and AI keys are behind the root guard, which answers the kid's socket with kid-mode answers only and switches to adult mode only for the right PIN. The kid's ROM folder holds only approved games, and RetroArch runs in a sandbox with no network and one game. So kid mode can't read adult games, keys or settings even if the app is broken into | Sessions 9 and 9b, done (`tests/os.test.ts`, `shell/src/guard/*.test.ts`, `device/src/*.test.ts`, and the VM boot and wall tests on both targets) |
 | Simulator | The same separation, as separate data files per profile under `.forge/simulator/`; only the launcher can use the shell door; a game window opens only for a play the shell issued | Session 6, done (`shell/src/host/ipc.test.ts`, `plays.test.ts`) |
 | Shell main | PIN to leave kid mode; daily time limits; kid library shows only kid-made or adult-approved games; settings, dev tools and AI accounts hidden; sharing off or approved devices only | Session 5, done: default-deny request table, PIN with lockout, per-day time limit, kid library, approved lists, strict fallbacks (tests in `shell/src/*.test.ts`) |
 | AI service | Strict on-device filter on requests and output; kid-specific instructions on every request; provider moderation; the mode always comes from the shell, never from the request text | Session 4 |
@@ -147,14 +156,17 @@ If any of these can't decide (missing data, a crash, an unknown mode), it falls 
 | Buttons and touch | Keyboard, mouse, or any USB or Xbox controller, mapped to the device buttons | Real buttons through Linux input, touchscreen |
 | Talk button and mic | A key or controller button, and the PC mic | Real button and MEMS mics |
 | Battery, heat, fan, Wi-Fi | Fake values with sliders, to test low-battery, hot and offline screens | Real sensors (power supply, thermal and network services) |
-| Profiles | Separate data folders | Separate Linux users |
+| Profiles | Separate data files, one guard inside the app | Separate Linux users, one app session each; the guard is a root helper and switches between them |
 | GPU | The PC's GPU | Mali-G610 (real speed is tested only on the dev board) |
-| AI providers | The same providers; keys from `.env` in development | Keys stored encrypted on the device |
+| AI service | Its own process (Electron `utilityProcess`), started by the app | Its own Linux user and systemd service, the only Forge program with a network |
+| AI providers | The same providers; keys from `.env` in development | Keys stored encrypted in the guard's root-only folder |
 
 ## Security
 
-- **Keys** live only in the AI service's store, encrypted at rest. In development they come from `.env`, which is gitignored. Keys are never logged, printed or sent anywhere but their own provider (CLAUDE.md rule 4).
+- **Keys** are stored encrypted at rest: in the shell's store on a PC, in the guard's root-only folder on the device. They are handed to the AI service with each request and to nothing else: never to the launcher, a game or a kid session. In development they come from `.env`, which is gitignored. Keys are never logged, printed or sent anywhere but their own provider (CLAUDE.md rule 4).
+- **On the device, who is asking is decided by the operating system.** Each caller of the guard and the AI service has its own socket file that only its Linux user can open. The mode is never read from a message.
 - **Games** have no network, no files, no Node and no access to other games or the AI service. They talk only to shell main through the game API.
+- **The app itself has no network on the device.** Only the AI service does. RetroArch has none either: it is built without networking code and runs in a sandbox with an empty network namespace.
 - **Screening happens on the device first.** Speech becomes text on the device, and the safety filter runs before any request leaves it.
 - **The launcher** has no direct network or file access either; everything goes through typed messages to shell main.
 - **Updates** come only from signed A/B bundles; a system that doesn't bring the launcher up is rolled back (session 9, done: see [os-image.md](os-image.md)). The boot chain itself is not verified yet (Phase 1).
@@ -168,8 +180,10 @@ Each package keeps its source in `src/`, with `index.ts` as its public entry poi
 - **Electron packaging for ARM64 Linux** under `cage`, and the boot path into it: done for the VMs in session 9 (`device/`, `os/`, see [os-image.md](os-image.md)); the dev board is Phase 1.
 - **Verified boot** (signed boot chain, checked system partition): Phase 1, because the root of trust is the RK3588 hardware.
 - **Speech to text** on the PC runs Whisper tiny.en locally in a hidden simulator page (done, session 6). The model downloads once (about 40 MB) and is then cached; the on-device model for the real hardware is Phase 1.
-- **AI service in its own process:** the simulator runs `createAiService` inside Electron main for now. Moving it to a `utilityProcess` behind a MessagePort (keys still encrypted in the shell's store, passed per call) is open: session 9b, together with the separate adult and kid Linux users. The device app does the same as the simulator for now.
+- **AI service in its own process:** done in session 9b, on the PC (Electron `utilityProcess`) and on the device (its own user and service). The canned AI (`FORGE_FAKE_AI=1`) still runs in-process.
+- **The kid time limit on the device** is counted by the app; the guard only keeps the minutes used. The OS wall covers data, keys and the network, not the clock.
+- **The key-encryption secret** is a root-only file until the hardware's secure storage (Phase 1).
 - **The on-device model on the NPU** and how offline mode picks between it and the home PC: Phase 1.
 - **Waydroid** integration: Phase 1.
-- **RetroArch on the device:** the runner, config and a joypad profile are done and tested with a stand-in executable; a real RetroArch with real cores, the device gamepad's evdev codes (`emulator/src/controls.ts`) and the network and file wall around the process need RetroArch in the Linux image (session 9b) and the dev board (Phase 1). The device app has no retro games yet. RetroArch's menu combo values are written for the 1.x releases and should be checked against the installed version.
+- **RetroArch on the device:** in the OS image since session 9b, built without networking, with seven cores, always inside bubblewrap, and proved in both VMs with a test game. Still open for the dev board (Phase 1): the device gamepad's evdev codes (`emulator/src/controls.ts`), sound, the cores that need the real GPU (N64, Dreamcast, PSP), and a way to get game files onto the device. RetroArch's menu combo values are written for the 1.x releases and should be checked against the installed version.
 - **TypeScript 7:** the repo uses TypeScript 6.0 because typescript-eslint doesn't support 7 yet. Move up once it does.

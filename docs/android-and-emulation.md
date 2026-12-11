@@ -14,7 +14,28 @@
 - **Launcher:** "Retro games" on the home screen lists them. An adult sees all and approves or hides each for kids. A kid sees only approved ones, and the kid time limit counts the play.
 - **Process:** RetroArch is started with `-L <core> --config <generated cfg> <rom>` for the mode that is playing. Kid mode gets a config with no RetroArch menu. Esc quits, or Start+Select on a pad. Adults open the menu with F1.
 - **Controls:** by position (Forge A, the south button, is RetroPad B). Keyboard: arrows, Space, J, K, L, Q, E, Enter, Right Shift. USB pads use RetroArch's own profiles; the device's own pad gets a generated "Forge Console" profile.
-- **Not covered yet:** PS2 and GameCube; RetroArch in the OS image, with the sandbox and network wall around it (session 9b); the device pad's real button codes (Phase 1).
+- **Not covered yet:** PS2 and GameCube; the device pad's real button codes and sound (Phase 1).
+
+### In the OS image (session 9b)
+
+RetroArch 1.22.2 is built from source for the image (`os/package/forge-retroarch`) with `--disable-networking`, so netplay, the online updater, achievements and remote commands are not in the program at all. It draws on Wayland with OpenGL ES, plays through ALSA and reads pads through udev. Only the program is installed; Forge writes its config before every launch.
+
+| System | Core | Licence |
+| --- | --- | --- |
+| NES | FCEUmm | GPL-2.0+ |
+| Super NES | Snes9x | Snes9x licence (non-commercial) |
+| Game Boy, Game Boy Color | Gambatte | GPL-2.0 |
+| Game Boy Advance | mGBA | MPL-2.0 |
+| Mega Drive, Master System, Game Gear | Genesis Plus GX | Non-commercial |
+| PC Engine | Beetle PCE Fast | GPL-2.0 |
+| PlayStation | PCSX ReARMed | GPL-2.0+ |
+
+Each core is its own package (`os/package/forge-libretro-*`), pinned to one commit of the libretro repository with a sha256, and installed to `/usr/lib/libretro`. N64, Dreamcast and PSP need the real GPU driver and come with the dev board. The two non-commercial licences are fine for a personal device and need another look before anything is ever sold.
+
+- **The wall:** the app starts RetroArch only inside bubblewrap (`emulator/src/sandbox.ts`): no network, the system read-only, and of the data only the game being played, the BIOS folder and that mode's own saves. The other mode's saves aren't in the sandbox. Without `bwrap` the launcher shows no playable retro games.
+- **Folders on the device:** game files in `/data/forge/roms/<console>/` and BIOS files in `/data/forge/bios/`, both the adult's. There is no screen for copying them yet (Phase 1); in a dev image they are copied by hand.
+- **Kid mode:** the kid's Linux user can't see the ROM folder. For each approved game the root guard puts a hard link in `/data/forge/kid-roms`, and takes it away when the approval goes. The kid's sandbox holds exactly that one file, so kid mode plays single-file games: for PlayStation a `.chd` or `.pbp`, not a `.cue` with separate tracks. Adult mode plays everything.
+- **Proved in both VMs** (`pnpm os:test <target> wall`) with a tiny NES program the test writes itself: RetroArch runs as the kid's user, in a network namespace with only loopback, sees one game, and the picture reaches the screen. Sound and a real pad can't be checked in a VM.
 
 ### Trying it on the PC simulator
 
