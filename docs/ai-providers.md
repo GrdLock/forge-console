@@ -40,7 +40,7 @@ Built in Phase 0 session 4 (2026-12-10). Code: `ai-service/src/`.
 | `patch_recipe` | refine | Applies JSON Patch operations to the current recipe, then checks it |
 | `submit_recipe` | build, refine | Same checks; when they pass, the task is done |
 
-The checks, in order: the kit's validator (`validateRecipe`), every `lib:` name in the asset catalog, the safety filter on every string a player will see (`collectPlayerText`), and `quickCheck` (game-kit), a short headless run on the fake world that catches crashes, unsafe starts and games won or lost by standing still. Its explorer also tries to win and leaves a note when it can't. The full auto-test bot is session 7.
+The checks, in order: the kit's validator (`validateRecipe`), every `lib:` name in the asset catalog, the safety filter on every string a player will see (`collectPlayerText`), and the auto-test bot (`autoTest`, game-kit). The bot plays the game headless on the kit's fake world and reports crashes, unsafe starts (falling at once, winning or losing by standing still), goals it can't meet (out of reach, hidden for good, a time limit shorter than the route) and softlocks (needed things removed, pits with no way out). Any finding blocks the recipe and goes back to the model as "The test bot found problems"; notes don't block.
 
 Budgets (`ai-service/src/budget.ts`): kid mode $0.75, 180 s, 12 turns; adult mode $2, 300 s, 20 turns. The loop stops at whichever runs out first.
 

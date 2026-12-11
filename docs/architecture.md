@@ -38,7 +38,7 @@ flowchart TB
 | Launcher renderer | `shell/` (UI) | Show the UI, send typed requests to main | Use Node, files or the network directly |
 | Game renderer | `adapters/babylon/` + `game-kit/` + recipe | Draw the game; receive input; ask main to save or exit | Use the network, files, Node, other games, or the AI service |
 | AI service | `ai-service/` | Call AI providers; read its own encrypted key store; run the safety filter; validate recipes with `game-kit` | Touch the screen, files outside its store, or games |
-| Auto-test bot | `game-kit/` (bot) in a hidden game renderer | Drive a game with fake input and report crashes, softlocks, unwinnable levels | Anything a game can't |
+| Auto-test bot | `game-kit/` (bot), headless in the AI service on the kit's fake world; the Babylon adapter offers a Havok driver for the same bot | Drive a game with fake input and report crashes, softlocks, unwinnable levels | Anything a game can't |
 | Platform service | `simulator/` on PC; Linux services on device | Report buttons, touch, mic audio, battery, heat, Wi-Fi, storage; switch the OS user | Anything game- or AI-related |
 
 How a game renderer is locked down (built in sessions 3 and 5):
@@ -129,7 +129,7 @@ Kid mode is the stricter default. Every point below needs tests before it is cal
 | Simulator | The same separation, as separate data files per profile under `.forge/simulator/`; only the launcher can use the shell door; a game window opens only for a play the shell issued | Session 6, done (`simulator/src/ipc.test.ts`, `plays.test.ts`) |
 | Shell main | PIN to leave kid mode; daily time limits; kid library shows only kid-made or adult-approved games; settings, dev tools and AI accounts hidden; sharing off or approved devices only | Session 5, done: default-deny request table, PIN with lockout, per-day time limit, kid library, approved lists, strict fallbacks (tests in `shell/src/*.test.ts`) |
 | AI service | Strict on-device filter on requests and output; kid-specific instructions on every request; provider moderation; the mode always comes from the shell, never from the request text | Session 4 |
-| game-kit / bot | Text and art in a game are checked before it can be played (`collectPlayerText` gives the filter every player-visible string; a test fails if a new free-text field is missed) | Sessions 2 and 7 |
+| game-kit / bot | Text and art in a game are checked before it can be played (`collectPlayerText` gives the filter every player-visible string; a test fails if a new free-text field is missed). The bot runs on every recipe the AI makes, in both modes, and a game it finds broken is never handed over | Sessions 2 and 7, done |
 | Emulator, Android | Only adult-approved games and apps are listed and can be launched | Session 8; Phase 1 |
 | Activity history | The adult can see what was asked for and made in kid mode | Session 5, done |
 

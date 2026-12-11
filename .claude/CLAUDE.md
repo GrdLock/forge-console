@@ -18,6 +18,7 @@ Forge is a personal hobby project: a handheld game console where kids and adults
 - Game recipes: JSON, format v1. The Zod schema is the source of truth: core sections in `game-kit/src/recipe/schema.ts`, and kit parts, rule actions and events as self-contained definitions in a registry (`game-kit/src/kit/`, built-ins listed in `kit/builtin.ts`). JSON Schema generated into `game-kit/schema/`. Y up, +X right, +Z forward, metres, degrees. Declarative rules only (scripts deferred). Runtime contract is frame in, commands out. See `docs/recipe-format.md`.
 - Engine: Babylon.js first, behind an adapter. Three.js (easy swap) and Godot (bigger port) are fallbacks, decided by the 20-request benchmark. Havok (WebAssembly) runs all physics in the Babylon adapter, the player included; the kit still owns movement feel.
 - Templates: ordinary recipes in `game-kit/templates/` (3D platformer, top-down adventure, kart racer); samples in `game-kit/samples/`. No adapter special-cases a template or part (a test checks).
+- Auto-test bot (`game-kit/src/bot/`): engine-neutral, runs on every recipe the AI makes (crash, unsafe start, unwinnable, softlock); a finding blocks the recipe. Benchmark: 20 core + 5 stretch requests; results summarised in `docs/benchmark.md` (format 1: 20/20 for haiku, sonnet and opus; haiku cheapest).
 - Runtime contract has room for later formats: physics objects, named animations, level load/unload (`game-kit/src/runtime/commands.ts`, `levels.ts`).
 - AI: cloud model online plus a strong offline mode (small on-device model, bigger model on a home PC over Wi-Fi). Providers per device: Claude subscription sign-in (via Anthropic's own flow, unmodified Claude Code / Agent SDK), or Claude, OpenAI or xAI API keys; main + fallback.
 - Modes: adult (everything) and kid (PIN to leave, strict filters, time limits, approved games only). Each mode is a separate Linux user.
@@ -57,7 +58,8 @@ Language: TypeScript for everything above `os/` unless a module says otherwise. 
 - Run the device simulator (Electron: device frame, on-screen buttons, gamepad, mic, fake battery/heat/Wi-Fi, sandboxed game windows): `pnpm simulator`. Data lands in `.forge/simulator/`. `FORGE_FAKE_AI=1` uses the canned AI; `FORGE_FAKE_SPEECH="make a cat game|yes|make it faster"` answers talk presses in order (test hook). Keys: arrows/WASD, Space=A, J=B, K=X, L=Y, Q/E=L/R, Enter=Start, Right Shift=Select, backquote=Talk, Esc leaves a game
 - Make a game with the AI service: `pnpm make "Make a cat platformer" [--provider claude-subscription|claude|openai|xai|ollama] [--mode kid|adult]`; it lands in `.forge/games/` (gitignored) and shows up in `pnpm play`
 - Rebuild the asset library from the downloaded CC0 packs: `node scripts/import-assets.ts <packs folder>`
-- Still to come: run benchmark, build OS image.
+- Run the benchmark (20 core and 5 stretch requests through the AI service and the auto-test bot): `pnpm benchmark [--provider claude-subscription] [--model haiku|sonnet|opus] [--tier core|stretch|all] [--only ids] [--concurrency 3]`. Reports land in `benchmark/results/` and games in `.forge/benchmark/` (both gitignored; `pnpm play` lists them); `pnpm benchmark --compare` compares saved runs. Record summaries in `docs/benchmark.md`
+- Still to come: build OS image.
 
 ## How we work
 
