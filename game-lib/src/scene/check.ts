@@ -1,0 +1,217 @@
+/**
+ * The page's check on scene messages from the worker (safety layer 4). Text only as a key from
+ * the screened text table, with number or key arguments; looks, sounds, music, themes and
+ * backgrounds only from the package or the built-in library; numbers finite and in bounds.
+ * Anything else is dropped and counted, so even code that got past every other layer can't
+ * show the player an unscreened word or picture.
+ */
+import { isFiniteNumber } from "../core/math.ts";
+import { STATES } from "../looks/schema.ts";
+import { type TextTable, isTextKey } from "../text/table.ts";
+import {
+  EFFECT_NAMES,
+  type FrameScene,
+  type LevelScene,
+  SCENE_CAPS,
+  type SceneEffect,
+  type SceneSprite,
+  type SceneText,
+  TEXT_ANCHORS,
+} from "./protocol.ts";
+
+/** What a package may show: its own names plus the built-in library's. */
+export interface SceneVocabulary {
+  readonly text: TextTable;
+  readonly looks: ReadonlySet<string>;
+  readonly sounds: ReadonlySet<string>;
+  readonly music: ReadonlySet<string>;
+  readonly themes: ReadonlySet<string>;
+  readonly backgrounds: ReadonlySet<string>;
+}
+
+export interface Checked<T> {
+  readonly scene: T | null;
+  readonly faults: readonly string[];
+}
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const BOUND = 5000;
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+const num = (v: unknown, lo = -BOUND, hi = BOUND): v is number =>
+  isFiniteNumber(v) && v >= lo && v <= hi;
+const opt = (v: unknown, test: (x: unknown) => boolean): boolean => v === undefined || test(v);
+const isHex = (v: unknown): boolean => typeof v === "string" && HEX.test(v);
+
+export function checkLevelScene(raw: unknown, vocab: SceneVocabulary): Checked<LevelScene> {
+  if (!isRecord(raw) || raw.type !== "level") return { scene: null, faults: ["not a level scene"] };
+  const { width, height, tiles, theme, background, music, dark } = raw;
+  const faults: string[] = [];
+  const dimOk = (v: unknown) => isFiniteNumber(v) && Number.isInteger(v) && v >= 1 && v <= 400;
+  if (!dimOk(width) || !dimOk(height)) return { scene: null, faults: ["bad level size"] };
+  const w = width as number;
+  const h = height as number;
+  if (
+    !Array.isArray(tiles) ||
+    tiles.length !== w * h ||
+    tiles.length > SCENE_CAPS.levelTiles ||
+    !tiles.every((t) => Number.isInteger(t) && t >= 0 && t < 256)
+  ) {
+    return { scene: null, faults: ["bad tiles"] };
+  }
+  if (typeof theme !== "string" || !vocab.themes.has(theme)) faults.push("unknown theme");
+  if (typeof background !== "string" || !vocab.backgrounds.has(background)) {
+    faults.push("unknown background");
+  }
+  if (music !== null && !(typeof music === "string" && vocab.music.has(music))) {
+    faults.push("unknown music");
+  }
+  if (faults.length) return { scene: null, faults };
+  return {
+    scene: {
+      type: "level",
+      width: w,
+      height: h,
+      tiles: tiles as number[],
+      theme: theme as string,
+      background: background as string,
+      music: music as string | null,
+      dark: dark === true,
+    },
+    faults,
+  };
+}
+
+export function checkFrameScene(raw: unknown, vocab: SceneVocabulary): Checked<FrameScene> {
+  if (!isRecord(raw) || raw.type !== "frame") return { scene: null, faults: ["not a frame scene"] };
+  const faults: string[] = [];
+  const fault = (why: string) => faults.push(why);
+
+  const cam = isRecord(raw.camera) ? raw.camera : {};
+  const camera =
+    num(cam.x) && num(cam.y) && num(cam.zoom, 0.1, 10) && num(cam.shake, 0, 5)
+      ? { x: cam.x, y: cam.y, zoom: cam.zoom, shake: cam.shake }
+      : (fault("bad camera"), { x: 0, y: 0, zoom: 1, shake: 0 });
+
+  const capped = <T>(name: keyof typeof SCENE_CAPS, value: unknown): T[] => {
+    if (!Array.isArray(value)) return [];
+    if (value.length > SCENE_CAPS[name]) fault(`too many ${name}`);
+    return value.slice(0, SCENE_CAPS[name]) as T[];
+  };
+
+  const sprites = capped<SceneSprite>("sprites", raw.sprites).filter((s) => {
+    const ok =
+      isRecord(s) &&
+      typeof s.id === "string" &&
+      /^[a-z0-9._:-]{1,48}$/.test(s.id) &&
+      typeof s.look === "string" &&
+      vocab.looks.has(s.look) &&
+      num(s.x) &&
+      num(s.y) &&
+      opt(s.flip, (v) => typeof v === "boolean") &&
+      opt(s.rot, (v) => num(v, -50, 50)) &&
+      opt(s.sx, (v) => num(v, -100, 100)) &&
+      opt(s.sy, (v) => num(v, -100, 100)) &&
+      opt(s.state, (v) => (STATES as readonly unknown[]).includes(v)) &&
+      opt(s.alpha, (v) => num(v, 0, 1)) &&
+      opt(s.z, (v) => num(v, -10, 10)) &&
+      opt(s.tint, isHex) &&
+      opt(s.t, (v) => num(v, 0, 1e6));
+    if (!ok) fault("sprite with an unknown look or bad values");
+    return ok;
+  });
+
+  const argOk = (a: unknown): boolean =>
+    isRecord(a) ? isTextKey(vocab.text, a.key) : num(a, -1e9, 1e9);
+  const texts = capped<SceneText>("texts", raw.texts).filter((t) => {
+    const ok =
+      isRecord(t) &&
+      isTextKey(vocab.text, t.key) &&
+      opt(t.args, (a) => Array.isArray(a) && a.length <= 8 && a.every(argOk)) &&
+      num(t.x) &&
+      num(t.y) &&
+      (t.space === "screen" || t.space === "world") &&
+      (TEXT_ANCHORS as readonly unknown[]).includes(t.anchor) &&
+      num(t.size, 6, 160) &&
+      opt(t.color, isHex) &&
+      opt(t.alpha, (v) => num(v, 0, 1));
+    if (!ok) fault("text that is not a known key with number or key arguments");
+    return ok;
+  });
+
+  const hud = capped<FrameScene["hud"][number]>("hud", raw.hud).filter((h) => {
+    const ok =
+      isRecord(h) &&
+      typeof h.look === "string" &&
+      vocab.looks.has(h.look) &&
+      num(h.x) &&
+      num(h.y) &&
+      opt(h.scale, (v) => num(v, 0.05, 20)) &&
+      opt(h.alpha, (v) => num(v, 0, 1));
+    if (!ok) fault("bad hud icon");
+    return ok;
+  });
+
+  const effects = capped<SceneEffect>("effects", raw.effects).filter((e) => {
+    const ok =
+      isRecord(e) &&
+      (EFFECT_NAMES as readonly unknown[]).includes(e.name) &&
+      num(e.x) &&
+      num(e.y) &&
+      opt(e.color, isHex);
+    if (!ok) fault("unknown effect");
+    return ok;
+  });
+
+  const sounds = capped<string>("sounds", raw.sounds).filter((s) => {
+    const ok = typeof s === "string" && vocab.sounds.has(s);
+    if (!ok) fault("unknown sound");
+    return ok;
+  });
+
+  const tileEdits = capped<FrameScene["tileEdits"][number]>("tileEdits", raw.tileEdits).filter(
+    (e) => {
+      const ok =
+        isRecord(e) &&
+        Number.isInteger(e.x) &&
+        Number.isInteger(e.y) &&
+        num(e.x, 0, 400) &&
+        num(e.y, 0, 400) &&
+        Number.isInteger(e.code) &&
+        num(e.code, 0, 255);
+      if (!ok) fault("bad tile edit");
+      return ok;
+    },
+  );
+
+  const ov = isRecord(raw.overlay) ? raw.overlay : {};
+  const light = ov.light;
+  const lightOk = isRecord(light) && num(light.x) && num(light.y) && num(light.r, 0, 100);
+  const overlay =
+    num(ov.fade, 0, 1) && num(ov.dim, 0, 1)
+      ? {
+          fade: ov.fade as number,
+          dim: ov.dim as number,
+          ...(lightOk
+            ? { light: { x: light.x as number, y: light.y as number, r: light.r as number } }
+            : {}),
+        }
+      : (fault("bad overlay"), { fade: 0, dim: 0 });
+
+  return {
+    scene: {
+      type: "frame",
+      tick: num(raw.tick, 0, 1e9) ? (raw.tick as number) : 0,
+      camera,
+      sprites,
+      tileEdits,
+      texts,
+      hud,
+      effects,
+      sounds,
+      overlay,
+    },
+    faults,
+  };
+}

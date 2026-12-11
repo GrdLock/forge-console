@@ -1,0 +1,123 @@
+/**
+ * The scene messages: everything the simulation (in the worker) asks the page to draw. Plain
+ * data, so they cross with postMessage and are checked on arrival (scene/check.ts), which is
+ * the line that must hold in kid mode (docs/plans/session-10.md, decision 5).
+ */
+import type { LookState } from "../looks/schema.ts";
+import type { TextArg } from "../text/table.ts";
+
+/** A level's tiles and surroundings, sent once when a level (or the map, or a menu) starts. */
+export interface LevelScene {
+  readonly type: "level";
+  readonly width: number;
+  readonly height: number;
+  /** Row-major tile codes, `width * height` of them. */
+  readonly tiles: readonly number[];
+  /** A theme id in the package's `tiles.json`. */
+  readonly theme: string;
+  /** A background id in the package's `backgrounds.json`. */
+  readonly background: string;
+  /** A built-in or package music name, or null for silence. */
+  readonly music: string | null;
+  /** A dark level: the page dims everything except a light around `overlay.light`. */
+  readonly dark: boolean;
+}
+
+export interface SceneSprite {
+  readonly id: string;
+  readonly look: string;
+  readonly x: number;
+  readonly y: number;
+  readonly flip?: boolean;
+  readonly rot?: number;
+  readonly sx?: number;
+  readonly sy?: number;
+  readonly state?: LookState;
+  readonly alpha?: number;
+  readonly z?: number;
+  readonly tint?: string;
+  /** Seconds into the animation, so every sprite wiggles on its own beat. */
+  readonly t?: number;
+}
+
+export const TEXT_ANCHORS = ["l", "c", "r"] as const;
+export interface SceneText {
+  readonly key: string;
+  readonly args?: readonly TextArg[];
+  /** Screen pixels at 1280x720, or world tiles. */
+  readonly x: number;
+  readonly y: number;
+  readonly space: "screen" | "world";
+  readonly anchor: (typeof TEXT_ANCHORS)[number];
+  /** Pixels at 1280x720 (also scaled with the world zoom for world text). */
+  readonly size: number;
+  readonly color?: string;
+  readonly alpha?: number;
+}
+
+export interface HudIcon {
+  readonly look: string;
+  readonly x: number;
+  readonly y: number;
+  readonly scale?: number;
+  readonly alpha?: number;
+}
+
+export const EFFECT_NAMES = [
+  "dust",
+  "sparkle",
+  "pop",
+  "confetti",
+  "splash",
+  "flash",
+  "puff",
+  "rain",
+  "snow",
+  "drip",
+] as const;
+export type EffectName = (typeof EFFECT_NAMES)[number];
+export interface SceneEffect {
+  readonly name: EffectName;
+  readonly x: number;
+  readonly y: number;
+  readonly color?: string;
+}
+
+export interface FrameScene {
+  readonly type: "frame";
+  readonly tick: number;
+  readonly camera: {
+    readonly x: number;
+    readonly y: number;
+    readonly zoom: number;
+    readonly shake: number;
+  };
+  readonly sprites: readonly SceneSprite[];
+  readonly tileEdits: readonly { readonly x: number; readonly y: number; readonly code: number }[];
+  readonly texts: readonly SceneText[];
+  readonly hud: readonly HudIcon[];
+  readonly effects: readonly SceneEffect[];
+  readonly sounds: readonly string[];
+  readonly overlay: {
+    readonly fade: number;
+    readonly dim: number;
+    /** For dark levels: where the light is (world tiles) and how big. */
+    readonly light?: { readonly x: number; readonly y: number; readonly r: number };
+  };
+}
+
+export type Scene = LevelScene | FrameScene;
+
+/** The screen the game is drawn on: 32 x 18 tiles at 40 px. */
+export const VIEW = { width: 1280, height: 720, tilesX: 32, tilesY: 18, tile: 40 } as const;
+
+/** Caps per frame; over a cap is dropped and counted. */
+export const SCENE_CAPS = {
+  sprites: 1000,
+  texts: 64,
+  effects: 32,
+  sounds: 16,
+  hud: 16,
+  tileEdits: 256,
+  levelTiles: 200 * 100,
+} as const;
