@@ -27,7 +27,9 @@ game.run(); // or game.stepFrame(input) for one tick without rendering (tests, t
 | `src/game.ts` | Session, scene and the fixed 60 Hz loop: observe → `session.step` → commands → player move → Havok step |
 | `src/commands.ts` | Carries out each kit command (exhaustive: a new command doesn't compile until handled) |
 | `src/world/level.ts` | Builds a level from `levelContent`: meshes by role, static and kinematic bodies, show/hide/remove, riding lifts |
-| `src/world/shapes.ts`, `materials.ts`, `sky.ts` | Shapes with matching Havok shapes, the built-in materials, the sky presets |
+| `src/world/shapes.ts`, `materials.ts` | Shapes with matching Havok shapes, the built-in materials |
+| `src/world/lighting.ts`, `effects.ts` | Sky presets, sun shadows; particle bursts for the kit's feedback effects |
+| `src/library/` | The built-in library: glTF models (sized, clips renamed to the kit's names) and Web Audio sounds and music, from `assets/library` at a base URL |
 | `src/world/actors.ts` | Player and entity visuals behind `AssetResolver` |
 | `src/physics/havok.ts` | Loading Havok and stepping it by hand |
 | `src/physics/player-body.ts` | The player's collision: a Havok character controller moved with the kit's velocity |
@@ -39,6 +41,6 @@ game.run(); // or game.stepFrame(input) for one tick without rendering (tests, t
 
 ## Stubbed for now
 
-- **Models:** every `lib:` and `gen:` asset shows a placeholder (a capsule for the player, coloured shapes for the rest). The low-poly library plugs in through `AssetResolver`.
-- **Sound:** each sound plays a short blip pitched from its name; music is silent.
+- **Models:** `gen:` assets (cloud-generated models) still show a placeholder, as does any `lib:` name the library lacks.
+- **Quality:** `quality: "low"` turns off shadows and particles for weaker devices; the device setting comes later.
 - **Physics objects, `animation` and levels:** fully handled, but no v1 recipe uses them yet.

@@ -68,6 +68,10 @@ Every setting has a default and hard limits. A value outside the limits is **rej
 
 `lib:<name>` refers to the built-in library and `gen:<id>` to a cloud-generated model (later). Version 1 checks only the format; an adapter shows a plain shape when it doesn't know an asset.
 
+The built-in library lives in `assets/library/`: low-poly models, sound effects and music loops, all CC0 (sources in `assets/library/LICENSES.md`). The names, kinds and one-line descriptions the AI sees are in `game-kit/src/assets/catalog.ts`; `manifest.json` maps each name to its file and clips, and a test keeps the two in step. A model is sized to its thing: a level object's model is as tall as its `size` box and fills its width (turned a quarter if that lines it up), any other model fits a cube of the thing's size. Characters and enemies play their own `idle`, `move`, `jump`, `attack` and `hurt` clips where they have them.
+
+The kit also plays default sounds and effects for common events (`game-kit/src/assets/feedback.ts`): a jingle and sparkle on a pickup, a pop on a defeated enemy, a bump when hurt, a fanfare on winning and so on. They are keyed by event, so they work the same for every part.
+
 ## Kit parts
 
 | Part | Key settings (defaults) |

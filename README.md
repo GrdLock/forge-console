@@ -41,6 +41,10 @@ Concept hardware files (3D model, drawing sheet, board layout sketch) are in [ha
 | `os/` | Linux image build (ARM64 device and QEMU, x86-64 VM) |
 | `hardware/` | KiCad, CAD and concept files |
 
+## Credits
+
+The built-in models, sounds and music are CC0 work by Quaternius, Kay Lousberg, Kenney, Zane Little Music, MintoDog and pmiller. Details in [assets/library/LICENSES.md](assets/library/LICENSES.md).
+
 ## Development
 
 Needs Node.js 24+ and pnpm.

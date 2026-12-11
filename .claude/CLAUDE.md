@@ -22,7 +22,7 @@ Forge is a personal hobby project: a handheld game console where kids and adults
 - AI: cloud model online plus a strong offline mode (small on-device model, bigger model on a home PC over Wi-Fi). Providers per device: Claude subscription sign-in (via Anthropic's own flow, unmodified Claude Code / Agent SDK), or Claude, OpenAI or xAI API keys; main + fallback.
 - Modes: adult (everything) and kid (PIN to leave, strict filters, time limits, approved games only). Each mode is a separate Linux user.
 - Emulator: RetroArch, available in both modes; kid mode shows only adult-approved games.
-- AI-generated 3D models: cloud first, built-in low-poly library as the fallback.
+- AI-generated 3D models: cloud first, built-in low-poly library as the fallback. The library is CC0 packs (Quaternius, KayKit, Kenney, OpenGameArt music) in `assets/library/`, about 6 MB, no LFS.
 - Android games: Waydroid (Android in a container on the same Linux). Stores: Google Play (self-registered device), Aurora Store, F-Droid. Kid mode shows only adult-approved apps.
 
 ## Repo map
@@ -34,6 +34,7 @@ Allowed imports between modules are in `docs/architecture.md` and enforced by li
 - `shell/` – launcher, adult/kid modes, settings, AI accounts screen
 - `game-kit/` – recipe schema, part registry (`kit/`), kit parts (`parts/`: controllers, cameras, enemies, pickups, goals), rule actions (`actions/`), auto-test bot
 - `adapters/babylon/` – runs recipes on Babylon.js (future: `adapters/three/`, `adapters/godot/`)
+- `assets/library/` – the built-in CC0 models, sounds and music (`manifest.json`, `LICENSES.md`); names and descriptions for the AI in `game-kit/src/assets/catalog.ts`
 - `ai-service/` – tool loop (plan, build, refine), safety filter, budgets, providers (`claude` API key, Claude subscription via the Agent SDK, and one OpenAI-compatible adapter for `openai`, `xai`, `ollama`). The only module that may import AI provider SDKs
 - `benchmark/` – the 20 fixed game requests and scoring
 - `emulator/` – RetroArch integration and the approved-games list
@@ -52,6 +53,7 @@ Language: TypeScript for everything above `os/` unless a module says otherwise. 
 - Regenerate the recipe JSON Schema after changing the Zod schema: `pnpm schema`
 - Play recipes in the browser (templates and samples, keyboard or gamepad): `pnpm play`, then open http://localhost:5173
 - Make a game with the AI service: `pnpm make "Make a cat platformer" [--provider claude-subscription|claude|openai|xai|ollama] [--mode kid|adult]`; it lands in `.forge/games/` (gitignored) and shows up in `pnpm play`
+- Rebuild the asset library from the downloaded CC0 packs: `node scripts/import-assets.ts <packs folder>`
 - Still to come: run simulator, run benchmark, build OS image.
 
 ## How we work
