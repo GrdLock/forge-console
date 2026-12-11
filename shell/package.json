@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@forge/ai-service": "workspace:*",
+    "@forge/emulator": "workspace:*",
     "@forge/game-kit": "workspace:*",
     "@forge/platform": "workspace:*"
   },

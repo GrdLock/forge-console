@@ -31,6 +31,8 @@ os/build/
 
 # Emulator and Android content (never commit games or ROMs)
 emulator/roms/
+emulator/bios/
+emulator/cores/
 *.iso
 *.apk
 

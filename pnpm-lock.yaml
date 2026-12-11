@@ -271,7 +271,11 @@ importers:
         specifier: workspace:*
         version: link:../game-kit
 
-  emulator: {}
+  emulator:
+    dependencies:
+      '@forge/platform':
+        specifier: workspace:*
+        version: link:../platform
 
   game-kit:
     dependencies:
@@ -286,6 +290,9 @@ importers:
       '@forge/ai-service':
         specifier: workspace:*
         version: link:../ai-service
+      '@forge/emulator':
+        specifier: workspace:*
+        version: link:../emulator
       '@forge/game-kit':
         specifier: workspace:*
         version: link:../game-kit
@@ -305,6 +312,9 @@ importers:
       '@forge/ai-service':
         specifier: workspace:*
         version: link:../ai-service
+      '@forge/emulator':
+        specifier: workspace:*
+        version: link:../emulator
       '@forge/game-kit':
         specifier: workspace:*
         version: link:../game-kit

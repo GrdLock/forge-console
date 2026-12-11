@@ -49,6 +49,21 @@ const SHELL_BANNED = {
   message:
     "The shell may not import adapters or the benchmark: games run in their own sandboxed renderer.",
 };
+const EMULATOR_BANNED = {
+  group: [
+    "@forge/shell",
+    "@forge/shell/*",
+    "@forge/adapter-*",
+    "@forge/ai-service",
+    "@forge/ai-service/*",
+    "@forge/game-kit",
+    "@forge/game-kit/*",
+    "@forge/benchmark",
+    "@forge/benchmark/*",
+  ],
+  message:
+    "emulator may import only @forge/platform: it finds ROMs and runs RetroArch, nothing else.",
+};
 const ADAPTER_BANNED = {
   group: ["@forge/*", "!@forge/game-kit", "!@forge/game-kit/*"],
   message: "Adapters may import only @forge/game-kit and their own engine.",
@@ -60,6 +75,7 @@ const AREAS = [
   { dir: "game-kit", banned: [ENGINE, SIMULATOR, NODE_BUILTINS, ANY_FORGE, PROVIDER_SDKS] },
   { dir: "ai-service", banned: [ENGINE, SIMULATOR, AI_SERVICE_BANNED] },
   { dir: "shell", banned: [ENGINE, SIMULATOR, SHELL_BANNED, PROVIDER_SDKS] },
+  { dir: "emulator", banned: [ENGINE, SIMULATOR, EMULATOR_BANNED, PROVIDER_SDKS] },
   { dir: "adapters", banned: [SIMULATOR, ADAPTER_BANNED, PROVIDER_SDKS] },
   { dir: "simulator", banned: [ENGINE, PROVIDER_SDKS] },
 ];

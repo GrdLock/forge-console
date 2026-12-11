@@ -194,6 +194,62 @@ const cases: { file: string; code: string; allowed: boolean; why: string }[] = [
     why: "adapters import only game-kit",
   },
 
+  // emulator (RetroArch): finds ROMs and runs a native process, nothing more
+  {
+    file: "emulator/src/runner.ts",
+    code: 'import "@forge/platform";',
+    allowed: true,
+    why: "the emulator may use the device interface",
+  },
+  {
+    file: "emulator/src/runner.ts",
+    code: 'import "node:child_process";',
+    allowed: true,
+    why: "the emulator starts RetroArch as a process",
+  },
+  {
+    file: "emulator/src/runner.ts",
+    code: 'import "@forge/shell";',
+    allowed: false,
+    why: "the shell uses the emulator, not the other way round",
+  },
+  {
+    file: "emulator/src/runner.ts",
+    code: 'import "@forge/game-kit";',
+    allowed: false,
+    why: "the emulator has nothing to do with recipes",
+  },
+  {
+    file: "emulator/src/runner.ts",
+    code: 'import "@forge/ai-service";',
+    allowed: false,
+    why: "the emulator never calls the AI service",
+  },
+  {
+    file: "emulator/src/runner.ts",
+    code: 'import "@babylonjs/core";',
+    allowed: false,
+    why: "only adapters touch the engine",
+  },
+  {
+    file: "emulator/src/runner.test.ts",
+    code: 'import "@forge/shell";',
+    allowed: false,
+    why: "tests keep the layering",
+  },
+  {
+    file: "shell/src/shell.ts",
+    code: 'import type { RomCatalog } from "@forge/emulator";',
+    allowed: true,
+    why: "the shell lists and approves ROMs through the emulator's catalog",
+  },
+  {
+    file: "ai-service/src/pipeline.ts",
+    code: 'import "@forge/emulator";',
+    allowed: false,
+    why: "ai-service doesn't depend on the emulator",
+  },
+
   // simulator
   {
     file: "shell/src/launcher.ts",

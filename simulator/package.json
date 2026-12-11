@@ -15,6 +15,7 @@
   "dependencies": {
     "@forge/adapter-babylon": "workspace:*",
     "@forge/ai-service": "workspace:*",
+    "@forge/emulator": "workspace:*",
     "@forge/game-kit": "workspace:*",
     "@forge/platform": "workspace:*",
     "@forge/shell": "workspace:*",
