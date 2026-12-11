@@ -1,0 +1,47 @@
+{
+  "title": "level.2-3",
+  "theme": "coast",
+  "background": "coast",
+  "music": "surf-rock",
+  "rows": [
+    "                                                                                                                                                                            ",
+    "                                            A                                                                                                                               ",
+    "                                                              A                                                                A                                         A  ",
+    "                                                                                                                                                                            ",
+    "                                                                   A        A            A                     A      A                                                     ",
+    "  A         A                                           A                        A                                                                   A                      ",
+    "                  A           A                  A                                                                                   A         A                            ",
+    "                                    A                               wwwwwwwwwwwwww                  A                                L                         A            ",
+    "                    wwwwwwwwwwww                                    wwwwwwwwwwwwww                                                  ===                                     ",
+    "                    wwwwwwwwwwww               wwwwwwwwww           wwwwwwwwwwwwww                                                                                          ",
+    "                    wwwwwwwwwwww               wwwwwwwwww           wwwwwwwwwwwwww                               wwwwwwwww      ===                                         ",
+    "                    wwwwwwwwwwww   =     L     wwwwwwwwww           wwwwww*wwwwwww  ffffff                       wwwwwwwww                                                  ",
+    "                    wwwwwwwwwwww        ====   wwwwwwwwww         * ww*wwwwwwwwwww  ffffff                       wwwwwwwww  ===                    ***                      ",
+    "  PQ  *     J1 Je   www*wwwww*wwV K      J     ww*ww*ww*w t         wwwwwwww wwwww9 ffLfff     e  h    *   K  V  www***www  Q  V       J   bQ           e  tJ J*      GJ    ",
+    "################################################################    #################################     #######################################     ######################",
+    "################################################################    #################################     #######################################     ######################",
+    "################################################################    #################################     #######################################     ######################",
+    "################################################################    #################################     #######################################     ######################"
+  ],
+  "signs": {
+    "1": "sign.swim",
+    "9": "sign.secret"
+  },
+  "deco": {
+    "Q": "palm",
+    "V": "shell-d",
+    "J": "coral",
+    "A": "cloud-d"
+  },
+  "movers": [
+    {
+      "x": 102,
+      "y": 13,
+      "w": 3,
+      "dx": 0,
+      "dy": -6,
+      "speed": 2.2
+    }
+  ],
+  "hint": "hint.generic"
+}

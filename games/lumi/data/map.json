@@ -1,0 +1,166 @@
+{
+  "background": "map",
+  "theme": "map",
+  "music": "happy-tune",
+  "start": "n11",
+  "nodes": [
+    {
+      "id": "n11",
+      "x": 3,
+      "y": 14,
+      "kind": "level",
+      "level": "1-1",
+      "name": "level.1-1",
+      "world": 1
+    },
+    {
+      "id": "n12",
+      "x": 6.5,
+      "y": 11.5,
+      "kind": "level",
+      "level": "1-2",
+      "name": "level.1-2",
+      "world": 1,
+      "requires": ["1-1"]
+    },
+    {
+      "id": "n13",
+      "x": 10,
+      "y": 14,
+      "kind": "level",
+      "level": "1-3",
+      "name": "level.1-3",
+      "world": 1,
+      "requires": ["1-2"]
+    },
+    {
+      "id": "stall",
+      "x": 12.5,
+      "y": 10.5,
+      "kind": "stall",
+      "name": "node.stall",
+      "world": 1,
+      "requires": ["1-3"]
+    },
+    {
+      "id": "n21",
+      "x": 15.5,
+      "y": 14,
+      "kind": "level",
+      "level": "2-1",
+      "name": "level.2-1",
+      "world": 2,
+      "requires": ["1-3"]
+    },
+    {
+      "id": "n22",
+      "x": 19,
+      "y": 11.5,
+      "kind": "level",
+      "level": "2-2",
+      "name": "level.2-2",
+      "world": 2,
+      "requires": ["2-1"]
+    },
+    {
+      "id": "n23",
+      "x": 23,
+      "y": 14,
+      "kind": "level",
+      "level": "2-3",
+      "name": "level.2-3",
+      "world": 2,
+      "requires": ["2-2"]
+    },
+    {
+      "id": "n31",
+      "x": 26.5,
+      "y": 10.5,
+      "kind": "level",
+      "level": "3-1",
+      "name": "level.3-1",
+      "world": 3,
+      "requires": ["2-3"],
+      "requiresStars": 6
+    },
+    {
+      "id": "n32",
+      "x": 22.5,
+      "y": 7.5,
+      "kind": "level",
+      "level": "3-2",
+      "name": "level.3-2",
+      "world": 3,
+      "requires": ["3-1"]
+    },
+    {
+      "id": "n33",
+      "x": 18,
+      "y": 5,
+      "kind": "level",
+      "level": "3-3",
+      "name": "level.3-3",
+      "world": 3,
+      "requires": ["3-2"]
+    },
+    {
+      "id": "n41",
+      "x": 13.5,
+      "y": 3.5,
+      "kind": "level",
+      "level": "4-1",
+      "name": "level.4-1",
+      "world": 4,
+      "requires": ["3-3"],
+      "requiresStars": 14
+    },
+    {
+      "id": "n42",
+      "x": 9,
+      "y": 5.5,
+      "kind": "level",
+      "level": "4-2",
+      "name": "level.4-2",
+      "world": 4,
+      "requires": ["4-1"]
+    },
+    {
+      "id": "n43",
+      "x": 5,
+      "y": 3.5,
+      "kind": "level",
+      "level": "4-3",
+      "name": "level.4-3",
+      "world": 4,
+      "requires": ["4-2"]
+    },
+    {
+      "id": "garden",
+      "x": 2.5,
+      "y": 8,
+      "kind": "bonus",
+      "level": "garden",
+      "name": "level.garden",
+      "world": 4,
+      "requires": ["4-3"],
+      "requiresStars": 24
+    }
+  ],
+  "edges": [
+    ["n11", "n12"],
+    ["n12", "n13"],
+    ["n13", "stall"],
+    ["stall", "n21"],
+    ["n13", "n21"],
+    ["n21", "n22"],
+    ["n22", "n23"],
+    ["n23", "n31"],
+    ["n31", "n32"],
+    ["n32", "n33"],
+    ["n33", "n41"],
+    ["n41", "n42"],
+    ["n42", "n43"],
+    ["n43", "garden"]
+  ],
+  "finale": "n43"
+}

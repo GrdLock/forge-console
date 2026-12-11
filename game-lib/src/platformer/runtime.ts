@@ -122,7 +122,7 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
   const nodeById = new Map(worldMap.nodes.map((n) => [n.id, n]));
   const levelIds = [...levels.keys()].sort();
 
-  let save = cleanSave(ctx.save, worldMap.start);
+  const save = cleanSave(ctx.save, worldMap.start);
   if (!nodeById.has(save.node)) save.node = worldMap.start;
   let saveDirty = false;
 

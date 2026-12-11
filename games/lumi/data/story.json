@@ -1,0 +1,40 @@
+{
+  "sequences": {
+    "intro": [
+      {
+        "look": "lumi",
+        "text": "story.intro.1"
+      },
+      {
+        "look": "grumblecloud",
+        "text": "story.intro.2"
+      },
+      {
+        "look": "mira",
+        "text": "story.intro.3"
+      },
+      {
+        "look": "lumi",
+        "text": "story.intro.4"
+      }
+    ],
+    "ending": [
+      {
+        "look": "grumblecloud",
+        "text": "story.end.1"
+      },
+      {
+        "look": "mira",
+        "text": "story.end.2"
+      },
+      {
+        "look": "lumi",
+        "text": "story.end.3"
+      },
+      {
+        "look": "lumi",
+        "text": "story.end.4"
+      }
+    ]
+  }
+}

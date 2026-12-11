@@ -1,0 +1,84 @@
+{
+  "keeper": "mira",
+  "items": [
+    {
+      "id": "col-pink",
+      "kind": "color",
+      "color": "#ff8fb8",
+      "price": 12,
+      "name": "shop.pink"
+    },
+    {
+      "id": "col-blue",
+      "kind": "color",
+      "color": "#6fb8ff",
+      "price": 12,
+      "name": "shop.blue"
+    },
+    {
+      "id": "col-green",
+      "kind": "color",
+      "color": "#7ee0a0",
+      "price": 12,
+      "name": "shop.green"
+    },
+    {
+      "id": "col-purple",
+      "kind": "color",
+      "color": "#a58bff",
+      "price": 20,
+      "name": "shop.purple"
+    },
+    {
+      "id": "col-white",
+      "kind": "color",
+      "color": "#f2f2ff",
+      "price": 20,
+      "name": "shop.white"
+    },
+    {
+      "id": "hat-cap",
+      "kind": "hat",
+      "look": "hat-cap",
+      "price": 15,
+      "name": "shop.cap"
+    },
+    {
+      "id": "hat-flower",
+      "kind": "hat",
+      "look": "hat-flower",
+      "price": 15,
+      "name": "shop.flower"
+    },
+    {
+      "id": "hat-wizard",
+      "kind": "hat",
+      "look": "hat-wizard",
+      "price": 30,
+      "name": "shop.wizard"
+    },
+    {
+      "id": "hat-star",
+      "kind": "hat",
+      "look": "hat-star",
+      "price": 40,
+      "name": "shop.star"
+    },
+    {
+      "id": "col-gold",
+      "kind": "color",
+      "color": "#ffd24a",
+      "price": 0,
+      "name": "shop.gold",
+      "needs": "end"
+    },
+    {
+      "id": "hat-crown",
+      "kind": "hat",
+      "look": "hat-crown",
+      "price": 0,
+      "name": "shop.crown",
+      "needs": "end"
+    }
+  ]
+}

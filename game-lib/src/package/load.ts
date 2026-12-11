@@ -17,7 +17,11 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 const bytesOf = utf8Bytes;
 
 /** A data string must be an id, a text key or a colour; ASCII map rows are checked by their schema. */
-const DATA_STRING = /^(#[0-9a-fA-F]{6}|[a-z0-9._:-]{1,64})$/;
+/**
+ * A string in a data file may be an id, a name, a colour or a short code, never a sentence: no
+ * spaces or punctuation. (Data can't reach the screen anyway, text is only ever shown by key.)
+ */
+const DATA_STRING = /^[A-Za-z0-9$#][A-Za-z0-9._:$#-]{0,63}$/;
 const EXEMPT_DATA_KEYS = new Set(["rows"]);
 
 /** Every string in a value that isn't allowed to be there (not an id, key or colour). */

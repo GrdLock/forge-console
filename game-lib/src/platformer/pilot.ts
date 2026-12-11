@@ -198,10 +198,19 @@ export interface Pilot {
   pad(): PadState;
 }
 
-export function createPilot(sim: Sim, options: { nodes?: number } = {}): Pilot {
+export function createPilot(
+  sim: Sim,
+  options: {
+    nodes?: number;
+    target?: () => { x: number; y: number };
+    /** A goal of its own (a lantern, say): the search stops when it holds. */
+    until?: (state: SimState) => boolean;
+  } = {},
+): Pilot {
+  const targetOf = options.target ?? (() => sim.target());
   const budget = options.nodes ?? 150;
-  let field = distanceField(sim, sim.target());
-  let fieldKey = `${Math.round(sim.target().x)},${Math.round(sim.target().y)}`;
+  let field = distanceField(sim, targetOf());
+  let fieldKey = `${Math.round(targetOf().x)},${Math.round(targetOf().y)}`;
   const queue: Phase[] = [];
   let left = 0;
   let current: PadState = NO_BUTTONS;
@@ -210,7 +219,7 @@ export function createPilot(sim: Sim, options: { nodes?: number } = {}): Pilot {
     `${Math.round(s.p.x * 3)},${Math.round(s.p.y * 3)},${s.p.grounded ? 1 : 0},${Math.round(s.p.vx / 3)},${Math.round(s.p.vy / 8)},${s.p.fainted > 0 ? 1 : 0}`;
 
   const plan = (): Macro[] => {
-    const t = sim.target();
+    const t = targetOf();
     const tk = `${Math.round(t.x)},${Math.round(t.y)}`;
     const boss = sim.data.boss !== undefined;
     if (tk !== fieldKey && !boss) {
@@ -219,6 +228,13 @@ export function createPilot(sim: Sim, options: { nodes?: number } = {}): Pilot {
     }
     const hOf = (s: SimState): number => {
       if (boss) return Math.abs(s.p.x - t.x) * 0.4 + Math.abs(s.p.y - t.y) * 0.3;
+      if (options.until) {
+        return (
+          field.h(s.p.x, s.p.y) * 0.5 +
+          Math.abs(s.p.y - 0.45 - t.y) * 0.5 +
+          Math.abs(s.p.x - t.x) * 0.3
+        );
+      }
       return field.h(s.p.x, s.p.y);
     };
     const root = sim.snapshot();
@@ -254,7 +270,7 @@ export function createPilot(sim: Sim, options: { nodes?: number } = {}): Pilot {
           }
         }
         const snap = sim.snapshot();
-        const won = snap.outcome === "won";
+        const won = snap.outcome === "won" || (options.until?.(snap) ?? false);
         const g = node.g + frames / 60 + (snap.hurt - hurt0) * 4 + (snap.p.fainted > 0 ? 5 : 0);
         const k = key(snap);
         const prev = seen.get(k);

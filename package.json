@@ -23,6 +23,8 @@
     "simulator": "pnpm --filter @forge/simulator start",
     "device": "pnpm --filter @forge/device start",
     "device:build": "pnpm --filter @forge/device build",
+    "games:build": "node scripts/games-build.ts",
+    "games:test": "vitest run tests/games.test.ts",
     "os:setup": "node scripts/os.ts setup",
     "os:build": "node scripts/os.ts build",
     "os:run": "node scripts/os.ts run",
@@ -30,6 +32,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@forge/game-lib": "workspace:*",
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",

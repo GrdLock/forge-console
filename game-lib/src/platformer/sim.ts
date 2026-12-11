@@ -1118,7 +1118,12 @@ export function createSim(data: LevelData, options: SimOptions): Sim {
         sy: e.mode === "squashed" ? 0.3 : 1,
         sx: e.mode === "squashed" ? 1.3 : 1,
         rot:
-          e.kind === "roller" ? e.t * 4 * Math.sign(e.dir || 1) : e.mode === "slide" ? e.t * 12 : 0,
+          (e.kind === "roller"
+            ? e.t * 4 * Math.sign(e.dir || 1)
+            : e.mode === "slide"
+              ? e.t * 12
+              : 0) %
+          (Math.PI * 2),
         t: e.t,
         state: e.mode === "walk" ? "run" : "idle",
       });
@@ -1200,7 +1205,7 @@ export function createSim(data: LevelData, options: SimOptions): Sim {
   function target(): { x: number; y: number } {
     const b = s.boss;
     if (b) {
-      if (b.mode === "dizzy") return { x: b.x, y: b.baseY };
+      if (b.mode === "dizzy") return { x: b.x, y: b.baseY - 1.6 };
       return { x: (b.left + b.right) / 2, y: b.baseY };
     }
     return level.goal ?? level.start;

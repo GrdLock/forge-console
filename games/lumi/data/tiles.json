@@ -1,0 +1,221 @@
+{
+  "meadow": {
+    "styles": {
+      "1": {
+        "fill": "#9a6b43",
+        "edge": "#5e3d22",
+        "top": "#6fd16b",
+        "pattern": "dots",
+        "accent": "#b88357"
+      },
+      "2": {
+        "fill": "#c28a4e",
+        "edge": "#7a5028",
+        "top": "#8bd17c"
+      },
+      "3": {
+        "fill": "#bfe9ff",
+        "edge": "#6fb4d9",
+        "top": "#ffffff"
+      },
+      "4": {
+        "fill": "#aab0bd",
+        "edge": "#4a4f5c"
+      },
+      "5": {
+        "fill": "#5ab8f0",
+        "edge": "#2f86c0",
+        "pattern": "waves",
+        "accent": "#bfe6ff"
+      },
+      "6": {
+        "fill": "#b08050",
+        "edge": "#6b4a2a",
+        "pattern": "stripes",
+        "accent": "#8a6038"
+      },
+      "7": {
+        "fill": "#ffffff",
+        "edge": "#b6cbe8",
+        "pattern": "clouds"
+      }
+    }
+  },
+  "coast": {
+    "styles": {
+      "1": {
+        "fill": "#e9cf94",
+        "edge": "#a98a4a",
+        "top": "#f6e3b0",
+        "pattern": "dots",
+        "accent": "#d4b672"
+      },
+      "2": {
+        "fill": "#b88858",
+        "edge": "#7a5028",
+        "top": "#d9b07a"
+      },
+      "3": {
+        "fill": "#bfe9ff",
+        "edge": "#6fb4d9",
+        "top": "#ffffff"
+      },
+      "4": {
+        "fill": "#8d99b3",
+        "edge": "#3a3f55"
+      },
+      "5": {
+        "fill": "#3aa6d6",
+        "edge": "#1f6ea0",
+        "pattern": "waves",
+        "accent": "#aee2ff"
+      },
+      "6": {
+        "fill": "#d6b27a",
+        "edge": "#8a6a3a",
+        "pattern": "stripes",
+        "accent": "#b88c52"
+      },
+      "7": {
+        "fill": "#ffffff",
+        "edge": "#b6cbe8",
+        "pattern": "clouds"
+      }
+    }
+  },
+  "frosty": {
+    "styles": {
+      "1": {
+        "fill": "#8fa8c8",
+        "edge": "#46607f",
+        "top": "#ffffff",
+        "pattern": "crystals",
+        "accent": "#b9d0ea"
+      },
+      "2": {
+        "fill": "#a9c4e0",
+        "edge": "#5a789a",
+        "top": "#ffffff"
+      },
+      "3": {
+        "fill": "#aee6ff",
+        "edge": "#4fb0e0",
+        "top": "#e6faff",
+        "pattern": "stripes",
+        "accent": "#d2f3ff"
+      },
+      "4": {
+        "fill": "#c9d6ee",
+        "edge": "#46607f"
+      },
+      "5": {
+        "fill": "#4fa6e0",
+        "edge": "#2767a0",
+        "pattern": "waves",
+        "accent": "#bfe6ff"
+      },
+      "6": {
+        "fill": "#cfe2f3",
+        "edge": "#7aa2c8",
+        "pattern": "stripes",
+        "accent": "#a9c8e4"
+      },
+      "7": {
+        "fill": "#ffffff",
+        "edge": "#b6cbe8",
+        "pattern": "clouds"
+      }
+    }
+  },
+  "cloud": {
+    "styles": {
+      "1": {
+        "fill": "#f4f1ff",
+        "edge": "#9d93d6",
+        "top": "#ffffff",
+        "pattern": "clouds",
+        "accent": "#d9d2f5"
+      },
+      "2": {
+        "fill": "#e0d8ff",
+        "edge": "#8a7fd0",
+        "top": "#ffffff"
+      },
+      "3": {
+        "fill": "#bfe9ff",
+        "edge": "#6fb4d9",
+        "top": "#ffffff"
+      },
+      "4": {
+        "fill": "#a69ccc",
+        "edge": "#4a3f8f"
+      },
+      "5": {
+        "fill": "#8fd0f5",
+        "edge": "#4f9fd0",
+        "pattern": "waves"
+      },
+      "6": {
+        "fill": "#e0d8ff",
+        "edge": "#8a7fd0",
+        "pattern": "stripes",
+        "accent": "#c4baf2"
+      },
+      "7": {
+        "fill": "#ffd9ec",
+        "edge": "#e08ab5",
+        "pattern": "clouds"
+      }
+    }
+  },
+  "garden": {
+    "styles": {
+      "1": {
+        "fill": "#3b2f6b",
+        "edge": "#1d1640",
+        "top": "#7a5cff",
+        "pattern": "crystals",
+        "accent": "#5a45a8"
+      },
+      "2": {
+        "fill": "#4a3f8f",
+        "edge": "#241c52",
+        "top": "#9d86ff"
+      },
+      "3": {
+        "fill": "#4a6fa0",
+        "edge": "#243f66",
+        "top": "#9ed8ff"
+      },
+      "4": {
+        "fill": "#a69ccc",
+        "edge": "#2b2140"
+      },
+      "5": {
+        "fill": "#2f6fb0",
+        "edge": "#173f6a",
+        "pattern": "waves",
+        "accent": "#6fb0e8"
+      },
+      "6": {
+        "fill": "#5a45a8",
+        "edge": "#2b1f66",
+        "pattern": "stripes",
+        "accent": "#7a65c8"
+      },
+      "7": {
+        "fill": "#9d86ff",
+        "edge": "#5a45a8",
+        "pattern": "clouds"
+      }
+    }
+  },
+  "map": {
+    "styles": {
+      "1": {
+        "fill": "#9a6b43",
+        "edge": "#5e3d22"
+      }
+    }
+  }
+}
