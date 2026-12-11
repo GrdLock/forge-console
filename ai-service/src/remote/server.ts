@@ -141,3 +141,24 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
 
   return async (message) => (isRecord(message) ? run(message) : bad());
 }
+
+interface ParentPort {
+  on(event: "message", listener: (event: { data: unknown }) => void): unknown;
+  postMessage(message: unknown): void;
+}
+
+/**
+ * Serves the app that started this process as a utility process (Electron's `utilityProcess`):
+ * shell main is the parent and is trusted to say the mode and pass the keys with each call.
+ * False when this process has no parent port, so it is not a utility process at all.
+ */
+export function serveParent(create?: CreateService): boolean {
+  const port = (process as unknown as { parentPort?: ParentPort }).parentPort;
+  if (!port) return false;
+  const server = serveAi(trustedResolver(create));
+  port.on("message", (event) => {
+    const { id, message } = (event.data ?? {}) as { id?: unknown; message?: unknown };
+    void server(message).then((response) => port.postMessage({ id, response }));
+  });
+  return true;
+}

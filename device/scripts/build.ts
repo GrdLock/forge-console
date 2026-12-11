@@ -3,6 +3,9 @@
  * installs as /opt/forge/app and Electron runs as it is.
  *
  *   main.mjs               the main process, one file with every Forge module and dependency in it
+ *   ai.mjs                 the AI service: its own process, and the only file with provider code
+ *   guard.mjs              the OS image's root helper (PIN, mode, adult records, AI keys)
+ *   guardctl.mjs           a test tool for the image's VM tests; release images leave it out
  *   launcher-preload.cjs   the launcher's bridge to main
  *   game-preload.cjs       the narrow game API
  *   launcher/              the launcher page (shell/ui)
@@ -23,29 +26,38 @@ const common = { configFile: false, logLevel: "warn", publicDir: false } as cons
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
-// Main: everything in one file, so the image needs no node_modules.
-await build({
-  ...common,
-  root,
-  resolve: {
-    alias: {
-      // Claude sign-in needs Claude Code's own program, which the image doesn't carry yet.
-      "@anthropic-ai/claude-agent-sdk": join(device, "src", "agent-sdk-stub.ts"),
-    },
+// Programs that run on Node: each one file, so the image needs no node_modules. `main` runs in
+// Electron; the helpers are run by the same Electron binary as plain Node (ELECTRON_RUN_AS_NODE).
+const programs: { name: string; entry: string; alias?: Record<string, string> }[] = [
+  { name: "main", entry: join(device, "electron", "main.ts") },
+  {
+    name: "ai",
+    entry: join(device, "helper", "ai.ts"),
+    // Claude sign-in needs Claude Code's own program, which the image doesn't carry yet.
+    alias: { "@anthropic-ai/claude-agent-sdk": join(device, "src", "agent-sdk-stub.ts") },
   },
-  ssr: { noExternal: true },
-  build: {
-    ssr: join(device, "electron", "main.ts"),
-    outDir: out,
-    emptyOutDir: false,
-    minify: false,
-    target: "node24",
-    rollupOptions: {
-      external: ["electron"],
-      output: { format: "es", entryFileNames: "main.mjs", codeSplitting: false },
+  { name: "guard", entry: join(device, "helper", "guard.ts") },
+  { name: "guardctl", entry: join(device, "helper", "guardctl.ts") },
+];
+for (const program of programs) {
+  await build({
+    ...common,
+    root,
+    resolve: { alias: program.alias ?? {} },
+    ssr: { noExternal: true },
+    build: {
+      ssr: program.entry,
+      outDir: out,
+      emptyOutDir: false,
+      minify: false,
+      target: "node24",
+      rollupOptions: {
+        external: ["electron"],
+        output: { format: "es", entryFileNames: `${program.name}.mjs`, codeSplitting: false },
+      },
     },
-  },
-});
+  });
+}
 
 // Preloads: a sandboxed preload must be one plain CommonJS file.
 await build({

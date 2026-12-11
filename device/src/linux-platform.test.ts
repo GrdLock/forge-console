@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -134,6 +134,39 @@ describe("linux platform", () => {
     writeFileSync(join(sys, "class/power_supply/battery/capacity"), "40\n");
     p.poll();
     expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts a store where it is told to, and makes no secret file until one is asked for", async () => {
+    const dir = dataDir();
+    const kidDir = join(dataDir(), "kid");
+    const p = createLinuxPlatform({
+      dataDir: dir,
+      sysDir: sysfs({}),
+      stores: { kid: { dir: kidDir, shared: true } },
+    });
+    await p.store("kid").set("games/k", "{}");
+    await p.store("adult").set("games/a", "{}");
+    expect(existsSync(join(kidDir, "kid.json"))).toBe(true);
+    expect(existsSync(join(dir, "kid.json"))).toBe(false);
+    expect(existsSync(join(dir, "adult.json"))).toBe(true);
+    expect(existsSync(join(dir, "secret.hex"))).toBe(false);
+    await p.secret();
+    expect(existsSync(join(dir, "secret.hex"))).toBe(true);
+  });
+
+  it("takes online or offline from whoever can see the network, when it can't itself", () => {
+    let online = false;
+    // The session's own view: only loopback, as inside a private network namespace.
+    const sys = sysfs({ "class/net/lo/operstate": "unknown" });
+    const p = createLinuxPlatform({ dataDir: dataDir(), sysDir: sys, online: () => online });
+    expect(p.wifi?.()).toEqual({ connected: false });
+    expect(p.status().notices.map((n) => n.id)).toEqual(["offline"]);
+    const changed = vi.fn();
+    p.onStatusChange?.(changed);
+    online = true;
+    p.poll();
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(p.status().wifi).toEqual({ connected: true });
   });
 
   it("keeps each profile's data and one secret in the data folder across restarts", async () => {

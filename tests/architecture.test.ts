@@ -300,6 +300,61 @@ const cases: { file: string; code: string; allowed: boolean; why: string }[] = [
     why: "the benchmark is a PC tool",
   },
   {
+    file: "device/src/rom-mirror.ts",
+    code: 'import "@forge/emulator";',
+    allowed: true,
+    why: "the device app runs retro games and keeps the kid's ROM folder",
+  },
+  {
+    file: "device/helper/ai.ts",
+    code: 'import "openai";',
+    allowed: false,
+    why: "the device's AI process hosts ai-service; only ai-service imports provider SDKs",
+  },
+  {
+    file: "device/helper/ai.ts",
+    code: 'import "@forge/ai-service/remote/server";',
+    allowed: true,
+    why: "the device's AI process hosts ai-service",
+  },
+  // The root helper (OS image)
+  {
+    file: "device/helper/guard.ts",
+    code: 'import "@forge/shell/guard";',
+    allowed: true,
+    why: "the root helper runs the shell's guard",
+  },
+  {
+    file: "device/helper/guard.ts",
+    code: 'import "electron";',
+    allowed: false,
+    why: "the root helper is plain Node: no Electron",
+  },
+  {
+    file: "device/src/guard-host.ts",
+    code: 'import "@forge/ai-service";',
+    allowed: false,
+    why: "the root helper holds the keys but never talks to a provider",
+  },
+  {
+    file: "device/src/guard-host.ts",
+    code: 'import "@forge/game-kit";',
+    allowed: false,
+    why: "the root helper stays small",
+  },
+  {
+    file: "device/helper/guard.ts",
+    code: 'import "@forge/simulator";',
+    allowed: false,
+    why: "the root helper keeps the device bans too",
+  },
+  {
+    file: "device/src/guard-host.ts",
+    code: 'import "@anthropic-ai/sdk";',
+    allowed: false,
+    why: "the root helper keeps the device bans too",
+  },
+  {
     file: "shell/src/host/game-paths.ts",
     code: 'import "@forge/simulator";',
     allowed: false,

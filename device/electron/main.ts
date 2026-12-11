@@ -9,16 +9,48 @@
  *  - everything is served from files built ahead of time (`pnpm device:build`); nothing is
  *    compiled or downloaded on the device
  *
- * The same sandbox as the simulator, from the same code (`@forge/shell/host`). Not here yet:
- * RetroArch, the mic and speech to text, and the AI service in its own process (session 9b and
- * Phase 1).
+ *  - the AI service in its own process, and RetroArch as a native process for retro games
+ *
+ * The same sandbox as the simulator, from the same code (`@forge/shell/host`).
+ *
+ * In the OS image this app is one of two sessions, one per mode, each its own Linux user with no
+ * network (`FORGE_GUARD_SOCKET` is set). Which mode it is comes from the root helper, by the
+ * socket this user could open; the PIN, the adult's records and the AI keys stay with the helper,
+ * the AI service is another user's process behind a socket, a kid session sees the adult's games
+ * only through the helper's approved view, and RetroArch always runs in its sandbox. On a PC
+ * (`pnpm device`) none of that exists and the app keeps everything itself, like the simulator.
+ *
+ * Not here yet: the mic and speech to text (Phase 1).
  */
 import { writeSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { BrowserWindow, Menu, WebContentsView, app, ipcMain, protocol, session } from "electron";
-import { createAiService } from "@forge/ai-service";
-import { type SpeechOutcome, createShell, fakeAi } from "@forge/shell";
+import {
+  BrowserWindow,
+  Menu,
+  WebContentsView,
+  app,
+  ipcMain,
+  protocol,
+  session,
+  utilityProcess,
+} from "electron";
+import {
+  type AiProcess,
+  accessDataOf,
+  aiProcess,
+  remoteAi,
+  remoteAiStatus,
+} from "@forge/ai-service/remote";
+import { type RunningRetro, createRetro } from "@forge/emulator";
+import {
+  type ShellOptions,
+  type SpeechOutcome,
+  approvedGamesStore,
+  createRemoteGuard,
+  createShell,
+  fakeAi,
+} from "@forge/shell";
 import {
   GAME_BLOCKED_URLS,
   GAME_SCHEME,
@@ -32,6 +64,8 @@ import {
 import { READY_FILE_ENV, markReady } from "../src/health.ts";
 import { createLinuxPlatform } from "../src/linux-platform.ts";
 import { contentType, insideDir } from "../src/paths.ts";
+import { retroOptionsFromEnv } from "../src/retro.ts";
+import { type Channel, connectChannel } from "../src/socket-channel.ts";
 import { DEVICE_SCALE_FACTOR, deviceWindowOptions, isWindowed } from "../src/window.ts";
 
 const APP_SCHEME = "forge-app";
@@ -44,6 +78,9 @@ const launcherDir = join(appDir, "launcher");
 const gameDir = join(appDir, "game");
 const libraryDir = join(appDir, "library");
 const dataDir = process.env.FORGE_DATA ?? "/data/forge";
+// Set by the OS image's session units, and only there: this app is behind the wall.
+const guardSocket = process.env.FORGE_GUARD_SOCKET || undefined;
+const aiSocket = process.env.FORGE_AI_SOCKET ?? "/run/forge-ai/unknown.sock";
 
 protocol.registerSchemesAsPrivileged([
   { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -74,12 +111,62 @@ async function main(): Promise<void> {
   Menu.setApplicationMenu(null);
 
   // --- platform and shell --------------------------------------------------------------------
-  const platform = createLinuxPlatform({ dataDir });
+  const walled = guardSocket !== undefined;
+  const retro = createRetro(retroOptionsFromEnv(process.env, { dataDir, walled }));
   const fake = fakeAi();
-  const shell = await createShell({
-    platform,
-    createAi: process.env.FORGE_FAKE_AI ? () => fake.service : createAiService,
+  let aiChild: AiProcess | undefined;
+  let aiChannel: Channel | undefined;
+  let online = false;
+  const platform = createLinuxPlatform({
+    dataDir,
+    // In the image the kid's games are in the kid user's folder, which the adult's session
+    // shares through a group. This app has no network there; the AI service says if there is one.
+    ...(walled
+      ? {
+          stores: { kid: { dir: process.env.FORGE_KID_DATA ?? dataDir, shared: true } },
+          online: () => online,
+        }
+      : {}),
   });
+
+  let shellOptions: ShellOptions;
+  if (guardSocket) {
+    // Who this session is: the root helper's answer on the one socket this user can open.
+    const { role, guard, approvedGames } = await createRemoteGuard(
+      connectChannel(guardSocket).send,
+    );
+    if (role !== "adult" && role !== "kid") throw new Error("this is not an app session");
+    console.log(`forge: ${role} session`);
+    const channel = connectChannel(aiSocket);
+    aiChannel = channel;
+    shellOptions = {
+      platform,
+      retro: retro.catalog,
+      guard,
+      // Another user's process: it asks the helper for the keys itself, so none ever come here.
+      ai: process.env.FORGE_FAKE_AI ? fake.service : remoteAi(channel.send),
+      // The adult's games are in a folder the kid's user can't read. The helper hands over the
+      // approved ones, one at a time, and nothing else of the adult's.
+      ...(role === "kid"
+        ? { stores: { adult: approvedGamesStore(approvedGames), kid: platform.store("kid") } }
+        : {}),
+    };
+  } else {
+    // On a PC: the AI service is a child of this app, started on first use. This app holds the
+    // keys (encrypted) and passes them, with the mode, on each call.
+    const child = aiProcess(() =>
+      utilityProcess.fork(join(appDir, "ai.mjs"), [], { serviceName: "Forge AI service" }),
+    );
+    aiChild = child;
+    shellOptions = {
+      platform,
+      retro: retro.catalog,
+      createAi: process.env.FORGE_FAKE_AI
+        ? () => fake.service
+        : (config) => remoteAi(child.send, () => ({ access: accessDataOf(config) })),
+    };
+  }
+  const shell = await createShell(shellOptions);
   const plays = createPlayRegistry();
 
   // --- the launcher's own files, and nothing else, on forge-app://launcher/ --------------------
@@ -128,7 +215,12 @@ async function main(): Promise<void> {
   platform.onStatusChange?.(() => {
     if (!launcher.isDestroyed()) launcher.send("forge:status", platform.status());
   });
-  setInterval(() => platform.poll(), STATUS_POLL_MS).unref();
+  const pollStatus = async () => {
+    if (aiChannel) online = (await remoteAiStatus(aiChannel.send)).online;
+    platform.poll();
+  };
+  void pollStatus();
+  setInterval(() => void pollStatus(), STATUS_POLL_MS).unref();
 
   // --- shell IPC: only the launcher ------------------------------------------------------------
   const door = createShellDoor(shell, plays);
@@ -208,11 +300,48 @@ async function main(): Promise<void> {
     return true;
   };
 
+  // --- RetroArch: a native process, one at a time, only for a retro play the shell issued ------
+  let retroRun: { playId: string; run: RunningRetro } | undefined;
+  const stopRetro = () => {
+    const current = retroRun;
+    retroRun = undefined; // First, so its exit isn't reported as if the player had left.
+    current?.run.stop();
+  };
+  ipcMain.handle("forge:retro-open", async (e, playId: unknown) => {
+    if (e.sender !== launcher || typeof playId !== "string") return false;
+    // The shell re-checks the ROM and, in kid mode, the approval; nothing else names a file.
+    const launch = await shell.retroLaunch(playId);
+    if (!launch) return false;
+    closeGame();
+    stopRetro();
+    try {
+      const run = await retro.runner.launch(launch.rom, launch.mode, {
+        fullscreen: !isWindowed(process.env),
+      });
+      retroRun = { playId, run };
+      void run.done.then((reason) => {
+        if (retroRun?.run !== run) return;
+        retroRun = undefined;
+        if (launcher.isDestroyed()) return;
+        launcher.send("forge:game-closed", { playId, reason });
+        win.focus();
+        launcher.focus();
+      });
+      return true;
+    } catch (error) {
+      console.warn(`[retro] ${error instanceof Error ? error.message : "could not start"}`);
+      return false;
+    }
+  });
+
   ipcMain.handle("forge:game-open", (e, playId: unknown) =>
     e.sender === launcher && typeof playId === "string" ? openGame(playId) : false,
   );
   ipcMain.handle("forge:game-close", (e) => {
-    if (e.sender === launcher) closeGame();
+    if (e.sender === launcher) {
+      closeGame();
+      stopRetro();
+    }
   });
   ipcMain.on("forge-game:exit", (e, v: { reason?: string }) => {
     if (gameView && e.sender === gameView.webContents) {
@@ -227,10 +356,13 @@ async function main(): Promise<void> {
   });
 
   // --- not on this build yet ---------------------------------------------------------------------
-  ipcMain.handle("forge:retro-open", () => false);
   ipcMain.handle("forge:transcribe", (): SpeechOutcome => ({ ok: false, reason: "failed" }));
 
   app.on("window-all-closed", () => app.quit());
+  app.on("before-quit", () => {
+    stopRetro();
+    aiChild?.stop();
+  });
 }
 
 // Anything unexpected ends the app; on the device systemd starts it again.

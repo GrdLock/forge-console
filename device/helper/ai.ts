@@ -1,0 +1,44 @@
+/**
+ * forge-ai: the AI service as its own process.
+ *
+ * In the OS image it is its own Linux user and the only Forge program with a network. It answers
+ * on two sockets that systemd made, one for each mode's session; the socket a request came in on
+ * is the mode it runs in, so a kid session gets the kid filters whatever it sends. Provider keys
+ * are fetched from the guard for each request, on a socket only this user can open, and never
+ * leave this process again.
+ *
+ * On a PC (`pnpm device`) the same file is started by the app as a utility process, and the app,
+ * which holds the keys there, passes them with each call.
+ */
+import { fixedResolver, serveAi, serveParent } from "@forge/ai-service/remote/server";
+import { readNetwork } from "../src/linux-platform.ts";
+import { listenFds, requireFds, serverOnFd } from "../src/listen-fds.ts";
+import { connectChannel, serveChannel } from "../src/socket-channel.ts";
+
+const MODES = ["adult", "kid"] as const;
+const log = (line: string) => console.error(`forge-ai: ${line}`);
+
+function serveSockets(): void {
+  const fds = requireFds(listenFds(process.env), MODES);
+  const guard = connectChannel(process.env.FORGE_GUARD_SOCKET ?? "/run/forge-guard/ai.sock");
+  const access = async (): Promise<unknown> => {
+    const answer = (await guard.send({ type: "ai.access" })) as { ok?: unknown; data?: unknown };
+    if (answer?.ok !== true) throw new Error("the guard refused");
+    return answer.data;
+  };
+  const status = () => ({ online: readNetwork("/sys").connected });
+  for (const mode of MODES)
+    serveChannel(serverOnFd(fds[mode]), serveAi(fixedResolver(mode, access), { status }));
+  log("ready");
+}
+
+process.on("uncaughtException", () => {
+  log("stopped on an unexpected error");
+  process.exit(1);
+});
+try {
+  if (!serveParent()) serveSockets();
+} catch (e) {
+  log(`could not start: ${e instanceof Error ? e.message : "unknown error"}`);
+  process.exit(1);
+}

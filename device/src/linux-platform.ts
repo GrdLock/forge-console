@@ -1,7 +1,8 @@
 /**
  * The platform interface on Linux: what the shell needs from the handheld, read from the places
- * the kernel puts it. Data lives in one private folder; battery, heat and the network come from
- * /sys. A virtual machine or a bare dev board has no battery or fan, so those readings are simply
+ * the kernel puts it. Data lives in one private folder (in the OS image: the folder of the mode
+ * this session runs as, with the kid's store shared with the adult's session); battery, heat and
+ * the network come from /sys. A virtual machine or a bare dev board has no battery or fan, so those readings are simply
  * absent and the launcher shows mains power. Buttons arrive as an ordinary keyboard or gamepad,
  * which the launcher and game pages read themselves; the real button codes, the mic and
  * speech to text come with the dev board (Phase 1).
@@ -92,6 +93,16 @@ export interface LinuxPlatformOptions {
   readonly dataDir: string;
   /** Where sysfs is mounted; tests point this at a made-up tree. */
   readonly sysDir?: string;
+  /**
+   * A store that lives somewhere else than `dataDir`. In the OS image the kid's store is in the
+   * kid user's folder, which the adult's session reaches through a group.
+   */
+  readonly stores?: Readonly<Partial<Record<StoreId, { dir: string; shared?: boolean }>>>;
+  /**
+   * Whether the device is online, when this process can't see for itself: in the OS image the
+   * app has no network at all, and the AI service says.
+   */
+  readonly online?: () => boolean;
 }
 
 export interface LinuxPlatform extends Platform {
@@ -104,13 +115,16 @@ export interface LinuxPlatform extends Platform {
 export function createLinuxPlatform(options: LinuxPlatformOptions): LinuxPlatform {
   const sys = options.sysDir ?? "/sys";
   const stores = new Map<StoreId, ReturnType<typeof fileStore>>();
-  const secret = fileSecret(options.dataDir);
+  // Made on first use: a session behind the guard never asks, and then no file appears.
+  let secret: Uint8Array | undefined;
+  const network = (): WifiStatus =>
+    options.online ? { connected: options.online() } : readNetwork(sys);
   const listeners = new Set<() => void>();
 
   const state = (): DeviceState => ({
     battery: readBattery(sys) ?? MAINS,
     thermal: readThermal(sys) ?? COOL,
-    wifi: readNetwork(sys),
+    wifi: network(),
   });
   const status = (): DeviceStatus => {
     const s = state();
@@ -121,15 +135,19 @@ export function createLinuxPlatform(options: LinuxPlatformOptions): LinuxPlatfor
   return {
     store(id) {
       let store = stores.get(id);
-      if (!store) stores.set(id, (store = fileStore(options.dataDir, id)));
+      if (!store) {
+        const place = options.stores?.[id];
+        store = fileStore(place?.dir ?? options.dataDir, id, { shared: place?.shared === true });
+        stores.set(id, store);
+      }
       return store;
     },
-    secret: async () => secret,
+    secret: async () => (secret ??= fileSecret(options.dataDir)),
     clock: { now: () => Date.now(), localDate: () => localDate() },
     // Only what the machine really has; the shell copes with a missing reading.
     ...(readBattery(sys) ? { battery: () => readBattery(sys) ?? MAINS } : {}),
     ...(readThermal(sys) ? { thermal: () => readThermal(sys) ?? COOL } : {}),
-    wifi: () => readNetwork(sys),
+    wifi: network,
     onStatusChange(listener): Unsubscribe {
       listeners.add(listener);
       return () => void listeners.delete(listener);

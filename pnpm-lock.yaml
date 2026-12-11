@@ -279,6 +279,9 @@ importers:
       '@forge/ai-service':
         specifier: workspace:*
         version: link:../ai-service
+      '@forge/emulator':
+        specifier: workspace:*
+        version: link:../emulator
       '@forge/game-kit':
         specifier: workspace:*
         version: link:../game-kit

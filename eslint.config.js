@@ -68,6 +68,18 @@ const DEVICE_BANNED = {
   group: ["@forge/benchmark", "@forge/benchmark/*"],
   message: "The device app hosts the shell and games; the benchmark is a PC tool.",
 };
+const ROOT_HELPER_BANNED = {
+  group: [
+    "electron",
+    "@forge/ai-service",
+    "@forge/ai-service/*",
+    "@forge/game-kit",
+    "@forge/game-kit/*",
+    "@forge/adapter-*",
+  ],
+  message:
+    "The root helper stays small: the guard, the platform's file storage and the emulator's ROM list. No Electron, AI service, game kit or adapters.",
+};
 const ADAPTER_BANNED = {
   group: ["@forge/*", "!@forge/game-kit", "!@forge/game-kit/*"],
   message: "Adapters may import only @forge/game-kit and their own engine.",
@@ -84,6 +96,9 @@ const AREAS = [
   { dir: "simulator", banned: [ENGINE, PROVIDER_SDKS] },
   { dir: "device", banned: [ENGINE, SIMULATOR, DEVICE_BANNED, PROVIDER_SDKS] },
 ];
+
+// The one program that runs as root in the OS image, and the file that does its work.
+const ROOT_HELPER_FILES = ["device/helper/guard.ts", "device/src/guard-host.ts"];
 
 const TEST_FILES = ["**/*.test.ts", "tests/**/*.ts"];
 
@@ -118,5 +133,17 @@ export default defineConfig(
     },
   },
   boundaryBlocks,
+  {
+    files: ROOT_HELPER_FILES,
+    rules: {
+      "no-restricted-imports": restrict([
+        ENGINE,
+        SIMULATOR,
+        DEVICE_BANNED,
+        PROVIDER_SDKS,
+        ROOT_HELPER_BANNED,
+      ]),
+    },
+  },
   prettier,
 );

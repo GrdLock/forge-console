@@ -22,6 +22,9 @@ const child = spawn(electron, [join(device, "dist", "app"), ...extra], {
   env: {
     FORGE_DATA: join(root, ".forge", "device"),
     FORGE_WINDOWED: "1",
+    // The same ROM folder as the simulator.
+    FORGE_ROMS: join(root, "emulator", "roms"),
+    FORGE_BIOS: join(root, "emulator", "bios"),
     ...process.env,
   },
 });
