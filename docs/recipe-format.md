@@ -4,7 +4,7 @@ A **recipe** is a short JSON file that describes a whole game: which kit parts i
 
 - Source of truth: the core sections in `game-kit/src/recipe/schema.ts`, plus each kit part's own definition (see [Adding a part](#adding-a-part))
 - JSON Schema (generated, committed): `game-kit/schema/recipe.v1.schema.json`. Regenerate with `pnpm schema`; a test fails if it drifts
-- Samples: `game-kit/samples/` (Cat Cloud Jump, Forest Gem Quest, Beach Kart Race)
+- Templates: `game-kit/templates/` (3D platformer, top-down adventure, kart racer). Samples: `game-kit/samples/` (Cat Cloud Jump, Forest Gem Quest, Beach Kart Race)
 
 ## World conventions
 
@@ -17,6 +17,18 @@ A **recipe** is a short JSON file that describes a whole game: which kit parts i
 | Positions of level objects | Their centre |
 
 This is Babylon.js's default (left-handed) system. Other adapters convert (Three.js and glTF flip Z).
+
+## Templates and samples
+
+Templates are the starting points the AI builds games from (design.md: "the model picks a template"). Each is an ordinary recipe, small and plain, in `game-kit/templates/` and named after its `meta.template` value. No adapter treats a template specially.
+
+| Template | File | What's in it |
+| --- | --- | --- |
+| 3D platformer | `platformer-3d.json` | Platforms, a lift, a hazard, stars, a stompable enemy, a flag to reach |
+| Top-down adventure | `topdown-adventure.json` | A walled garden, three keys that open a gate, a chasing guard, an exit |
+| Kart racer | `kart-racer.json` | A looped track, four checkpoints, boost pads, three laps against the clock |
+
+The samples in `game-kit/samples/` are finished games built from them. Both are exported as raw JSON (`TEMPLATES`, `SAMPLES` from `@forge/game-kit`); run `validateRecipe` before playing one. Tests check every template validates and can be won and lost headless.
 
 ## Shape of a recipe
 

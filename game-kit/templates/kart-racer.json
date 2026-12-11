@@ -1,0 +1,69 @@
+{
+  "$schema": "../schema/recipe.v1.schema.json",
+  "formatVersion": 1,
+  "meta": {
+    "title": "Kart Racer",
+    "description": "Three laps around the track. Hit the boost pads and beat the clock!",
+    "template": "kart-racer"
+  },
+  "world": { "sky": "day", "killY": -5 },
+  "player": {
+    "controller": { "part": "player.kart" },
+    "model": "lib:kart",
+    "spawn": [0, 0.5, -20],
+    "yaw": 90
+  },
+  "camera": { "part": "camera.chase" },
+  "level": [
+    { "id": "field", "size": [90, 1, 70], "position": [0, -1, 0], "material": "grass" },
+    { "id": "road-south", "size": [68, 0.5, 8], "position": [0, -0.25, -20], "material": "road" },
+    { "id": "road-north", "size": [68, 0.5, 8], "position": [0, -0.25, 20], "material": "road" },
+    { "id": "road-east", "size": [8, 0.5, 48], "position": [30, -0.25, 0], "material": "road" },
+    { "id": "road-west", "size": [8, 0.5, 48], "position": [-30, -0.25, 0], "material": "road" },
+    { "id": "start", "role": "zone", "size": [2, 3, 8], "position": [0, 1.5, -20] },
+    { "id": "cp-east", "role": "zone", "size": [8, 3, 2], "position": [30, 1.5, 0] },
+    { "id": "cp-north", "role": "zone", "size": [2, 3, 8], "position": [0, 1.5, 20] },
+    { "id": "cp-west", "role": "zone", "size": [8, 3, 2], "position": [-30, 1.5, 0] }
+  ],
+  "entities": [
+    {
+      "id": "boost-south",
+      "tag": "boost",
+      "part": "pickup.boost",
+      "kind": "speed",
+      "respawn": 3,
+      "spin": false,
+      "bob": false,
+      "position": [15, 0, -20],
+      "model": "lib:boost-pad"
+    },
+    {
+      "id": "boost-north",
+      "tag": "boost",
+      "part": "pickup.boost",
+      "kind": "speed",
+      "respawn": 3,
+      "spin": false,
+      "bob": false,
+      "position": [-15, 0, 20],
+      "model": "lib:boost-pad"
+    }
+  ],
+  "goal": {
+    "part": "goal.race",
+    "checkpoints": ["start", "cp-east", "cp-north", "cp-west"],
+    "laps": 3,
+    "timeLimit": 180
+  },
+  "rules": [
+    {
+      "when": { "event": "game.start" },
+      "do": [{ "action": "message", "text": "Three laps. Go!", "seconds": 2 }]
+    },
+    {
+      "when": { "event": "lap.completed", "count": 2 },
+      "do": [{ "action": "message", "text": "Final lap!" }]
+    }
+  ],
+  "hud": { "health": false, "lives": false }
+}

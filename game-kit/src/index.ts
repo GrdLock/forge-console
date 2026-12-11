@@ -40,3 +40,4 @@ export * from "./runtime/commands.ts";
 export * from "./runtime/levels.ts";
 export * from "./runtime/rules.ts";
 export * from "./runtime/session.ts";
+export * from "./templates.ts";
