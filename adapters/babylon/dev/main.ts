@@ -2,17 +2,33 @@
  * The browser dev page: pick a template or sample, play it at the device's 1280×720 with a
  * gamepad or the keyboard. Not part of the adapter's API; the shell will host games itself.
  */
-import { SAMPLES, TEMPLATES, formatErrors, validateRecipe } from "@forge/game-kit";
+import {
+  ANIMATION_FEEDBACK,
+  EVENT_FEEDBACK,
+  OUTCOME_FEEDBACK,
+  SAMPLES,
+  TEMPLATES,
+  formatErrors,
+  validateRecipe,
+} from "@forge/game-kit";
 import wasmUrl from "@babylonjs/havok/lib/esm/HavokPhysics.wasm?url";
 import { Engine } from "@babylonjs/core/Engines/engine.js";
+import { Scene } from "@babylonjs/core/scene.js";
 import {
   type RunningGame,
+  type LibraryManifest,
   createBlipSound,
   createBrowserInput,
   createDomHud,
   createGame,
+  createLibrarySound,
   loadHavok,
+  loadModelLibrary,
 } from "../src/index.ts";
+
+/** Where the dev server serves assets/library (vite.config.ts). */
+const LIBRARY = "/library";
+const FEEDBACK = [EVENT_FEEDBACK, ANIMATION_FEEDBACK, OUTCOME_FEEDBACK];
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
 const stage = document.querySelector<HTMLElement>("#stage")!;
@@ -35,9 +51,12 @@ for (const name of Object.keys(games)) pick.add(new Option(name, name));
 const engine = new Engine(canvas, true, { adaptToDeviceRatio: false });
 engine.setSize(1280, 720);
 const havok = await loadHavok({ wasmUrl });
+const manifest = (await (await fetch(`${LIBRARY}/manifest.json`)).json()) as LibraryManifest;
 let current: RunningGame | null = null;
+let loading = 0;
 
-function play(name: string): void {
+async function play(name: string): Promise<void> {
+  const ticket = ++loading;
   current?.dispose();
   current = null;
   errors.textContent = "";
@@ -46,21 +65,40 @@ function play(name: string): void {
     errors.textContent = formatErrors(v.errors);
     return;
   }
+  // Load the recipe's models and sounds before the game starts.
+  const scene = new Scene(engine);
+  const sound = createLibrarySound({ baseUrl: LIBRARY, manifest, fallback: createBlipSound() });
+  const [assets] = await Promise.all([
+    loadModelLibrary(scene, v.recipe, { baseUrl: LIBRARY, manifest }),
+    sound.preload([v.recipe, FEEDBACK]),
+  ]);
+  for (const [file, why] of assets.failed) console.warn(`library: ${file} did not load`, why);
+  if (ticket !== loading) {
+    scene.dispose();
+    sound.dispose();
+    return;
+  }
   current = createGame({
     engine,
+    scene,
     recipe: v.recipe,
     havok,
     input: createBrowserInput(window),
     hud: createDomHud(stage),
-    sound: createBlipSound(),
+    sound,
+    assets,
   });
+  // Browsers start audio only after a key press or click.
+  const wake = (): void => sound.resume();
+  window.addEventListener("keydown", wake, { once: true });
+  window.addEventListener("pointerdown", wake, { once: true });
   current.run();
   location.hash = encodeURIComponent(name);
   canvas.focus();
   (window as unknown as { forge: unknown }).forge = current;
 }
 
-pick.addEventListener("change", () => play(pick.value));
+pick.addEventListener("change", () => void play(pick.value));
 document.querySelector("#restart")!.addEventListener("click", () => {
   current?.restart();
   canvas.focus();
@@ -69,4 +107,4 @@ window.addEventListener("resize", () => engine.resize());
 
 const fromHash = decodeURIComponent(location.hash.slice(1));
 pick.value = fromHash in games ? fromHash : Object.keys(games)[0]!;
-play(pick.value);
+await play(pick.value);
