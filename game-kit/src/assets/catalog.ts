@@ -108,6 +108,15 @@ export const ASSET_CATALOG: readonly AssetEntry[] = [
   sound("boing", "a springy bounce"),
   sound("gate-open", "a creaky gate opening"),
   sound("lap-bell", "a bell for a finished lap"),
+  // Sounds the kit plays by itself (assets/feedback.ts); rules may use them too
+  sound("pickup", "a cheerful pickup jingle"),
+  sound("pop", "a soft pop, for a defeated enemy"),
+  sound("hurt", "a bump, for getting hurt"),
+  sound("fall", "a falling whistle"),
+  sound("jump", "a short hop"),
+  sound("swoosh", "a quick swoosh"),
+  sound("win", "a happy fanfare"),
+  sound("lose", "a sad trombone"),
 ];
 
 const BY_NAME = new Map(ASSET_CATALOG.map((a) => [a.name, a]));

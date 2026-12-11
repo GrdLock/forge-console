@@ -43,3 +43,4 @@ export * from "./runtime/session.ts";
 export * from "./templates.ts";
 export * from "./assets/catalog.ts";
 export * from "./check/quick-check.ts";
+export * from "./assets/feedback.ts";

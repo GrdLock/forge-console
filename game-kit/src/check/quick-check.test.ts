@@ -81,3 +81,11 @@ describe("asset catalog", () => {
     ]);
   });
 });
+
+describe("default feedback", () => {
+  it("only uses sounds the library has", async () => {
+    const { ANIMATION_FEEDBACK, EVENT_FEEDBACK, OUTCOME_FEEDBACK } =
+      await import("../assets/feedback.ts");
+    expect(unknownLibraryRefs([EVENT_FEEDBACK, ANIMATION_FEEDBACK, OUTCOME_FEEDBACK])).toEqual([]);
+  });
+});
