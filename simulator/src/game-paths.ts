@@ -5,6 +5,8 @@
 export type GameRoute =
   | { readonly kind: "page" }
   | { readonly kind: "recipe" }
+  /** The game's save data from the last play, which the shell handed out with the play. */
+  | { readonly kind: "saved" }
   | { readonly kind: "library"; readonly path: string }
   | { readonly kind: "app"; readonly path: string }
   | { readonly kind: "denied" };
@@ -45,6 +47,7 @@ function isRuntimePath(path: string): boolean {
 export function routeGameRequest(pathname: string): GameRoute {
   if (pathname === "/" || pathname === "/index.html") return { kind: "page" };
   if (pathname === "/recipe.json") return { kind: "recipe" };
+  if (pathname === "/saved.json") return { kind: "saved" };
   if (pathname.startsWith("/library/")) {
     const parts = safeSegments(pathname.slice("/library/".length));
     return parts?.length ? { kind: "library", path: parts.join("/") } : { kind: "denied" };

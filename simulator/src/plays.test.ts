@@ -20,6 +20,18 @@ describe("play registry", () => {
     expect(r.ids().size).toBe(0);
   });
 
+  it("keeps the save data handed out with the play", () => {
+    const r = createPlayRegistry();
+    r.observe(
+      { type: "game.play" },
+      { ok: true, data: { playId: "p1", recipe: {}, saved: { coins: 2 } } },
+    );
+    expect(r.savedFor("p1")).toEqual({ coins: 2 });
+    r.observe({ type: "game.play" }, play("p2", {}));
+    expect(r.savedFor("p1")).toBeNull();
+    expect(r.savedFor("p2")).toBeNull();
+  });
+
   it("forgets when play stops", () => {
     const r = createPlayRegistry();
     r.observe({ type: "game.play" }, play("p1", {}));

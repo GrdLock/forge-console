@@ -10,6 +10,7 @@ describe("what a game may load", () => {
   it("serves its page, recipe and the asset library", () => {
     expect(routeGameRequest("/")).toEqual({ kind: "page" });
     expect(routeGameRequest("/recipe.json")).toEqual({ kind: "recipe" });
+    expect(routeGameRequest("/saved.json")).toEqual({ kind: "saved" });
     expect(routeGameRequest("/library/models/cat.glb")).toEqual({
       kind: "library",
       path: "models/cat.glb",

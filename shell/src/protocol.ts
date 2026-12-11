@@ -78,7 +78,16 @@ export interface PlanView {
 export interface Protocol {
   state: [Empty, ShellState];
   "games.list": [Empty, { games: GameSummary[] }];
-  "game.play": [{ id: string }, { playId: string; recipe: unknown; title: string }];
+  "game.play": [
+    { id: string },
+    {
+      playId: string;
+      recipe: unknown;
+      title: string;
+      /** What the game saved last time in this mode (format 2 games), or null. */
+      saved: Readonly<Record<string, number>> | null;
+    },
+  ];
   "play.check": [{ playId: string }, { allowed: boolean; time: TimeStatus }];
   "play.stop": [{ playId: string }, { time: TimeStatus }];
   "make.plan": [{ request: string }, PlanView];

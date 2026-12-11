@@ -25,6 +25,7 @@ import { createEngine, createScene, havokWasmUrl } from "@forge/adapter-babylon/
 
 interface GameApi {
   ready(): void;
+  save(data: unknown): void;
   exit(reason: "quit" | "error", message?: string): void;
   onDeviceInput(fn: (e: { type: string; button?: string; pressed?: boolean }) => void): void;
 }
@@ -79,6 +80,7 @@ setInterval(() => {
 
 try {
   const v = validateRecipe(await (await fetch("/recipe.json")).json());
+  const saved: unknown = await (await fetch("/saved.json")).json();
   if (!v.ok) throw new Error(formatErrors(v.errors));
   const engine = createEngine(canvas, 1280, 720);
   const havok = await loadHavok({ wasmUrl: havokWasmUrl });
@@ -98,6 +100,8 @@ try {
     hud: createDomHud(stage),
     sound,
     assets,
+    saved,
+    onSave: (data) => api.save(data),
   });
   const wake = (): void => sound.resume();
   window.addEventListener("keydown", wake, { once: true });

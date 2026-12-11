@@ -5,7 +5,8 @@
  * anything that can't be decided, such as damaged data, ends up as the kid behaviour.
  */
 import type { AiService, KeySource, Plan, ProviderChoice } from "@forge/ai-service";
-import type { Platform } from "@forge/platform";
+import { cleanSaveData } from "@forge/game-kit";
+import type { KeyValueStore, Platform } from "@forge/platform";
 import { createAccounts } from "./accounts.ts";
 import {
   MAX_KID_MINUTES,
@@ -50,6 +51,13 @@ export interface Shell {
   mode(): Mode;
   /** The IPC entry point: any value in, a typed response out. Never throws. */
   handle(request: unknown): Promise<Response>;
+  /**
+   * The running game asks to save (main passes it on from the game renderer). Only the active
+   * play may save, only valid save data is kept (a few named numbers, see `cleanSaveData`),
+   * and it goes into the store of the mode the game is played in. Returns whether it was kept.
+   * Never throws.
+   */
+  saveGame(playId: unknown, data: unknown): Promise<boolean>;
 }
 
 /**
@@ -91,6 +99,20 @@ export const KID_ALLOWED: ReadonlySet<string> = new Set(typesWhere("both"));
 export const ADULT_ONLY: readonly RequestType[] = typesWhere("adult");
 
 const randomId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 16);
+
+/** Where a game's save data lives in a mode's store. */
+const saveKey = (gameId: string) => `saves/${gameId}`;
+
+/** A game's save data in one store; damaged or missing data is a fresh start (null). */
+async function readSave(store: KeyValueStore, gameId: string) {
+  const raw = await store.get(saveKey(gameId));
+  if (raw === undefined) return null;
+  try {
+    return cleanSaveData(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
 
 function text(req: Record<string, unknown>, field: string, max: number): string {
   const v = req[field];
@@ -247,7 +269,8 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       active = { playId, gameId: game.id };
       if (m === "kid") await tracker.tick((await settings()).kidDailyMinutes);
       await record(m, { kind: "played", text: game.title, gameId: game.id, ok: true });
-      return { playId, recipe: game.recipe, title: game.title };
+      const saved = await readSave(m === "kid" ? kidStore : adultStore, game.id);
+      return { playId, recipe: game.recipe, title: game.title, saved };
     },
 
     async "play.check"(m, req) {
@@ -317,7 +340,10 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     },
 
     async "game.delete"(_m, req) {
-      await library.remove(gameId(req));
+      const id = gameId(req);
+      await library.remove(id);
+      await adultStore.delete(saveKey(id));
+      await kidStore.delete(saveKey(id));
       return {};
     },
 
@@ -436,6 +462,19 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
             ...(e.kind ? { kind: e.kind } : {}),
           };
         return { ok: false, code: "internal", message: "Something went wrong." };
+      }
+    },
+    async saveGame(playId, data) {
+      try {
+        // Mode changes stop the play, so the active play is always the current mode's.
+        if (!active || typeof playId !== "string" || playId !== active.playId) return false;
+        const clean = cleanSaveData(data);
+        if (!clean) return false;
+        const store = mode === "kid" ? kidStore : adultStore;
+        await store.set(saveKey(active.gameId), JSON.stringify(clean));
+        return true;
+      } catch {
+        return false;
       }
     },
   };

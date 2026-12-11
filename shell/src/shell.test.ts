@@ -440,3 +440,70 @@ describe("sample recipe helper", () => {
     expect(sampleRecipe().meta).toBeDefined();
   });
 });
+
+describe("game save data", () => {
+  it("keeps what the running game saves and hands it back on the next play", async () => {
+    const t = await setup();
+    const first = data(await t.call("game.play", { id: t.adultGame.id }));
+    expect(first.saved).toBeNull();
+    expect(await t.shell.saveGame(first.playId, { coins: 7, best: 120 })).toBe(true);
+    data(await t.call("play.stop", { playId: first.playId }));
+    expect(data(await t.call("game.play", { id: t.adultGame.id })).saved).toEqual({
+      coins: 7,
+      best: 120,
+    });
+  });
+
+  it("refuses saves from anything but the running play, and anything but a few named numbers", async () => {
+    const t = await setup();
+    const play = data(await t.call("game.play", { id: t.adultGame.id }));
+    const tooMany = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`k${i}`, i]));
+    for (const bad of [
+      null,
+      "coins",
+      [1, 2],
+      { coins: "7" },
+      { coins: Number.NaN },
+      { "../x": 1 },
+      JSON.parse('{"__proto__": 1}'),
+      tooMany,
+      { text: "a".repeat(10_000) },
+    ])
+      expect(await t.shell.saveGame(play.playId, bad)).toBe(false);
+    expect(await t.shell.saveGame("someone-else", { coins: 1 })).toBe(false);
+    expect(await t.shell.saveGame(undefined, { coins: 1 })).toBe(false);
+    data(await t.call("play.stop", { playId: play.playId }));
+    expect(await t.shell.saveGame(play.playId, { coins: 1 })).toBe(false);
+    expect(data(await t.call("game.play", { id: t.adultGame.id })).saved).toBeNull();
+  });
+
+  it("keeps kid and adult saves apart, even for the same game", async () => {
+    const t = await setup();
+    data(await t.call("approvals.set", { kind: "games", id: t.adultGame.id, approved: true }));
+    const adultPlay = data(await t.call("game.play", { id: t.adultGame.id }));
+    expect(await t.shell.saveGame(adultPlay.playId, { coins: 50 })).toBe(true);
+
+    await kidMode(t);
+    // Switching modes stopped the adult's play: its id can't save into the kid's data.
+    expect(await t.shell.saveGame(adultPlay.playId, { coins: 99 })).toBe(false);
+    const kidPlay = data(await t.call("game.play", { id: t.adultGame.id }));
+    expect(kidPlay.saved).toBeNull();
+    expect(await t.shell.saveGame(kidPlay.playId, { coins: 3 })).toBe(true);
+
+    data(await t.call("mode.enterAdult", { pin: "1234" }));
+    expect(data(await t.call("game.play", { id: t.adultGame.id })).saved).toEqual({ coins: 50 });
+    expect(await t.platform.store("kid").get(`saves/${t.adultGame.id}`)).toBe('{"coins":3}');
+  });
+
+  it("a damaged save is a fresh start, and deleting a game deletes its saves", async () => {
+    const t = await setup();
+    await t.platform.store("adult").set(`saves/${t.adultGame.id}`, "{not json");
+    expect(data(await t.call("game.play", { id: t.adultGame.id })).saved).toBeNull();
+    await t.platform.store("adult").set(`saves/${t.adultGame.id}`, '{"coins":"lots"}');
+    expect(data(await t.call("game.play", { id: t.adultGame.id })).saved).toBeNull();
+    await t.platform.store("kid").set(`saves/${t.adultGame.id}`, '{"coins":1}');
+    data(await t.call("game.delete", { id: t.adultGame.id }));
+    expect(await t.platform.store("adult").get(`saves/${t.adultGame.id}`)).toBeUndefined();
+    expect(await t.platform.store("kid").get(`saves/${t.adultGame.id}`)).toBeUndefined();
+  });
+});

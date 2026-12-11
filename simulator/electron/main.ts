@@ -251,6 +251,8 @@ async function main(): Promise<void> {
             return await proxy("/simulator/game/index.html");
           case "recipe":
             return Response.json(recipe);
+          case "saved":
+            return Response.json(plays.savedFor(playId));
           case "app":
             return await proxy(route.path + url.search);
           case "library": {
@@ -305,6 +307,11 @@ async function main(): Promise<void> {
     }
   });
   ipcMain.on("forge-game:ready", () => undefined);
+  ipcMain.on("forge-game:save", (e, data: unknown) => {
+    // Only the open game, for its own play; the shell checks the play and the data again.
+    if (gameView && gamePlayId && e.sender === gameView.webContents)
+      void shell.saveGame(gamePlayId, data);
+  });
 
   // --- talk button: PC mic audio to text, here, never sent anywhere ----------------------------
   let sttWin: BrowserWindow | undefined;
