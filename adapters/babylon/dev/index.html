@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Forge: play a recipe</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #111;
+        color: #eee;
+        font:
+          16px system-ui,
+          sans-serif;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        padding: 8px;
+        box-sizing: border-box;
+      }
+      header {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+      }
+      #stage {
+        position: relative;
+        width: min(1280px, 100%);
+        aspect-ratio: 16 / 9;
+      }
+      #game {
+        width: 100%;
+        height: 100%;
+        display: block;
+        outline: none;
+      }
+      #errors {
+        color: #ff8a80;
+        white-space: pre-wrap;
+        max-width: 1280px;
+      }
+      kbd {
+        background: #333;
+        padding: 0 4px;
+        border-radius: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <label
+        >Game
+        <select id="pick"></select
+      ></label>
+      <button id="restart">Restart</button>
+      <span>
+        Move <kbd>WASD</kbd>/<kbd>arrows</kbd> · A <kbd>Space</kbd> · B <kbd>J</kbd> · X
+        <kbd>K</kbd> · L/R <kbd>Q</kbd>/<kbd>E</kbd> · pause <kbd>Enter</kbd> · or a gamepad
+      </span>
+    </header>
+    <div id="stage"><canvas id="game" width="1280" height="720" tabindex="0"></canvas></div>
+    <pre id="errors"></pre>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

@@ -5,7 +5,8 @@
   "type": "module",
   "exports": "./src/index.ts",
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json"
+    "dev": "vite --config dev/vite.config.ts",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json && tsc -p tsconfig.dev.json"
   },
   "dependencies": {
     "@babylonjs/core": "^9.39.0",
