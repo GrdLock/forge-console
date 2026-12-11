@@ -85,6 +85,62 @@ const cases: { file: string; code: string; allowed: boolean; why: string }[] = [
     why: "only ai-service talks to AI providers",
   },
 
+  // PixiJS draws 2D games, and only adapters (and a spike's render/ folder) may import it
+  {
+    file: "adapters/pixi/src/renderer.ts",
+    code: 'import "pixi.js";',
+    allowed: true,
+    why: "the 2D adapter owns PixiJS",
+  },
+  {
+    file: "game-kit/src/kit.ts",
+    code: 'import "pixi.js";',
+    allowed: false,
+    why: "game-kit is engine-neutral",
+  },
+  {
+    file: "device/game/main.ts",
+    code: 'import "pixi.js";',
+    allowed: false,
+    why: "the game page reaches an engine only through an adapter",
+  },
+  {
+    file: "shell/src/launcher.ts",
+    code: 'import "@pixi/tilemap";',
+    allowed: false,
+    why: "only adapters touch an engine",
+  },
+  {
+    file: "spikes/dog-race/src/race.ts",
+    code: 'import "pixi.js";',
+    allowed: false,
+    why: "a spike's simulation is engine-neutral, as the library will be",
+  },
+  {
+    file: "spikes/dog-race/render/renderer.ts",
+    code: 'import "pixi.js";',
+    allowed: true,
+    why: "a spike's render folder may draw with an engine",
+  },
+  {
+    file: "spikes/dog-race/render/renderer.ts",
+    code: 'import "@forge/shell";',
+    allowed: false,
+    why: "a spike stands alone",
+  },
+  {
+    file: "shell/src/shell.ts",
+    code: 'import "@forge/spike-dog-race";',
+    allowed: false,
+    why: "nothing imports a spike",
+  },
+  {
+    file: "device/helper/guard.ts",
+    code: 'import "@forge/spike-dog-race";',
+    allowed: false,
+    why: "nothing imports a spike",
+  },
+
   // game-kit is the bottom layer and must run anywhere
   {
     file: "shell/src/shell.ts",

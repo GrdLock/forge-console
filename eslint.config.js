@@ -13,7 +13,19 @@ import tseslint from "typescript-eslint";
  */
 
 const ENGINE = {
-  group: ["@babylonjs/*", "babylonjs", "babylonjs-*", "three", "three/*", "@dimforge/*"],
+  group: [
+    "@babylonjs/*",
+    "babylonjs",
+    "babylonjs-*",
+    "three",
+    "three/*",
+    "@dimforge/*",
+    "pixi.js",
+    "pixi.js/*",
+    "@pixi/*",
+    "phaser",
+    "phaser/*",
+  ],
   message:
     "Engine imports live only in adapters/ (CLAUDE.md rule 2). Use game-kit recipes instead.",
 };
@@ -80,13 +92,21 @@ const ROOT_HELPER_BANNED = {
   message:
     "The root helper stays small: the guard, the platform's file storage and the emulator's ROM list. No Electron, AI service, game kit or adapters.",
 };
+const SPIKES = {
+  group: ["@forge/spike-*"],
+  message: "Spikes are throwaway experiments: nothing imports them.",
+};
+const SPIKE_BANNED = {
+  group: ["@forge/*"],
+  message: "A spike stands alone: it may not import Forge modules.",
+};
 const ADAPTER_BANNED = {
   group: ["@forge/*", "!@forge/game-kit", "!@forge/game-kit/*"],
   message: "Adapters may import only @forge/game-kit and their own engine.",
 };
 
 /** @type {{ dir: string | null, banned: { group: string[], message: string }[] }[]} */
-const AREAS = [
+const BASE_AREAS = [
   { dir: null, banned: [ENGINE, SIMULATOR, PROVIDER_SDKS] },
   { dir: "game-kit", banned: [ENGINE, SIMULATOR, NODE_BUILTINS, ANY_FORGE, PROVIDER_SDKS] },
   { dir: "ai-service", banned: [ENGINE, SIMULATOR, AI_SERVICE_BANNED] },
@@ -96,6 +116,15 @@ const AREAS = [
   { dir: "simulator", banned: [ENGINE, PROVIDER_SDKS] },
   { dir: "device", banned: [ENGINE, SIMULATOR, DEVICE_BANNED, PROVIDER_SDKS] },
 ];
+
+// Spikes (docs/plans/session-10.md): engine-neutral, except one render/ folder per spike that
+// may draw with an engine. They never ship, and nothing else may import them.
+const SPIKE_AREAS = [
+  { dir: "spikes", banned: [ENGINE, SIMULATOR, SPIKE_BANNED, PROVIDER_SDKS] },
+  { dir: "spikes/*/render", banned: [SIMULATOR, SPIKE_BANNED, PROVIDER_SDKS] },
+];
+
+const AREAS = [...BASE_AREAS.map((a) => ({ ...a, banned: [...a.banned, SPIKES] })), ...SPIKE_AREAS];
 
 // The one program that runs as root in the OS image, and the file that does its work.
 const ROOT_HELPER_FILES = ["device/helper/guard.ts", "device/src/guard-host.ts"];
@@ -142,6 +171,7 @@ export default defineConfig(
         DEVICE_BANNED,
         PROVIDER_SDKS,
         ROOT_HELPER_BANNED,
+        SPIKES,
       ]),
     },
   },
