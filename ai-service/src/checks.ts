@@ -1,13 +1,13 @@
 /**
  * Everything a recipe must pass before the AI service hands it back: the kit's validator,
- * known library assets, the safety filter on the text a player sees, and the quick headless
- * check. The report is plain text for the model.
+ * known library assets, the safety filter on the text a player sees, and the auto-test bot
+ * (crashes, unsafe starts, unwinnable games, softlocks). The report is plain text for the model.
  */
 import {
   type Recipe,
   collectPlayerText,
   formatErrors,
-  quickCheck,
+  autoTest,
   unknownLibraryRefs,
   validateRecipe,
 } from "@forge/game-kit";
@@ -44,15 +44,15 @@ export function checkRecipeJson(json: unknown, mode: Mode): CheckResult {
       report: `Some text a player would see is not allowed in ${mode} mode:\n${filter.reasons.map((r) => `- ${r}`).join("\n")}\nRewrite that text.`,
     };
   }
-  const quick = quickCheck(v.recipe);
-  if (!quick.ok) {
+  const bot = autoTest(v.recipe);
+  if (!bot.ok) {
     return {
       ok: false,
-      report: `The game doesn't work yet:\n${quick.problems.map((p) => `- ${p}`).join("\n")}`,
+      report: `The test bot found problems:\n${bot.findings.map((f) => `- ${f.kind}: ${f.message}`).join("\n")}`,
     };
   }
-  const notes = quick.notes.length
-    ? `\nNotes from the test run (fix them if you can, they don't block):\n${quick.notes.map((n) => `- ${n}`).join("\n")}`
+  const notes = bot.notes.length
+    ? `\nNotes from the test bot (fix them if you can, they don't block):\n${bot.notes.map((n) => `- ${n}`).join("\n")}`
     : "";
   return { ok: true, recipe: v.recipe, report: `All checks passed.${notes}` };
 }
