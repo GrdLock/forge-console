@@ -176,7 +176,7 @@ export class Level {
         : this.materials.get(obj.material);
     mesh.isVisible = drawn;
     mesh.isPickable = false;
-    const model = obj.model ? this.assets.model(obj.model, obj.size[1], this.scene) : null;
+    const model = obj.model ? this.assets.model(obj.model, obj.size, this.scene) : null;
     if (model) {
       // The model stands on the bottom of the box and turns with it.
       model.parent = mesh;

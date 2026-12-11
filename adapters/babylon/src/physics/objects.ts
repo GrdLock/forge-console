@@ -62,7 +62,7 @@ export class PhysicsObjects {
     mesh.rotation = toRadians(c.rotation);
     mesh.material = c.model ? this.materials.forAsset(c.model) : this.materials.get(c.material);
     mesh.metadata = { forgeId: c.id };
-    const model = c.model ? this.assets.model(c.model, c.size[1], this.scene) : null;
+    const model = c.model ? this.assets.model(c.model, c.size, this.scene) : null;
     if (model) {
       model.parent = mesh;
       model.position.y = -c.size[1] / 2;

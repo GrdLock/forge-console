@@ -7,7 +7,7 @@ import type { SoundPlayer } from "../audio.ts";
 import type { RunningGame } from "../game.ts";
 import { run, startTestGame } from "../testing/harness.ts";
 import { type LibraryManifest, fileUrl, libraryName } from "./manifest.ts";
-import { animationsOf, loadModelLibrary, modelLibraryFrom } from "./models.ts";
+import { animationsOf, fitScale, loadModelLibrary, modelLibraryFrom } from "./models.ts";
 import { createLibrarySound } from "./sounds.ts";
 
 /** A 1 × 2 × 1 box standing 3 m off the origin, with two clips. */
@@ -90,6 +90,33 @@ describe("model library", () => {
     expect(min.y).toBeCloseTo(0, 3);
     expect((min.x + max.x) / 2).toBeCloseTo(0, 3);
     scene.dispose();
+  });
+
+  it("fills a level object's box: as tall, turned and stretched to its long side", async () => {
+    const scene = new Scene(new NullEngine());
+    const library = await boxLibrary(scene);
+    // The box model is 1 × 2 × 1; a 2 × 1 × 6 wall wants it half as tall and stretched.
+    const model = library.model("lib:box", [2, 1, 6], scene)!;
+    model.computeWorldMatrix(true);
+    const { min, max } = model.getHierarchyBoundingVectors(true);
+    expect(max.y - min.y).toBeCloseTo(1, 3);
+    expect(max.x - min.x).toBeCloseTo(2, 3);
+    expect(max.z - min.z).toBeCloseTo(6, 3);
+    expect((min.x + max.x) / 2).toBeCloseTo(0, 3);
+    expect((min.z + max.z) / 2).toBeCloseTo(0, 3);
+    scene.dispose();
+  });
+
+  it("fit rules: longest side for a size, box height plus a quarter turn for a box", () => {
+    // A flat pad 2 wide, 0.2 tall: size 1 makes it 1 wide, not 10.
+    expect(fitScale([2, 0.2, 1], 1).scale).toEqual([0.5, 0.5, 0.5]);
+    // An arch wide in x, placed in a box long in z, turns and spans the box.
+    const arch = fitScale([1.5, 1, 0.3], [2, 3, 8]);
+    expect(arch.turn).toBe(true);
+    expect(arch.scale[1]).toBe(3);
+    expect(arch.scale[0] * 1.5).toBeCloseTo(8, 6); // model x becomes world z
+    // A palm whose crown is wider than its trunk box keeps its shape.
+    expect(fitScale([1, 1.4, 1], [1, 7, 1]).scale).toEqual([5, 5, 5]);
   });
 
   it("renames mapped clips to the kit's names and leaves the rest out", async () => {

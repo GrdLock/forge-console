@@ -10,12 +10,19 @@ import { type Mesh, MeshBuilder, type Scene, TransformNode } from "../babylon.ts
 import { hash } from "./convert.ts";
 import type { Materials } from "./materials.ts";
 
+/**
+ * How big a model should be: a number fits it in a cube that size (its longest side, so a
+ * flat pad and a tall hero both come out about that big); a box [x, y, z] makes it as tall
+ * as the box and at least as wide and deep, which is what level objects want.
+ */
+export type ModelSize = number | readonly [number, number, number];
+
 export interface AssetResolver {
   /**
-   * A visual for an asset, centred on its feet, about `height` metres tall. Return null for
-   * an asset you don't have, and the caller shows a placeholder.
+   * A visual for an asset, centred on its feet, sized as `size` says. Return null for an
+   * asset you don't have, and the caller shows a placeholder.
    */
-  model(asset: string, height: number, scene: Scene): TransformNode | null;
+  model(asset: string, size: ModelSize, scene: Scene): TransformNode | null;
 }
 
 /** Knows no assets: everything shows as a placeholder. */
@@ -56,7 +63,7 @@ function playerPlaceholder(scene: Scene, materials: Materials, asset: string): T
   return model;
 }
 
-/** An entity: a root at its feet, holding a model about `scale` metres tall. */
+/** An entity: a root at its feet, holding a model about `scale` metres across. */
 export function buildEntityModel(
   name: string,
   scene: Scene,
