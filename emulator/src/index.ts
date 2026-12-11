@@ -15,6 +15,7 @@ export * from "./controls.ts";
 export { MAX_DEPTH, MAX_ID_LENGTH, MAX_ROMS, createRomCatalog, titleFromFile } from "./scan.ts";
 export { type ChildLike, type SpawnFn, createRetroRunner, findOnPath } from "./runner.ts";
 export type { RetroRunnerOptions } from "./runner.ts";
+export { type SandboxOptions, type SandboxPlay, sandboxArgs } from "./sandbox.ts";
 export { SYSTEMS, type SystemInfo, coreExtension, systemByFolder, systemById } from "./systems.ts";
 export * from "./types.ts";
 

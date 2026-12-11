@@ -47,7 +47,7 @@ export interface RetroRunner {
   launch(rom: RomEntry, mode: RetroMode, options: LaunchOptions): Promise<RunningRetro>;
 }
 
-export type RetroErrorCode = "no-retroarch" | "no-core" | "unknown-system";
+export type RetroErrorCode = "no-retroarch" | "no-core" | "no-sandbox" | "unknown-system";
 
 export class RetroError extends Error {
   readonly code: RetroErrorCode;

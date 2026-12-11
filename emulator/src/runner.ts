@@ -1,8 +1,9 @@
 /**
  * Starts RetroArch for one ROM. It writes the mode's config, then runs
  * `retroarch -L <core> --config <cfg> <rom>` as a plain argument list (never through a shell),
- * so a file name can't turn into a command. RetroArch is a native process: it is outside the
- * Electron sandbox, and the OS has to wall it in on the device (session 9).
+ * so a file name can't turn into a command. RetroArch is a native process, outside the Electron
+ * sandbox: on the device it runs inside its own sandbox with no network and only this game's
+ * files (`sandbox.ts`), and when that sandbox is asked for but can't be made, nothing runs.
  */
 import { spawn as nodeSpawn } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -10,6 +11,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { AUTOCONFIG_FILE, deviceAutoconfig } from "./autoconfig.ts";
 import { autoconfigDir, modeDirs, retroConfig } from "./config.ts";
+import { type SandboxOptions, sandboxArgs } from "./sandbox.ts";
 import { coreExtension, systemById } from "./systems.ts";
 import {
   type LaunchOptions,
@@ -41,6 +43,11 @@ export interface RetroRunnerOptions {
   readonly biosDir: string;
   /** Forge's RetroArch data: a folder per mode (config, saves, states) and the autoconfig. */
   readonly dataDir: string;
+  /**
+   * Run RetroArch inside a bubblewrap sandbox (the device). With this set there is no way to
+   * run it without: a missing `bwrap` means retro games are not available.
+   */
+  readonly sandbox?: SandboxOptions | undefined;
   readonly spawn?: SpawnFn;
   readonly exists?: (path: string) => boolean;
   readonly platform?: string;
@@ -75,15 +82,20 @@ export function createRetroRunner(options: RetroRunnerOptions): RetroRunner {
     return info ? join(options.coresDir, `${info.core}${ext}`) : undefined;
   };
 
+  const sandbox = options.sandbox;
+  const walled = (): boolean => !sandbox || exists(sandbox.bwrap);
+
   return {
-    installed: () => executable() !== undefined,
+    installed: () => executable() !== undefined && walled(),
     isPlayable(system) {
       const core = corePath(system);
-      return executable() !== undefined && core !== undefined && exists(core);
+      return executable() !== undefined && walled() && core !== undefined && exists(core);
     },
     async launch(rom: RomEntry, mode: RetroMode, launch: LaunchOptions): Promise<RunningRetro> {
       const exe = executable();
       if (!exe) throw new RetroError("no-retroarch", "RetroArch isn't installed.");
+      if (!walled())
+        throw new RetroError("no-sandbox", "Retro games can't be run safely on this device.");
       const core = corePath(rom.system);
       if (!core) throw new RetroError("unknown-system", "That kind of game isn't supported.");
       if (!exists(core))
@@ -99,7 +111,20 @@ export function createRetroRunner(options: RetroRunnerOptions): RetroRunner {
       await writeFile(d.config, retroConfig({ mode, fullscreen: launch.fullscreen, dirs }));
       await writeFile(join(autoconfigDir(options.dataDir), AUTOCONFIG_FILE), deviceAutoconfig());
 
-      const child = spawn(exe, ["-L", core, "--config", d.config, rom.path], {
+      const retroArgs = ["-L", core, "--config", d.config, rom.path];
+      const wall = sandbox
+        ? sandboxArgs(sandbox, {
+            mode,
+            rom: rom.path,
+            coresDir: options.coresDir,
+            biosDir: options.biosDir,
+            modeDir: d.root,
+            autoconfigDir: autoconfigDir(options.dataDir),
+          })
+        : undefined;
+      const [command, args] =
+        sandbox && wall ? [sandbox.bwrap, [...wall, exe, ...retroArgs]] : [exe, retroArgs];
+      const child = spawn(command, args, {
         shell: false,
         stdio: "ignore",
         windowsHide: false,
