@@ -9,7 +9,7 @@ The Linux system the handheld runs: it boots straight into the Forge app and upd
 
 ## Quick start
 
-On Windows this runs in WSL2 (Ubuntu); the `pnpm os:*` commands call it for you. Everything big is kept on the Linux disk in `~/forge-os/` (about 25 GB for both targets), never in the repo.
+On Windows this runs in WSL2 (Ubuntu); the `pnpm os:*` commands call it for you. Everything big is kept on the Linux disk in `~/forge-os/`, never in the repo: about 45 GB for both targets, of which about 15 GB is the tests' working disks in `run/` (safe to delete).
 
 1. Once, in Ubuntu, install the packages listed in [os/README.md](../os/README.md) (this needs `sudo`).
 2. `pnpm os:setup` fetches the pinned Buildroot release, checks its hash and makes a development signing key.
