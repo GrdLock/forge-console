@@ -196,7 +196,7 @@ Work in this order: one-time setup, then 9 Claude Code sessions that build the w
 
 Switch models in Claude Code with `/model opus`, `/model opusplan`, `/model sonnet` or `/model haiku`, and effort with `/effort high`. Leave effort at medium unless the table says high.
 
-### Step 2: Phase 0, build it all on the PC (11 sessions)
+### Step 2: Phase 0, build it all on the PC (12 sessions)
 
 One session per row, in order. Start each in plan mode (Shift+Tab), agree the plan, then let it build. Paste the starting prompt as your first message.
 
@@ -207,6 +207,7 @@ One session per row, in order. Start each in plan mode (Shift+Tab), agree the pl
 | 2b | Kit part registry | Opus, high, plan mode | "Read docs/advanced-games.md. Replace the fixed part, goal, camera, action and event lists in game-kit with a registry, so a new part is one self-contained file. Keep the samples working unchanged." | Existing tests and samples pass; a test-only part needs no change outside its own file |
 | 3 | Babylon adapter and first 3 templates | `opusplan` | "Build adapters/babylon so recipes run in a browser. Templates: 3D platformer, top-down adventure, kart racer. Leave room in the contract for physics objects, named animations and loading levels (see docs/advanced-games.md), stubbed if needed." | All 3 sample games play with a gamepad; templates are recipes, not special cases in the adapter |
 | 4 | AI service and providers | `opusplan` | "Build ai-service as a tool loop: the model can validate the recipe, run checks and fix errors within a cost and time budget. Add kid/adult instructions, a stub safety filter, and providers for Claude, OpenAI, xAI and Ollama behind one interface. Output must be a valid recipe." | "Make a cat platformer" gives a playable game with each provider you have a key for |
+| 4b | Art, sound and look | `opusplan` | "Build the built-in asset library: low-poly models for the `lib:` names the templates and samples use (player characters, enemies, pickups, props, with idle/move/jump/attack animations), sound effects and a few music loops, all with licences that allow a public repo (CC0 or made for Forge). Plug the models in through the adapter's `AssetResolver` and the sounds through `SoundPlayer`, served as approved game assets. Add a lighting pass: shadows, simple particles for pickups and hits, better materials." | The 3 templates and 3 samples show real models, sounds and music instead of placeholders, and still run smoothly at 720p |
 | 5 | Launcher, modes and settings | Sonnet | "Build the shell: home screen, adult and kid modes, PIN, time limits, approved lists, AI accounts screen." | Kid mode restrictions pass their tests |
 | 6 | Simulator window | Sonnet | "Build the simulator: 1280×720 device frame, on-screen buttons, gamepad mapping, PC mic as the talk button with local speech-to-text, fake battery/heat/Wi-Fi." | Full loop works by voice: talk → game → play → refine |
 | 7 | Auto-test bot and benchmark | Opus, high | "Build the auto-test bot (crash, softlock, unwinnable checks) and the 20-request benchmark with a pass-rate and cost-per-game report, plus about 5 stretch requests for advanced games tracked separately." | Benchmark report runs for each model |
