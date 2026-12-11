@@ -4,5 +4,5 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "electron", "frame", "game", "stt", "scripts"]
+  "include": ["src", "electron", "frame", "stt", "scripts"]
 }

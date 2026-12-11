@@ -1,14 +1,27 @@
 /**
- * The simulator's storage: one JSON file per profile in a data folder (the device uses one Linux
- * user per profile). The AI-key secret lives in a file next to them.
+ * Storage for hosts that run on Node (the simulator on a PC, the device app on Linux): one JSON
+ * file per profile in a data folder, and the AI-key secret in a file next to them. The folder is
+ * private to its user (0700, files 0600), and a write replaces the file in one step, so a power
+ * cut leaves either the old data or the new, never half a file. Kept out of the package's main
+ * entry so pages never pull in Node.
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
-import { type KeyValueStore, type StoreId, memoryStore } from "@forge/platform";
+import { memoryStore } from "./memory.ts";
+import type { KeyValueStore, StoreId } from "./types.ts";
+
+const DIR_MODE = 0o700;
+const FILE_MODE = 0o600;
+
+function writePrivate(file: string, data: string): void {
+  const tmp = `${file}.tmp`;
+  writeFileSync(tmp, data, { mode: FILE_MODE });
+  renameSync(tmp, file);
+}
 
 export function fileStore(dir: string, id: StoreId): KeyValueStore {
-  mkdirSync(dir, { recursive: true });
+  mkdirSync(dir, { recursive: true, mode: DIR_MODE });
   const file = join(dir, `${id}.json`);
   let initial = new Map<string, string>();
   try {
@@ -19,7 +32,7 @@ export function fileStore(dir: string, id: StoreId): KeyValueStore {
     // A missing or damaged file starts empty; the shell treats damaged data as kid-strict.
   }
   const mem = memoryStore(initial);
-  const flush = () => writeFileSync(file, JSON.stringify(Object.fromEntries(mem.data)));
+  const flush = () => writePrivate(file, JSON.stringify(Object.fromEntries(mem.data)));
   return {
     get: mem.get,
     keys: mem.keys,
@@ -35,7 +48,7 @@ export function fileStore(dir: string, id: StoreId): KeyValueStore {
 }
 
 export function fileSecret(dir: string): Uint8Array {
-  mkdirSync(dir, { recursive: true });
+  mkdirSync(dir, { recursive: true, mode: DIR_MODE });
   const file = join(dir, "secret.hex");
   try {
     const bytes = Buffer.from(readFileSync(file, "utf8").trim(), "hex");
@@ -44,7 +57,7 @@ export function fileSecret(dir: string): Uint8Array {
     // fall through and make one
   }
   const s = randomBytes(32);
-  writeFileSync(file, s.toString("hex"));
+  writePrivate(file, s.toString("hex"));
   return Uint8Array.from(s);
 }
 

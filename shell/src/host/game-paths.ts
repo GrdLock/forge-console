@@ -28,7 +28,7 @@ export function safeSegments(path: string): string[] | undefined {
 }
 
 /** Where the game page's own files live in the dev bundler. */
-const GAME_PAGE = "/simulator/game/";
+const GAME_PAGE = "/device/game/";
 
 /** Files the bundler may serve to a game: its page, and packages or kit/adapter sources. */
 function isRuntimePath(path: string): boolean {
@@ -53,6 +53,28 @@ export function routeGameRequest(pathname: string): GameRoute {
     return parts?.length ? { kind: "library", path: parts.join("/") } : { kind: "denied" };
   }
   return isRuntimePath(pathname) ? { kind: "app", path: pathname } : { kind: "denied" };
+}
+
+/**
+ * The same door for a packaged app (the device), where the game page and its bundled files are
+ * built ahead of time into one folder: the only app files are flat names under /assets/.
+ */
+export function routePackagedGameRequest(pathname: string): GameRoute {
+  if (pathname === "/" || pathname === "/index.html") return { kind: "page" };
+  if (pathname === "/recipe.json") return { kind: "recipe" };
+  if (pathname === "/saved.json") return { kind: "saved" };
+  if (pathname.startsWith("/library/")) {
+    const parts = safeSegments(pathname.slice("/library/".length));
+    return parts?.length ? { kind: "library", path: parts.join("/") } : { kind: "denied" };
+  }
+  if (pathname.startsWith("/assets/")) {
+    const parts = safeSegments(pathname.slice("/assets/".length));
+    const name = parts?.length === 1 ? parts[0] : undefined;
+    return name && !name.startsWith(".")
+      ? { kind: "app", path: `assets/${name}` }
+      : { kind: "denied" };
+  }
+  return { kind: "denied" };
 }
 
 export const GAME_SCHEME = "forge-game";

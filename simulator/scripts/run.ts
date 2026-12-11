@@ -10,6 +10,10 @@ import { build } from "vite";
 const sim = resolve(import.meta.dirname, "..");
 const root = resolve(sim, "..");
 const entries = ["launcher-preload", "game-preload", "frame-preload", "stt-preload"];
+// The launcher and game preloads are the device app's own; the simulator adds the frame and speech.
+const shared = new Set(["launcher-preload", "game-preload"]);
+const preloadDir = (name: string) =>
+  join(shared.has(name) ? join(root, "device") : sim, "electron");
 
 await build({
   configFile: false,
@@ -21,7 +25,7 @@ await build({
     minify: false,
     target: "node24",
     lib: {
-      entry: Object.fromEntries(entries.map((n) => [n, join(sim, "electron", `${n}.ts`)])),
+      entry: Object.fromEntries(entries.map((n) => [n, join(preloadDir(n), `${n}.ts`)])),
       formats: ["cjs"],
       fileName: (_format, name) => `${name}.cjs`,
     },

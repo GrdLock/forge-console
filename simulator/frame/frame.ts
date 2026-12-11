@@ -4,7 +4,7 @@
  * simulator's main process through the preload's `forgeFrame`.
  */
 import { DEVICE_BUTTONS, type DeviceButton } from "@forge/platform";
-import { createInputMerger, keyToButton, readPad } from "../src/input-map.ts";
+import { createInputMerger, keyToButton, readPad } from "@forge/shell/host";
 
 interface Frame {
   screenRect(r: { x: number; y: number; width: number; height: number }): void;

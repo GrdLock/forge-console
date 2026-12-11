@@ -25,20 +25,22 @@ import {
 import { createAiService } from "@forge/ai-service";
 import { type RunningRetro, createRetro } from "@forge/emulator";
 import { DEVICE_BUTTONS, type Platform, type StoreId } from "@forge/platform";
+import { fileSecret, fileStore, localDate } from "@forge/platform/node";
 import { type DeviceStatus, type SpeechOutcome, createShell, fakeAi } from "@forge/shell";
-import { createServer } from "vite";
-import { createFakeDevice, noticesFor } from "../src/device.ts";
-import { fileSecret, fileStore, localDate } from "../src/file-platform.ts";
-import { GAME_SCHEME, routeGameRequest } from "../src/game-paths.ts";
-import { createShellDoor } from "../src/ipc.ts";
-import { createPlayRegistry } from "../src/plays.ts";
-import { createSpeechSession } from "../src/stt.ts";
 import {
   GAME_BLOCKED_URLS,
+  GAME_SCHEME,
   GAME_WEB_PREFERENCES,
   LAUNCHER_WEB_PREFERENCES,
+  createPlayRegistry,
+  createShellDoor,
+  createSpeechSession,
   gamePermissionAllowed,
-} from "../src/window-options.ts";
+  noticesFor,
+  routeGameRequest,
+} from "@forge/shell/host";
+import { createServer } from "vite";
+import { createFakeDevice } from "../src/device.ts";
 
 const root = resolve(process.env.FORGE_ROOT ?? process.cwd());
 const dist = join(root, "simulator", "dist");
@@ -263,7 +265,7 @@ async function main(): Promise<void> {
       try {
         switch (route.kind) {
           case "page":
-            return await proxy("/simulator/game/index.html");
+            return await proxy("/device/game/index.html");
           case "recipe":
             return Response.json(recipe);
           case "saved":

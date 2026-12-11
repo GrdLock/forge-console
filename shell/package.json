@@ -3,7 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./host": "./src/host/index.ts"
+  },
   "scripts": {
     "launcher": "node dev/server.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.dev.json"

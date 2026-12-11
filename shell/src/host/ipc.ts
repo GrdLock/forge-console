@@ -4,7 +4,7 @@
  * request). Successful plays are remembered so a game window can open only for a play the shell
  * allowed.
  */
-import type { Shell } from "@forge/shell";
+import type { Shell } from "../shell.ts";
 import type { PlayRegistry } from "./plays.ts";
 
 export interface ShellDoor {

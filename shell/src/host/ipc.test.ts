@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { memoryPlatform } from "@forge/platform";
-import { createShell, fakeAi } from "@forge/shell";
+import { createShell, fakeAi } from "../index.ts";
 import { createShellDoor } from "./ipc.ts";
 import { createPlayRegistry } from "./plays.ts";
 
