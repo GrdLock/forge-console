@@ -11,7 +11,7 @@
  * Built by `pnpm simulator` (scripts/run.ts) and started with FORGE_ROOT set to the repo root.
  */
 import { readFile } from "node:fs/promises";
-import { join, normalize, resolve, sep } from "node:path";
+import { dirname, join, normalize, resolve, sep } from "node:path";
 import {
   BrowserWindow,
   Menu,
@@ -23,6 +23,7 @@ import {
   type WebContents,
 } from "electron";
 import { createAiService } from "@forge/ai-service";
+import { type RunningRetro, createRetro } from "@forge/emulator";
 import { DEVICE_BUTTONS, type Platform, type StoreId } from "@forge/platform";
 import { type DeviceStatus, type SpeechOutcome, createShell, fakeAi } from "@forge/shell";
 import { createServer } from "vite";
@@ -43,6 +44,19 @@ const root = resolve(process.env.FORGE_ROOT ?? process.cwd());
 const dist = join(root, "simulator", "dist");
 const dataDir = process.env.FORGE_SIM_DATA ?? join(root, ".forge", "simulator");
 const libraryDir = join(root, "assets", "library");
+
+// RetroArch (session 8). The ROM folder holds one folder per console (roms/snes/Game.sfc); none of
+// it is ever committed. Without RetroArch the launcher still lists the games, but can't play them.
+const retroExe = process.env.FORGE_RETROARCH || undefined;
+const retro = createRetro({
+  romsDir: process.env.FORGE_ROMS ?? join(root, "emulator", "roms"),
+  biosDir: process.env.FORGE_BIOS ?? join(root, "emulator", "bios"),
+  coresDir:
+    process.env.FORGE_RETRO_CORES ??
+    (retroExe ? join(dirname(retroExe), "cores") : join(root, "emulator", "cores")),
+  dataDir: join(dataDir, "retro"),
+  executable: retroExe,
+});
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -89,6 +103,7 @@ async function main(): Promise<void> {
   const fake = fakeAi();
   const shell = await createShell({
     platform,
+    retro: retro.catalog,
     createAi: process.env.FORGE_FAKE_AI ? () => fake.service : createAiService,
   });
   const plays = createPlayRegistry();
@@ -295,11 +310,45 @@ async function main(): Promise<void> {
     return true;
   };
 
+  // --- RetroArch: a native process, one at a time, only for a retro play the shell issued -----------
+  let retroRun: { playId: string; run: RunningRetro } | undefined;
+  const stopRetro = () => {
+    const current = retroRun;
+    retroRun = undefined; // First, so its exit isn't reported as if the player had left.
+    current?.run.stop();
+  };
+  ipcMain.handle("forge:retro-open", async (e, playId: unknown) => {
+    if (e.sender !== launcher.webContents || typeof playId !== "string") return false;
+    // The shell re-checks the ROM and, in kid mode, the approval; nothing else names a file.
+    const launch = await shell.retroLaunch(playId);
+    if (!launch) return false;
+    closeGame();
+    stopRetro();
+    try {
+      const run = await retro.runner.launch(launch.rom, launch.mode, { fullscreen: false });
+      retroRun = { playId, run };
+      void run.done.then((reason) => {
+        if (retroRun?.run !== run) return;
+        retroRun = undefined;
+        launcher.webContents.send("forge:game-closed", { playId, reason });
+        win.focus();
+        launcher.webContents.focus();
+      });
+      return true;
+    } catch (error) {
+      console.warn(`[retro] ${error instanceof Error ? error.message : "could not start"}`);
+      return false;
+    }
+  });
+
   ipcMain.handle("forge:game-open", (e, playId: unknown) =>
     e.sender === launcher.webContents && typeof playId === "string" ? openGame(playId) : false,
   );
   ipcMain.handle("forge:game-close", (e) => {
-    if (e.sender === launcher.webContents) closeGame();
+    if (e.sender === launcher.webContents) {
+      closeGame();
+      stopRetro();
+    }
   });
   ipcMain.on("forge-game:exit", (e, v: { reason?: string }) => {
     if (gameView && e.sender === gameView.webContents) {
@@ -379,7 +428,10 @@ async function main(): Promise<void> {
   });
 
   app.on("window-all-closed", () => app.quit());
-  app.on("before-quit", () => void vite.close());
+  app.on("before-quit", () => {
+    stopRetro();
+    void vite.close();
+  });
 }
 
 void main();

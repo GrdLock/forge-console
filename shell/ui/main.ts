@@ -9,6 +9,7 @@ import {
   type ApprovalKind,
   type GameSummary,
   type KeyProvider,
+  type RomSummary,
   type RequestType,
   type DataOf,
   type RequestOf,
@@ -47,6 +48,7 @@ type Screen =
   | "home"
   | "make"
   | "games"
+  | "retro"
   | "refine"
   | "play"
   | "pin"
@@ -59,6 +61,8 @@ let state: ShellState;
 let screen: Screen = "home";
 let context: {
   game?: GameSummary | undefined;
+  /** The retro game being played, when it is not a recipe game. */
+  retro?: { id: string; title: string } | undefined;
   playId?: string | undefined;
   /** Why the game window closed, once it has. */
   ended?: string | undefined;
@@ -87,6 +91,7 @@ const TITLES: Record<Screen, string> = {
   home: "Forge",
   make: "Make a game",
   games: "My games",
+  retro: "Retro games",
   refine: "Change your game",
   play: "Playing",
   pin: "Grown-up PIN",
@@ -131,6 +136,8 @@ function build(): Promise<HTMLElement> | HTMLElement {
       return make();
     case "games":
       return games();
+    case "retro":
+      return retroGames();
     case "refine":
       return refine();
     case "play":
@@ -156,6 +163,7 @@ function home(): HTMLElement {
   const tiles = [
     tile("Make a game", "Say or type what you want", "make"),
     tile("My games", "Play and change your games", "games"),
+    tile("Retro games", "Classic games from game files", "retro"),
   ];
   if (kid) {
     tiles.push(tile("Grown-up", "PIN needed", "pin"));
@@ -375,9 +383,85 @@ function refine(): HTMLElement {
 async function startPlay(g: GameSummary): Promise<void> {
   const out = await ask("game.play", { id: g.id });
   if (!out) return;
-  context = { ...context, playId: out.playId, game: g, ended: undefined };
+  context = { ...context, playId: out.playId, game: g, retro: undefined, ended: undefined };
   if (bridge && !(await bridge.game.open(out.playId))) {
     toast("The game window would not open.");
+  }
+  await go("play");
+}
+
+/** Retro games: a list of the game files this mode may see (kids only see approved ones). */
+async function retroGames(): Promise<HTMLElement> {
+  const list = await ask("retro.list");
+  const root = h("div");
+  if (!list) return root;
+  const adult = state.mode === "adult";
+  if (!list.available || list.roms.length === 0) {
+    root.append(
+      h(
+        "p",
+        { class: "muted" },
+        adult
+          ? "No retro games found. Put game files in the roms folder, in a folder for each console (for example snes or gba)."
+          : "No retro games yet. Ask a grown-up to approve some.",
+      ),
+    );
+    return root;
+  }
+  for (const r of list.roms) {
+    const notes = [
+      r.systemName,
+      adult && r.approved ? "approved for kids" : "",
+      r.playable ? "" : "can't play yet",
+    ].filter(Boolean);
+    root.append(
+      h(
+        "div",
+        { class: "card" },
+        h(
+          "div",
+          { class: "grow" },
+          h("div", {}, r.title),
+          h("small", { class: "muted" }, notes.join(" · ")),
+        ),
+        h(
+          "button",
+          { class: "primary", disabled: !r.playable, onclick: () => void startRetro(r) },
+          "Play",
+        ),
+        adult &&
+          h(
+            "button",
+            {
+              onclick: async () => {
+                if (await ask("approvals.set", { kind: "roms", id: r.id, approved: !r.approved }))
+                  void go("retro");
+              },
+            },
+            r.approved ? "Hide from kids" : "Approve for kids",
+          ),
+      ),
+    );
+  }
+  return root;
+}
+
+async function startRetro(r: Pick<RomSummary, "id" | "title">): Promise<void> {
+  const out = await ask("retro.play", { id: r.id });
+  if (!out) return;
+  context = {
+    ...context,
+    playId: out.playId,
+    game: undefined,
+    retro: { id: r.id, title: out.title },
+    ended: undefined,
+  };
+  if (bridge && !(await bridge.retro.open(out.playId))) {
+    // Nothing is running, so nothing may keep counting against the kid's time.
+    await rpc("play.stop", { playId: out.playId });
+    context.playId = undefined;
+    toast("That game would not start.");
+    return void go("retro");
   }
   await go("play");
 }
@@ -386,15 +470,17 @@ async function stopPlay(): Promise<void> {
   if (context.playId) await rpc("play.stop", { playId: context.playId });
   context.playId = undefined;
   await bridge?.game.close();
-  await go("games");
+  await go(context.retro ? "retro" : "games");
 }
 
 function play(): HTMLElement {
   const game = context.game;
+  const retro = context.retro;
+  const title = retro?.title ?? game?.title;
   const playId = context.playId;
   clearInterval(poller);
   poller = undefined;
-  if (!game || (!playId && !context.ended)) return h("p", {}, "Nothing is running.");
+  if (!title || (!playId && !context.ended)) return h("p", {}, "Nothing is running.");
   // Check in regularly: this keeps kid play time counted and stops play at the limit. Once the
   // game window has closed nothing is running, so nothing is counted.
   if (playId)
@@ -406,6 +492,9 @@ function play(): HTMLElement {
         toast("Time's up for today!");
         void go("home");
       } else if (!r.ok) {
+        // The shell no longer knows this play (mode changed, restart): make sure nothing runs on.
+        context.playId = undefined;
+        void bridge?.game.close();
         void go("home");
       } else {
         const badge = document.querySelector("header .badge:not(#devstatus)");
@@ -416,7 +505,7 @@ function play(): HTMLElement {
   return h(
     "div",
     {},
-    h("h2", {}, game.title),
+    h("h2", {}, title),
     !bridge &&
       h(
         "p",
@@ -425,25 +514,42 @@ function play(): HTMLElement {
       ),
     bridge &&
       !context.ended &&
-      h("p", { class: "muted" }, "Playing. Press Select or Esc to leave the game."),
+      h(
+        "p",
+        { class: "muted" },
+        retro
+          ? "Playing in its own window. Press Esc, or Select and Start together, to leave the game."
+          : "Playing. Press Select or Esc to leave the game.",
+      ),
     bridge &&
       context.ended &&
       h(
         "p",
         {},
         context.ended === "quit"
-          ? "Nice game! Hold the talk button and say what to change, or play again."
-          : "This game stopped. Hold the talk button and say what to fix, or try again.",
+          ? retro
+            ? "Welcome back! Play again, or pick another game."
+            : "Nice game! Hold the talk button and say what to change, or play again."
+          : retro
+            ? "The game stopped. Try again, or pick another game."
+            : "This game stopped. Hold the talk button and say what to fix, or try again.",
       ),
     h(
       "div",
       { class: "row" },
       bridge &&
         context.ended &&
-        h("button", { class: "primary", onclick: () => void startPlay(game) }, "Play again"),
+        h(
+          "button",
+          {
+            class: "primary",
+            onclick: () => void (retro ? startRetro(retro) : game && startPlay(game)),
+          },
+          "Play again",
+        ),
       bridge &&
         context.ended &&
-        game.canRefine &&
+        game?.canRefine &&
         h("button", { onclick: () => void go("refine") }, "Change it"),
       h(
         "button",
@@ -583,6 +689,9 @@ async function approvals(): Promise<HTMLElement> {
     roms: "Emulator games",
     apps: "Android apps",
   };
+  const romTitles = new Map(
+    ((await ask("retro.list"))?.roms ?? []).map((r) => [r.id, `${r.title} (${r.systemName})`]),
+  );
   for (const kind of APPROVAL_KINDS) {
     const got = await ask("approvals.get", { kind });
     if (!got) continue;
@@ -592,7 +701,7 @@ async function approvals(): Promise<HTMLElement> {
         h(
           "div",
           { class: "card" },
-          h("div", { class: "grow" }, id),
+          h("div", { class: "grow" }, kind === "roms" ? (romTitles.get(id) ?? id) : id),
           h(
             "button",
             {
@@ -605,9 +714,14 @@ async function approvals(): Promise<HTMLElement> {
         ),
       );
     }
-    if (kind !== "games") {
+    if (kind === "roms") {
+      root.append(
+        h("p", { class: "muted" }, "Approve emulator games from Retro games."),
+        h("button", { onclick: () => void go("retro") }, "Retro games"),
+      );
+    } else if (kind === "apps") {
       const input = h("input", {
-        placeholder: kind === "roms" ? "game file name" : "com.example.app",
+        placeholder: "com.example.app",
       });
       root.append(
         h(

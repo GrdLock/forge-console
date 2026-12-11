@@ -12,6 +12,9 @@ const bridge: HostBridge = {
   onDeviceInput: (listener) => {
     ipcRenderer.on("forge:input", (_e, event: DeviceInput) => listener(event));
   },
+  retro: {
+    open: (playId) => ipcRenderer.invoke("forge:retro-open", playId) as Promise<boolean>,
+  },
   game: {
     open: (playId) => ipcRenderer.invoke("forge:game-open", playId) as Promise<boolean>,
     close: () => ipcRenderer.invoke("forge:game-close") as Promise<void>,

@@ -13,13 +13,14 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { join, resolve } from "node:path";
 import { createAiService } from "@forge/ai-service";
+import { createRomCatalog } from "@forge/emulator";
 import { type KeyValueStore, type Platform, type StoreId, memoryStore } from "@forge/platform";
 import { createServer } from "vite";
 import { createShell } from "../src/shell.ts";
 import { fakeAi } from "../src/testing.ts";
 
 const shellDir = resolve(import.meta.dirname, "..");
-const dataDir = join(shellDir, "..", ".forge", "shell-dev");
+const dataDir = process.env.FORGE_SHELL_DEV_DATA ?? join(shellDir, "..", ".forge", "shell-dev");
 mkdirSync(dataDir, { recursive: true });
 
 /** A key/value store that keeps itself in one JSON file. */
@@ -74,8 +75,12 @@ const platform: Platform = {
 };
 
 const fake = fakeAi();
+// Retro games are listed from the ROM folder (one folder per console, e.g. emulator/roms/snes).
+// RetroArch itself runs only in the simulator; here "Play" shows the stand-in screen.
+const romsDir = process.env.FORGE_ROMS ?? join(shellDir, "..", "emulator", "roms");
 const shell = await createShell({
   platform,
+  retro: createRomCatalog({ romsDir }),
   createAi: process.env.FORGE_REAL_AI ? createAiService : () => fake.service,
 });
 
