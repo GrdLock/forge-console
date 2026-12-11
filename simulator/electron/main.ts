@@ -4,6 +4,7 @@
  *  - one device-frame window (frame page) with a launcher view and, while a game runs, a game view
  *    laid over the 1280x720 screen
  *  - shell main (the real `createShell`) behind one IPC channel that only the launcher may use
+ *  - the AI service in its own process (a utility process), the only one that talks to providers
  *  - each game in its own sandboxed renderer: own session, no network, only the gamepad, content
  *    only from forge-game://game/ (its recipe, the approved asset library and the game runtime)
  *  - fake battery, heat and Wi-Fi, on-screen buttons and a PC mic with local speech to text
@@ -20,9 +21,10 @@ import {
   ipcMain,
   protocol,
   session,
+  utilityProcess,
   type WebContents,
 } from "electron";
-import { createAiService } from "@forge/ai-service";
+import { accessDataOf, aiProcess, remoteAi } from "@forge/ai-service/remote";
 import { type RunningRetro, createRetro } from "@forge/emulator";
 import { DEVICE_BUTTONS, type Platform, type StoreId } from "@forge/platform";
 import { fileSecret, fileStore, localDate } from "@forge/platform/node";
@@ -102,11 +104,20 @@ async function main(): Promise<void> {
     onInput: device.onInput,
     onStatusChange: device.onStatusChange,
   };
+  // The AI service runs in its own process (started on first use). Shell main passes the mode
+  // and, from its encrypted store, the keys with each call; nothing else in the app sees them.
+  const ai = aiProcess(() =>
+    utilityProcess.fork(join(root, "ai-service", "src", "remote", "process.ts"), [], {
+      serviceName: "Forge AI service",
+    }),
+  );
   const fake = fakeAi();
   const shell = await createShell({
     platform,
     retro: retro.catalog,
-    createAi: process.env.FORGE_FAKE_AI ? () => fake.service : createAiService,
+    createAi: process.env.FORGE_FAKE_AI
+      ? () => fake.service
+      : (config) => remoteAi(ai.send, () => ({ access: accessDataOf(config) })),
   });
   const plays = createPlayRegistry();
 
@@ -432,6 +443,7 @@ async function main(): Promise<void> {
   app.on("window-all-closed", () => app.quit());
   app.on("before-quit", () => {
     stopRetro();
+    ai.stop();
     void vite.close();
   });
 }

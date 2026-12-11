@@ -3,7 +3,11 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./remote": "./src/remote/index.ts",
+    "./remote/server": "./src/remote/server.ts"
+  },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "make": "node src/cli.ts"
