@@ -2,7 +2,7 @@ import { spawn as nodeSpawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type ChildLike, type SpawnFn, createRetroRunner, findOnPath } from "./runner.ts";
 import { type RomEntry, RetroError } from "./types.ts";
@@ -148,9 +148,9 @@ describe("retro runner", () => {
 
   it("looks for retroarch on the PATH when no path is given", () => {
     const exists = (p: string) => p === join("/opt/ra", "retroarch.exe");
-    expect(findOnPath("retroarch", ["/usr/bin", "/opt/ra"].join(";"), exists, "win32")).toBe(
-      join("/opt/ra", "retroarch.exe"),
-    );
+    // PATH is split the way the machine running this does it (";" on Windows, ":" elsewhere).
+    const path = ["/usr/bin", "/opt/ra"].join(delimiter);
+    expect(findOnPath("retroarch", path, exists, "win32")).toBe(join("/opt/ra", "retroarch.exe"));
     expect(findOnPath("retroarch", "/usr/bin", exists, "linux")).toBeUndefined();
   });
 
