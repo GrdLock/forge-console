@@ -1,0 +1,84 @@
+/**
+ * Small adult-owned records: settings, approved lists and the kid-mode activity history. All of
+ * them live in the adult store; shell main only reaches them for an adult (see handler.ts).
+ * Damaged or missing data falls back to the strict defaults.
+ */
+import type { KeyValueStore } from "@forge/platform";
+import { isRecord, parseJson } from "./errors.ts";
+import {
+  APPROVAL_KINDS,
+  type ApprovalKind,
+  type HistoryEntry,
+  type Settings,
+  type SharingPolicy,
+} from "./protocol.ts";
+
+export const MAX_KID_MINUTES = 24 * 60;
+export const DEFAULT_SETTINGS: Settings = { kidDailyMinutes: 60, sharing: "off" };
+
+const SHARING: readonly SharingPolicy[] = ["off", "approved-devices"];
+
+export function sanitizeSettings(raw: unknown): Settings {
+  if (!isRecord(raw)) return DEFAULT_SETTINGS;
+  const m = raw.kidDailyMinutes;
+  return {
+    kidDailyMinutes:
+      typeof m === "number" && Number.isInteger(m) && m >= 0 && m <= MAX_KID_MINUTES
+        ? m
+        : DEFAULT_SETTINGS.kidDailyMinutes,
+    sharing: SHARING.includes(raw.sharing as SharingPolicy)
+      ? (raw.sharing as SharingPolicy)
+      : DEFAULT_SETTINGS.sharing,
+  };
+}
+
+export const loadSettings = async (store: KeyValueStore): Promise<Settings> =>
+  sanitizeSettings(parseJson(await store.get("settings")));
+
+export const saveSettings = (store: KeyValueStore, s: Settings) =>
+  store.set("settings", JSON.stringify(s));
+
+const approvalKey = (kind: ApprovalKind) => `approved/${kind}`;
+
+/** Approved ids for one list. Damaged data means nothing is approved. */
+export async function loadApprovals(store: KeyValueStore, kind: ApprovalKind): Promise<string[]> {
+  if (!APPROVAL_KINDS.includes(kind)) return [];
+  const raw = parseJson(await store.get(approvalKey(kind)));
+  return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string") : [];
+}
+
+export async function setApproval(
+  store: KeyValueStore,
+  kind: ApprovalKind,
+  id: string,
+  approved: boolean,
+): Promise<string[]> {
+  const ids = new Set(await loadApprovals(store, kind));
+  if (approved) ids.add(id);
+  else ids.delete(id);
+  const next = [...ids].sort();
+  await store.set(approvalKey(kind), JSON.stringify(next));
+  return next;
+}
+
+const MAX_HISTORY = 500;
+const MAX_TEXT = 300;
+
+export async function loadHistory(store: KeyValueStore): Promise<HistoryEntry[]> {
+  const raw = parseJson(await store.get("history"));
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (e): e is HistoryEntry =>
+      isRecord(e) &&
+      typeof e.at === "number" &&
+      typeof e.kind === "string" &&
+      typeof e.text === "string" &&
+      typeof e.ok === "boolean",
+  );
+}
+
+export async function addHistory(store: KeyValueStore, entry: HistoryEntry): Promise<void> {
+  const all = await loadHistory(store);
+  all.push({ ...entry, text: entry.text.slice(0, MAX_TEXT) });
+  await store.set("history", JSON.stringify(all.slice(-MAX_HISTORY)));
+}

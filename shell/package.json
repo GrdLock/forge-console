@@ -5,6 +5,15 @@
   "type": "module",
   "exports": "./src/index.ts",
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "launcher": "vite --config dev/vite.config.ts",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.dev.json"
+  },
+  "dependencies": {
+    "@forge/ai-service": "workspace:*",
+    "@forge/game-kit": "workspace:*",
+    "@forge/platform": "workspace:*"
+  },
+  "devDependencies": {
+    "vite": "^8.4.2"
   }
 }

@@ -274,7 +274,21 @@ importers:
 
   platform: {}
 
-  shell: {}
+  shell:
+    dependencies:
+      '@forge/ai-service':
+        specifier: workspace:*
+        version: link:../ai-service
+      '@forge/game-kit':
+        specifier: workspace:*
+        version: link:../game-kit
+      '@forge/platform':
+        specifier: workspace:*
+        version: link:../platform
+    devDependencies:
+      vite:
+        specifier: ^8.4.2
+        version: 8.4.2(@types/node@24.19.5)
 
   simulator: {}
 

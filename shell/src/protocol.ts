@@ -1,0 +1,142 @@
+/**
+ * The shell IPC contract between the launcher and shell main: typed requests and responses.
+ * Browser-safe (no Node imports) so the launcher renderer can share it. The mode is never in a
+ * request: shell main knows it, and every request is checked against it.
+ */
+
+export type Mode = "adult" | "kid";
+type Empty = Record<never, never>;
+export type ApprovalKind = "games" | "roms" | "apps";
+export const APPROVAL_KINDS: readonly ApprovalKind[] = ["games", "roms", "apps"];
+export type SharingPolicy = "off" | "approved-devices";
+
+export const PROVIDERS = ["claude-subscription", "claude", "openai", "xai", "ollama"] as const;
+export type ProviderName = (typeof PROVIDERS)[number];
+/** Providers that use an API key (the rest sign in or use a host). */
+export const KEY_PROVIDERS = ["claude", "openai", "xai"] as const;
+export type KeyProvider = (typeof KEY_PROVIDERS)[number];
+
+export interface GameSummary {
+  readonly id: string;
+  readonly title: string;
+  readonly madeIn: Mode;
+  /** Shown to kids when an adult approved a game made in adult mode. */
+  readonly approved: boolean;
+  readonly versions: number;
+  readonly canRefine: boolean;
+  readonly canUndo: boolean;
+  readonly updatedAt: number;
+}
+
+export interface TimeStatus {
+  readonly limitMinutes: number;
+  readonly usedMinutes: number;
+  readonly remainingMinutes: number;
+}
+
+export interface ShellState {
+  readonly mode: Mode;
+  readonly pinSet: boolean;
+  readonly time: TimeStatus;
+  /** Seconds until the PIN can be tried again, when locked out. */
+  readonly pinLockedSeconds: number;
+}
+
+export interface Settings {
+  readonly kidDailyMinutes: number;
+  readonly sharing: SharingPolicy;
+}
+
+export interface AccountsView {
+  readonly providers: readonly {
+    readonly id: ProviderName;
+    /** An API key is saved. The key itself is never sent to the launcher. */
+    readonly keySaved: boolean;
+    readonly needsKey: boolean;
+  }[];
+  readonly main: ProviderName;
+  readonly fallback: ProviderName | null;
+  readonly ollamaHost: string;
+}
+
+export interface HistoryEntry {
+  readonly at: number;
+  readonly kind: "request" | "made" | "refined" | "blocked" | "played";
+  readonly text: string;
+  readonly gameId?: string;
+  readonly ok: boolean;
+}
+
+export interface PlanView {
+  readonly planId: string;
+  readonly title: string;
+  readonly summary: string;
+  readonly template: string;
+}
+
+/** Request type -> [request fields, response data]. */
+export interface Protocol {
+  state: [Empty, ShellState];
+  "games.list": [Empty, { games: GameSummary[] }];
+  "game.play": [{ id: string }, { playId: string; recipe: unknown; title: string }];
+  "play.check": [{ playId: string }, { allowed: boolean; time: TimeStatus }];
+  "play.stop": [{ playId: string }, { time: TimeStatus }];
+  "make.plan": [{ request: string }, PlanView];
+  "make.build": [{ planId: string }, { game: GameSummary }];
+  "game.refine": [{ id: string; request: string }, { game: GameSummary }];
+  "game.undo": [{ id: string }, { game: GameSummary }];
+  "game.delete": [{ id: string }, {}];
+  "mode.enterKid": [Empty, ShellState];
+  "mode.enterAdult": [{ pin: string }, ShellState];
+  "pin.set": [{ pin: string; oldPin?: string }, ShellState];
+  "settings.get": [Empty, Settings];
+  "settings.set": [Partial<Settings>, Settings];
+  "approvals.get": [{ kind: ApprovalKind }, { ids: string[] }];
+  "approvals.set": [{ kind: ApprovalKind; id: string; approved: boolean }, { ids: string[] }];
+  "history.list": [Empty, { entries: HistoryEntry[] }];
+  "accounts.get": [Empty, AccountsView];
+  "accounts.setKey": [{ provider: KeyProvider; key: string }, AccountsView];
+  "accounts.clearKey": [{ provider: KeyProvider }, AccountsView];
+  "accounts.setChoice": [{ main: ProviderName; fallback: ProviderName | null }, AccountsView];
+  "accounts.setOllamaHost": [{ host: string }, AccountsView];
+}
+
+export type RequestType = keyof Protocol;
+export type RequestOf<T extends RequestType> = { type: T } & Protocol[T][0];
+export type DataOf<T extends RequestType> = Protocol[T][1];
+
+export type ErrorCode =
+  /** Not allowed in the current mode. */
+  | "forbidden"
+  /** Wrong PIN, no PIN set, or too many tries. */
+  | "pin"
+  /** The daily time limit is used up. */
+  | "time-limit"
+  | "not-found"
+  | "invalid"
+  /** The AI service could not make it (blocked, down, over budget...). */
+  | "ai"
+  | "internal";
+
+export type Response<T = unknown> =
+  | { readonly ok: true; readonly data: T }
+  | {
+      readonly ok: false;
+      readonly code: ErrorCode;
+      readonly message: string;
+      /** For code "ai": the AiError kind. */
+      readonly kind?: string;
+    };
+
+/** A typed client over any transport (Electron IPC, the dev page's fetch, tests). */
+export type Send = (request: { type: string }) => Promise<Response>;
+
+export function createClient(send: Send) {
+  return async function call<T extends RequestType>(
+    type: T,
+    fields?: Omit<RequestOf<T>, "type">,
+  ): Promise<Response<DataOf<T>>> {
+    return (await send({ type, ...fields } as { type: string })) as Response<DataOf<T>>;
+  };
+}
+export type Client = ReturnType<typeof createClient>;
