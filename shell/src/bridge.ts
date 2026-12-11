@@ -41,10 +41,16 @@ export interface HostBridge {
   onStatus(listener: (status: DeviceStatus) => void): void;
   /** Buttons pressed on the host's own controls (on-screen buttons, a gamepad it reads). */
   onDeviceInput(listener: (event: DeviceInput) => void): void;
+  retro: {
+    /** Starts RetroArch for a play the shell issued with `retro.play`. */
+    open(playId: string): Promise<boolean>;
+  };
   game: {
     /** Opens the game window over the screen. */
     open(playId: string): Promise<boolean>;
+    /** Closes the game window, or RetroArch if that is what is running. */
     close(): Promise<void>;
+    /** A game window or RetroArch closed. */
     onClosed(listener: (closed: GameClosed) => void): void;
   };
 }

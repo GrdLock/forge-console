@@ -5,6 +5,7 @@
  * anything that can't be decided, such as damaged data, ends up as the kid behaviour.
  */
 import type { AiService, KeySource, Plan, ProviderChoice } from "@forge/ai-service";
+import type { RomCatalog, RomEntry } from "@forge/emulator";
 import { cleanSaveData } from "@forge/game-kit";
 import type { KeyValueStore, Platform } from "@forge/platform";
 import { createAccounts } from "./accounts.ts";
@@ -43,6 +44,8 @@ export interface ShellOptions {
     fallback?: ProviderChoice;
     keys: KeySource;
   }) => AiService;
+  /** The retro games (ROM files) on the device. Without one there are none to list or play. */
+  readonly retro?: RomCatalog;
   /** PBKDF2 rounds for the PIN. Tests use a small number. */
   readonly pinIterations?: number;
 }
@@ -58,6 +61,17 @@ export interface Shell {
    * Never throws.
    */
   saveGame(playId: unknown, data: unknown): Promise<boolean>;
+  /**
+   * What the host should run for the active retro play (`retro.play`): the ROM and the mode.
+   * Undefined for any other play id, a finished play, a ROM that is gone, or, in kid mode, one
+   * whose approval was taken away since. Never throws.
+   */
+  retroLaunch(playId: unknown): Promise<RetroLaunch | undefined>;
+}
+
+export interface RetroLaunch {
+  readonly rom: RomEntry;
+  readonly mode: Mode;
 }
 
 /**
@@ -69,6 +83,8 @@ const ACCESS: Record<RequestType, "both" | "adult"> = {
   state: "both",
   "games.list": "both",
   "game.play": "both",
+  "retro.list": "both",
+  "retro.play": "both",
   "play.check": "both",
   "play.stop": "both",
   "make.plan": "both",
@@ -150,7 +166,11 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       : "kid";
 
   const plans = new Map<string, { plan: Plan; mode: Mode }>();
-  let active: { playId: string; gameId: string } | undefined;
+  /** The one running play: a recipe game or a retro game. */
+  let active:
+    | { kind: "game"; playId: string; gameId: string }
+    | { kind: "retro"; playId: string; romId: string }
+    | undefined;
 
   const settings = () => loadSettings(adultStore);
 
@@ -170,6 +190,16 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
 
   async function approvedGames(): Promise<string[]> {
     return loadApprovals(adultStore, "games");
+  }
+
+  const approvedRoms = () => loadApprovals(adultStore, "roms");
+
+  /** A ROM this mode may see, or a plain "not found" (kid mode can't tell a hidden ROM exists). */
+  async function visibleRom(m: Mode, id: string): Promise<RomEntry> {
+    const rom = await options.retro?.get(id);
+    if (!rom || (m === "kid" && !(await approvedRoms()).includes(rom.id)))
+      throw new ShellError("not-found", "No such game.");
+    return rom;
   }
 
   const visible = (m: Mode, g: Game, approved: readonly string[]) =>
@@ -266,11 +296,40 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       await requireTime(m);
       await stopPlay();
       const playId = randomId();
-      active = { playId, gameId: game.id };
+      active = { kind: "game", playId, gameId: game.id };
       if (m === "kid") await tracker.tick((await settings()).kidDailyMinutes);
       await record(m, { kind: "played", text: game.title, gameId: game.id, ok: true });
       const saved = await readSave(m === "kid" ? kidStore : adultStore, game.id);
       return { playId, recipe: game.recipe, title: game.title, saved };
+    },
+
+    async "retro.list"(m) {
+      if (!options.retro) return { available: false, roms: [] };
+      const approved = await approvedRoms();
+      const roms = (await options.retro.list())
+        .filter((r) => m === "adult" || approved.includes(r.id))
+        .map((r) => ({
+          id: r.id,
+          title: r.title,
+          system: r.system,
+          systemName: r.systemName,
+          approved: approved.includes(r.id),
+          playable: r.playable,
+        }));
+      return { available: true, roms };
+    },
+
+    async "retro.play"(m, req) {
+      const rom = await visibleRom(m, text(req, "id", 200));
+      if (!rom.playable)
+        throw new ShellError("unavailable", "This game can't run on this device yet.");
+      await requireTime(m);
+      await stopPlay();
+      const playId = randomId();
+      active = { kind: "retro", playId, romId: rom.id };
+      if (m === "kid") await tracker.tick((await settings()).kidDailyMinutes);
+      await record(m, { kind: "played", text: rom.title, ok: true });
+      return { playId, title: rom.title };
     },
 
     async "play.check"(m, req) {
@@ -402,6 +461,8 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         throw new ShellError("invalid", "Say approved or not.");
       if (kind === "games" && req.approved && !(await library.get(id)))
         throw new ShellError("not-found", "No such game.");
+      if (kind === "roms" && req.approved && !(await options.retro?.get(id)))
+        throw new ShellError("not-found", "No such game.");
       return { ids: await setApproval(adultStore, kind, id, req.approved) };
     },
 
@@ -467,7 +528,8 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     async saveGame(playId, data) {
       try {
         // Mode changes stop the play, so the active play is always the current mode's.
-        if (!active || typeof playId !== "string" || playId !== active.playId) return false;
+        if (!active || active.kind !== "game") return false;
+        if (typeof playId !== "string" || playId !== active.playId) return false;
         const clean = cleanSaveData(data);
         if (!clean) return false;
         const store = mode === "kid" ? kidStore : adultStore;
@@ -475,6 +537,17 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         return true;
       } catch {
         return false;
+      }
+    },
+    async retroLaunch(playId) {
+      try {
+        if (!active || active.kind !== "retro") return undefined;
+        if (typeof playId !== "string" || playId !== active.playId) return undefined;
+        // Look again: the ROM may be gone, and in kid mode the approval may have been removed.
+        const rom = await visibleRom(mode, active.romId);
+        return { rom, mode };
+      } catch {
+        return undefined;
       }
     },
   };

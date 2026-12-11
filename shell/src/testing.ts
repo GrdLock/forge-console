@@ -1,5 +1,6 @@
 /** Test and dev helpers: a shell on an in-memory platform with a fake AI service. */
 import type { AiService } from "@forge/ai-service";
+import type { RomCatalog, RomEntry } from "@forge/emulator";
 import { type Recipe, SAMPLES, validateRecipe } from "@forge/game-kit";
 import { type MemoryPlatform, memoryPlatform } from "@forge/platform";
 import type { DataOf, RequestOf, RequestType, Response } from "./protocol.ts";
@@ -63,6 +64,31 @@ export function fakeAi(opts: { failWith?: { kind: string; message: string } } = 
   return { service, calls };
 }
 
+/** An in-memory ROM catalog. Entries are made from "system/File Name.ext" ids. */
+export function fakeRoms(ids: readonly string[], unplayable: readonly string[] = []) {
+  const roms: RomEntry[] = ids.map((id) => {
+    const [system = "snes", ...rest] = id.split("/");
+    const file = rest.join("/");
+    return {
+      id,
+      title: file.replace(/\.[^.]+$/, ""),
+      system,
+      systemName: system.toUpperCase(),
+      path: `/roms/${id}`,
+      playable: !unplayable.includes(id),
+    };
+  });
+  const catalog: RomCatalog & { remove(id: string): void } = {
+    list: async () => roms,
+    get: async (id) => roms.find((r) => r.id === id),
+    remove(id) {
+      const i = roms.findIndex((r) => r.id === id);
+      if (i >= 0) roms.splice(i, 1);
+    },
+  };
+  return catalog;
+}
+
 export interface TestShell {
   readonly shell: Shell;
   readonly platform: MemoryPlatform;
@@ -79,6 +105,7 @@ export async function testShell(
     platform?: MemoryPlatform;
     ai?: ReturnType<typeof fakeAi>;
     createAi?: ShellOptions["createAi"];
+    retro?: RomCatalog;
   } = {},
 ): Promise<TestShell> {
   const platform = opts.platform ?? memoryPlatform(new Uint8Array(32).fill(7));
@@ -86,6 +113,7 @@ export async function testShell(
   const shell = await createShell({
     platform,
     createAi: opts.createAi ?? (() => ai.service),
+    ...(opts.retro ? { retro: opts.retro } : {}),
     pinIterations: 2,
   });
   return {

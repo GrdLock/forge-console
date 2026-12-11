@@ -2,6 +2,13 @@
 export const MODULE_NAME = "@forge/shell";
 
 export * from "./protocol.ts";
-export { ADULT_ONLY, KID_ALLOWED, type Shell, type ShellOptions, createShell } from "./shell.ts";
+export {
+  ADULT_ONLY,
+  KID_ALLOWED,
+  type RetroLaunch,
+  type Shell,
+  type ShellOptions,
+  createShell,
+} from "./shell.ts";
 export * from "./bridge.ts";
 export { fakeAi } from "./testing.ts";

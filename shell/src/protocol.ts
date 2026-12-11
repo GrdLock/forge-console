@@ -28,6 +28,18 @@ export interface GameSummary {
   readonly updatedAt: number;
 }
 
+/** A retro game (a ROM file an adult put on the device). The file's path never reaches the launcher. */
+export interface RomSummary {
+  readonly id: string;
+  readonly title: string;
+  readonly system: string;
+  readonly systemName: string;
+  /** An adult approved it for kid mode. */
+  readonly approved: boolean;
+  /** RetroArch and the player for this system are installed. */
+  readonly playable: boolean;
+}
+
 export interface TimeStatus {
   readonly limitMinutes: number;
   readonly usedMinutes: number;
@@ -88,6 +100,9 @@ export interface Protocol {
       saved: Readonly<Record<string, number>> | null;
     },
   ];
+  /** Retro games this mode may see: all of them for an adult, only approved ones for a kid. */
+  "retro.list": [Empty, { available: boolean; roms: RomSummary[] }];
+  "retro.play": [{ id: string }, { playId: string; title: string }];
   "play.check": [{ playId: string }, { allowed: boolean; time: TimeStatus }];
   "play.stop": [{ playId: string }, { time: TimeStatus }];
   "make.plan": [{ request: string }, PlanView];
@@ -123,6 +138,8 @@ export type ErrorCode =
   | "time-limit"
   | "not-found"
   | "invalid"
+  /** The game can't run on this device (no RetroArch or no player for its system). */
+  | "unavailable"
   /** The AI service could not make it (blocked, down, over budget...). */
   | "ai"
   | "internal";

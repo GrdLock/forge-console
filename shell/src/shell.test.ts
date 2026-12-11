@@ -2,7 +2,7 @@ import { memoryPlatform } from "@forge/platform";
 import { describe, expect, it } from "vitest";
 import { MAX_TRIES } from "./pin.ts";
 import { ADULT_ONLY, KID_ALLOWED } from "./shell.ts";
-import { data, fakeAi, sampleRecipe, testShell } from "./testing.ts";
+import { data, fakeAi, fakeRoms, sampleRecipe, testShell } from "./testing.ts";
 
 /** An adult with a PIN, one adult game and one kid game, switched into kid mode. */
 async function setup(opts: Parameters<typeof testShell>[0] = {}) {
@@ -54,7 +54,7 @@ describe("kid mode is default-deny", () => {
   });
 
   it("covers every request type exactly once", () => {
-    expect(KID_ALLOWED.size + ADULT_ONLY.length).toBe(23);
+    expect(KID_ALLOWED.size + ADULT_ONLY.length).toBe(25);
     for (const t of ADULT_ONLY) expect(KID_ALLOWED.has(t)).toBe(false);
   });
 
@@ -193,10 +193,10 @@ describe("library and approvals", () => {
   });
 
   it("keeps lists for ROMs and Android apps and rejects unknown lists", async () => {
-    const t = await testShell();
-    data(await t.call("approvals.set", { kind: "roms", id: "tetris.gb", approved: true }));
+    const t = await testShell({ retro: fakeRoms(["gb/tetris.gb"]) });
+    data(await t.call("approvals.set", { kind: "roms", id: "gb/tetris.gb", approved: true }));
     data(await t.call("approvals.set", { kind: "apps", id: "com.example.game", approved: true }));
-    expect(data(await t.call("approvals.get", { kind: "roms" })).ids).toEqual(["tetris.gb"]);
+    expect(data(await t.call("approvals.get", { kind: "roms" })).ids).toEqual(["gb/tetris.gb"]);
     expect(data(await t.call("approvals.get", { kind: "apps" })).ids).toEqual(["com.example.game"]);
     expect(await t.call("approvals.get", { kind: "x" as never })).toMatchObject({
       code: "invalid",
