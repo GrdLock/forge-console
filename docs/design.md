@@ -186,7 +186,7 @@ Work in this order: one-time setup, then 13 Claude Code sessions that build the 
 | --- | --- | --- |
 | Writing and changing code, running tests, git | Claude Code in the repo | See each session below |
 | Architecture, recipe format, game kit core, auto-test bot | Claude Code, plan mode | Opus, high effort |
-| Big features (Babylon adapter, templates) | Claude Code | `opusplan` (Opus plans, Sonnet builds) |
+| Big features (Babylon adapter, templates) | Claude Code | Opus in plan mode, then `/model sonnet` to build once the plan is agreed |
 | UI screens, settings, AI provider connectors, RetroArch, tests | Claude Code | Sonnet |
 | Quick helper jobs, file cleanup, small scripts | Claude Code | Haiku |
 | Linux image, boot and driver problems | Claude Code | Opus, high effort; Fable only when truly stuck |
@@ -194,7 +194,7 @@ Work in this order: one-time setup, then 13 Claude Code sessions that build the 
 | Schematic, board and CAD reviews | claude.ai Project (upload files or screenshots) | Opus |
 | Updating this plan and decisions | `docs/design.md` and `docs/decisions.md` in the repo, via Claude Code; the Project reads them from GitHub once pushed | Any |
 
-Switch models in Claude Code with `/model opus`, `/model opusplan`, `/model sonnet` or `/model haiku`, and effort with `/effort high`. Leave effort at medium unless the table says high.
+Switch models in Claude Code with `/model opus`, `/model sonnet` or `/model haiku`, and effort with `/effort high`. Leave effort at medium unless the table says high.
 
 ### Step 2: Phase 0, build it all on the PC (13 sessions)
 
@@ -228,11 +228,13 @@ Buy: an RK3588 dev board with 16 GB RAM (Orange Pi 5 or Radxa ROCK 5B), a 5 inch
 | ⬜ | GPU speed and tuning | Opus | The 3 templates run smoothly at 720p |
 | ⬜ | Local AI on the NPU | Sonnet | Offline tweaks work without internet |
 | ⬜ | Waydroid and Android stores | Sonnet | A Play Store or Aurora game runs; kid approvals work |
+| ⬜ | Flashing and recovery on the board: `pnpm device:flash` over USB, bootloader on SPI flash (see [install-and-recovery.md](install-and-recovery.md)) | Opus, high | A board wiped clean is reinstalled from the PC; recovery mode reinstalls a broken system |
+| ⬜ | Talk button on the device (mic, speech to text) | Sonnet | Hold talk, a game is made, as in the simulator |
 | ⬜ | Benchmark on real hardware | Sonnet | Passes the Phase 1 gate |
 
 ### Step 4: Phases 2 to 4, custom hardware
 
-- [ ] 1. **Schematic** (Claude Code + KiCad, Opus high): start from the compute module maker's reference carrier board, then add power, audio, buttons and connectors. Review it in the claude.ai Project before layout.
+- [ ] 1. **Schematic** (Claude Code + KiCad, Opus high): start from the compute module maker's reference carrier board, then add power, audio, buttons and connectors. Include what flashing and recovery need: a Maskrom button, USB-C data to the chip, SPI flash, microSD and a debug header (see [install-and-recovery.md](install-and-recovery.md)). Review it in the claude.ai Project before layout.
 - [ ] 2. **Board layout and checks**: run ERC and DRC, simulate the power circuits, 3D fit check in the shell, community review. See `docs/hardware/board-fab-process.md`.
 - [ ] 3. **Shell** (Claude Code, Sonnet): turn the concept model into a printable shell with real mounting points; test-print at home.
 - [ ] 4. **Order**: upload the files to JLCPCB or PCBWay with assembly; buy the module, screen and cells separately.
