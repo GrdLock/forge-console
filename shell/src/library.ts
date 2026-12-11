@@ -6,6 +6,7 @@
 import type { Clock, KeyValueStore } from "@forge/platform";
 import { type Recipe, validateRecipe } from "@forge/game-kit";
 import { ShellError, isRecord, parseJson } from "./errors.ts";
+import { isGameId } from "./game-id.ts";
 import type { Mode } from "./protocol.ts";
 
 export interface Game {
@@ -31,8 +32,7 @@ interface Stored {
 }
 
 const PREFIX = "games/";
-export const isGameId = (id: unknown): id is string =>
-  typeof id === "string" && /^[a-z0-9][a-z0-9-]{0,47}$/.test(id);
+export { isGameId };
 
 const slug = (title: string) =>
   title

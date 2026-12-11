@@ -1,0 +1,149 @@
+/**
+ * A session's side of the guard in the OS image: the same `Guard` interface, with every call
+ * sent to the root helper. The session's mode is the role the helper gives its socket; nothing
+ * here can change it. A kid session also gets a read-only view of the approved adult games.
+ */
+import type { KeyValueStore } from "@forge/platform";
+import { ShellError, isRecord } from "../errors.ts";
+import type { ErrorCode, Mode } from "../protocol.ts";
+import type { GuardDataOf, GuardProtocol, GuardRequestType, GuardSend, Role } from "./protocol.ts";
+import type { Guard } from "./types.ts";
+
+/** The adult-made games an adult approved for kids, as the kid session may see them. */
+export interface ApprovedGames {
+  ids(): Promise<string[]>;
+  /** The stored game, or undefined when it is not approved (or not there). */
+  get(id: string): Promise<string | undefined>;
+}
+
+export interface RemoteGuard {
+  /** Who the helper says this session is. */
+  readonly role: Role;
+  readonly guard: Guard;
+  readonly approvedGames: ApprovedGames;
+}
+
+const CODES: readonly ErrorCode[] = [
+  "forbidden",
+  "pin",
+  "time-limit",
+  "not-found",
+  "invalid",
+  "unavailable",
+  "ai",
+  "internal",
+];
+
+export async function createRemoteGuard(send: GuardSend): Promise<RemoteGuard> {
+  async function call<T extends GuardRequestType>(
+    type: T,
+    fields?: GuardProtocol[T][0],
+  ): Promise<GuardDataOf<T>> {
+    let answer: unknown;
+    try {
+      answer = await send({ type, ...fields });
+    } catch {
+      throw new ShellError("internal", "The device's guard did not answer.");
+    }
+    if (isRecord(answer) && answer.ok === true) return answer.data as GuardDataOf<T>;
+    if (isRecord(answer) && answer.ok === false && typeof answer.message === "string") {
+      const code = CODES.includes(answer.code as ErrorCode)
+        ? (answer.code as ErrorCode)
+        : "internal";
+      throw new ShellError(code, answer.message);
+    }
+    throw new ShellError("internal", "The device's guard gave no usable answer.");
+  }
+
+  const hello = await call("hello");
+  const role = isRecord(hello) ? hello.role : undefined;
+  if (role !== "adult" && role !== "kid" && role !== "ai")
+    throw new ShellError("internal", "The device's guard did not say who this is.");
+  // Anything that is not clearly the adult session is a kid session.
+  const mode: Mode = role === "adult" ? "adult" : "kid";
+  let switching: Mode | undefined;
+
+  const guard: Guard = {
+    mode: () => mode,
+    switching: () => switching,
+    state: () => call("state"),
+    async enterKid() {
+      await call("mode.enterKid");
+      if (mode !== "kid") switching = "kid";
+    },
+    async enterAdult(pin) {
+      if (mode === "adult") return;
+      await call("mode.enterAdult", { pin });
+      switching = "adult";
+    },
+    async setPin(pin, oldPin) {
+      await call("pin.set", { pin, ...(oldPin === undefined ? {} : { oldPin }) });
+    },
+    settings: () => call("settings.get"),
+    async saveSettings(settings) {
+      await call("settings.save", { settings });
+    },
+    approvals: async (kind) => (await call("approvals.get", { kind })).ids,
+    setApproval: async (kind, id, approved) =>
+      (await call("approvals.set", { kind, id, approved })).ids,
+    async addHistory(entry) {
+      await call("history.add", { entry });
+    },
+    history: async () => (await call("history.list")).entries,
+    time: {
+      status: () => call("time.status"),
+      tick: () => call("time.tick"),
+      pause: () => call("time.pause"),
+    },
+    accounts: {
+      view: () => call("accounts.view"),
+      async setKey(provider, key) {
+        await call("accounts.setKey", { provider, key } as GuardProtocol["accounts.setKey"][0]);
+      },
+      async clearKey(provider) {
+        await call("accounts.clearKey", { provider } as GuardProtocol["accounts.clearKey"][0]);
+      },
+      async setChoice(main, fallback) {
+        await call("accounts.setChoice", {
+          main,
+          fallback,
+        } as GuardProtocol["accounts.setChoice"][0]);
+      },
+      async setOllamaHost(host) {
+        await call("accounts.setOllamaHost", { host });
+      },
+    },
+    aiAccess: () => call("ai.access"),
+    // The AI service removes keys from its own error text; this session never had them.
+    scrub: async (text) => text,
+  };
+
+  const approvedGames: ApprovedGames = {
+    ids: async () => (await call("games.approved")).ids,
+    get: async (id) => (await call("game.approved", { id })).game ?? undefined,
+  };
+
+  return { role, guard, approvedGames };
+}
+
+const GAMES = "games/";
+
+/**
+ * The kid session's "adult" store: only approved adult games, read-only. Everything else an
+ * adult store holds simply isn't there, and nothing can be written.
+ */
+export function approvedGamesStore(approved: ApprovedGames): KeyValueStore {
+  const refuse = async (): Promise<never> => {
+    throw new ShellError("forbidden", "Only a grown-up can change this.");
+  };
+  return {
+    get: async (key) => (key.startsWith(GAMES) ? approved.get(key.slice(GAMES.length)) : undefined),
+    keys: async (prefix = "") =>
+      (await approved.ids())
+        .map((id) => GAMES + id)
+        .filter((key) => key.startsWith(prefix))
+        .sort(),
+    set: refuse,
+    delete: refuse,
+  };
+}

@@ -4,7 +4,7 @@
  * Damaged or missing data falls back to the strict defaults.
  */
 import type { KeyValueStore } from "@forge/platform";
-import { isRecord, parseJson } from "./errors.ts";
+import { ShellError, isRecord, parseJson } from "./errors.ts";
 import {
   APPROVAL_KINDS,
   type ApprovalKind,
@@ -30,6 +30,17 @@ export function sanitizeSettings(raw: unknown): Settings {
       ? (raw.sharing as SharingPolicy)
       : DEFAULT_SETTINGS.sharing,
   };
+}
+
+/** Settings exactly as given, or a refusal: used where a wrong value must not be quietly replaced. */
+export function checkSettings(raw: unknown): Settings {
+  if (!isRecord(raw)) throw new ShellError("invalid", "Those aren't settings.");
+  const m = raw.kidDailyMinutes;
+  if (typeof m !== "number" || !Number.isInteger(m) || m < 0 || m > MAX_KID_MINUTES)
+    throw new ShellError("invalid", "Daily minutes must be a whole number from 0 to 1440.");
+  if (!SHARING.includes(raw.sharing as SharingPolicy))
+    throw new ShellError("invalid", "Sharing is off or approved devices only.");
+  return { kidDailyMinutes: m, sharing: raw.sharing as SharingPolicy };
 }
 
 export const loadSettings = async (store: KeyValueStore): Promise<Settings> =>

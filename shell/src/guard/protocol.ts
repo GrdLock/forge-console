@@ -1,0 +1,63 @@
+/**
+ * What crosses the socket between a session and the guard helper: plain JSON with a `type`,
+ * checked on arrival. Who is asking is never in the message. It is the socket the message came
+ * in on, and the operating system decides who can open that.
+ */
+import type {
+  AccountsView,
+  ApprovalKind,
+  ErrorCode,
+  HistoryEntry,
+  KeyProvider,
+  ProviderName,
+  Settings,
+  TimeStatus,
+} from "../protocol.ts";
+import type { AiAccess, GuardState } from "./types.ts";
+
+/** The three callers the helper knows: the adult session, the kid session and the AI service. */
+export const ROLES = ["adult", "kid", "ai"] as const;
+export type Role = (typeof ROLES)[number];
+export const isRole = (v: unknown): v is Role => (ROLES as readonly unknown[]).includes(v);
+
+type Empty = Record<never, never>;
+
+/** Request type -> [request fields, response data]. */
+export interface GuardProtocol {
+  hello: [Empty, { role: Role }];
+  state: [Empty, GuardState];
+  "mode.enterKid": [Empty, Empty];
+  "mode.enterAdult": [{ pin: string }, Empty];
+  "pin.set": [{ pin: string; oldPin?: string }, Empty];
+  "settings.get": [Empty, Settings];
+  "settings.save": [{ settings: Settings }, Empty];
+  "approvals.get": [{ kind: ApprovalKind }, { ids: string[] }];
+  "approvals.set": [{ kind: ApprovalKind; id: string; approved: boolean }, { ids: string[] }];
+  "history.add": [{ entry: Omit<HistoryEntry, "at"> }, Empty];
+  "history.list": [Empty, { entries: HistoryEntry[] }];
+  "time.status": [Empty, TimeStatus];
+  "time.tick": [Empty, TimeStatus];
+  "time.pause": [Empty, TimeStatus];
+  "accounts.view": [Empty, AccountsView];
+  "accounts.setKey": [{ provider: KeyProvider; key: string }, Empty];
+  "accounts.clearKey": [{ provider: KeyProvider }, Empty];
+  "accounts.setChoice": [{ main: ProviderName; fallback: ProviderName | null }, Empty];
+  "accounts.setOllamaHost": [{ host: string }, Empty];
+  /** Ids of the adult-made games approved for kids. */
+  "games.approved": [Empty, { ids: string[] }];
+  /** One approved adult game as stored, or null (not approved and not there look the same). */
+  "game.approved": [{ id: string }, { game: string | null }];
+  /** Providers and keys. Only the AI service's socket gets an answer. */
+  "ai.access": [Empty, AiAccess];
+}
+
+export type GuardRequestType = keyof GuardProtocol;
+export type GuardRequestOf<T extends GuardRequestType> = { type: T } & GuardProtocol[T][0];
+export type GuardDataOf<T extends GuardRequestType> = GuardProtocol[T][1];
+
+export type GuardResponse<T = unknown> =
+  | { readonly ok: true; readonly data: T }
+  | { readonly ok: false; readonly code: ErrorCode; readonly message: string };
+
+/** One request to the helper and whatever came back (the client checks it). */
+export type GuardSend = (request: { type: string }) => Promise<unknown>;

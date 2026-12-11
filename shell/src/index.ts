@@ -11,4 +11,5 @@ export {
   createShell,
 } from "./shell.ts";
 export * from "./bridge.ts";
+export * from "./guard/index.ts";
 export { fakeAi } from "./testing.ts";

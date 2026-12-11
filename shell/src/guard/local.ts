@@ -61,12 +61,14 @@ export async function createLocalGuard(options: LocalGuardOptions): Promise<Guar
       ? "adult"
       : "kid";
 
+  const limit = async () => (await loadSettings(stores.policy)).kidDailyMinutes;
+
   async function setMode(next: Mode): Promise<void> {
+    // Whatever was being counted belongs to the mode that ends here.
+    await tracker.pause(await limit());
     mode = next;
     await stores.system.set("mode", next);
   }
-
-  const limit = async () => (await loadSettings(stores.policy)).kidDailyMinutes;
 
   return {
     mode: () => mode,

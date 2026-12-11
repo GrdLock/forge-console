@@ -3,6 +3,11 @@ import type { AiService } from "@forge/ai-service";
 import type { RomCatalog, RomEntry } from "@forge/emulator";
 import { type Recipe, SAMPLES, validateRecipe } from "@forge/game-kit";
 import { type MemoryPlatform, memoryPlatform } from "@forge/platform";
+import { approvedGamesStore, createRemoteGuard } from "./guard/client.ts";
+import { createLocalGuard, guardStoresOf } from "./guard/local.ts";
+import type { GuardSend, Role } from "./guard/protocol.ts";
+import { createGuardServer } from "./guard/server.ts";
+import type { AiAccess } from "./guard/types.ts";
 import type { DataOf, RequestOf, RequestType, Response } from "./protocol.ts";
 import { type Shell, type ShellOptions, createShell } from "./shell.ts";
 
@@ -100,14 +105,26 @@ export interface TestShell {
   ): Promise<Response<DataOf<T>>>;
 }
 
-export async function testShell(
-  opts: {
-    platform?: MemoryPlatform;
-    ai?: ReturnType<typeof fakeAi>;
-    createAi?: ShellOptions["createAi"];
-    retro?: RomCatalog;
-  } = {},
-): Promise<TestShell> {
+export interface TestShellOptions {
+  platform?: MemoryPlatform;
+  ai?: ReturnType<typeof fakeAi>;
+  createAi?: ShellOptions["createAi"];
+  retro?: RomCatalog;
+}
+
+let paired = false;
+/**
+ * Makes `testShell` build the shell the way the OS image runs it: a guard helper on one side,
+ * and on the other a session per mode that reaches it only through the role its socket gives it.
+ * Call it at the top of a test file to run the ordinary shell tests against that split.
+ */
+export function usePairedShell(): void {
+  paired = true;
+}
+export const isPairedShell = (): boolean => paired;
+
+export async function testShell(opts: TestShellOptions = {}): Promise<TestShell> {
+  if (paired) return pairedShell(opts);
   const platform = opts.platform ?? memoryPlatform(new Uint8Array(32).fill(7));
   const ai = opts.ai ?? fakeAi();
   const shell = await createShell({
@@ -122,6 +139,107 @@ export async function testShell(
     calls: ai.calls,
     call: async (type, fields) =>
       (await shell.handle({ type, ...fields })) as Response<DataOf<typeof type>>,
+  };
+}
+
+/** What crosses a socket: JSON and nothing else. */
+const overTheWire = <T>(value: T): T =>
+  value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
+
+/**
+ * The OS image in miniature. The guard helper owns the PIN, mode, adult records and keys. Each
+ * mode is a session with its own shell: it knows its mode only from the role of its socket, a
+ * kid session sees the adult's games only through the approved view, and a mode change ends the
+ * session and starts the other one, as the restart does on the device.
+ */
+async function pairedShell(opts: TestShellOptions): Promise<TestShell> {
+  const platform = opts.platform ?? memoryPlatform(new Uint8Array(32).fill(7));
+  const fake = opts.ai ?? fakeAi();
+  const helper = await createLocalGuard({
+    stores: guardStoresOf(platform),
+    clock: platform.clock,
+    secret: () => platform.secret(),
+    pinIterations: 2,
+  });
+  let switched = false;
+  const server = createGuardServer(helper, {
+    adultGames: platform.stores.adult,
+    switchTo: () => void (switched = true),
+  });
+  const socket =
+    (role: Role): GuardSend =>
+    async (request) =>
+      overTheWire(await server(role, overTheWire(request)));
+
+  // The AI service is its own caller: it asks the guard for the keys on its own socket.
+  const createAi = opts.createAi;
+  const ai: AiService = createAi
+    ? (Object.fromEntries(
+        (["plan", "build", "refine"] as const).map((op) => [
+          op,
+          async (...args: unknown[]) => {
+            const answer = (await socket("ai")({ type: "ai.access" })) as {
+              data: AiAccess;
+            };
+            const { main, fallback, keys } = answer.data;
+            try {
+              const service = createAi({
+                main: { id: main },
+                ...(fallback ? { fallback: { id: fallback } } : {}),
+                keys: {
+                  anthropic: () => keys.anthropic,
+                  openai: () => keys.openai,
+                  xai: () => keys.xai,
+                  ollamaHost: () => keys.ollamaHost,
+                },
+              });
+              return await (service[op] as (...a: unknown[]) => Promise<unknown>)(...args);
+            } catch (e) {
+              // The AI service removes keys from its own errors before they leave it.
+              if (e instanceof Error) e.message = await helper.scrub(e.message);
+              throw e;
+            }
+          },
+        ]),
+      ) as unknown as AiService)
+    : fake.service;
+
+  async function session(): Promise<Shell> {
+    const role: Role = helper.mode();
+    const { guard, approvedGames } = await createRemoteGuard(socket(role));
+    return createShell({
+      platform,
+      guard,
+      ai,
+      stores: {
+        adult: role === "kid" ? approvedGamesStore(approvedGames) : platform.stores.adult,
+        kid: platform.stores.kid,
+      },
+      ...(opts.retro ? { retro: opts.retro } : {}),
+    });
+  }
+
+  let current = await session();
+  const handle = async (request: unknown): Promise<Response> => {
+    const response = await current.handle(request);
+    if (!switched) return response;
+    // The device restarts into the other mode; the launcher then sees the new session's state.
+    switched = false;
+    current = await session();
+    return current.handle({ type: "state" });
+  };
+  const shell: Shell = {
+    mode: () => current.mode(),
+    handle,
+    saveGame: (playId, data) => current.saveGame(playId, data),
+    retroLaunch: (playId) => current.retroLaunch(playId),
+  };
+  return {
+    shell,
+    platform,
+    calls: fake.calls,
+    call: async (type, fields) =>
+      (await handle({ type, ...fields })) as Response<DataOf<typeof type>>,
   };
 }
 
