@@ -4,7 +4,7 @@
 //   pnpm os:setup                      fetch Buildroot and make the dev signing key
 //   pnpm os:build <target> [options]   build the app, then the image (options as os/scripts/build.sh)
 //   pnpm os:run <target> [--fresh]     start the image in QEMU
-//   pnpm os:test <target> [boot|update]  the VM tests (both when not named)
+//   pnpm os:test <target> [boot|update|wall]  the VM tests (all three when not named)
 //
 // <target> is aarch64 or x86_64.
 
@@ -73,12 +73,13 @@ switch (command) {
   case "test": {
     const name = target(rest);
     const which = rest[1] ?? "all";
-    if (!["all", "boot", "update"].includes(which))
-      fail("test is 'boot' or 'update' (or neither, for both)");
-    if (which !== "update") script("test-boot", [name]);
-    if (which !== "boot") script("test-update", [name]);
+    if (!["all", "boot", "update", "wall"].includes(which))
+      fail("test is 'boot', 'update' or 'wall' (or none, for all three)");
+    if (which === "all" || which === "boot") script("test-boot", [name]);
+    if (which === "all" || which === "wall") script("test-wall", [name]);
+    if (which === "all" || which === "update") script("test-update", [name]);
     break;
   }
   default:
-    fail("use: setup | build <target> | run <target> | test <target> [boot|update]");
+    fail("use: setup | build <target> | run <target> | test <target> [boot|update|wall]");
 }

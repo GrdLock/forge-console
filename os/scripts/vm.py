@@ -4,6 +4,7 @@
   vm.py run <target> [--fresh] [--headless]   start the VM (a window through WSLg, serial here)
   vm.py test-boot <target>                    boots, checks the shell came up, saves a screenshot
   vm.py test-update <target> <bundles-dir>    good update, bad update that rolls back, wrong key
+  vm.py test-wall <target>                    kid mode's wall: users, files, sockets, PIN, a retro game
 
 The tests talk to the image's root console on the serial port, which only the dev variant has.
 Only the Python standard library is used.
@@ -16,10 +17,12 @@ import json
 import os
 import re
 import secrets
+import shlex
 import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -160,6 +163,27 @@ class Vm:
         reply = self.qmp("screendump", filename=str(path), format="png")
         if "error" in reply:
             raise Failed(f"screenshot failed: {reply['error']}")
+
+    def pixels(self) -> tuple[int, int, bytes]:
+        """The screen as it is now: width, height and RGB bytes."""
+        path = run_dir(self.target) / "screen.ppm"
+        reply = self.qmp("screendump", filename=str(path))
+        if "error" in reply:
+            raise Failed(f"screenshot failed: {reply['error']}")
+        data = path.read_bytes()
+        # "P6\n<width> <height>\n255\n" and then three bytes a pixel.
+        magic, size, depth, rgb = data.split(b"\n", 3)
+        if magic != b"P6" or depth != b"255":
+            raise Failed("the screen dump is not a plain colour image")
+        width, height = (int(n) for n in size.split())
+        return width, height, rgb
+
+    def key(self, name: str, hold: float = 0.1) -> None:
+        """Presses one key on the VM's keyboard for `hold` seconds (QEMU key names: ret, esc, right)."""
+        reply = self.qmp("send-key", keys=[{"type": "qcode", "data": name}], **{"hold-time": int(hold * 1000)})
+        if "error" in reply:
+            raise Failed(f"could not press {name}: {reply['error']}")
+        time.sleep(hold + (1.5 if slow(self.target) else 0.5))
 
     def stop(self) -> None:
         try:
@@ -314,8 +338,57 @@ class Vm:
         return self.ok("sed -n 's/^VERSION=//p' /etc/forge-release")
 
     def shell_ready(self) -> bool:
-        r = self.try_sh("test -e /run/forge/ready", 5)
+        """The app of whichever session is running has answered its launcher."""
+        r = self.try_sh("test -e /run/forge-adult/ready -o -e /run/forge-kid/ready", 5)
         return r is not None and r[0] == 0
+
+    # --- as one of the image's users ------------------------------------------------------------
+    def as_user(self, user: str, command: str, timeout: float = 60) -> tuple[int, str]:
+        """Runs a shell command as a Linux user, with that user's own groups and nothing more."""
+        run = f"systemd-run --quiet --wait --pipe --collect -p User={user} -p Group={user} -p NoNewPrivileges=yes"
+        return self.sh(f"{run} /bin/sh -c {shlex.quote(command)} 2>&1", timeout * (6 if slow(self.target) else 1))
+
+    def ask(self, user: str, sock: str, request: dict, timeout: float = 60) -> dict:
+        """One request to a Forge socket as a Linux user, with the image's test tool (guardctl)."""
+        tool = "ELECTRON_RUN_AS_NODE=1 /opt/forge/electron/electron /opt/forge/app/guardctl.mjs"
+        code, out = self.as_user(user, f"{tool} {sock} {shlex.quote(json.dumps(request))}", timeout)
+        for line in reversed(out.splitlines()):
+            if line.startswith(("{", "null")):
+                return json.loads(line) or {}
+        raise Failed(f"no answer from {sock} as {user} ({code}): {out}")
+
+    def users_of(self, want: str, skip: tuple[str, ...] = ()) -> set[str]:
+        """Who runs the processes whose command line holds `want` (and none of `skip`).
+
+        Read from /proc: `ps` cuts user names to eight letters (and the image has no `stat`).
+        """
+        skips = "|".join(f"*{name}*" for name in skip) or "-"
+        out = self.ok(
+            # A process can end between being listed and being read: the whole loop is quiet.
+            "for d in /proc/[0-9]*; do c=$(tr '\\0' ' ' < $d/cmdline) || continue; "
+            f'case "$c" in {skips}) ;; *{want}*) ls -ld $d ;; esac; done 2>/dev/null | awk \'{{print $3}}\' | sort -u'
+        )
+        return set(out.split())
+
+    def app_users(self) -> set[str]:
+        """Who the app's processes run as (the helpers use the same program and are left out)."""
+        return self.users_of("/opt/forge/electron/", skip=("guard.mjs", "ai.mjs", "guardctl.mjs"))
+
+    def interfaces(self, pid: str) -> set[str]:
+        """The network interfaces a process can see."""
+        out = self.ok(f"awk -F: 'NR>2 {{gsub(/ /, \"\", $1); print $1}}' /proc/{pid}/net/dev")
+        return set(out.split())
+
+    def main_pid(self, unit: str) -> str:
+        return self.ok(f"systemctl show --no-pager -p MainPID --value {unit}")
+
+    def names(self, folder: str) -> list[str]:
+        """What is in a folder. (Through `cat`, or `ls` colours the names for the console.)"""
+        return self.ok(f"ls -A {shlex.quote(folder)} | cat").splitlines()
+
+    def owner(self, path: str) -> str:
+        """Mode and owner of a file, as `ls` writes them: "srw------- forge-kid"."""
+        return self.ok(f"ls -ld {path} | awk '{{print $1, $3}}'")
 
     def rauc_status(self) -> dict:
         out = self.ok("rauc status --output-format=json 2>/dev/null", 60)
@@ -327,6 +400,21 @@ class Vm:
                 if info.get("bootname") == bootname:
                     return info
         raise Failed(f"RAUC knows no slot {bootname}")
+
+
+# The data partition's folders: mode, owner and group (board/forge/.../prepare-data).
+DATA_FOLDERS = {
+    "/data/forge": "drwxr-xr-x root root",
+    "/data/forge/guard": "drwx------ root root",
+    "/data/forge/adult": "drwx------ forge-adult forge-adult",
+    "/data/forge/adult/store": "drwx------ forge-adult forge-adult",
+    "/data/forge/roms": "drwx------ forge-adult forge-adult",
+    "/data/forge/kid": "drwxr-x--- forge-kid forge-kid",
+    "/data/forge/kid/store": "drwxrws--- forge-kid forge-kid",
+    "/data/forge/kid-roms": "drwxr-x--- root forge-kid",
+}
+GUARD = "/run/forge-guard/%s.sock"
+AI = "/run/forge-ai/%s.sock"
 
 
 def step(text: str) -> None:
@@ -352,13 +440,18 @@ def test_boot(target: str) -> None:
     try:
         boot_and_wait(vm, target)
         step(f"ok: shell is up, Forge {vm.version()} on slot {vm.slot()}")
-        expect(vm.ok("systemctl is-active forge-shell.service") == "active", "forge-shell is active")
-        users = set(vm.ok("ps -o user= -o args= | grep '[/]opt/forge/electron/' | awk '{print $1}'").split())
-        expect(users == {"forge"}, f"the app runs only as user forge (found: {sorted(users)})")
+        # A new device has no PIN, so it starts in adult mode.
+        expect(vm.ok("systemctl is-active forge-shell@adult.service") == "active", "the adult session is active")
+        expect(vm.sh("systemctl is-active forge-shell@kid.service")[1] != "active", "the kid session is not")
+        users = vm.app_users()
+        expect(users == {"forge-adult"}, f"the app runs only as user forge-adult (found: {sorted(users)})")
+        expect(vm.ok("systemctl is-active forge-guard.service") == "active", "the guard is active")
         expect(vm.sh("touch /forge-write-test")[0] != 0, "the system partition is read-only")
-        owner = "ls -ld %s | awk '{print $1, $3}'"
-        expect(vm.ok(owner % "/data/forge") == "drwx------ forge", "/data/forge is private to forge")
-        expect(vm.ok(owner % "/data/forge/store") == "drwx------ forge", "the store folder is private")
+        owner = "ls -ld %s | awk '{print $1, $3, $4}'"
+        for folder, want in DATA_FOLDERS.items():
+            expect(vm.ok(owner % folder) == want, f"{folder} is {want}")
+        special = vm.ok("find / -xdev -type f \\( -perm -4000 -o -perm -2000 \\) 2>/dev/null | head -5")
+        expect(special == "", f"no setuid or setgid program in the image (found: {special})")
         vm.wait_until(
             "the system to be marked good",
             lambda: vm.slot_status(vm.slot() or "A").get("boot_status") == "good",
@@ -376,7 +469,7 @@ def test_boot(target: str) -> None:
         ]
         expect(outside == [], f"nothing listens on the network (found: {outside})")
         expect(vm.sh("pidof cupsd sshd telnetd dropbear")[0] != 0, "no print or login server runs")
-        failed = vm.ok("systemctl --failed --no-legend --plain | awk '{print $1}'").split()
+        failed = vm.ok("systemctl --failed --no-pager --no-legend --plain | awk '{print $1}'").split()
         expect(failed == [], f"no system service failed (found: {failed})")
         time.sleep(10 if slow(target) else 3)
         shot = HOME / "out" / target / "shots" / "boot.png"
@@ -424,6 +517,9 @@ def test_update(target: str, bundles: Path) -> None:
     try:
         boot_and_wait(vm, target)
         expect(vm.slot() == "A" and vm.version() == info["base"], f"starts on slot A with {info['base']}")
+        # Something to find again afterwards: a record the guard keeps on the data partition.
+        marked = vm.ask("forge-adult", GUARD % "adult", {"type": "approvals.set", "kind": "apps", "id": "update.test", "approved": True})
+        expect(marked.get("ok") is True, "the guard saved a record before the update")
 
         print(" 1. a good update")
         code, out = fetch_and_install(vm, port, "good.raucb", scale)
@@ -438,7 +534,8 @@ def test_update(target: str, bundles: Path) -> None:
             120,
         )
         step("ok: the new system is marked good")
-        expect(vm.ok("ls /data/forge/store") != "", "the data partition survived the update")
+        kept = vm.ask("forge-adult", GUARD % "adult", {"type": "approvals.get", "kind": "apps"})
+        expect(kept.get("data", {}).get("ids") == ["update.test"], "the data partition survived the update")
 
         print(" 2. a bad update (its shell never starts)")
         code, out = fetch_and_install(vm, port, "broken.raucb", scale)
@@ -473,6 +570,277 @@ def test_update(target: str, bundles: Path) -> None:
     print("PASS: update, rollback and signature check")
 
 
+# --- test: the wall around kid mode -------------------------------------------------------------
+# Made-up values. The key only has to be recognisable when it turns up somewhere it shouldn't.
+PIN = "4821"
+FAKE_KEY = "sk-test-forge-wall-0123456789"
+ROM_ID = "nes/Wall Test.nes"
+OTHER_ROM_ID = "nes/Not Approved.nes"
+# The NES palette entry the test game fills the screen with (a plain green).
+GREEN = 0x2A
+
+
+def test_rom(colour: int) -> bytes:
+    """A tiny NES program of our own that fills the screen with one colour and stops.
+
+    Sixty-odd bytes of 6502 code in a 16 KB program bank, with an empty picture bank: nothing
+    from any real game. The emulator runs it like any cartridge.
+    """
+    code = bytes([
+        0x78, 0xD8,              # sei, cld
+        0xA2, 0x40, 0x8E, 0x17, 0x40,  # no sound interrupts
+        0xA2, 0xFF, 0x9A,        # stack
+        0xE8,                    # x = 0
+        0x8E, 0x00, 0x20, 0x8E, 0x01, 0x20, 0x8E, 0x10, 0x40,  # screen and interrupts off
+        0x2C, 0x02, 0x20,        # wait for the picture chip: two frames
+        0x2C, 0x02, 0x20, 0x10, 0xFB,
+        0x2C, 0x02, 0x20, 0x10, 0xFB,
+        0xA9, 0x3F, 0x8D, 0x06, 0x20, 0xA9, 0x00, 0x8D, 0x06, 0x20,  # palette entry 0 ...
+        0xA9, colour, 0x8D, 0x07, 0x20,                              # ... is the colour
+        0xA9, 0x00, 0x8D, 0x06, 0x20, 0x8D, 0x06, 0x20, 0x8D, 0x05, 0x20, 0x8D, 0x05, 0x20,
+        0xA9, 0x0A, 0x8D, 0x01, 0x20,  # background on
+    ])  # fmt: skip
+    loop = 0xC000 + len(code)
+    code += bytes([0x4C, loop & 0xFF, loop >> 8])  # stay here
+    rti = 0xC000 + len(code)
+    code += bytes([0x40])
+    bank = bytearray(code.ljust(0x4000, b"\xff"))
+    for offset, address in ((0x3FFA, rti), (0x3FFC, 0xC000), (0x3FFE, rti)):
+        bank[offset : offset + 2] = bytes([address & 0xFF, address >> 8])
+    header = b"NES\x1a" + bytes([1, 1, 0, 0]) + bytes(8)
+    return header + bytes(bank) + bytes(0x2000)
+
+
+def mostly_green(vm: Vm) -> bool:
+    """Whether the middle of the screen is the test game's green."""
+    width, height, rgb = vm.pixels()
+    green = 0
+    points = [(width // 2 + dx, height // 2 + dy) for dx in (-120, 0, 120) for dy in (-120, 0, 120)]
+    for x, y in points:
+        r, g, b = rgb[(y * width + x) * 3 : (y * width + x) * 3 + 3]
+        if g > 110 and g > r + 50 and g > b + 50:
+            green += 1
+    return green == len(points)
+
+
+def refused(answer: dict) -> bool:
+    return answer.get("ok") is False and answer.get("code") == "forbidden"
+
+
+def test_wall(target: str) -> None:
+    print(f"Wall test, {target}{'' if not slow(target) else ' (emulated, slow)'}")
+    scale = 6 if slow(target) else 1
+    shots = HOME / "out" / target / "shots"
+    files = Path(tempfile.mkdtemp(prefix="forge-wall-"))
+    (files / "good.nes").write_bytes(test_rom(GREEN))
+    (files / "other.nes").write_bytes(test_rom(0x16))
+    server, port = serve(files)
+    vm = Vm(target, working_disk(target, fresh=True, name="test-wall.img"))
+    adult = lambda request, **kw: vm.ask("forge-adult", GUARD % "adult", request, **kw)  # noqa: E731
+    kid = lambda request, **kw: vm.ask("forge-kid", GUARD % "kid", request, **kw)  # noqa: E731
+
+    def session_up(mode: str) -> bool:
+        r = vm.try_sh(f"test -e /run/forge-{mode}/ready && systemctl is-active --quiet forge-shell@{mode}.service", 5)
+        return r is not None and r[0] == 0
+
+    try:
+        boot_and_wait(vm, target)
+
+        print(" 1. adult mode: a PIN, an AI key, a game and two ROMs")
+        expect(session_up("adult") and vm.app_users() == {"forge-adult"}, "a new device starts in adult mode, as forge-adult")
+        for name, owner in (("adult", "forge-adult"), ("kid", "forge-kid"), ("ai", "forge-ai")):
+            got = vm.owner(GUARD % name)
+            expect(got == f"srw------- {owner}", f"the guard's {name} socket is {owner}'s alone ({got})")
+        for name, owner in (("adult", "forge-adult"), ("kid", "forge-kid")):
+            got = vm.owner(AI % name)
+            expect(got == f"srw------- {owner}", f"the AI service's {name} socket is {owner}'s alone ({got})")
+        expect(adult({"type": "hello"}).get("data") == {"role": "adult"}, "the guard knows the adult's session by its socket")
+
+        expect(adult({"type": "pin.set", "pin": PIN}).get("ok") is True, "the adult sets a PIN")
+        expect(adult({"type": "accounts.setKey", "provider": "openai", "key": FAKE_KEY}).get("ok") is True, "and saves an AI key")
+        # A provider that is nowhere: the request below must fail without leaving the device.
+        expect(adult({"type": "accounts.setOllamaHost", "host": "http://127.0.0.1:9"}).get("ok") is True, "and an Ollama address")
+        expect(adult({"type": "accounts.setChoice", "main": "ollama", "fallback": None}).get("ok") is True, "and picks a provider")
+        expect(adult({"type": "settings.save", "settings": {**adult({"type": "settings.get"})["data"], "kidDailyMinutes": 45}}).get("ok") is True, "and a time limit")
+
+        # Two adult games, one approved for kids. Written the way the adult's session stores them.
+        games = {"games/wall-approved": "APPROVED-GAME-TEXT", "games/wall-private": "PRIVATE-GAME-TEXT"}
+        store = "/data/forge/adult/store/adult.json"
+        vm.ok(f"printf %s {shlex.quote(json.dumps(games))} > {store} && chown forge-adult:forge-adult {store} && chmod 600 {store}")
+        expect(adult({"type": "approvals.set", "kind": "games", "id": "wall-approved", "approved": True}).get("ok") is True, "approves one of two games")
+
+        vm.wait_until("the VM's network", lambda: vm.try_sh("ip route | grep -q default", 5) == (0, ""), 90)
+        roms = "/data/forge/roms/nes"
+        vm.ok(
+            f"mkdir -p {roms} && wget -q -O '{roms}/Wall Test.nes' http://10.0.2.2:{port}/good.nes"
+            f" && wget -q -O '{roms}/Not Approved.nes' http://10.0.2.2:{port}/other.nes"
+            f" && chown -R forge-adult:forge-adult {roms} && chmod 700 {roms} && chmod 600 {roms}/*",
+            120 * scale,
+        )
+        answer = adult({"type": "approvals.set", "kind": "roms", "id": ROM_ID, "approved": True})
+        expect(answer.get("data", {}).get("ids") == [ROM_ID], "approves one of two ROMs")
+        expect(vm.names("/data/forge/kid-roms/nes") == ["Wall Test.nes"], "only the approved ROM is in the kid's ROM folder")
+        expect(vm.sh(f"grep -c {FAKE_KEY} /data/forge/guard/policy.json")[1] == "0", "the key is encrypted even in root's own file")
+
+        expect(adult({"type": "mode.enterKid"}).get("ok") is True, "the adult switches to kid mode")
+        vm.wait_until("the kid session", lambda: session_up("kid"), 240 * scale)
+
+        print(" 2. kid mode: what the kid's user can reach")
+        expect(vm.sh("systemctl is-active forge-shell@adult.service")[1] != "active", "the adult session is gone")
+        expect(vm.app_users() == {"forge-kid"}, f"every app process is forge-kid (found: {sorted(vm.app_users())})")
+        expect(vm.sh("test -e /run/forge-adult")[0] != 0, "nothing of the adult session is left in /run")
+        expect(kid({"type": "hello"}).get("data") == {"role": "kid"}, "the guard knows the kid's session by its socket")
+
+        unreadable = [
+            "ls /data/forge/adult",
+            "cat /data/forge/adult/store/adult.json",
+            "ls /data/forge/guard",
+            "cat /data/forge/guard/policy.json",
+            "cat /data/forge/guard/secret.hex",
+            "ls /data/forge/roms",
+            "cat '/data/forge/roms/nes/Wall Test.nes'",
+            "cat '/data/forge/roms/nes/Not Approved.nes'",
+            "ls /data/rauc",
+            "touch /data/forge/kid-roms/planted.nes",
+            "rm -f '/data/forge/kid-roms/nes/Wall Test.nes'",
+            "sh -c 'echo x >> \"/data/forge/kid-roms/nes/Wall Test.nes\"'",
+        ]
+        for command in unreadable:
+            code, out = vm.as_user("forge-kid", command)
+            expect(code != 0, f"forge-kid can't: {command}")
+        code, out = vm.as_user("forge-kid", "wc -c < '/data/forge/kid-roms/nes/Wall Test.nes'")
+        expect(code == 0 and out.strip() == str(len(test_rom(GREEN))), "forge-kid can read the approved ROM")
+        code, out = vm.as_user("forge-kid", "ls /data/forge/kid-roms/nes | cat")
+        expect(out.strip() == "Wall Test.nes", "and sees no other ROM")
+        # The last letter in brackets, so the search does not find its own command line (systemd
+        # keeps that in a file under /run while the command runs).
+        secrets_ = " ".join(f"-e '{text[:-1]}[{text[-1]}]'" for text in (FAKE_KEY, "PRIVATE-GAME-TEXT"))
+        code, out = vm.as_user("forge-kid", f"grep -rl {secrets_} /data /run /etc /opt/forge/app /tmp 2>/dev/null", 180)
+        expect(out.strip() == "", "nothing forge-kid can read holds the AI key or the adult's private game")
+
+        for sock in (GUARD % "adult", GUARD % "ai", AI % "adult"):
+            answer = vm.ask("forge-kid", sock, {"type": "hello", "op": "status"})
+            expect(answer.get("code") == "no-connection", f"forge-kid can't open {sock}")
+        adult_only = [
+            {"type": "accounts.view"},
+            {"type": "accounts.setKey", "provider": "openai", "key": "sk-kid"},
+            {"type": "accounts.setChoice", "main": "openai", "fallback": None},
+            {"type": "settings.get"},
+            {"type": "settings.save", "settings": {"kidDailyMinutes": 600}},
+            {"type": "history.list"},
+            {"type": "approvals.set", "kind": "roms", "id": OTHER_ROM_ID, "approved": True},
+            {"type": "approvals.set", "kind": "games", "id": "wall-private", "approved": True},
+            {"type": "pin.set", "pin": "0000"},
+            {"type": "pin.set", "pin": "0000", "oldPin": PIN},
+            {"type": "mode.enterKid"},
+            {"type": "ai.access"},
+        ]
+        for request in adult_only:
+            expect(refused(kid(request)), f"the kid's socket refuses {request['type']}")
+        expect(kid({"type": "game.approved", "id": "wall-approved"}).get("data") == {"game": "APPROVED-GAME-TEXT"}, "the kid's session gets the approved adult game")
+        expect(kid({"type": "game.approved", "id": "wall-private"}).get("data") == {"game": None}, "and not the other one")
+        expect(kid({"type": "games.approved"}).get("data") == {"ids": ["wall-approved"]}, "and is told of no other")
+        expect(vm.names("/data/forge/kid-roms/nes") == ["Wall Test.nes"], "the kid's ROM folder is unchanged")
+
+        # The AI service: its own user, the only one with a network, and no way to the data.
+        status = vm.ask("forge-kid", AI % "kid", {"op": "status"})
+        expect(status.get("ok") is True, "the AI service answers the kid's session")
+        lied = {"op": "plan", "request": "a cat game", "mode": "adult", "access": {"main": "openai", "keys": {"openai": "sk-kid"}}}
+        answer = vm.ask("forge-kid", AI % "kid", lied, timeout=120)
+        expect(answer.get("ok") is False and answer.get("kind") == "provider-down", "a kid request runs with the guard's provider, not one it names")
+        expect(FAKE_KEY not in json.dumps(answer), "and the answer holds no key")
+        expect(vm.users_of("/opt/forge/app/ai.mjs") == {"forge-ai"}, "the AI service runs as forge-ai")
+        expect(vm.users_of("/opt/forge/app/guard.mjs") == {"root"}, "the guard runs as root")
+        for command in ("ls /data/forge/guard", "cat /data/forge/guard/policy.json", "ls /data/forge/adult", "ls /data/forge/kid", "ls /data/forge/roms", "ls /data/forge/kid-roms"):
+            expect(vm.as_user("forge-ai", command)[0] != 0, f"forge-ai can't: {command}")
+        expect(vm.ask("forge-ai", GUARD % "kid", {"type": "hello"}).get("code") == "no-connection", "forge-ai can't open a session's socket")
+
+        app = vm.interfaces(vm.main_pid("forge-shell@kid.service"))
+        expect(app == {"lo"}, f"the app has no network, only its own loopback (found: {sorted(app)})")
+        guard = vm.interfaces(vm.main_pid("forge-guard.service"))
+        expect(guard == {"lo"}, f"the guard has no network (found: {sorted(guard)})")
+        ai = vm.interfaces(vm.main_pid("forge-ai.service"))
+        expect(len(ai - {"lo"}) > 0, f"the AI service has the device's network (found: {sorted(ai)})")
+        special = vm.ok("find / -xdev \\( -perm -4000 -o -perm -2000 \\) -type f 2>/dev/null | head -5")
+        expect(special == "", f"no setuid or setgid program in the image (found: {special})")
+
+        print(" 3. the PIN is the only way back")
+        for attempt in range(1, 6):
+            answer = kid({"type": "mode.enterAdult", "pin": f"{attempt:04d}"})
+            expect(answer.get("ok") is False and answer.get("code") == "pin", f"wrong PIN {attempt} is refused")
+        locked = kid({"type": "state"}).get("data", {}).get("pinLockedSeconds", 0)
+        expect(locked > 0, f"five wrong PINs lock the PIN ({locked} s)")
+        answer = kid({"type": "mode.enterAdult", "pin": PIN})
+        expect(answer.get("ok") is False, "while it is locked even the right PIN is refused")
+        expect(session_up("kid") and vm.app_users() == {"forge-kid"}, "the device is still in kid mode")
+
+        print(" 4. a retro game in kid mode")
+        # What the program says it was built with. (The kernel's word on it comes below.)
+        features = vm.ok("retroarch --features 2>&1").lower().splitlines()
+        expect(any("network command" in line for line in features), "RetroArch lists what it was built with")
+        online = [line.strip() for line in features if re.search(r"net|http|ssl|cheevos|discord|translat", line)]
+        expect(all(line.endswith(": no") for line in online), f"and none of it is networking ({online})")
+        vm.screenshot(shots / "wall-kid-home.png")
+        # The launcher's home screen: Make a game, My games, Retro games. Then the one game's Play.
+        for name in ("right", "right", "ret"):
+            vm.key(name)
+        time.sleep(4 * scale)
+        # Nothing has the focus on a new screen: the first press takes it to Back, the second
+        # to the game's Play button.
+        for name in ("down", "down"):
+            vm.key(name)
+        vm.screenshot(shots / "wall-kid-retro-list.png")
+        vm.key("ret")
+        pid = vm.wait_until(
+            "RetroArch to start",
+            lambda: (vm.try_sh("pidof retroarch", 5) or (1, ""))[1].split(" ")[0],
+            90 * scale,
+        )
+        expect(vm.owner(f"/proc/{pid}").endswith(" forge-kid"), "RetroArch runs as forge-kid")
+        net = vm.interfaces(pid)
+        expect(net == {"lo"}, f"RetroArch has no network, only a loopback of its own (found: {sorted(net)})")
+        own = vm.ok(f"readlink /proc/{pid}/ns/net")
+        expect(own != vm.ok(f"readlink /proc/{vm.main_pid('forge-shell@kid.service')}/ns/net"), "and not even the app's network namespace")
+        expect(vm.sh("pidof bwrap")[0] == 0, "it runs inside bubblewrap")
+        # What RetroArch itself can see of the data partition, looked at through its own root.
+        seen = f"/proc/{pid}/root"
+        expect(vm.names(f"{seen}/data/forge/kid-roms/nes") == ["Wall Test.nes"], "its sandbox holds the one game")
+        for path in ("/data/forge/adult", "/data/forge/guard", "/data/forge/roms", "/data/forge/kid/config", "/run/forge-guard", "/run/forge-ai", "/opt/forge", "/etc/forge"):
+            expect(vm.sh(f"test -e {seen}{path}")[0] != 0, f"and nothing at {path}")
+        expect(vm.sh(f"test -e {seen}/data/forge/kid/store/kid.json")[0] != 0, "nor the kid's own games")
+        vm.wait_until("the game's picture on the screen", lambda: mostly_green(vm), 120 * scale, every=4)
+        step("ok: the game is running and drawing (the screen is the test game's green)")
+        vm.screenshot(shots / "wall-kid-retro-game.png")
+        step(f"screenshots: {shots}/wall-*.png")
+        # Held, not tapped: RetroArch looks at its keys once a frame, and with the picture drawn
+        # in software a frame can take longer than a tap.
+        def quit_game() -> bool:
+            vm.key("esc", hold=1.5 * scale)
+            return (vm.try_sh("pidof retroarch", 5) or (0, ""))[0] != 0
+
+        vm.wait_until("RetroArch to stop when Esc is pressed", quit_game, 60 * scale)
+        expect(session_up("kid"), "leaving the game goes back to the launcher")
+
+        print(" 5. the right PIN")
+        locked = kid({"type": "state"}).get("data", {}).get("pinLockedSeconds", 0)
+        if locked > 0:
+            time.sleep(locked + 2)
+        expect(kid({"type": "mode.enterAdult", "pin": PIN}).get("ok") is True, "the right PIN is accepted once the lock has passed")
+        vm.wait_until("the adult session", lambda: session_up("adult"), 240 * scale)
+        expect(vm.sh("systemctl is-active forge-shell@kid.service")[1] != "active", "the kid session is gone")
+        expect(vm.app_users() == {"forge-adult"}, "every app process is forge-adult again")
+        code, out = vm.as_user("forge-adult", "ls /data/forge/kid/store")
+        expect(code == 0, "the adult's user can work on the kid's games")
+        expect(adult({"type": "history.list"}).get("ok") is True, "and reads the activity history")
+        failed = vm.ok("systemctl --failed --no-pager --no-legend --plain | awk '{print $1}'").split()
+        expect(failed == [], f"no system service failed (found: {failed})")
+    finally:
+        vm.stop()
+        server.shutdown()
+        shutil.rmtree(files, ignore_errors=True)
+    print("PASS: kid mode is walled off, and a retro game runs with no network")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -485,6 +853,8 @@ def main() -> None:
     update = sub.add_parser("test-update")
     update.add_argument("target", choices=TARGETS)
     update.add_argument("bundles", type=Path)
+    wall = sub.add_parser("test-wall")
+    wall.add_argument("target", choices=TARGETS)
     args = parser.parse_args()
 
     try:
@@ -496,6 +866,8 @@ def main() -> None:
             test_boot(args.target)
         if args.command == "test-update":
             test_update(args.target, args.bundles)
+        if args.command == "test-wall":
+            test_wall(args.target)
     except Failed as error:
         print(f"FAIL: {error}\n  serial logs: {run_dir(args.target)}/*.serial.log", file=sys.stderr)
         sys.exit(1)
