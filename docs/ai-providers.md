@@ -48,7 +48,7 @@ Budgets (`ai-service/src/budget.ts`): kid mode $0.75, 180 s, 12 turns; adult mod
 
 | Provider id | Runner | Library | Notes |
 | --- | --- | --- | --- |
-| `claude-subscription` | Agent SDK runner | `@anthropic-ai/claude-agent-sdk` | The unmodified Agent SDK with the owner's own Claude Code sign-in. Our tools are its only tools (in-process MCP server); Claude Code's built-in tools, settings files and saved sessions are off; any API key in the environment is removed so the subscription is used. Budget through `maxTurns`, `maxBudgetUsd` and an abort timer |
+| `claude-subscription` | Agent SDK runner | `@anthropic-ai/claude-agent-sdk` | The unmodified Agent SDK with the owner's own Claude Code sign-in. Our tools are its only tools (in-process MCP server); Claude Code's built-in tools, settings files, saved sessions, the user's other MCP servers (`strictMcpConfig`) and skills are off; any API key in the environment is removed so the subscription is used. Budget through `maxTurns`, `maxBudgetUsd` and an abort timer |
 | `claude` | Messages runner (our loop) | `@anthropic-ai/sdk` | Default model `claude-opus-5-5`, adaptive thinking at medium effort, the stable instructions and the tool list cached, thinking blocks sent back unchanged, server-side refusal fallback (`fallbacks: "default"`) |
 | `openai`, `xai`, `ollama` | Messages runner | `openai` | One OpenAI-compatible adapter (chat completions with function calling). xAI at `https://api.x.ai/v1`, Ollama at `OLLAMA_HOST/v1`. Default models in `providers/index.ts` are placeholders until each is tried: pass `--model` |
 
@@ -69,6 +69,6 @@ pnpm play
 
 `pnpm make` writes the recipe to `.forge/games/` and `pnpm play` lists it as "made: <title>".
 
-Tested live so far: none yet (the Claude subscription run is pending a fresh Claude Code sign-in on the dev PC). The Claude API, OpenAI, xAI and Ollama adapters are covered by unit tests against canned responses only.
+Tested live so far: the Claude subscription (2026-12-10). "Make a cat platformer" gave a playable game in kid and in adult mode, passing every check first time, in about 30 s; it played in `pnpm play` with library models. The first runs reported about $2.30 a step (the SDK's list-price estimate, not a bill on a subscription) because Claude Code loaded the dev PC's own MCP connectors and skills into every request, about 270,000 extra tokens; with those off a whole plan and build is about $0.13 and mostly cache reads. The Claude API, OpenAI, xAI and Ollama adapters are covered by unit tests against canned responses only.
 
 The game kit's instructions and docs are sent the same way to every provider, and the 20-request benchmark (session 7) will compare quality and cost per game across them.
