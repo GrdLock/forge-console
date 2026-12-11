@@ -22,6 +22,14 @@ const errors = document.querySelector<HTMLElement>("#errors")!;
 const games: Record<string, unknown> = {};
 for (const [name, json] of Object.entries(TEMPLATES)) games[`template: ${name}`] = json;
 for (const [name, json] of Object.entries(SAMPLES)) games[`sample: ${name}`] = json;
+// Games the AI service made with `pnpm make` (gitignored, may be empty).
+const made = import.meta.glob<{ default: unknown }>("../../../.forge/games/*.json", {
+  eager: true,
+});
+for (const [file, mod] of Object.entries(made)) {
+  const title = (mod.default as { meta?: { title?: string } }).meta?.title;
+  games[`made: ${title ?? file.split("/").pop()}`] = mod.default;
+}
 for (const name of Object.keys(games)) pick.add(new Option(name, name));
 
 const engine = new Engine(canvas, true, { adaptToDeviceRatio: false });
