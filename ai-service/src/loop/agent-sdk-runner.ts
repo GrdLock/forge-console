@@ -1,0 +1,126 @@
+/**
+ * Claude subscription sign-in: the unmodified Claude Agent SDK runs the loop with the
+ * owner's own Claude login (docs/ai-providers.md). Our tools are its only tools, served from
+ * an in-process MCP server; Claude Code's built-in tools, settings files and saved sessions
+ * are all off. Any API key in the environment is removed so the subscription is used.
+ */
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createSdkMcpServer, query, tool } from "@anthropic-ai/claude-agent-sdk";
+import { ProviderDownError, scrubSecrets } from "../providers/types.ts";
+import { callTool } from "../tools.ts";
+import { type Cost, NO_COST } from "../types.ts";
+import type { RunRequest, RunResult, Runner } from "./runner.ts";
+
+const SERVER = "forge";
+
+export interface AgentSdkOptions {
+  /** A model alias or id; leave out for the account's default. */
+  readonly model?: string;
+  /** For tests: stand-ins for the SDK's `query` and `createSdkMcpServer`. */
+  readonly query?: typeof query;
+  readonly createServer?: typeof createSdkMcpServer;
+}
+
+/** Environment for the Claude Code process: the parent's, minus API credentials. */
+function subscriptionEnv(): Record<string, string | undefined> {
+  const env: Record<string, string | undefined> = { ...process.env };
+  delete env.ANTHROPIC_API_KEY;
+  delete env.ANTHROPIC_AUTH_TOKEN;
+  delete env.CLAUDECODE;
+  return env;
+}
+
+export function agentSdkRunner(options: AgentSdkOptions = {}): Runner {
+  const run = options.query ?? query;
+  const makeServer = options.createServer ?? createSdkMcpServer;
+  return {
+    label: `claude-subscription:${options.model ?? "default"}`,
+    async run(req: RunRequest): Promise<RunResult> {
+      const started = performance.now();
+      const log: string[] = [];
+      let done = false;
+      const tools = req.tools.map((t) =>
+        tool(t.name, t.description, t.input, async (args) => {
+          const out = await callTool(req.tools, t.name, args);
+          log.push(`${t.name}: ${out.isError ? "failed" : out.done ? "done" : "ok"}`);
+          if (out.done) done = true;
+          return { content: [{ type: "text" as const, text: out.content }], isError: out.isError };
+        }),
+      );
+      const abort = new AbortController();
+      const timer = setTimeout(() => abort.abort(), req.budget.maxSeconds * 1000);
+      req.signal?.addEventListener("abort", () => abort.abort());
+      // An empty working folder, so no project files or instructions are picked up.
+      const cwd = mkdtempSync(join(tmpdir(), "forge-ai-"));
+
+      let cost: Cost = NO_COST;
+      let end: RunResult["end"] = "stopped";
+      let detail: string | undefined;
+      try {
+        const messages = run({
+          prompt: req.prompt,
+          options: {
+            systemPrompt: `${req.system.stable}\n\n${req.system.extra}`,
+            mcpServers: { [SERVER]: makeServer({ name: SERVER, tools, alwaysLoad: true }) },
+            tools: [],
+            allowedTools: req.tools.map((t) => `mcp__${SERVER}__${t.name}`),
+            permissionMode: "dontAsk",
+            settingSources: [],
+            persistSession: false,
+            maxTurns: req.budget.maxTurns,
+            maxBudgetUsd: req.budget.maxUsd,
+            abortController: abort,
+            cwd,
+            env: subscriptionEnv(),
+            ...(options.model ? { model: options.model } : {}),
+          },
+        });
+        for await (const message of messages) {
+          if (message.type !== "result") continue;
+          cost = {
+            usd: message.total_cost_usd,
+            inputTokens:
+              message.usage.input_tokens +
+              (message.usage.cache_read_input_tokens ?? 0) +
+              (message.usage.cache_creation_input_tokens ?? 0),
+            outputTokens: message.usage.output_tokens,
+            cachedInputTokens: message.usage.cache_read_input_tokens ?? 0,
+            turns: message.num_turns,
+            seconds: 0,
+          };
+          if (message.subtype === "error_max_turns") {
+            end = "over-budget";
+            detail = `used all ${req.budget.maxTurns} turns`;
+          } else if (message.subtype === "error_max_budget_usd") {
+            end = "over-budget";
+            detail = `spent the $${req.budget.maxUsd} budget`;
+          } else if (message.subtype !== "success") {
+            detail = `the agent stopped: ${message.subtype}`;
+          }
+        }
+      } catch (e) {
+        if (abort.signal.aborted && !done) {
+          end = "over-budget";
+          detail = `ran for ${req.budget.maxSeconds} seconds`;
+        } else if (!done) {
+          // Not signed in, Claude Code missing, or the service is down: try the fallback.
+          throw new ProviderDownError(
+            `Claude (subscription) is not available: ${scrubSecrets(e instanceof Error ? e.message : String(e))}`,
+          );
+        }
+      } finally {
+        clearTimeout(timer);
+        rmSync(cwd, { recursive: true, force: true });
+      }
+      if (done) end = "done";
+      return {
+        end,
+        cost: { ...cost, seconds: (performance.now() - started) / 1000 },
+        log,
+        ...(detail && !done ? { detail } : {}),
+      };
+    },
+  };
+}

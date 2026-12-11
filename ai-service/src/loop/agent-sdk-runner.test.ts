@@ -1,0 +1,112 @@
+/** The Claude subscription runner, with the Agent SDK replaced by a fake. */
+import { describe, expect, it } from "vitest";
+import { buildTools, newToolState } from "../tools.ts";
+import { catSample } from "../testing/scripted.ts";
+import { ProviderDownError } from "../providers/types.ts";
+import { agentSdkRunner } from "./agent-sdk-runner.ts";
+
+const BUDGET = { maxUsd: 1, maxSeconds: 60, maxTurns: 6 };
+
+type Handler = (
+  args: unknown,
+  extra: unknown,
+) => Promise<{ content: { text: string }[]; isError?: boolean }>;
+
+function fakeSdk(script: (tools: Map<string, Handler>) => Promise<unknown[]>) {
+  let tools = new Map<string, Handler>();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test fixtures: loose JSON edited freely
+  let seenOptions: any;
+  return {
+    get options() {
+      return seenOptions;
+    },
+    createServer: ((config: { tools: { name: string; handler: Handler }[] }) => {
+      tools = new Map(config.tools.map((t) => [t.name, t.handler]));
+      return { type: "sdk", name: "forge" };
+    }) as never,
+    query: ((params: { options: unknown }) => {
+      seenOptions = params.options;
+      return (async function* () {
+        for (const m of await script(tools)) yield m;
+      })();
+    }) as never,
+  };
+}
+
+const result = (subtype: string, extra: object = {}) => ({
+  type: "result",
+  subtype,
+  total_cost_usd: 0.12,
+  num_turns: 3,
+  usage: { input_tokens: 100, output_tokens: 50, cache_read_input_tokens: 900 },
+  ...extra,
+});
+
+describe("Agent SDK runner (Claude subscription)", () => {
+  it("serves our tools only, with built-ins, settings and saved sessions off", async () => {
+    const state = newToolState();
+    const sdk = fakeSdk(async (tools) => {
+      const bad = await tools.get("submit_recipe")!({ recipe: { formatVersion: 1 } }, {});
+      expect(bad.isError).toBe(true);
+      const ok = await tools.get("submit_recipe")!({ recipe: catSample() }, {});
+      expect(ok.content[0]?.text).toMatch(/^Accepted/);
+      return [result("success")];
+    });
+    const runner = agentSdkRunner({ query: sdk.query, createServer: sdk.createServer });
+    const res = await runner.run({
+      system: { stable: "S", extra: "K" },
+      prompt: "make it",
+      tools: buildTools(state, "kid"),
+      budget: BUDGET,
+    });
+    expect(res.end).toBe("done");
+    expect(res.log).toEqual(["submit_recipe: failed", "submit_recipe: done"]);
+    expect(res.cost).toMatchObject({
+      usd: 0.12,
+      turns: 3,
+      inputTokens: 1000,
+      cachedInputTokens: 900,
+    });
+    expect(state.accepted?.meta.title).toBe("Cat Cloud Jump");
+
+    const o = sdk.options;
+    expect(o.tools).toEqual([]);
+    expect(o.allowedTools).toEqual([
+      "mcp__forge__get_template",
+      "mcp__forge__check_recipe",
+      "mcp__forge__submit_recipe",
+    ]);
+    expect(o.settingSources).toEqual([]);
+    expect(o.persistSession).toBe(false);
+    expect(o.permissionMode).toBe("dontAsk");
+    expect(o.maxTurns).toBe(6);
+    expect(o.maxBudgetUsd).toBe(1);
+    expect(o.systemPrompt).toBe("S\n\nK");
+    expect(o.env.ANTHROPIC_API_KEY).toBeUndefined();
+  });
+
+  it("reports budget limits", async () => {
+    const sdk = fakeSdk(async () => [result("error_max_budget_usd")]);
+    const res = await agentSdkRunner({ query: sdk.query, createServer: sdk.createServer }).run({
+      system: { stable: "S", extra: "K" },
+      prompt: "x",
+      tools: buildTools(newToolState(), "kid"),
+      budget: BUDGET,
+    });
+    expect(res).toMatchObject({ end: "over-budget", detail: "spent the $1 budget" });
+  });
+
+  it("a failing SDK (not signed in) is provider-down", async () => {
+    const sdk = fakeSdk(async () => {
+      throw new Error("Not logged in");
+    });
+    await expect(
+      agentSdkRunner({ query: sdk.query, createServer: sdk.createServer }).run({
+        system: { stable: "S", extra: "K" },
+        prompt: "x",
+        tools: buildTools(newToolState(), "kid"),
+        budget: BUDGET,
+      }),
+    ).rejects.toBeInstanceOf(ProviderDownError);
+  });
+});

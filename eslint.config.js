@@ -29,6 +29,11 @@ const ANY_FORGE = {
   group: ["@forge/*"],
   message: "game-kit is the bottom layer: it may not import other Forge modules.",
 };
+const PROVIDER_SDKS = {
+  group: ["@anthropic-ai/*", "openai", "openai/*", "@ai-sdk/*", "ollama", "groq-sdk"],
+  message:
+    "Only ai-service talks to AI providers and holds keys (docs/architecture.md). Call the AI service instead.",
+};
 const AI_SERVICE_BANNED = {
   group: [
     "@forge/shell",
@@ -46,11 +51,11 @@ const ADAPTER_BANNED = {
 
 /** @type {{ dir: string | null, banned: { group: string[], message: string }[] }[]} */
 const AREAS = [
-  { dir: null, banned: [ENGINE, SIMULATOR] },
-  { dir: "game-kit", banned: [ENGINE, SIMULATOR, NODE_BUILTINS, ANY_FORGE] },
+  { dir: null, banned: [ENGINE, SIMULATOR, PROVIDER_SDKS] },
+  { dir: "game-kit", banned: [ENGINE, SIMULATOR, NODE_BUILTINS, ANY_FORGE, PROVIDER_SDKS] },
   { dir: "ai-service", banned: [ENGINE, SIMULATOR, AI_SERVICE_BANNED] },
-  { dir: "adapters", banned: [SIMULATOR, ADAPTER_BANNED] },
-  { dir: "simulator", banned: [ENGINE] },
+  { dir: "adapters", banned: [SIMULATOR, ADAPTER_BANNED, PROVIDER_SDKS] },
+  { dir: "simulator", banned: [ENGINE, PROVIDER_SDKS] },
 ];
 
 const TEST_FILES = ["**/*.test.ts", "tests/**/*.ts"];

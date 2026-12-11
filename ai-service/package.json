@@ -5,6 +5,14 @@
   "type": "module",
   "exports": "./src/index.ts",
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "make": "node src/cli.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.341",
+    "@anthropic-ai/sdk": "^1.19.0",
+    "@forge/game-kit": "workspace:*",
+    "openai": "^7.72.0",
+    "zod": "^4.6.7"
   }
 }

@@ -107,6 +107,37 @@ const cases: { file: string; code: string; allowed: boolean; why: string }[] = [
     why: "ai-service runs in Node",
   },
 
+  {
+    file: "ai-service/src/providers/claude.ts",
+    code: 'import "@anthropic-ai/sdk";',
+    allowed: true,
+    why: "ai-service is the only process that talks to AI providers",
+  },
+  {
+    file: "ai-service/src/providers/openai-compatible.ts",
+    code: 'import "openai";',
+    allowed: true,
+    why: "ai-service is the only process that talks to AI providers",
+  },
+  {
+    file: "shell/src/launcher.ts",
+    code: 'import "@anthropic-ai/sdk";',
+    allowed: false,
+    why: "only ai-service holds keys and calls providers",
+  },
+  {
+    file: "adapters/babylon/src/scene.ts",
+    code: 'import "openai";',
+    allowed: false,
+    why: "games never talk to AI providers",
+  },
+  {
+    file: "game-kit/src/kit.ts",
+    code: 'import "@anthropic-ai/claude-agent-sdk";',
+    allowed: false,
+    why: "game-kit never talks to AI providers",
+  },
+
   // adapters
   {
     file: "adapters/babylon/src/scene.ts",

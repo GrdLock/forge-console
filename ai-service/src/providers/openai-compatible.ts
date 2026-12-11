@@ -1,0 +1,128 @@
+/**
+ * One adapter for every provider with an OpenAI-style chat completions API and function
+ * calling: OpenAI itself, xAI (Grok) and Ollama on a home PC. Only the base URL, key and
+ * model differ.
+ */
+import OpenAI from "openai";
+import type { ChatMessage, ChatRequest, ChatResponse, Provider, StopReason } from "./types.ts";
+import { ProviderDownError, scrubSecrets } from "./types.ts";
+
+export interface OpenAiCompatibleOptions {
+  readonly id: "openai" | "xai" | "ollama";
+  readonly apiKey: string;
+  readonly model: string;
+  readonly baseURL?: string;
+  /** For tests: a client stand-in. */
+  readonly client?: Pick<OpenAI, "chat">;
+}
+
+export const XAI_BASE_URL = "https://api.x.ai/v1";
+export const ollamaBaseUrl = (host: string): string => `${host.replace(/\/+$/, "")}/v1`;
+
+type Param = OpenAI.Chat.Completions.ChatCompletionMessageParam;
+
+function toParams(system: string, messages: readonly ChatMessage[]): Param[] {
+  const out: Param[] = [{ role: "system", content: system }];
+  for (const m of messages) {
+    if (m.role === "user") out.push({ role: "user", content: m.text });
+    else if (m.role === "assistant")
+      out.push({
+        role: "assistant",
+        content: m.text || null,
+        ...(m.toolCalls.length
+          ? {
+              tool_calls: m.toolCalls.map((c) => ({
+                id: c.id,
+                type: "function" as const,
+                function: { name: c.name, arguments: JSON.stringify(c.input ?? {}) },
+              })),
+            }
+          : {}),
+      });
+    else
+      for (const r of m.results)
+        out.push({
+          role: "tool",
+          tool_call_id: r.id,
+          content: r.isError ? `ERROR: ${r.content}` : r.content,
+        });
+  }
+  return out;
+}
+
+function mapError(id: string, e: unknown): unknown {
+  if (e instanceof OpenAI.APIConnectionError)
+    return new ProviderDownError(`${id} is not reachable: ${scrubSecrets(e.message)}`);
+  if (e instanceof OpenAI.APIError) {
+    const status = e.status ?? 0;
+    if (status === 401 || status === 403 || status === 429 || status >= 500)
+      return new ProviderDownError(
+        `${id} is not available (${status}): ${scrubSecrets(e.message)}`,
+      );
+  }
+  return e;
+}
+
+const STOPS: Readonly<Record<string, StopReason>> = {
+  tool_calls: "tool",
+  length: "max_tokens",
+  content_filter: "refusal",
+};
+
+export function openAiCompatibleProvider(options: OpenAiCompatibleOptions): Provider {
+  const client =
+    options.client ??
+    new OpenAI({
+      apiKey: options.apiKey,
+      ...(options.baseURL ? { baseURL: options.baseURL } : {}),
+    });
+  return {
+    id: options.id,
+    model: options.model,
+    async chat(req: ChatRequest): Promise<ChatResponse> {
+      let completion: OpenAI.Chat.Completions.ChatCompletion;
+      try {
+        completion = await client.chat.completions.create(
+          {
+            model: options.model,
+            messages: toParams(`${req.system.stable}\n\n${req.system.extra}`, req.messages),
+            tools: req.tools.map((t) => ({
+              type: "function" as const,
+              function: { name: t.name, description: t.description, parameters: t.inputSchema },
+            })),
+            tool_choice: "auto",
+          },
+          req.signal ? { signal: req.signal } : {},
+        );
+      } catch (e) {
+        throw mapError(options.id, e);
+      }
+      const choice = completion.choices[0];
+      const msg = choice?.message;
+      const toolCalls = (msg?.tool_calls ?? []).flatMap((c) => {
+        if (c.type !== "function") return [];
+        let input: unknown;
+        try {
+          input = JSON.parse(c.function.arguments || "{}");
+        } catch {
+          input = { INVALID_JSON: c.function.arguments };
+        }
+        return [{ id: c.id, name: c.function.name, input }];
+      });
+      const u = completion.usage;
+      const cached = u?.prompt_tokens_details?.cached_tokens ?? 0;
+      const stop = STOPS[choice?.finish_reason ?? ""] ?? (toolCalls.length ? "tool" : "end");
+      return {
+        text: msg?.content ?? "",
+        toolCalls: stop === "max_tokens" ? [] : toolCalls,
+        stop,
+        usage: {
+          inputTokens: (u?.prompt_tokens ?? 0) - cached,
+          outputTokens: u?.completion_tokens ?? 0,
+          cacheReadTokens: cached,
+          cacheWriteTokens: 0,
+        },
+      };
+    },
+  };
+}

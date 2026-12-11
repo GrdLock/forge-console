@@ -51,3 +51,6 @@ benchmark/results/
 Thumbs.db
 desktop.ini
 *.log
+
+# Games made by the AI service in development (pnpm make)
+.forge/
