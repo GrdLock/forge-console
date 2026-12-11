@@ -565,7 +565,7 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
       const owned = save.own.includes(it.id) || it.price === 0;
       const on = save.col === it.id || save.hat === it.id;
       if (on) text(c, "ui.equipped", 660, y + 10, 26, "r", undefined, "#8cf59a");
-      else if (owned) text(c, "ui.owned", 660, y + 10, 26, "r", undefined, "#cde");
+      else if (owned) text(c, "ui.owned", 660, y + 10, 26, "r", undefined, "#ccddee");
       else
         text(
           c,
@@ -598,7 +598,7 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
         });
     });
     playerLook(c, "stallplayer", 27, 16.5, "idle", 2.4);
-    text(c, "ui.back", 640, 650, 26, "c", undefined, "#cde");
+    text(c, "ui.back", 640, 650, 26, "c", undefined, "#ccddee");
   }
 
   function menu(c: Canvas, items: { key: string; args?: TextArg[] }[], title: string): void {
@@ -827,7 +827,7 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
           28,
           "c",
           undefined,
-          "#cde",
+          "#ccddee",
           0.5 + 0.5 * Math.sin(tick / 15),
         );
       }
@@ -853,9 +853,9 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
           id: "storylook",
           look: p.look,
           x: 16,
-          y: 11.2,
-          sx: 5,
-          sy: 5,
+          y: 12.4,
+          sx: 3.6,
+          sy: 3.6,
           t: tick / 60,
           state: "happy",
           z: 6,
@@ -870,7 +870,7 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
           24,
           "r",
           undefined,
-          "#cde",
+          "#ccddee",
           0.5 + 0.5 * Math.sin(tick / 15),
         );
       }

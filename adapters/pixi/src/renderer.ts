@@ -1,0 +1,319 @@
+/**
+ * Draws game-package scenes with PixiJS 8: the only place that touches the engine for 2D games.
+ * It implements the library's `SceneRenderer` (a level once, then a frame per step) and knows
+ * nothing of any game: looks, tile themes, backgrounds, text and sound are all by name.
+ */
+import "pixi.js/unsafe-eval"; // Pixi without eval, so the page can forbid it
+import { Application, Container, Graphics, Text } from "pixi.js";
+import type {
+  Bundle,
+  Look,
+  LooksFile,
+  BackgroundsFile,
+  LevelScene,
+  RenderFrame,
+  SceneSprite,
+  TilesFile,
+} from "@forge/game-lib";
+import { type AudioSource, type GameAudio, createAudio } from "./audio.ts";
+import { Backdrop } from "./background.ts";
+import { Effects } from "./effects.ts";
+import { LookView, TILE_PX, buildLook, type LookTemplate } from "./looks.ts";
+import { TileLayer } from "./tiles.ts";
+
+export const WIDTH = 1280;
+export const HEIGHT = 720;
+
+export interface PixiRenderer {
+  showLevel(scene: LevelScene): void;
+  showFrame(frame: RenderFrame): void;
+  readonly canvas: HTMLCanvasElement;
+  readonly audio: GameAudio;
+  /** Draw-time numbers for the dev overlay. */
+  readonly stats: { sprites: number; drawn: number };
+  destroy(): void;
+}
+
+export interface PixiRendererOptions {
+  readonly host: HTMLElement;
+  readonly bundle: Bundle;
+  readonly audio: AudioSource;
+}
+
+/** One data file by its schema name (a package may name its files freely). */
+export function dataBySchema<T>(bundle: Bundle, schema: string): T {
+  const entry = Object.entries(bundle.manifest.data).find(([, d]) => d.schema === schema);
+  return (entry ? bundle.data[entry[0]] : {}) as T;
+}
+
+interface Live {
+  view: LookView;
+  look: string;
+  tint: string;
+  seen: number;
+  shadow?: Graphics;
+}
+
+export async function createPixiRenderer(options: PixiRendererOptions): Promise<PixiRenderer> {
+  const { host, bundle } = options;
+  const looks = dataBySchema<LooksFile>(bundle, "looks");
+  const themes = dataBySchema<TilesFile>(bundle, "tiles");
+  const backgrounds = dataBySchema<BackgroundsFile>(bundle, "backgrounds");
+  const audio = createAudio(options.audio);
+
+  const app = new Application();
+  await app.init({
+    width: WIDTH,
+    height: HEIGHT,
+    background: 0x7fd0ff,
+    antialias: true,
+    preference: "webgl",
+    autoStart: true,
+    resolution: 1,
+  });
+  host.appendChild(app.canvas);
+
+  const backdrop = new Backdrop();
+  const world = new Container();
+  const spriteLayer = new Container();
+  spriteLayer.sortableChildren = true;
+  const effects = new Effects();
+  const worldText = new Container();
+  const dark = new Graphics();
+  const hudLayer = new Container();
+  const hudIcons = new Container();
+  const textLayer = new Container();
+  const shade = new Graphics();
+  let tiles: TileLayer | null = null;
+  app.stage.addChild(backdrop.root, world, dark, hudLayer, shade);
+  hudLayer.addChild(hudIcons, textLayer);
+  world.addChild(spriteLayer, effects.root, worldText);
+
+  const stats = { sprites: 0, drawn: 0 };
+  const templates = new Map<string, LookTemplate>();
+  const live = new Map<string, Live>();
+  let frameNo = 0;
+  let seconds = 0;
+  let lastNow = performance.now();
+
+  function templateFor(name: string, tint: string | undefined): LookTemplate | null {
+    const look: Look | undefined = looks[name];
+    if (!look) return null;
+    const color = tint ?? look.tint ?? "#ffffff";
+    const key = `${name}|${color}`;
+    let t = templates.get(key);
+    if (!t) {
+      t = buildLook(look, color);
+      templates.set(key, t);
+    }
+    return t;
+  }
+
+  // ---- level ---------------------------------------------------------------------------------
+  function showLevel(scene: LevelScene): void {
+    for (const l of live.values()) l.view.destroy();
+    live.clear();
+    effects.clear();
+    tiles?.solid.destroy({ children: true });
+    tiles?.water.destroy({ children: true });
+    const theme = themes[scene.theme] ?? Object.values(themes)[0];
+    tiles = new TileLayer(scene.width, scene.height, scene.tiles, theme?.styles ?? {});
+    world.addChildAt(tiles.solid, 0);
+    world.addChild(tiles.water);
+    world.addChild(worldText);
+    backdrop.set(backgrounds[scene.background]);
+    audio.music(scene.music);
+    darkLevel = scene.dark;
+  }
+  let darkLevel = false;
+
+  // ---- text ----------------------------------------------------------------------------------
+  interface TextSlot {
+    node: Text;
+    sig: string;
+  }
+  const screenTexts: TextSlot[] = [];
+  const worldTexts: TextSlot[] = [];
+  function textSlot(pool: TextSlot[], layer: Container, i: number): TextSlot {
+    let s = pool[i];
+    if (!s) {
+      const node = new Text({
+        text: "",
+        style: { fontFamily: "system-ui, sans-serif", fontSize: 24, fill: 0xffffff },
+      });
+      layer.addChild(node);
+      s = { node, sig: "" };
+      pool[i] = s;
+    }
+    return s;
+  }
+  function drawTexts(texts: RenderFrame["texts"], zoom: number): void {
+    let si = 0;
+    let wi = 0;
+    for (const t of texts) {
+      const world = t.space === "world";
+      const slot = world
+        ? textSlot(worldTexts, worldText, wi++)
+        : textSlot(screenTexts, textLayer, si++);
+      const size = Math.round(t.size);
+      const color = t.color ?? "#ffffff";
+      const sig = `${t.text}|${size}|${color}|${t.anchor}`;
+      const node = slot.node;
+      if (slot.sig !== sig) {
+        slot.sig = sig;
+        node.text = t.text;
+        node.style = {
+          fontFamily: "system-ui, 'Segoe UI', sans-serif",
+          fontSize: size,
+          fontWeight: "800",
+          fill: color,
+          align: t.anchor === "l" ? "left" : t.anchor === "r" ? "right" : "center",
+          stroke: { color: "#2b2140", width: Math.max(3, size / 7), join: "round" },
+          lineHeight: size * 1.2,
+          wordWrap: true,
+          wordWrapWidth: 1100,
+        };
+      }
+      node.anchor.set(t.anchor === "l" ? 0 : t.anchor === "r" ? 1 : 0.5, 0.5);
+      node.alpha = t.alpha ?? 1;
+      node.visible = true;
+      if (world) node.position.set(t.x * TILE_PX, t.y * TILE_PX);
+      else node.position.set(t.x, t.y);
+      void zoom;
+    }
+    for (let i = si; i < screenTexts.length; i++) screenTexts[i]!.node.visible = false;
+    for (let i = wi; i < worldTexts.length; i++) worldTexts[i]!.node.visible = false;
+  }
+
+  // ---- hud -----------------------------------------------------------------------------------
+  const hudViews: { view: LookView; look: string }[] = [];
+  function drawHud(icons: RenderFrame["hud"]): void {
+    let n = 0;
+    for (const icon of icons) {
+      const tpl = templateFor(icon.look, undefined);
+      if (!tpl) continue;
+      let v = hudViews[n];
+      if (!v || v.look !== icon.look) {
+        v?.view.destroy();
+        v = { view: new LookView(tpl), look: icon.look };
+        hudViews[n] = v;
+        hudIcons.addChild(v.view.root);
+      }
+      const s = icon.scale ?? 1;
+      v.view.root.visible = true;
+      v.view.root.scale.set(s);
+      // icons are placed by their centre; looks stand on their feet
+      v.view.root.position.set(icon.x, icon.y + (tpl.look.size[1] * TILE_PX * s) / 2);
+      v.view.root.alpha = icon.alpha ?? 1;
+      v.view.update("idle", seconds);
+      n++;
+    }
+    for (let i = n; i < hudViews.length; i++) hudViews[i]!.view.root.visible = false;
+  }
+
+  // ---- sprites -------------------------------------------------------------------------------
+  function drawSprites(sprites: readonly SceneSprite[]): void {
+    frameNo++;
+    let drawn = 0;
+    for (const s of sprites) {
+      const tpl = templateFor(s.look, s.tint);
+      if (!tpl) continue;
+      let l = live.get(s.id);
+      if (!l || l.look !== s.look || l.tint !== (s.tint ?? "")) {
+        l?.view.destroy();
+        const view = new LookView(tpl);
+        spriteLayer.addChild(view.root);
+        l = { view, look: s.look, tint: s.tint ?? "", seen: frameNo };
+        if (tpl.look.shadow) {
+          const w = tpl.look.size[0] * TILE_PX;
+          const sh = new Graphics()
+            .ellipse(0, 0, w * 0.9, 5)
+            .fill({ color: "#000000", alpha: 0.18 });
+          view.root.addChildAt(sh, 0);
+          l.shadow = sh;
+        }
+        live.set(s.id, l);
+      }
+      l.seen = frameNo;
+      const r = l.view.root;
+      r.position.set(s.x * TILE_PX, s.y * TILE_PX);
+      r.rotation = s.rot ?? 0;
+      r.scale.set((s.sx ?? 1) * (s.flip ? -1 : 1), s.sy ?? 1);
+      r.alpha = s.alpha ?? 1;
+      r.zIndex = s.z ?? 0;
+      r.visible = true;
+      l.view.update(s.state ?? "idle", s.t ?? seconds);
+      drawn++;
+    }
+    for (const [id, l] of live) {
+      if (l.seen !== frameNo) {
+        l.view.destroy();
+        live.delete(id);
+      }
+    }
+    stats.sprites = sprites.length;
+    stats.drawn = drawn;
+  }
+
+  // ---- overlay -------------------------------------------------------------------------------
+  function drawOverlay(o: RenderFrame["overlay"]): void {
+    shade.clear();
+    if (o.fade > 0.001)
+      shade.rect(0, 0, WIDTH, HEIGHT).fill({ color: "#1a1030", alpha: Math.min(1, o.fade) });
+    else if (o.dim > 0.001)
+      shade.rect(0, 0, WIDTH, HEIGHT).fill({ color: "#1a1030", alpha: Math.min(0.9, o.dim) });
+    dark.clear();
+    if (darkLevel) {
+      const light = o.light;
+      const cam = world.position;
+      if (light) {
+        const sx = light.x * TILE_PX * world.scale.x + cam.x;
+        const sy = light.y * TILE_PX * world.scale.y + cam.y;
+        const r = light.r * TILE_PX * world.scale.x;
+        dark.rect(0, 0, WIDTH, HEIGHT).fill({ color: "#080614", alpha: 0.9 });
+        dark.circle(sx, sy, r).cut();
+      } else dark.rect(0, 0, WIDTH, HEIGHT).fill({ color: "#080614", alpha: 0.9 });
+    }
+  }
+
+  // ---- frame ---------------------------------------------------------------------------------
+  function showFrame(frame: RenderFrame): void {
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - lastNow) / 1000);
+    lastNow = now;
+    seconds += dt;
+    const zoom = frame.camera.zoom || 1;
+    const shake = frame.camera.shake;
+    const jx = shake ? (Math.random() - 0.5) * shake * TILE_PX * 0.6 : 0;
+    const jy = shake ? (Math.random() - 0.5) * shake * TILE_PX * 0.6 : 0;
+    world.scale.set(zoom);
+    world.position.set(
+      -frame.camera.x * TILE_PX * zoom + jx,
+      -frame.camera.y * TILE_PX * zoom + jy,
+    );
+    backdrop.update(frame.camera.x, frame.camera.y, seconds);
+    if (tiles) {
+      for (const e of frame.tileEdits) tiles.setTile(e.x, e.y, e.code);
+      tiles.update(frame.camera.x, frame.camera.y, seconds);
+    }
+    drawSprites(frame.sprites);
+    for (const e of frame.effects) effects.spawn(e);
+    effects.update(dt);
+    drawTexts(frame.texts, zoom);
+    drawHud(frame.hud);
+    drawOverlay(frame.overlay);
+    for (const s of frame.sounds) audio.play(s);
+  }
+
+  return {
+    showLevel,
+    showFrame,
+    canvas: app.canvas,
+    audio,
+    stats,
+    destroy() {
+      audio.stop();
+      app.destroy(true, { children: true });
+    },
+  };
+}

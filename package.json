@@ -11,6 +11,7 @@
     "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck",
     "test": "vitest run",
     "test:watch": "vitest",
+    "play:2d": "pnpm --filter @forge/adapter-pixi dev",
     "play": "pnpm --filter @forge/adapter-babylon dev",
     "spike:dog-race": "pnpm --filter @forge/spike-dog-race dev",
     "format": "prettier --write .",
