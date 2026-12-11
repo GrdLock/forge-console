@@ -8,8 +8,10 @@ packages:
   - benchmark
   - emulator
   - platform
+  - spikes/*
 minimumReleaseAgeExclude:
   - '@types/node@24.19.5'
+  - ses@2.4.1
 allowBuilds:
   electron: true
   onnxruntime-node: false

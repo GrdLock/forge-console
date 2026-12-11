@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- No eval on the page: Pixi runs through pixi.js/unsafe-eval (decision 2). -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss:"
+    />
+    <title>Forge spike: dog race</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #111;
+        color: #ddd;
+        font:
+          14px system-ui,
+          sans-serif;
+        overflow: hidden;
+      }
+      #stage {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 1280px;
+        height: 720px;
+      }
+      #stage canvas {
+        display: block;
+      }
+      #debug {
+        position: fixed;
+        right: 8px;
+        bottom: 6px;
+        opacity: 0.75;
+        white-space: pre;
+        font:
+          12px ui-monospace,
+          monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <div id="debug"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

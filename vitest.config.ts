@@ -12,6 +12,7 @@ export default defineConfig({
       "benchmark",
       "emulator",
       "platform",
+      "spikes/*",
       {
         test: {
           name: "repo",

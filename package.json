@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "play": "pnpm --filter @forge/adapter-babylon dev",
+    "spike:dog-race": "pnpm --filter @forge/spike-dog-race dev",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
