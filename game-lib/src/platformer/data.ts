@@ -3,7 +3,6 @@
  * these schemas in its manifest (`platformer.level`, `platformer.world-map`, ...).
  */
 import { z } from "zod";
-import { registerDataSchema } from "../package/data-schemas.ts";
 
 const textKey = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/);
 const id = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,39}$/);
@@ -306,11 +305,3 @@ export const storySchema = z
   })
   .strict();
 export type Story = z.infer<typeof storySchema>;
-
-registerDataSchema("tiles", tilesFileSchema);
-registerDataSchema("backgrounds", backgroundsFileSchema);
-registerDataSchema("platformer.tuning", tuningSchema);
-registerDataSchema("platformer.level", levelSchema);
-registerDataSchema("platformer.world-map", worldMapSchema);
-registerDataSchema("platformer.shop", shopSchema);
-registerDataSchema("platformer.story", storySchema);

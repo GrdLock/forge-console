@@ -1,4 +1,7 @@
 /** The game families the worker can run: family name to the factory that makes a game. */
 import type { RuntimeFactory } from "../core/runtime.ts";
+import { createPlatformerRuntime } from "../platformer/runtime.ts";
 
-export const RUNTIMES: Record<string, RuntimeFactory> = {};
+export const RUNTIMES: Record<string, RuntimeFactory> = {
+  platformer: createPlatformerRuntime,
+};
