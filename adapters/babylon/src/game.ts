@@ -7,7 +7,10 @@
  * `stepFrame` runs one tick without rendering, for tests and the auto-test bot.
  */
 import {
+  ANIMATION_FEEDBACK,
+  EVENT_FEEDBACK,
   type ExpandedRecipe,
+  type Feedback,
   type FrameResult,
   type GameInput,
   type GameSession,
@@ -16,6 +19,7 @@ import {
   type KitFrameObservations,
   MAIN_LEVEL,
   NO_INPUT,
+  OUTCOME_FEEDBACK,
   type Outcome,
   type Recipe,
   type Vec3,
@@ -24,6 +28,7 @@ import {
   pressed,
 } from "@forge/game-kit";
 import { type Animated, animate } from "./animation.ts";
+import { animationsOf } from "./library/models.ts";
 import { NO_SOUND, type SoundPlayer } from "./audio.ts";
 import { type AbstractEngine, FreeCamera, Scene, type TransformNode, Vector3 } from "./babylon.ts";
 import { type CommandTarget, applyCommand } from "./commands.ts";
@@ -34,9 +39,10 @@ import { PhysicsObjects } from "./physics/objects.ts";
 import { type PlayerBody, createPlayerBody } from "./physics/player-body.ts";
 import { type AssetResolver, NO_ASSETS, buildPlayer } from "./world/actors.ts";
 import { DEG, toVector } from "./world/convert.ts";
+import { type Effects, createEffects } from "./world/effects.ts";
 import { Level } from "./world/level.ts";
+import { type Lighting, type Quality, applySky } from "./world/lighting.ts";
 import { Materials } from "./world/materials.ts";
-import { applySky } from "./world/sky.ts";
 
 /** Length of one tick, seconds. */
 export const TICK = 1 / 60;
@@ -54,6 +60,15 @@ export interface GameOptions {
   readonly hud?: Hud;
   readonly sound?: SoundPlayer;
   readonly assets?: AssetResolver;
+  /**
+   * A scene made on `engine` beforehand, when assets were loaded into it first (see
+   * `loadLibrary`). The game owns it from then on and disposes it.
+   */
+  readonly scene?: Scene;
+  /** "low" turns off shadows and particle effects. Default "high". */
+  readonly quality?: Quality;
+  /** Play the kit's default sounds and effects for events (assets/feedback.ts). Default true. */
+  readonly feedback?: boolean;
   /** Called after every tick with what happened. */
   readonly onFrame?: (result: FrameResult) => void;
 }
@@ -96,6 +111,8 @@ interface World {
   readonly playerAnim: Animated;
   readonly anims: Map<string, Animated>;
   readonly objects: PhysicsObjects;
+  readonly lighting: Lighting;
+  readonly effects: Effects;
   outcome: Outcome;
   lastHud: HudState | null;
 }
@@ -105,8 +122,10 @@ export function createGame(options: GameOptions): RunningGame {
   const hud = options.hud ?? NO_HUD;
   const sound = options.sound ?? NO_SOUND;
   const assets = options.assets ?? NO_ASSETS;
+  const quality = options.quality ?? "high";
+  const withFeedback = options.feedback ?? true;
 
-  const scene = new Scene(engine);
+  const scene = options.scene ?? new Scene(engine);
   const camera = new FreeCamera("camera", new Vector3(0, 5, -10), scene);
   camera.minZ = 0.1;
   camera.maxZ = 1000;
@@ -123,13 +142,15 @@ export function createGame(options: GameOptions): RunningGame {
   function build(): World {
     const session = createSession(recipe);
     const game = session.game;
-    applySky(scene, game.world.sky);
+    const lighting = applySky(scene, game.world.sky, quality);
+    const effects = createEffects(scene, quality);
     attachPhysics(scene, havok, game.world.gravity);
     const materials = new Materials(scene);
     const content = levelContent(game, MAIN_LEVEL)!;
-    const level = new Level(content, scene, materials, assets);
+    const level = new Level(content, scene, materials, assets, lighting);
     const body = createPlayerBody(scene, content.spawn);
     const player = buildPlayer(scene, materials, assets, game.player.model);
+    lighting.castFrom(player.root);
     player.root.position = toVector(content.spawn);
     player.root.rotation.y = content.yaw * DEG;
     const w: World = {
@@ -138,9 +159,11 @@ export function createGame(options: GameOptions): RunningGame {
       level,
       body,
       playerRoot: player.root,
-      playerAnim: animate(player.model),
+      playerAnim: animate(player.model, animationsOf(player.model)),
       anims: new Map(),
-      objects: new PhysicsObjects(scene, materials, (b) => w.level?.idOfBody(b)),
+      objects: new PhysicsObjects(scene, materials, (b) => w.level?.idOfBody(b), assets),
+      lighting,
+      effects,
       outcome: "running",
       lastHud: null,
     };
@@ -150,6 +173,8 @@ export function createGame(options: GameOptions): RunningGame {
   }
 
   function teardown(w: World): void {
+    w.effects.dispose();
+    w.lighting.dispose();
     w.objects.dispose();
     w.level?.dispose();
     w.body.dispose();
@@ -164,7 +189,7 @@ export function createGame(options: GameOptions): RunningGame {
     if (existing) return existing;
     const model = world.level?.things.get(id)?.node.getChildren()[0] as TransformNode | undefined;
     if (!model) return undefined;
-    const a = animate(model);
+    const a = animate(model, animationsOf(model));
     world.anims.set(id, a);
     return a;
   };
@@ -179,7 +204,10 @@ export function createGame(options: GameOptions): RunningGame {
       world.playerRoot.position = toVector(position);
       world.playerRoot.rotation.y = yaw * DEG;
     },
-    playerAnimation: (name, loop) => world.playerAnim.play(name, loop),
+    playerAnimation: (name, loop) => {
+      world.playerAnim.play(name, loop);
+      give(ANIMATION_FEEDBACK[name as keyof typeof ANIMATION_FEEDBACK], world.body.feet);
+    },
     move: (id, position, yaw) => world.level?.move(id, position, yaw),
     visible: (id, visible) => {
       if (world.objects.has(id)) world.objects.setVisible(id, visible);
@@ -205,6 +233,7 @@ export function createGame(options: GameOptions): RunningGame {
     outcome: (outcome, reason) => {
       world.outcome = outcome;
       hud.outcome(outcome, reason);
+      give(OUTCOME_FEEDBACK[outcome], world.body.feet);
     },
     physicsSpawn: (c) => world.objects.spawn(c),
     physicsPush: (c) => world.objects.push(c),
@@ -212,7 +241,7 @@ export function createGame(options: GameOptions): RunningGame {
       const content = levelContent(world.session.game, id);
       if (!content) return;
       target.levelUnload(world.level?.id ?? id);
-      world.level = new Level(content, scene, world.materials, assets);
+      world.level = new Level(content, scene, world.materials, assets, world.lighting);
       target.playerTeleport(content.spawn, content.yaw);
     },
     levelUnload: (id) => {
@@ -224,6 +253,13 @@ export function createGame(options: GameOptions): RunningGame {
     },
   };
 
+  /** The kit's default sound and effect for something that happened. */
+  function give(feedback: Feedback | undefined, at: Vec3): void {
+    if (!withFeedback || !feedback) return;
+    if (feedback.sound) sound.play(feedback.sound);
+    if (feedback.effect) world.effects.play(feedback.effect, at);
+  }
+
   function stepFrame(input: GameInput = NO_INPUT): FrameResult {
     const physics = world.objects.observe(world.body.feet);
     const observations: KitFrameObservations = {
@@ -232,6 +268,11 @@ export function createGame(options: GameOptions): RunningGame {
     };
     lastObservations = observations;
     const result = world.session.step(TICK, input, observations);
+    // Before the commands, so a pickup is still where it was when it is collected.
+    for (const e of result.events) {
+      const at = (e.id && world.level?.things.get(e.id)?.position) || world.body.feet;
+      give(EVENT_FEEDBACK[e.type], at);
+    }
     for (const c of result.commands) applyCommand(target, c);
     world.body.step(TICK, world.level?.carry(world.body.feet));
     world.level?.settle();

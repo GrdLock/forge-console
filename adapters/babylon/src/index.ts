@@ -24,3 +24,25 @@ export {
 } from "./input/browser-input.ts";
 export { type Havok, type HavokSource, loadHavok } from "./physics/havok.ts";
 export { type AssetResolver, NO_ASSETS } from "./world/actors.ts";
+export { type Effects, NO_EFFECTS, createEffects } from "./world/effects.ts";
+export { type Lighting, type Quality, applySky } from "./world/lighting.ts";
+export {
+  EMPTY_MANIFEST,
+  type LibraryManifest,
+  type ModelEntry,
+  type SoundEntry,
+  fileUrl,
+  libraryName,
+} from "./library/manifest.ts";
+export {
+  type LoadOptions,
+  type ModelLibrary,
+  animationsOf,
+  loadModelLibrary,
+  modelLibraryFrom,
+} from "./library/models.ts";
+export {
+  type LibrarySoundOptions,
+  type LibrarySoundPlayer,
+  createLibrarySound,
+} from "./library/sounds.ts";

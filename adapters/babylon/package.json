@@ -11,9 +11,11 @@
   "dependencies": {
     "@babylonjs/core": "^9.39.0",
     "@babylonjs/havok": "^1.3.14",
+    "@babylonjs/loaders": "^9.39.0",
     "@forge/game-kit": "workspace:*"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
     "vite": "^8.4.2"
   }
 }

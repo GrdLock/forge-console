@@ -22,6 +22,7 @@ import {
   Vector3,
 } from "../babylon.ts";
 import { fromQuaternion, fromVector, toRadians, toVector } from "../world/convert.ts";
+import { type AssetResolver, NO_ASSETS } from "../world/actors.ts";
 import type { Materials } from "../world/materials.ts";
 import { buildShape, physicsShapeFor } from "../world/shapes.ts";
 
@@ -47,6 +48,7 @@ export class PhysicsObjects {
     private readonly scene: Scene,
     private readonly materials: Materials,
     private readonly nameOf: (body: PhysicsBody) => string | undefined,
+    private readonly assets: AssetResolver = NO_ASSETS,
   ) {}
 
   has(id: string): boolean {
@@ -60,6 +62,12 @@ export class PhysicsObjects {
     mesh.rotation = toRadians(c.rotation);
     mesh.material = c.model ? this.materials.forAsset(c.model) : this.materials.get(c.material);
     mesh.metadata = { forgeId: c.id };
+    const model = c.model ? this.assets.model(c.model, c.size[1], this.scene) : null;
+    if (model) {
+      model.parent = mesh;
+      model.position.y = -c.size[1] / 2;
+      mesh.isVisible = false;
+    }
     const aggregate = new PhysicsAggregate(
       mesh,
       physicsShapeFor(c.shape),

@@ -4,6 +4,9 @@
  */
 import "@babylonjs/core/Physics/joinedPhysicsEngineComponent.js";
 import "@babylonjs/core/Animations/animatable.js";
+import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent.js";
+import "@babylonjs/core/Particles/particleSystemComponent.js";
+import "@babylonjs/loaders/glTF/index.js";
 
 export type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine.js";
 export { Engine } from "@babylonjs/core/Engines/engine.js";
@@ -16,11 +19,17 @@ export { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight.js";
 export { DirectionalLight } from "@babylonjs/core/Lights/directionalLight.js";
 export { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial.js";
 export { Mesh } from "@babylonjs/core/Meshes/mesh.js";
-export type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh.js";
+export { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh.js";
 export { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder.js";
 export { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData.js";
 export { TransformNode } from "@babylonjs/core/Meshes/transformNode.js";
 export type { AnimationGroup } from "@babylonjs/core/Animations/animationGroup.js";
+export type { AssetContainer } from "@babylonjs/core/assetContainer.js";
+export { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader.js";
+export { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator.js";
+export { ParticleSystem } from "@babylonjs/core/Particles/particleSystem.js";
+export { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture.js";
+export { GlowLayer } from "@babylonjs/core/Layers/glowLayer.js";
 export { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin.js";
 export { PhysicsAggregate } from "@babylonjs/core/Physics/v2/physicsAggregate.js";
 export type { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody.js";

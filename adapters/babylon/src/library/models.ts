@@ -1,0 +1,122 @@
+/**
+ * Models from the built-in library. `loadModelLibrary` loads one glTF container per `lib:`
+ * name a recipe uses (before the game starts, because `AssetResolver.model` must answer at
+ * once); the resolver then makes a copy for each thing, scaled to the height asked for, feet
+ * on the ground, facing +Z, with its animations renamed to the kit's names.
+ */
+import { type ExpandedRecipe, libraryRefs } from "@forge/game-kit";
+import {
+  type AnimationGroup,
+  type AssetContainer,
+  LoadAssetContainerAsync,
+  type Scene,
+  TransformNode,
+  Vector3,
+} from "../babylon.ts";
+import type { AssetResolver } from "../world/actors.ts";
+import { DEG } from "../world/convert.ts";
+import { type LibraryManifest, type ModelEntry, fileUrl, libraryName } from "./manifest.ts";
+
+interface Loaded {
+  readonly entry: ModelEntry;
+  readonly container: AssetContainer;
+}
+
+export interface ModelLibrary extends AssetResolver {
+  /** Names that failed to load (shown as placeholders), with the reason. */
+  readonly failed: ReadonlyMap<string, string>;
+  dispose(): void;
+}
+
+/** The animations a library model brought, named with the kit's names. */
+export function animationsOf(model: TransformNode): readonly AnimationGroup[] {
+  const meta = model.metadata as { forgeAnimations?: AnimationGroup[] } | null;
+  return meta?.forgeAnimations ?? [];
+}
+
+export interface LoadOptions {
+  readonly baseUrl: string;
+  readonly manifest: LibraryManifest;
+}
+
+/** Load the models a recipe uses into `scene`. Missing or broken files become placeholders. */
+export async function loadModelLibrary(
+  scene: Scene,
+  recipe: ExpandedRecipe | unknown,
+  options: LoadOptions,
+): Promise<ModelLibrary> {
+  const loaded = new Map<string, Loaded>();
+  const failed = new Map<string, string>();
+  const names = libraryRefs(recipe)
+    .map((ref) => libraryName(ref)!)
+    .filter((name) => options.manifest.models[name]);
+  await Promise.all(
+    names.map(async (name) => {
+      const entry = options.manifest.models[name]!;
+      try {
+        const container = await LoadAssetContainerAsync(
+          fileUrl(options.baseUrl, entry.file),
+          scene,
+        );
+        loaded.set(name, { entry, container });
+      } catch (e) {
+        failed.set(name, e instanceof Error ? e.message : String(e));
+      }
+    }),
+  );
+  return modelLibraryFrom(loaded, failed);
+}
+
+let copies = 0;
+
+export function modelLibraryFrom(
+  loaded: ReadonlyMap<string, Loaded>,
+  failed: ReadonlyMap<string, string> = new Map(),
+): ModelLibrary {
+  return {
+    failed,
+    model(asset, height, scene) {
+      const name = libraryName(asset);
+      const item = name ? loaded.get(name) : undefined;
+      if (!item) return null;
+      const n = ++copies;
+      const copy = item.container.instantiateModelsToScene((s) => `${name}#${n}:${s}`, false);
+      for (const g of copy.animationGroups) g.stop();
+
+      const model = new TransformNode(`${name}-model`, scene);
+      const holder = new TransformNode(`${name}-holder`, scene);
+      holder.parent = model;
+      for (const node of copy.rootNodes) node.parent = holder;
+      holder.rotation.y = (item.entry.yaw ?? 0) * DEG;
+
+      // Fit to the height asked for, feet at the origin.
+      holder.computeWorldMatrix(true);
+      const { min, max } = holder.getHierarchyBoundingVectors(true);
+      const tall = max.y - min.y;
+      const s = tall > 1e-4 ? height / tall : 1;
+      holder.scaling = new Vector3(s, s, s);
+      holder.position = new Vector3(
+        -((min.x + max.x) / 2) * s,
+        -min.y * s,
+        -((min.z + max.z) / 2) * s,
+      );
+
+      // Rename the clips the manifest maps to the kit's animation names.
+      const byClip = new Map(item.container.animationGroups.map((g, i) => [g.name, i]));
+      const animations: AnimationGroup[] = [];
+      for (const [kitName, clip] of Object.entries(item.entry.animations ?? {})) {
+        const i = byClip.get(clip);
+        const group = i === undefined ? undefined : copy.animationGroups[i];
+        if (group) {
+          group.name = kitName;
+          animations.push(group);
+        }
+      }
+      model.metadata = { forgeAnimations: animations, forgeLibrary: name };
+      return model;
+    },
+    dispose() {
+      for (const item of loaded.values()) item.container.dispose();
+    },
+  };
+}

@@ -6,6 +6,8 @@
  *   body that the kit's `move` commands drive, so it carries whoever stands on it
  * - hazard, decor: drawn, no body (the kit does hazard touches)
  * - zone: invisible and bodiless, unless it has a model to show
+ * - an object with a library model shows the model (fitted to its height, standing on the
+ *   bottom of its box) and keeps the plain shape, unseen, for collisions and touches
  * - entities: drawn, no body (the kit moves them and tests touches)
  *
  * Hidden things are disabled and lose their body until shown again.
@@ -21,8 +23,10 @@ import {
   type Scene,
   TransformNode,
 } from "../babylon.ts";
+import { animationsOf } from "../library/models.ts";
 import { type AssetResolver, buildEntityModel } from "./actors.ts";
 import { DEG, toRadians, toVector } from "./convert.ts";
+import { type Lighting, NO_LIGHTING_EXTRAS } from "./lighting.ts";
 import type { Materials } from "./materials.ts";
 import { buildShape, physicsShapeFor } from "./shapes.ts";
 
@@ -65,6 +69,7 @@ export class Level {
     private readonly scene: Scene,
     private readonly materials: Materials,
     private readonly assets: AssetResolver,
+    private readonly lighting: Lighting = NO_LIGHTING_EXTRAS,
   ) {
     this.root = new TransformNode(`level:${content.id}`, scene);
     for (const obj of content.level) this.addObject(obj);
@@ -171,6 +176,17 @@ export class Level {
         : this.materials.get(obj.material);
     mesh.isVisible = drawn;
     mesh.isPickable = false;
+    const model = obj.model ? this.assets.model(obj.model, obj.size[1], this.scene) : null;
+    if (model) {
+      // The model stands on the bottom of the box and turns with it.
+      model.parent = mesh;
+      model.position.y = -obj.size[1] / 2;
+      mesh.isVisible = false;
+      this.lighting.castFrom(model);
+    } else if (drawn && obj.role !== "zone") {
+      this.lighting.receiveOn(mesh);
+      this.lighting.castFrom(mesh);
+    }
     const solid = obj.role === "solid";
     const thing: LevelThing = {
       id: obj.id,
@@ -207,6 +223,10 @@ export class Level {
       entity.scale,
     );
     model.parent = node;
+    this.lighting.castFrom(model);
+    // Library creatures loop their walk (or idle) while the kit moves them.
+    const groups = animationsOf(model);
+    (groups.find((g) => g.name === "move") ?? groups.find((g) => g.name === "idle"))?.start(true);
     const hints = entity as unknown as { spin?: unknown; bob?: unknown };
     const thing: LevelThing = {
       id: entity.id,
