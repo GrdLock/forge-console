@@ -1,0 +1,14 @@
+# The data partition: everything that outlives an update (games, settings, saves).
+[Unit]
+Description=Forge data partition
+After=systemd-fsck@dev-disk-by\x2dpartlabel-data.service
+Wants=systemd-fsck@dev-disk-by\x2dpartlabel-data.service
+
+[Mount]
+What=/dev/disk/by-partlabel/data
+Where=/data
+Type=ext4
+Options=noatime,nosuid,nodev
+
+[Install]
+WantedBy=local-fs.target

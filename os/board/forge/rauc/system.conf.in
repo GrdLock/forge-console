@@ -1,0 +1,22 @@
+# RAUC on the device: two system slots, and only bundles signed with the key in the keyring.
+[system]
+compatible=@COMPATIBLE@
+bootloader=@BOOTLOADER@
+@BOOTLOADER_OPTIONS@
+data-directory=/data/rauc
+# Where a bundle is mounted while it installs. The default is on the read-only system.
+mountprefix=/run/rauc
+bundle-formats=verity
+
+[keyring]
+path=/etc/rauc/keyring.pem
+
+[slot.rootfs.0]
+device=/dev/disk/by-partlabel/rootfs_a
+type=ext4
+bootname=A
+
+[slot.rootfs.1]
+device=/dev/disk/by-partlabel/rootfs_b
+type=ext4
+bootname=B

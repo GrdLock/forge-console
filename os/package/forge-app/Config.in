@@ -1,0 +1,8 @@
+config BR2_PACKAGE_FORGE_APP
+	bool "forge-app"
+	depends on BR2_PACKAGE_FORGE_ELECTRON
+	help
+	  The Forge device app (launcher, shell, game sandbox, built-in
+	  asset library), installed to /opt/forge/app. It is the folder
+	  `pnpm device:build` writes to device/dist/app in the Forge
+	  repo; os/scripts/build.sh copies it next to this tree.

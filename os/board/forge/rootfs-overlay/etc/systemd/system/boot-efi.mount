@@ -1,0 +1,12 @@
+# The boot partition: the bootloader's files and its record of which system to start.
+[Unit]
+Description=Forge boot partition
+
+[Mount]
+What=/dev/disk/by-partlabel/boot
+Where=/boot/efi
+Type=vfat
+Options=noatime,nosuid,nodev,noexec,umask=0077,flush
+
+[Install]
+WantedBy=local-fs.target

@@ -1,0 +1,5 @@
+#!/bin/sh
+# The folders on the data partition. Only the forge user can look inside its own.
+set -e
+install -d -m 0700 -o forge -g forge /data/forge /data/forge/store /data/forge/config /data/forge/cache
+install -d -m 0700 -o root -g root /data/rauc

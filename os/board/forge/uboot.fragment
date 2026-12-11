@@ -1,0 +1,21 @@
+# U-Boot for the QEMU ARM64 machine, set up for A/B slots.
+# The environment (which slot to boot, tries left) is a file on the FAT boot partition, where
+# Linux can reach it too (/boot/efi/uboot.env, see fw_env.config).
+# CONFIG_ENV_IS_IN_FLASH is not set
+# CONFIG_ENV_IS_NOWHERE is not set
+CONFIG_ENV_IS_IN_FAT=y
+CONFIG_ENV_FAT_INTERFACE="virtio"
+CONFIG_ENV_FAT_DEVICE_AND_PART="0:1"
+CONFIG_ENV_FAT_FILE="uboot.env"
+CONFIG_ENV_SIZE=0x4000
+CONFIG_FAT_WRITE=y
+CONFIG_FS_EXT4=y
+CONFIG_CMD_EXT4=y
+CONFIG_CMD_FAT=y
+CONFIG_CMD_FS_GENERIC=y
+CONFIG_CMD_SETEXPR=y
+CONFIG_EFI_PARTITION=y
+# No pause and no key to stop at a bootloader prompt.
+CONFIG_BOOTDELAY=-2
+CONFIG_USE_BOOTCOMMAND=y
+CONFIG_BOOTCOMMAND="virtio scan; if load virtio 0:1 ${scriptaddr} boot.scr; then source ${scriptaddr}; fi; echo Forge: no boot script; sleep 5; reset"

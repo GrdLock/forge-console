@@ -1,0 +1,9 @@
+[update]
+compatible=@COMPATIBLE@
+version=@VERSION@
+
+[bundle]
+format=verity
+
+[image.rootfs]
+filename=rootfs.ext4

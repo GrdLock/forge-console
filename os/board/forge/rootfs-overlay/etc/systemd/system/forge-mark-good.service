@@ -1,0 +1,12 @@
+# Tells the bootloader, through RAUC, that the running system is good, so it keeps booting it.
+[Unit]
+Description=Mark the running system good
+RequiresMountsFor=/boot/efi /data
+After=forge-data.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/rauc status mark-good
+# The record for this boot that the shell did come up (see boot-failed).
+ExecStartPost=/bin/sh -c 'touch /run/forge-good; echo "forge: system marked good" >/dev/kmsg'

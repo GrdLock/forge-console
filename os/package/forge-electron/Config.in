@@ -1,0 +1,39 @@
+config BR2_PACKAGE_FORGE_ELECTRON
+	bool "forge-electron"
+	depends on BR2_aarch64 || BR2_x86_64
+	depends on BR2_TOOLCHAIN_USES_GLIBC
+	depends on BR2_PACKAGE_XORG7 # the X client libraries Electron links
+	depends on BR2_PACKAGE_LIBGTK3
+	select BR2_PACKAGE_ALSA_LIB
+	select BR2_PACKAGE_AT_SPI2_CORE
+	select BR2_PACKAGE_CAIRO
+	select BR2_PACKAGE_CUPS
+	select BR2_PACKAGE_DBUS
+	select BR2_PACKAGE_EXPAT
+	select BR2_PACKAGE_FONTCONFIG
+	select BR2_PACKAGE_LIBDRM
+	select BR2_PACKAGE_LIBGLIB2
+	select BR2_PACKAGE_LIBNSS
+	select BR2_PACKAGE_LIBXCB
+	select BR2_PACKAGE_LIBXKBCOMMON
+	select BR2_PACKAGE_PANGO
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_XLIB_LIBXCOMPOSITE
+	select BR2_PACKAGE_XLIB_LIBXDAMAGE
+	select BR2_PACKAGE_XLIB_LIBXEXT
+	select BR2_PACKAGE_XLIB_LIBXFIXES
+	select BR2_PACKAGE_XLIB_LIBXRANDR
+	help
+	  The official Electron build for the target, installed to
+	  /opt/forge/electron. The version must be the one the Forge
+	  app was built against (device/dist/app/package.json); the
+	  repo test tests/os.test.ts checks it.
+
+	  It links GTK 3, NSS, ALSA, CUPS and the X client libraries
+	  even when it draws on Wayland, so those come with it.
+
+	  https://www.electronjs.org/
+
+comment "forge-electron needs glibc, X.org client libraries and GTK 3"
+	depends on BR2_aarch64 || BR2_x86_64
+	depends on !BR2_TOOLCHAIN_USES_GLIBC || !BR2_PACKAGE_XORG7 || !BR2_PACKAGE_LIBGTK3

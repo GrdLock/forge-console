@@ -1,0 +1,6 @@
+# Wired network in a VM or on a dev board: ask for an address. Wi-Fi comes with the dev board.
+[Match]
+Type=ether
+
+[Network]
+DHCP=yes

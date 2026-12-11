@@ -1,0 +1,13 @@
+# Makes the folders on the data partition that the shell and the updater use.
+[Unit]
+Description=Forge data folders
+RequiresMountsFor=/data
+After=data.mount
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/forge/prepare-data
+
+[Install]
+WantedBy=multi-user.target

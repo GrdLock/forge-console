@@ -1,0 +1,6 @@
+[Unit]
+Description=Restart if the Forge shell did not come up
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/forge/boot-failed timeout

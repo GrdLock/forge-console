@@ -1,0 +1,8 @@
+#!/bin/sh
+# Runs before the shell starts. /etc/forge/broken exists only in a test image that stands in for
+# a bad update (os/scripts/build.sh --broken): the shell then fails the way a broken app would.
+if [ -e /etc/forge/broken ]; then
+	echo "forge: this build is marked broken (test image)" >&2
+	exit 1
+fi
+exit 0

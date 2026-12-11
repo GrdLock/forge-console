@@ -1,0 +1,24 @@
+#!/bin/sh
+# Called when the shell did not come up in time ("timeout") or keeps crashing ("crashed").
+#
+# /run/forge-good is written by forge-mark-good when the shell first came up in this boot.
+# If this boot never got as far as a working shell, the system is not marked good: restart, so
+# the bootloader counts the failed try and, when the tries run out, starts the other system.
+# If the shell had been up and failed later, that is not a bad update: just start it again.
+why="${1:-unknown}"
+if [ -e /run/forge-good ]; then
+	[ "$why" = "timeout" ] && exit 0
+	echo "forge: shell stopped ($why), starting it again" >/dev/kmsg
+	systemctl reset-failed forge-shell.service
+	systemctl start --no-block forge-shell.service
+	exit 0
+fi
+echo "forge: shell did not come up ($why), restarting" >/dev/kmsg
+# A dev image says why on the serial console, since the log itself is gone after the restart.
+if grep -q '^VARIANT=dev$' /etc/forge-release; then
+	{
+		echo "forge: last lines from the shell:"
+		journalctl -b -u forge-shell.service -n 60 --no-pager -o cat
+	} >/dev/console 2>&1
+fi
+systemctl --no-block reboot

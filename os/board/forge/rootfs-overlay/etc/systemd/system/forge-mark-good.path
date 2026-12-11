@@ -1,0 +1,10 @@
+# The shell wrote its ready file: this system works.
+[Unit]
+Description=Wait for the Forge shell to come up
+
+[Path]
+PathExists=/run/forge/ready
+Unit=forge-mark-good.service
+
+[Install]
+WantedBy=multi-user.target

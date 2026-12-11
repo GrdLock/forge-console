@@ -1,0 +1,9 @@
+# x86-64 only: boot from UEFI, show the firmware's framebuffer until virtio-gpu takes over,
+# and run well as a KVM guest.
+CONFIG_EFI=y
+CONFIG_EFI_STUB=y
+CONFIG_SYSFB_SIMPLEFB=y
+CONFIG_DRM_SIMPLEDRM=y
+CONFIG_KVM_GUEST=y
+CONFIG_SERIAL_8250=y
+CONFIG_SERIAL_8250_CONSOLE=y

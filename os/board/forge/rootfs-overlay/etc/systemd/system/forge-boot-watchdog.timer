@@ -1,0 +1,10 @@
+# Gives the shell a fixed time to come up after boot. post-build.sh sets the time per target.
+[Unit]
+Description=Time limit for the Forge shell to come up
+
+[Timer]
+OnBootSec=@BOOT_TIMEOUT@
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

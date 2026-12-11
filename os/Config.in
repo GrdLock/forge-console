@@ -1,0 +1,2 @@
+source "$BR2_EXTERNAL_FORGE_PATH/package/forge-electron/Config.in"
+source "$BR2_EXTERNAL_FORGE_PATH/package/forge-app/Config.in"
