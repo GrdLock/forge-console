@@ -133,8 +133,7 @@ export function createAccounts(store: KeyValueStore, platform: Pick<Platform, "s
     async clearKey(provider) {
       if (!isKeyProvider(provider))
         throw new ShellError("invalid", "That provider has no API key.");
-      const { [provider]: _removed, ...rest } = keys;
-      keys = rest;
+      keys = Object.fromEntries(Object.entries(keys).filter(([p]) => p !== provider));
       await persistKeys();
     },
     async setChoice(main, fallback) {

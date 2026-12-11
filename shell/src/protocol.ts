@@ -85,7 +85,7 @@ export interface Protocol {
   "make.build": [{ planId: string }, { game: GameSummary }];
   "game.refine": [{ id: string; request: string }, { game: GameSummary }];
   "game.undo": [{ id: string }, { game: GameSummary }];
-  "game.delete": [{ id: string }, {}];
+  "game.delete": [{ id: string }, Empty];
   "mode.enterKid": [Empty, ShellState];
   "mode.enterAdult": [{ pin: string }, ShellState];
   "pin.set": [{ pin: string; oldPin?: string }, ShellState];
