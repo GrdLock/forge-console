@@ -1,0 +1,85 @@
+{
+  "$schema": "../schema/recipe.v1.schema.json",
+  "formatVersion": 1,
+  "meta": {
+    "title": "Top-Down Adventure",
+    "description": "Find the three keys to open the gate, then head for the exit.",
+    "template": "topdown-adventure"
+  },
+  "world": { "sky": "day", "killY": -10 },
+  "player": {
+    "controller": { "part": "player.topdown" },
+    "model": "lib:hero",
+    "spawn": [0, 0, -8]
+  },
+  "camera": { "part": "camera.topdown" },
+  "level": [
+    { "id": "ground", "size": [30, 1, 30], "position": [0, -0.5, 0], "material": "grass" },
+    { "id": "wall-west", "size": [1, 2, 30], "position": [-15, 1, 0], "material": "stone" },
+    { "id": "wall-east", "size": [1, 2, 30], "position": [15, 1, 0], "material": "stone" },
+    { "id": "wall-south", "size": [30, 2, 1], "position": [0, 1, -15], "material": "stone" },
+    { "id": "wall-north-left", "size": [13, 2, 1], "position": [-8.5, 1, 15], "material": "stone" },
+    { "id": "wall-north-right", "size": [13, 2, 1], "position": [8.5, 1, 15], "material": "stone" },
+    { "id": "gate", "size": [4, 2, 1], "position": [0, 1, 15], "material": "wood" },
+    {
+      "id": "rock",
+      "size": [2, 1.5, 2],
+      "position": [-6, 0.75, 0],
+      "material": "stone",
+      "repeat": { "count": 3, "step": [6, 0, 0] }
+    },
+    { "id": "exit", "role": "zone", "size": [4, 2, 2], "position": [0, 1, 17] },
+    { "id": "exit-floor", "size": [6, 1, 4], "position": [0, -0.5, 17], "material": "stone" }
+  ],
+  "entities": [
+    {
+      "id": "key-1",
+      "tag": "key",
+      "part": "pickup.collectible",
+      "position": [-10, 0.5, -10],
+      "value": 100,
+      "model": "lib:key"
+    },
+    {
+      "id": "key-2",
+      "tag": "key",
+      "part": "pickup.collectible",
+      "position": [10, 0.5, -4],
+      "value": 100,
+      "model": "lib:key"
+    },
+    {
+      "id": "key-3",
+      "tag": "key",
+      "part": "pickup.collectible",
+      "position": [8, 0.5, 8],
+      "value": 100,
+      "model": "lib:key"
+    },
+    {
+      "id": "guard",
+      "part": "enemy",
+      "behaviour": "chase",
+      "defeatBy": "attack",
+      "health": 2,
+      "position": [-8, 0, 8],
+      "model": "lib:slime"
+    },
+    { "id": "heart", "part": "pickup.health", "position": [0, 0.5, 4], "model": "lib:heart" }
+  ],
+  "goal": { "part": "goal.reach", "target": "exit" },
+  "rules": [
+    {
+      "when": { "event": "game.start" },
+      "do": [{ "action": "message", "text": "Find the 3 keys to open the gate." }]
+    },
+    {
+      "when": { "event": "pickup.collected", "target": "key", "count": 3 },
+      "do": [
+        { "action": "despawn", "target": "gate" },
+        { "action": "message", "text": "The gate is open!" }
+      ]
+    }
+  ],
+  "hud": { "counter": { "target": "key", "label": "Keys" } }
+}

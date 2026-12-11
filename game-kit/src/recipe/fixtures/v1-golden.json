@@ -1,0 +1,44 @@
+{
+  "beach-kart-race": {
+    "frames": 1260,
+    "hash": "c68b3c6b",
+    "outcome": "running",
+    "score": 20,
+    "events": 40
+  },
+  "cat-cloud-jump": {
+    "frames": 721,
+    "hash": "0af28363",
+    "outcome": "won",
+    "score": 140,
+    "events": 11
+  },
+  "forest-gem-quest": {
+    "frames": 721,
+    "hash": "af78598a",
+    "outcome": "won",
+    "score": 350,
+    "events": 10
+  },
+  "kart-racer": {
+    "frames": 960,
+    "hash": "79908035",
+    "outcome": "running",
+    "score": 0,
+    "events": 31
+  },
+  "platformer-3d": {
+    "frames": 355,
+    "hash": "14b4ab5e",
+    "outcome": "lost",
+    "score": 10,
+    "events": 5
+  },
+  "topdown-adventure": {
+    "frames": 548,
+    "hash": "383f5535",
+    "outcome": "won",
+    "score": 0,
+    "events": 3
+  }
+}
