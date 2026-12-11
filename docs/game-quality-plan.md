@@ -1,0 +1,93 @@
+# Game quality plan: deeper games, 2D and 3D
+
+Written 2026-12-11 after Phase 0. Phase 0 works end to end, but the games it makes are too thin for anyone to want to play: a request for "a dog racing a car against other dogs, collecting bones" gave a car on a bare square track, no rivals and no challenge. This plan replaces the kit-parts-only approach with one that can make games with real depth, in 2D and 3D, while keeping AI costs low. Hardware waits until the games are good.
+
+## What went wrong
+
+- **The game can only be as good as its parts.** The AI fills in a recipe from a fixed set of kit parts, three 3D templates and a small model library. What isn't in the kit can't be in the game.
+- **2D was never a first-class option.** Everything was built around 3D. 3D was meant to be one option, not the only one.
+- **The bot measures the wrong thing.** It checks that a game isn't broken (crash, unwinnable, softlock), never that it matches the request or is fun. The benchmark scored 20/20 on games nobody would play.
+- **No planning step.** The AI builds straight from the request, with no design, no questions and no check against what was asked.
+
+## The reference: Dead Hours
+
+`D:\Games\NewHorrorGame` (outside this repo) is a first-person horror game built earlier with Claude in Babylon.js. Its owner's daughter played it for hours. About 5,400 lines of JavaScript, and most of it is general systems: world builder, grid with sight and A*, procedural textures and synthesised sound, input, saves with checkpoints, menus, animatronic AI, a night "director", puzzles, power. The game itself is mostly data: `game/content.js` (six nights of tasks, AI wake rules, zones, aggression and lockdown timelines), `game/story.js` (notes, tapes, endings) and `world/mapdata.js`. Adding a night is data, not code. It also has its own playtest bot and screenshot tools.
+
+That is the model for Forge: **systems built once in a library, games written mostly as data plus a little code.**
+
+## Direction
+
+1. **Games are code plus data on a rich Forge game library**, not only kit-part recipes. The AI writes content data (levels, waves, schedules, quests, story) and small code modules against a high-level library. The library holds the systems: entities and AI opponents, pathing and racing lines, tilemaps, dialogue, inventory, quests, puzzles, cameras, particles and game feel, saves, unlocks, currencies, endings, difficulty. Games still run in the existing sandboxed renderer (no network, no files). Recipe v2 games keep working.
+2. **2D and 3D are equal.** A 2D runtime beside Babylon. 2D covers most genres, suits generated art and runs easily on the RK3588.
+3. **Generated visuals.** 2D: image models make a style sheet first, then sprite sheets, tiles and backgrounds in that style; background removal; a shared cache of common items. 3D: procedural textures and geometry (as Dead Hours does), text-to-3D for props, the CC0 library as the offline fallback. Kids can redo any piece ("make my dog purple") and draw their own character on the touchscreen.
+4. **Make a game in stages:** guided choices (2D or 3D, game type, art style, or fully custom), two or three tappable questions, a one-paragraph plan the kid approves, then build, then playtest and fix. The playtest runs the free bot first, then a vision model looks at a few low-resolution screenshots and checks them against the request ("where are the rival dogs?"). Hard cap on fix loops.
+5. **Depth by design:** the plan lays out the whole arc first (levels or nights, difficulty curve, a new twist every so often, a finale, secrets). Core systems are built once and levels are generated as data, so 30 levels cost little more than 3. Night 1 is playable while the rest build. "Add a night 6" is a normal request.
+6. **Existing characters and shows:** Forge never copies characters, names or logos from existing shows or games, in any mode. It offers original characters in the same mood, or the kid draws their own. The art check flags anything that looks like a known character.
+7. **Kid mode content settings:** per-child profiles with an age preset, then separate levels for scariness, jump scares, cartoon and realistic violence, blood, dark themes and language, plus per-game approval. Only an adult changes them (through the guard). Strict stays the default. Hard limits no setting unlocks.
+
+## Keeping AI costs down
+
+- The library does the heavy lifting, so the AI writes little code.
+- Guided choices start the AI from a working skeleton for that game type.
+- Cheapest model that works for each step (Haiku for questions, the plan and most building); a bigger model only after a failed check or for fully custom games.
+- Prompt caching for the library docs and examples, which are the same on every request.
+- Changes are edits, not rebuilds.
+- Free checks before paid ones; few low-resolution screenshots; capped loops.
+- Art is likely the biggest cost: one sprite sheet per character, small sprites, a shared cache of generated common items.
+- A cost budget per game, and cost per game recorded in the benchmark.
+
+## Reference games
+
+One reference game per game family, built by hand with Claude Code inside this repo **on the new library**, so each one sets the quality bar, pushes its systems into the library, and serves as an example the AI is shown. Rules for every reference game:
+
+- Built on the Forge library and runtime; systems go in the library, the game is mostly data.
+- About 30 to 60 minutes of play: several levels, a difficulty curve, something to unlock, a finale.
+- Entirely original: own characters, names, story and art. Nothing from existing shows or games.
+- Art: CC0 packs (as `assets/library/`) or procedural, until the image pipeline exists; it swaps in later.
+- Done when: playable start to finish in the simulator, the bot can finish every level, it holds 60 fps in 2D (30 in 3D) on the PC at 1280×720, and the owner's daughter has playtested it.
+
+First families, in order: **2D platformer** (the most common request; proves 2D and the library), **racing** (fixes the dog race properly: rivals, a championship, themed tracks, upgrades), **top-down adventure** (quests, dialogue, inventory). Horror later, studying Dead Hours. Then shooter, puzzle and others.
+
+## How to test
+
+Not in the OS image. The VMs draw in software and add nothing here.
+
+1. **Browser first, for fast iteration:** the game opens in the browser dev page (as `pnpm play` does today) with hot reload and a debug overlay.
+2. **Then the simulator** (`pnpm simulator`): the real sandboxed renderer, controller, 1280×720 frame, kid mode and the launcher. A game is done only when it works here.
+3. **Speed:** watch frame time on the PC. Chrome's CPU throttling (4×) is a rough stand-in for the handheld; real numbers come from the dev board.
+4. **Bot and benchmark:** the bot must be able to play the new games (each game exposes a small test interface), and the benchmark gets a quality tier: for each family, a one-sentence request whose result is scored against the reference game (request match, visuals, depth, play length, cost).
+
+## Session order
+
+| Session | Work | Model |
+| --- | --- | --- |
+| 10 | Plan: game runtime 2 and the Forge game library. 2D engine choice (compare e.g. Phaser and PixiJS against Babylon's 2D), game package format (manifest, data, code modules, assets), how code games stay safe in kid mode, bot test interface, what happens to recipes and rule 2 in `CLAUDE.md`. Study Dead Hours. A small spike: the dog race in 2D on the chosen engine. Output: `docs/` updates and `docs/decisions.md`, no big code | Opus, plan mode |
+| 11 | 2D runtime, library core and reference game 1: 2D platformer | Opus to plan, then Sonnet to build |
+| 12 | Reference game 2: racing (2D or 3D, decided in 10) | Opus to plan, then Sonnet to build |
+| 13 | Reference game 3: top-down adventure | Opus to plan, then Sonnet to build |
+| 14 | AI service 2: design, questions, plan, build as code plus data, playtest loop with vision check, progress events | Opus, plan mode |
+| 15 | Asset pipeline: style sheet, sprites, tiles, backgrounds, cache, draw your own character | Opus to plan, then Sonnet to build |
+| 16 | Quality benchmark tier and cost per game | Sonnet |
+| 17 | Launcher: new home screen, guided creation, questions and plan, progress screen, and the new logo (see Brand below) | Sonnet |
+| 18 | Kid mode content settings per child | Sonnet, plan mode |
+| 19 | Offline AI on a home PC: a small Forge PC helper (installs Ollama and a model, shows up on the home network), a pairing screen on the device, and the fallback order cloud, then home PC, then on-device | Opus, plan mode |
+| 20 | Getting games and ROMs onto the device: import from microSD, and from the PC helper over Wi-Fi. The device fetches from the helper; nothing on the device accepts connections (see os-image.md). Imports land unapproved for kid mode | Sonnet, plan mode |
+| 21 | Updates screen: check, download, verify the signature, install to the other slot, restart. Never during play; the adult chooses when | Sonnet |
+| 22 | Recovery mode and factory reset in the OS image, tested in the VMs (see [install-and-recovery.md](install-and-recovery.md)) | Opus, high, plan mode |
+| 23 | Claude sign-in in the device app (works in the x86-64 VM: the AI service has the network). The talk button waits for the dev board, which has a mic | Sonnet |
+
+Still for the dev board (Phase 1 in [design.md](design.md)): Waydroid and Android stores, the small AI model on the NPU, the talk button on the device, and flashing the device over USB.
+
+## Brand
+
+The logo is `assets/brand/forge-logo.png` (2016 × 780): an orange controller-shaped "F" mark beside a white FORGE wordmark whose O holds an orange play triangle. Its background is a dark, partly transparent haze with no fully transparent pixels, so it only looks right on a dark background.
+
+In session 17:
+
+1. Make clean versions in `assets/brand/`: the full logo on a fully transparent background, the mark alone as a square icon (256, 128, 64 and 32 px), and the wordmark alone. SVG redraws are best, since the shapes are simple; keep PNG exports beside them.
+2. Replace the current logo everywhere with the new one: the launcher's top bar (today a flame and the word FORGE), the startup screen of the device app, the simulator's frame and window icon, the device app's window icon, and the top of `README.md`.
+3. Use the logo's orange as the launcher's accent colour.
+
+The mockups on the canvas below still show the old flame placeholder.
+
+UI mockups for sessions 17 and 18 (home screen with 3D carousel, guided creation, questions and plan, progress screen) are on the canvas "Forge home and game-making screens" in the claude.ai Project.

@@ -17,7 +17,7 @@
 | Work | Model |
 | --- | --- |
 | Architecture, recipe format, game kit core, auto-test bot | Opus (plan mode) |
-| Big features (Babylon adapter, templates) | `opusplan` (Opus plans, Sonnet builds) |
+| Big features (Babylon adapter, templates, reference games) | Opus in plan mode; once the plan is agreed, `/model sonnet` to build |
 | UI screens, settings, provider connectors, RetroArch, tests | Sonnet |
 | Quick helper jobs, file cleanup, small scripts, search subagents | Haiku |
 | Linux image and driver problems | Opus at high effort; Fable only when truly stuck (may bill to usage credits) |
