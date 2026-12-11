@@ -58,7 +58,7 @@ Instructions (`prompts/`): a stable part, the same for every request and cached 
 
 The safety filter (`safety/filter.ts`) is a stub: word and pattern lists, strict in kid mode (violence, gore, weapons, adult themes, rude words, personal details, links) and light in adult mode (sexual content, self-harm, hate). It runs on the request before any provider is called, on the plan, and on the game's player text. A real classifier replaces the lists later behind the same interface.
 
-Keys come through a `KeySource`: `.env` in development, the encrypted device store later (session 5). Errors are scrubbed of anything that looks like a key before they are returned.
+Keys come through a `KeySource`: `.env` in development, the shell's encrypted key store (`shell/src/accounts.ts`, AES-256-GCM; built in session 5). Errors are scrubbed of anything that looks like a key before they are returned.
 
 ### Trying it
 

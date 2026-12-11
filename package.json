@@ -16,7 +16,8 @@
     "format:check": "prettier --check .",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
     "schema": "node scripts/write-recipe-schema.ts && prettier --write game-kit/schema",
-    "make": "pnpm --filter @forge/ai-service make"
+    "make": "pnpm --filter @forge/ai-service make",
+    "launcher": "pnpm --filter @forge/shell launcher"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

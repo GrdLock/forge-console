@@ -208,7 +208,7 @@ One session per row, in order; ✅ marks the ones done. Start each in plan mode 
 | ✅ | 3 | Babylon adapter and first 3 templates | `opusplan` | "Build adapters/babylon so recipes run in a browser. Templates: 3D platformer, top-down adventure, kart racer. Leave room in the contract for physics objects, named animations and loading levels (see docs/advanced-games.md), stubbed if needed." | All 3 sample games play with a gamepad; templates are recipes, not special cases in the adapter |
 | ✅ | 4 | AI service and providers | `opusplan` | "Build ai-service as a tool loop: the model can validate the recipe, run checks and fix errors within a cost and time budget. Add kid/adult instructions, a stub safety filter, and providers for Claude, OpenAI, xAI and Ollama behind one interface. Output must be a valid recipe." | "Make a cat platformer" gives a playable game with each provider you have a key for |
 | ✅ | 4b | Art, sound and look | `opusplan` | "Build the built-in asset library: low-poly models for the `lib:` names the templates and samples use (player characters, enemies, pickups, props, with idle/move/jump/attack animations), sound effects and a few music loops, all with licences that allow a public repo (CC0 or made for Forge). Plug the models in through the adapter's `AssetResolver` and the sounds through `SoundPlayer`, served as approved game assets. Add a lighting pass: shadows, simple particles for pickups and hits, better materials." | The 3 templates and 3 samples show real models, sounds and music instead of placeholders, and still run smoothly at 720p |
-| ⬜ | 5 | Launcher, modes and settings | Sonnet | "Build the shell: home screen, adult and kid modes, PIN, time limits, approved lists, AI accounts screen." | Kid mode restrictions pass their tests |
+| ✅ | 5 | Launcher, modes and settings | Sonnet | "Build the shell: home screen, adult and kid modes, PIN, time limits, approved lists, AI accounts screen." | Kid mode restrictions pass their tests |
 | ⬜ | 6 | Simulator window | Sonnet | "Build the simulator: 1280×720 device frame, on-screen buttons, gamepad mapping, PC mic as the talk button with local speech-to-text, fake battery/heat/Wi-Fi." | Full loop works by voice: talk → game → play → refine |
 | ⬜ | 7 | Auto-test bot and benchmark | Opus, high | "Build the auto-test bot (crash, softlock, unwinnable checks) and the 20-request benchmark with a pass-rate and cost-per-game report, plus about 5 stretch requests for advanced games tracked separately." | Benchmark report runs for each model |
 | ⬜ | 7b | Recipe format v2 | Opus, high, plan mode | "Read docs/advanced-games.md. Add recipe v2: variables and conditions in rules, multiple levels and menus, save data, and sandboxed scripts with a step budget. Migrate v1 recipes." | v1 samples migrate unchanged; the stretch benchmark scores go up |
@@ -254,6 +254,6 @@ None right now. All decisions are logged in [decisions.md](decisions.md).
 ## Checklist
 
 - [x] Step 1: one-time setup
-- [ ] Step 2: Phase 0 sessions 1 to 9 (with 2b, 4b and 7b) on the PC; 1 to 4b done
+- [ ] Step 2: Phase 0 sessions 1 to 9 (with 2b, 4b and 7b) on the PC; 1 to 5 done
 - [ ] Step 3: dev board, then the Phase 1 gate
 - [ ] Step 4: custom board, shell and family testing

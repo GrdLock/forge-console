@@ -44,6 +44,11 @@ const AI_SERVICE_BANNED = {
   ],
   message: "ai-service must not depend on the shell, adapters or emulator.",
 };
+const SHELL_BANNED = {
+  group: ["@forge/adapter-*", "@forge/benchmark", "@forge/benchmark/*"],
+  message:
+    "The shell may not import adapters or the benchmark: games run in their own sandboxed renderer.",
+};
 const ADAPTER_BANNED = {
   group: ["@forge/*", "!@forge/game-kit", "!@forge/game-kit/*"],
   message: "Adapters may import only @forge/game-kit and their own engine.",
@@ -54,6 +59,7 @@ const AREAS = [
   { dir: null, banned: [ENGINE, SIMULATOR, PROVIDER_SDKS] },
   { dir: "game-kit", banned: [ENGINE, SIMULATOR, NODE_BUILTINS, ANY_FORGE, PROVIDER_SDKS] },
   { dir: "ai-service", banned: [ENGINE, SIMULATOR, AI_SERVICE_BANNED] },
+  { dir: "shell", banned: [ENGINE, SIMULATOR, SHELL_BANNED, PROVIDER_SDKS] },
   { dir: "adapters", banned: [SIMULATOR, ADAPTER_BANNED, PROVIDER_SDKS] },
   { dir: "simulator", banned: [ENGINE, PROVIDER_SDKS] },
 ];

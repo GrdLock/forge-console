@@ -57,6 +57,18 @@ const cases: { file: string; code: string; allowed: boolean; why: string }[] = [
 
   // game-kit is the bottom layer and must run anywhere
   {
+    file: "shell/src/shell.ts",
+    code: 'import "@forge/adapter-babylon";',
+    allowed: false,
+    why: "games run in their own sandboxed renderer, not in the shell",
+  },
+  {
+    file: "shell/src/shell.ts",
+    code: 'import "@forge/game-kit";',
+    allowed: true,
+    why: "the shell validates recipes with the kit",
+  },
+  {
     file: "game-kit/src/kit.ts",
     code: 'import "node:fs";',
     allowed: false,

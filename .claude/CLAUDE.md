@@ -23,6 +23,7 @@ Forge is a personal hobby project: a handheld game console where kids and adults
 - Modes: adult (everything) and kid (PIN to leave, strict filters, time limits, approved games only). Each mode is a separate Linux user.
 - Emulator: RetroArch, available in both modes; kid mode shows only adult-approved games.
 - AI-generated 3D models: cloud first, built-in low-poly library as the fallback. The library is CC0 packs (Quaternius, KayKit, Kenney, OpenGameArt music) in `assets/library/`, about 6 MB, no LFS.
+- Shell: one typed request handler (`shell/src/shell.ts`); kid mode is default-deny and the mode never comes from a request. PIN (PBKDF2, lockout), per-day kid time limit, kid library = kid-made or adult-approved games (kids refine only their own), adult-owned approved lists for games, ROMs and apps, kid activity history, AI keys encrypted at rest. Damaged data always falls back to the kid behaviour. Electron wiring is session 6.
 - Android games: Waydroid (Android in a container on the same Linux). Stores: Google Play (self-registered device), Aurora Store, F-Droid. Kid mode shows only adult-approved apps.
 
 ## Repo map
@@ -31,7 +32,7 @@ Allowed imports between modules are in `docs/architecture.md` and enforced by li
 
 - `platform/` – the device interface (buttons, touch, mic, battery, heat, Wi-Fi, storage, profile); the simulator implements it on a PC, Linux services on the device. Production code depends on this, never on `simulator/`
 - `simulator/` – desktop app that mimics the device: 1280×720 screen, controller and mic input, fake battery, heat and Wi-Fi
-- `shell/` – launcher, adult/kid modes, settings, AI accounts screen
+- `shell/` – launcher, adult/kid modes, settings, AI accounts screen. `src/` is the tested core (`shell.ts` handles every request; `protocol.ts` is the IPC contract), `ui/` the launcher, `dev/` the browser dev page
 - `game-kit/` – recipe schema, part registry (`kit/`), kit parts (`parts/`: controllers, cameras, enemies, pickups, goals), rule actions (`actions/`), auto-test bot
 - `adapters/babylon/` – runs recipes on Babylon.js (future: `adapters/three/`, `adapters/godot/`)
 - `assets/library/` – the built-in CC0 models, sounds and music (`manifest.json`, `LICENSES.md`); names and descriptions for the AI in `game-kit/src/assets/catalog.ts`
@@ -52,6 +53,7 @@ Language: TypeScript for everything above `os/` unless a module says otherwise. 
 - Lint: `pnpm lint` · Typecheck: `pnpm typecheck` · Format: `pnpm format`
 - Regenerate the recipe JSON Schema after changing the Zod schema: `pnpm schema`
 - Play recipes in the browser (templates and samples, keyboard or gamepad): `pnpm play`, then open http://localhost:5173
+- Try the launcher (adult and kid modes, PIN, time limits, approvals, AI accounts) in the browser: `pnpm launcher`, then open http://localhost:5174 (canned fake AI; `FORGE_REAL_AI=1 pnpm launcher` for the real one). Data lands in `.forge/shell-dev/`
 - Make a game with the AI service: `pnpm make "Make a cat platformer" [--provider claude-subscription|claude|openai|xai|ollama] [--mode kid|adult]`; it lands in `.forge/games/` (gitignored) and shows up in `pnpm play`
 - Rebuild the asset library from the downloaded CC0 packs: `node scripts/import-assets.ts <packs folder>`
 - Still to come: run simulator, run benchmark, build OS image.
