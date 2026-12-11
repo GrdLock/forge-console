@@ -52,6 +52,11 @@ export interface ShellState {
   readonly time: TimeStatus;
   /** Seconds until the PIN can be tried again, when locked out. */
   readonly pinLockedSeconds: number;
+  /**
+   * The device is about to restart into this mode (the OS image, where each mode is its own
+   * Linux user). The launcher shows a waiting screen until it does.
+   */
+  readonly switching?: Mode;
 }
 
 export interface Settings {

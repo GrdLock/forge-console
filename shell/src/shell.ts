@@ -1,6 +1,6 @@
 /**
- * Shell main's brain: the current mode and the one place every launcher request is checked and
- * carried out. The mode lives here (never in a request). Kid mode is default-deny: only the
+ * Shell main's brain: the one place every launcher request is checked and carried out. The mode
+ * comes from the guard (never from a request). Kid mode is default-deny: only the
  * request types in KID_ALLOWED run, everything else (including unknown types) is refused, and
  * anything that can't be decided, such as damaged data, ends up as the kid behaviour.
  */
@@ -8,19 +8,12 @@ import type { AiService, KeySource, Plan, ProviderChoice } from "@forge/ai-servi
 import type { RomCatalog, RomEntry } from "@forge/emulator";
 import { cleanSaveData } from "@forge/game-kit";
 import type { KeyValueStore, Platform } from "@forge/platform";
-import { createAccounts } from "./accounts.ts";
-import {
-  MAX_KID_MINUTES,
-  addHistory,
-  loadApprovals,
-  loadHistory,
-  loadSettings,
-  saveSettings,
-  setApproval,
-} from "./adult-data.ts";
+import { MAX_KID_MINUTES } from "./adult-data.ts";
 import { ShellError, isRecord } from "./errors.ts";
+import { createLocalGuard, guardStoresOf } from "./guard/local.ts";
+import type { AiAccess, Guard } from "./guard/types.ts";
 import { type Game, createLibrary, isGameId } from "./library.ts";
-import { createPinService, isValidPin } from "./pin.ts";
+import { isValidPin } from "./pin.ts";
 import {
   APPROVAL_KINDS,
   type ApprovalKind,
@@ -34,21 +27,45 @@ import {
   type ShellState,
   type TimeStatus,
 } from "./protocol.ts";
-import { createTimeTracker } from "./time-limits.ts";
 
 export interface ShellOptions {
   readonly platform: Platform;
-  /** Builds the AI service for the current accounts (the shell never imports provider code itself). */
-  readonly createAi: (config: {
+  /**
+   * Builds the AI service for the current accounts (the shell never imports provider code
+   * itself). Not used when `ai` is given.
+   */
+  readonly createAi?: (config: {
     main: ProviderChoice;
     fallback?: ProviderChoice;
     keys: KeySource;
   }) => AiService;
+  /**
+   * An AI service that gets its providers and keys some other way. In the OS image it is another
+   * Linux user's process, which asks the guard itself, so this session never holds a key.
+   */
+  readonly ai?: AiService;
+  /**
+   * Who keeps the PIN, the mode, the adult's records and the keys. Default: a guard in this
+   * process on the platform's stores (PC hosts and tests). The OS image passes the root helper.
+   */
+  readonly guard?: Guard;
+  /**
+   * Where each mode's games and saves live. Default: the platform's adult and kid stores. A kid
+   * session in the OS image gets a read-only view of the approved adult games as "adult".
+   */
+  readonly stores?: Readonly<Record<Mode, KeyValueStore>>;
   /** The retro games (ROM files) on the device. Without one there are none to list or play. */
   readonly retro?: RomCatalog;
-  /** PBKDF2 rounds for the PIN. Tests use a small number. */
+  /** PBKDF2 rounds for the PIN, for the default guard. Tests use a small number. */
   readonly pinIterations?: number;
 }
+
+const keySourceOf = (keys: AiAccess["keys"]): KeySource => ({
+  anthropic: () => keys.anthropic,
+  openai: () => keys.openai,
+  xai: () => keys.xai,
+  ollamaHost: () => keys.ollamaHost,
+});
 
 export interface Shell {
   mode(): Mode;
@@ -145,25 +162,20 @@ function gameId(req: Record<string, unknown>): string {
 
 export async function createShell(options: ShellOptions): Promise<Shell> {
   const { platform } = options;
-  const adultStore = platform.store("adult");
-  const kidStore = platform.store("kid");
-  const systemStore = platform.store("system");
+  const adultStore = options.stores?.adult ?? platform.store("adult");
+  const kidStore = options.stores?.kid ?? platform.store("kid");
   const clock = platform.clock;
 
-  const pin = createPinService(adultStore, clock, options.pinIterations);
-  const accounts = createAccounts(adultStore, platform);
+  // The guard owns the mode (it starts in adult mode only when that is clearly right).
+  const guard =
+    options.guard ??
+    (await createLocalGuard({
+      stores: guardStoresOf(platform),
+      clock,
+      secret: () => platform.secret(),
+      pinIterations: options.pinIterations,
+    }));
   const library = createLibrary({ adult: adultStore, kid: kidStore }, clock);
-  const tracker = createTimeTracker(kidStore, clock);
-  await accounts.unlock();
-
-  // Start in adult mode only when that is clearly right; every doubt means kid mode.
-  const pinState = await pin.state();
-  const savedMode = await systemStore.get("mode");
-  let mode: Mode =
-    pinState !== "corrupt" &&
-    (savedMode === "adult" || (savedMode === undefined && pinState === "none"))
-      ? "adult"
-      : "kid";
 
   const plans = new Map<string, { plan: Plan; mode: Mode }>();
   /** The one running play: a recipe game or a retro game. */
@@ -172,15 +184,11 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     | { kind: "retro"; playId: string; romId: string }
     | undefined;
 
-  const settings = () => loadSettings(adultStore);
-
   async function record(m: Mode, entry: Omit<HistoryEntry, "at">): Promise<void> {
-    if (m === "kid") await addHistory(adultStore, { at: clock.now(), ...entry });
+    if (m === "kid") await guard.addHistory(entry);
   }
 
-  async function timeStatus(): Promise<TimeStatus> {
-    return tracker.status((await settings()).kidDailyMinutes);
-  }
+  const timeStatus = (): Promise<TimeStatus> => guard.time.status();
 
   async function requireTime(m: Mode): Promise<void> {
     if (m !== "kid") return;
@@ -188,11 +196,8 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       throw new ShellError("time-limit", "Today's play time is used up. Ask a grown-up for more.");
   }
 
-  async function approvedGames(): Promise<string[]> {
-    return loadApprovals(adultStore, "games");
-  }
-
-  const approvedRoms = () => loadApprovals(adultStore, "roms");
+  const approvedGames = (): Promise<string[]> => guard.approvals("games");
+  const approvedRoms = () => guard.approvals("roms");
 
   /** A ROM this mode may see, or a plain "not found" (kid mode can't tell a hidden ROM exists). */
   async function visibleRom(m: Mode, id: string): Promise<RomEntry> {
@@ -236,32 +241,36 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
   async function stopPlay(): Promise<void> {
     if (active) {
       active = undefined;
-      await tracker.pause((await settings()).kidDailyMinutes);
+      await guard.time.pause();
     }
   }
 
-  async function setMode(next: Mode): Promise<void> {
+  /** After the guard accepted a mode change: nothing of the old mode keeps running. */
+  async function leaveMode(): Promise<void> {
     await stopPlay();
     plans.clear();
-    mode = next;
-    await systemStore.set("mode", next);
   }
 
   async function state(): Promise<ShellState> {
+    const [g, time] = [await guard.state(), await timeStatus()];
+    const switching = guard.switching();
     return {
-      mode,
-      pinSet: (await pin.state()) !== "none",
-      time: await timeStatus(),
-      pinLockedSeconds: await pin.lockedSeconds(),
+      mode: guard.mode(),
+      pinSet: g.pinSet,
+      time,
+      pinLockedSeconds: g.pinLockedSeconds,
+      ...(switching ? { switching } : {}),
     };
   }
 
-  function ai(): AiService {
-    const c = accounts.choice();
+  async function ai(): Promise<AiService> {
+    if (options.ai) return options.ai;
+    if (!options.createAi) throw new ShellError("ai", "No AI service is set up.", "provider-down");
+    const access = await guard.aiAccess();
     return options.createAi({
-      main: { id: c.main },
-      ...(c.fallback ? { fallback: { id: c.fallback } } : {}),
-      keys: accounts.keySource(),
+      main: { id: access.main },
+      ...(access.fallback ? { fallback: { id: access.fallback } } : {}),
+      keys: keySourceOf(access.keys),
     });
   }
 
@@ -272,7 +281,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       if (e instanceof Error && e.name === "AiError") {
         const kind = (e as Error & { kind?: string }).kind ?? "refused";
         if (kind === "blocked") await record(m, { kind: "blocked", text: request, ok: false });
-        throw new ShellError("ai", accounts.scrub(e.message), kind);
+        throw new ShellError("ai", await guard.scrub(e.message), kind);
       }
       throw e;
     }
@@ -297,7 +306,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       await stopPlay();
       const playId = randomId();
       active = { kind: "game", playId, gameId: game.id };
-      if (m === "kid") await tracker.tick((await settings()).kidDailyMinutes);
+      if (m === "kid") await guard.time.tick();
       await record(m, { kind: "played", text: game.title, gameId: game.id, ok: true });
       const saved = await readSave(m === "kid" ? kidStore : adultStore, game.id);
       return { playId, recipe: game.recipe, title: game.title, saved };
@@ -327,7 +336,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       await stopPlay();
       const playId = randomId();
       active = { kind: "retro", playId, romId: rom.id };
-      if (m === "kid") await tracker.tick((await settings()).kidDailyMinutes);
+      if (m === "kid") await guard.time.tick();
       await record(m, { kind: "played", text: rom.title, ok: true });
       return { playId, title: rom.title };
     },
@@ -335,12 +344,11 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     async "play.check"(m, req) {
       const playId = text(req, "playId", 40);
       if (active?.playId !== playId) throw new ShellError("not-found", "That game isn't running.");
-      const limit = (await settings()).kidDailyMinutes;
-      if (m !== "kid") return { allowed: true, time: await tracker.status(limit) };
-      const time = await tracker.tick(limit);
+      if (m !== "kid") return { allowed: true, time: await timeStatus() };
+      const time = await guard.time.tick();
       if (time.remainingMinutes <= 0) {
         await stopPlay();
-        return { allowed: false, time: await tracker.status(limit) };
+        return { allowed: false, time: await timeStatus() };
       }
       return { allowed: true, time };
     },
@@ -355,7 +363,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       const request = text(req, "request", 500);
       await requireTime(m);
       await record(m, { kind: "request", text: request, ok: true });
-      const out = await aiCall(m, request, () => ai().plan(request, m));
+      const out = await aiCall(m, request, async () => (await ai()).plan(request, m));
       const planId = randomId();
       plans.set(planId, { plan: out.result, mode: m });
       return {
@@ -372,7 +380,9 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       if (!pending || pending.mode !== m)
         throw new ShellError("not-found", "That plan has expired.");
       await requireTime(m);
-      const out = await aiCall(m, pending.plan.summary, () => ai().build(pending.plan, m));
+      const out = await aiCall(m, pending.plan.summary, async () =>
+        (await ai()).build(pending.plan, m),
+      );
       plans.delete(planId);
       const game = await library.create(m, pending.plan.title, out.result);
       await record(m, { kind: "made", text: game.title, gameId: game.id, ok: true });
@@ -385,7 +395,9 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       const { game } = await ownGame(m, id);
       await requireTime(m);
       await record(m, { kind: "request", text: request, gameId: id, ok: true });
-      const out = await aiCall(m, request, () => ai().refine(game.recipe, request, m));
+      const out = await aiCall(m, request, async () =>
+        (await ai()).refine(game.recipe, request, m),
+      );
       const next = await library.addVersion(id, out.result.recipe);
       await record(m, { kind: "refined", text: request, gameId: id, ok: true });
       return { game: summary(m, next, await approvedGames()) };
@@ -407,9 +419,8 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     },
 
     async "mode.enterKid"() {
-      if ((await pin.state()) !== "set")
-        throw new ShellError("pin", "Set a PIN first, so only you can leave kid mode.");
-      await setMode("kid");
+      await guard.enterKid();
+      await leaveMode();
       return state();
     },
 
@@ -417,8 +428,9 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       if (m === "adult") return state();
       const entered = req.pin;
       if (typeof entered !== "string") throw new ShellError("invalid", "Enter the PIN.");
-      await pin.verify(entered);
-      await setMode("adult");
+      // A wrong PIN throws here and changes nothing.
+      await guard.enterAdult(entered);
+      await leaveMode();
       return state();
     },
 
@@ -426,14 +438,14 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       const next = req.pin;
       if (!isValidPin(next)) throw new ShellError("invalid", "A PIN is 4 to 8 digits.");
       const old = req.oldPin;
-      await pin.set(next, typeof old === "string" ? old : undefined);
+      await guard.setPin(next, typeof old === "string" ? old : undefined);
       return state();
     },
 
-    "settings.get": () => settings(),
+    "settings.get": () => guard.settings(),
 
     async "settings.set"(_m, req) {
-      const current = await settings();
+      const current = await guard.settings();
       const next: { -readonly [K in keyof Settings]: Settings[K] } = { ...current };
       if (req.kidDailyMinutes !== undefined) {
         const v = req.kidDailyMinutes;
@@ -446,12 +458,12 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
           throw new ShellError("invalid", "Sharing is off or approved devices only.");
         next.sharing = req.sharing;
       }
-      await saveSettings(adultStore, next);
+      await guard.saveSettings(next);
       return next;
     },
 
     async "approvals.get"(_m, req) {
-      return { ids: await loadApprovals(adultStore, approvalKind(req)) };
+      return { ids: await guard.approvals(approvalKind(req)) };
     },
 
     async "approvals.set"(_m, req) {
@@ -463,32 +475,30 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         throw new ShellError("not-found", "No such game.");
       if (kind === "roms" && req.approved && !(await options.retro?.get(id)))
         throw new ShellError("not-found", "No such game.");
-      return { ids: await setApproval(adultStore, kind, id, req.approved) };
+      return { ids: await guard.setApproval(kind, id, req.approved) };
     },
 
     async "history.list"() {
-      return { entries: (await loadHistory(adultStore)).slice().reverse() };
+      return { entries: (await guard.history()).slice().reverse() };
     },
 
-    async "accounts.get"() {
-      return accounts.view();
-    },
+    "accounts.get": () => guard.accounts.view(),
     async "accounts.setKey"(_m, req) {
-      await accounts.setKey(String(req.provider), String(req.key));
-      return accounts.view();
+      await guard.accounts.setKey(String(req.provider), String(req.key));
+      return guard.accounts.view();
     },
     async "accounts.clearKey"(_m, req) {
-      await accounts.clearKey(String(req.provider));
-      return accounts.view();
+      await guard.accounts.clearKey(String(req.provider));
+      return guard.accounts.view();
     },
     async "accounts.setChoice"(_m, req) {
       const fb = req.fallback;
-      await accounts.setChoice(String(req.main), typeof fb === "string" ? fb : null);
-      return accounts.view();
+      await guard.accounts.setChoice(String(req.main), typeof fb === "string" ? fb : null);
+      return guard.accounts.view();
     },
     async "accounts.setOllamaHost"(_m, req) {
-      await accounts.setOllamaHost(String(req.host));
-      return accounts.view();
+      await guard.accounts.setOllamaHost(String(req.host));
+      return guard.accounts.view();
     },
   };
 
@@ -502,13 +512,13 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
   const isType = (t: string): t is RequestType => Object.hasOwn(handlers, t);
 
   return {
-    mode: () => mode,
+    mode: () => guard.mode(),
     async handle(request) {
       try {
         if (!isRecord(request) || typeof request.type !== "string")
           throw new ShellError("invalid", "Not a request.");
         const type = request.type;
-        const m = mode; // The mode comes from here, never from the request.
+        const m = guard.mode(); // The mode comes from the guard, never from the request.
         if (m === "kid" && !KID_ALLOWED.has(type))
           throw new ShellError("forbidden", "Kid mode can't do that.");
         if (!isType(type)) throw new ShellError("invalid", "Unknown request.");
@@ -532,7 +542,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         if (typeof playId !== "string" || playId !== active.playId) return false;
         const clean = cleanSaveData(data);
         if (!clean) return false;
-        const store = mode === "kid" ? kidStore : adultStore;
+        const store = guard.mode() === "kid" ? kidStore : adultStore;
         await store.set(saveKey(active.gameId), JSON.stringify(clean));
         return true;
       } catch {
@@ -544,6 +554,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         if (!active || active.kind !== "retro") return undefined;
         if (typeof playId !== "string" || playId !== active.playId) return undefined;
         // Look again: the ROM may be gone, and in kid mode the approval may have been removed.
+        const mode = guard.mode();
         const rom = await visibleRom(mode, active.romId);
         return { rom, mode };
       } catch {
