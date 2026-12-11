@@ -1,0 +1,135 @@
+/**
+ * The built-in asset library as the AI and the checks see it: every `lib:<name>` a recipe may
+ * use, what kind of thing it is and a one-line description. Plain data, no files: the model,
+ * sound and music files live in assets/library (see its manifest.json), and an adapter maps
+ * names to files. A recipe that names something missing here still validates (format v1
+ * checks only the format) and shows a plain shape, but the AI service rejects it.
+ */
+import type { PlayerAnimation } from "../runtime/engine.ts";
+
+export type AssetKind =
+  | "character" // a player model
+  | "vehicle" // a player model for kart games
+  | "enemy"
+  | "pickup"
+  | "prop" // trees, flags, gates: level objects and decor
+  | "music" // world.music, loops
+  | "sound"; // the sound action
+
+export interface AssetEntry {
+  /** Used as `lib:<name>`. */
+  readonly name: string;
+  readonly kind: AssetKind;
+  /** One line for the AI: what it looks like. */
+  readonly description: string;
+  /** Named animations the model has (models only). Missing ones fall back to simple motion. */
+  readonly animations?: readonly PlayerAnimation[];
+}
+
+const MOVES: readonly PlayerAnimation[] = ["idle", "move", "jump", "attack", "hurt"];
+const CREATURE: readonly PlayerAnimation[] = ["idle", "move", "attack", "hurt"];
+
+const character = (name: string, description: string): AssetEntry => ({
+  name,
+  kind: "character",
+  description,
+  animations: MOVES,
+});
+const vehicle = (name: string, description: string): AssetEntry => ({
+  name,
+  kind: "vehicle",
+  description,
+});
+const enemy = (name: string, description: string): AssetEntry => ({
+  name,
+  kind: "enemy",
+  description,
+  animations: CREATURE,
+});
+const pickup = (name: string, description: string): AssetEntry => ({
+  name,
+  kind: "pickup",
+  description,
+});
+const prop = (name: string, description: string): AssetEntry => ({
+  name,
+  kind: "prop",
+  description,
+});
+const music = (name: string, description: string): AssetEntry => ({
+  name,
+  kind: "music",
+  description,
+});
+const sound = (name: string, description: string): AssetEntry => ({
+  name,
+  kind: "sound",
+  description,
+});
+
+export const ASSET_CATALOG: readonly AssetEntry[] = [
+  // Player characters
+  character("hero", "a cheerful adventurer in a tunic"),
+  character("explorer", "an explorer with a backpack and hat"),
+  character("cat", "a small orange cat"),
+  // Vehicles
+  vehicle("kart", "a blue go-kart"),
+  vehicle("kart-red", "a red go-kart"),
+  // Enemies
+  enemy("slime", "a bouncy green slime"),
+  enemy("crab", "a red beach crab"),
+  enemy("beetle", "a shiny beetle"),
+  // Pickups
+  pickup("star", "a spinning gold star"),
+  pickup("key", "a gold key"),
+  pickup("fish", "a blue fish"),
+  pickup("golden-fish", "a shiny golden fish, for a bonus"),
+  pickup("gem-blue", "a blue gem"),
+  pickup("gem-green", "a green gem"),
+  pickup("gem-red", "a red gem"),
+  pickup("heart", "a red heart that heals"),
+  pickup("seashell", "a pink seashell"),
+  pickup("boost-pad", "a glowing arrow pad on the ground"),
+  // Props
+  prop("flag", "a finish flag on a pole"),
+  prop("start-arch", "a start and finish arch over a road"),
+  prop("palm-tree", "a tall palm tree"),
+  prop("pine-tree", "a pine tree"),
+  prop("wooden-gate", "a wooden gate"),
+  prop("thorn-bush", "a spiky thorn bush"),
+  // Music
+  music("happy-tune", "bright and bouncy, for platformers"),
+  music("surf-rock", "fast and sunny, for races"),
+  music("forest-walk", "calm and curious, for adventures"),
+  // Sounds
+  sound("ding", "a short bright ding"),
+  sound("go", "a start signal"),
+  sound("sparkle", "a magical sparkle"),
+  sound("boing", "a springy bounce"),
+  sound("gate-open", "a creaky gate opening"),
+  sound("lap-bell", "a bell for a finished lap"),
+];
+
+const BY_NAME = new Map(ASSET_CATALOG.map((a) => [a.name, a]));
+
+/** The catalog entry for `lib:<name>` (or a bare name), if the library has it. */
+export function findAsset(ref: string): AssetEntry | undefined {
+  return BY_NAME.get(ref.startsWith("lib:") ? ref.slice(4) : ref);
+}
+
+/** Every `lib:` reference anywhere in a recipe (or any JSON), in order, without repeats. */
+export function libraryRefs(json: unknown): string[] {
+  const found = new Set<string>();
+  const walk = (v: unknown): void => {
+    if (typeof v === "string") {
+      if (/^lib:[a-z0-9][a-z0-9-]*$/.test(v)) found.add(v);
+    } else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === "object") Object.values(v).forEach(walk);
+  };
+  walk(json);
+  return [...found];
+}
+
+/** `lib:` references the library doesn't have. */
+export const unknownLibraryRefs = (json: unknown): string[] =>
+  libraryRefs(json).filter((ref) => !findAsset(ref));

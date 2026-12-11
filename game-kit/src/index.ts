@@ -41,3 +41,5 @@ export * from "./runtime/levels.ts";
 export * from "./runtime/rules.ts";
 export * from "./runtime/session.ts";
 export * from "./templates.ts";
+export * from "./assets/catalog.ts";
+export * from "./check/quick-check.ts";
