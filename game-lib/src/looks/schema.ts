@@ -5,7 +5,8 @@
  */
 import { z } from "zod";
 
-const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+/** A colour, or `$tint`: the colour the sprite was given (a player's chosen colour, say). */
+const color = z.string().regex(/^(#[0-9a-fA-F]{6}|\$tint)$/);
 const num = z.number().min(-200).max(200);
 const stroke = z.object({ color, width: z.number().min(0).max(1) }).strict();
 
@@ -89,6 +90,11 @@ export const lookSchema = z
     /** Half-width and height of the look in tiles, for hit-checking and the editor. */
     size: z.tuple([z.number().min(0.05).max(40), z.number().min(0.05).max(40)]),
     shadow: z.boolean().optional(),
+    /** What `$tint` is when a sprite brings no colour of its own. */
+    tint: z
+      .string()
+      .regex(/^#[0-9a-fA-F]{6}$/)
+      .optional(),
     /** Gentle bob in every state, for floating things. */
     float: z.number().min(0).max(1).optional(),
     parts: z.array(partSchema).min(1).max(16),
