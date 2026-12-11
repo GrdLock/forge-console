@@ -141,6 +141,98 @@ const cases: { file: string; code: string; allowed: boolean; why: string }[] = [
     why: "nothing imports a spike",
   },
 
+  // game-lib is engine-neutral and runs in a worker, the bot and the shell
+  {
+    file: "game-lib/src/platformer/player.ts",
+    code: 'import "pixi.js";',
+    allowed: false,
+    why: "game-lib is engine-neutral",
+  },
+  {
+    file: "game-lib/src/host/worker.ts",
+    code: 'import "node:fs";',
+    allowed: false,
+    why: "game-lib runs in a worker: no Node built-ins",
+  },
+  {
+    file: "game-lib/src/host/worker.ts",
+    code: 'import "@forge/shell";',
+    allowed: false,
+    why: "game-lib imports no Forge modules",
+  },
+  {
+    file: "game-lib/src/host/worker.ts",
+    code: 'import "ses";',
+    allowed: true,
+    why: "the worker host hardens the worker with SES",
+  },
+  {
+    file: "adapters/pixi/src/index.ts",
+    code: 'import "@forge/game-lib";',
+    allowed: true,
+    why: "the 2D adapter draws game-lib scenes",
+  },
+  {
+    file: "adapters/pixi/src/index.ts",
+    code: 'import "@babylonjs/core";',
+    allowed: false,
+    why: "each adapter has only its own engine",
+  },
+  {
+    file: "adapters/babylon/src/scene.ts",
+    code: 'import "pixi.js";',
+    allowed: false,
+    why: "each adapter has only its own engine",
+  },
+  {
+    file: "adapters/pixi/src/index.ts",
+    code: 'import "@forge/shell";',
+    allowed: false,
+    why: "adapters import only game-kit and game-lib",
+  },
+  {
+    file: "shell/src/library.ts",
+    code: 'import "@forge/game-lib";',
+    allowed: true,
+    why: "the shell checks game packages with the library",
+  },
+  {
+    file: "device/game/main.ts",
+    code: 'import "@forge/adapter-pixi";',
+    allowed: true,
+    why: "the game page composes an adapter and the library",
+  },
+  {
+    file: "games/lumi/src/main.ts",
+    code: 'import "forge:lib";',
+    allowed: true,
+    why: "a game's code uses the library",
+  },
+  {
+    file: "games/lumi/src/boss.ts",
+    code: 'import "./main.ts";',
+    allowed: true,
+    why: "a game's modules import each other",
+  },
+  {
+    file: "games/lumi/src/main.ts",
+    code: 'import "node:fs";',
+    allowed: false,
+    why: "a game's code may import only the library and its own modules",
+  },
+  {
+    file: "games/lumi/src/main.ts",
+    code: 'import "pixi.js";',
+    allowed: false,
+    why: "a game's code may import only the library and its own modules",
+  },
+  {
+    file: "games/lumi/src/main.ts",
+    code: 'import "@forge/game-lib";',
+    allowed: false,
+    why: "a game's code reaches the library only as forge:lib",
+  },
+
   // game-kit is the bottom layer and must run anywhere
   {
     file: "shell/src/shell.ts",

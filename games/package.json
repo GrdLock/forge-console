@@ -1,0 +1,12 @@
+{
+  "name": "@forge/games",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@forge/game-lib": "workspace:*"
+  }
+}

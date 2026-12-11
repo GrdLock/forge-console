@@ -9,6 +9,8 @@ packages:
   - emulator
   - platform
   - spikes/*
+  - game-lib
+  - games
 minimumReleaseAgeExclude:
   - '@types/node@24.19.5'
   - ses@2.4.1

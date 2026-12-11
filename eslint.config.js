@@ -101,11 +101,39 @@ const SPIKE_BANNED = {
   message: "A spike stands alone: it may not import Forge modules.",
 };
 const ADAPTER_BANNED = {
-  group: ["@forge/*", "!@forge/game-kit", "!@forge/game-kit/*"],
-  message: "Adapters may import only @forge/game-kit and their own engine.",
+  group: [
+    "@forge/*",
+    "!@forge/game-kit",
+    "!@forge/game-kit/*",
+    "!@forge/game-lib",
+    "!@forge/game-lib/*",
+  ],
+  message: "Adapters may import only @forge/game-kit, @forge/game-lib and their own engine.",
+};
+const OTHER_ENGINES_FOR_BABYLON = {
+  group: ["pixi.js", "pixi.js/*", "@pixi/*", "phaser", "phaser/*", "three", "three/*"],
+  message: "adapters/babylon may import only Babylon.js: each adapter has its own engine.",
+};
+const OTHER_ENGINES_FOR_PIXI = {
+  group: [
+    "@babylonjs/*",
+    "babylonjs",
+    "babylonjs-*",
+    "@dimforge/*",
+    "phaser",
+    "phaser/*",
+    "three",
+    "three/*",
+  ],
+  message: "adapters/pixi may import only PixiJS: each adapter has its own engine.",
+};
+const GAME_CODE_BANNED = {
+  regex: "^(?!forge:lib(/|$)|\\.{1,2}/)",
+  message:
+    "A game's code may import only forge:lib and its own modules (docs/plans/session-10.md, safety layer 5).",
 };
 
-/** @type {{ dir: string | null, banned: { group: string[], message: string }[] }[]} */
+/** @type {{ dir: string | null, banned: { group?: string[], regex?: string, message: string }[] }[]} */
 const BASE_AREAS = [
   { dir: null, banned: [ENGINE, SIMULATOR, PROVIDER_SDKS] },
   { dir: "game-kit", banned: [ENGINE, SIMULATOR, NODE_BUILTINS, ANY_FORGE, PROVIDER_SDKS] },
@@ -113,6 +141,16 @@ const BASE_AREAS = [
   { dir: "shell", banned: [ENGINE, SIMULATOR, SHELL_BANNED, PROVIDER_SDKS] },
   { dir: "emulator", banned: [ENGINE, SIMULATOR, EMULATOR_BANNED, PROVIDER_SDKS] },
   { dir: "adapters", banned: [SIMULATOR, ADAPTER_BANNED, PROVIDER_SDKS] },
+  {
+    dir: "adapters/babylon",
+    banned: [SIMULATOR, ADAPTER_BANNED, PROVIDER_SDKS, OTHER_ENGINES_FOR_BABYLON],
+  },
+  {
+    dir: "adapters/pixi",
+    banned: [SIMULATOR, ADAPTER_BANNED, PROVIDER_SDKS, OTHER_ENGINES_FOR_PIXI],
+  },
+  { dir: "game-lib", banned: [ENGINE, SIMULATOR, NODE_BUILTINS, ANY_FORGE, PROVIDER_SDKS] },
+  { dir: "games/*/src", banned: [GAME_CODE_BANNED] },
   { dir: "simulator", banned: [ENGINE, PROVIDER_SDKS] },
   { dir: "device", banned: [ENGINE, SIMULATOR, DEVICE_BANNED, PROVIDER_SDKS] },
 ];
@@ -131,7 +169,7 @@ const ROOT_HELPER_FILES = ["device/helper/guard.ts", "device/src/guard-host.ts"]
 
 const TEST_FILES = ["**/*.test.ts", "tests/**/*.ts"];
 
-/** @param {{ group: string[], message: string }[]} banned */
+/** @param {{ group?: string[], regex?: string, message: string }[]} banned */
 const restrict = (banned) =>
   banned.length
     ? /** @type {const} */ (["error", { patterns: banned }])

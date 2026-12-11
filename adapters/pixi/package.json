@@ -1,0 +1,20 @@
+{
+  "name": "@forge/adapter-pixi",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "dev": "vite --config dev/vite.config.ts",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.dev.json"
+  },
+  "dependencies": {
+    "@forge/game-lib": "workspace:*",
+    "pixi.js": "8.23.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.2"
+  }
+}

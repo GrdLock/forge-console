@@ -7,6 +7,8 @@ export default defineConfig({
       "device",
       "shell",
       "game-kit",
+      "game-lib",
+      "games",
       "adapters/*",
       "ai-service",
       "benchmark",
