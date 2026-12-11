@@ -33,6 +33,52 @@ export interface WifiStatus {
   readonly ssid?: string;
 }
 
+export interface ThermalStatus {
+  /** SoC temperature in degrees Celsius. */
+  readonly celsius: number;
+  /** Fan speed, 0 to 100. */
+  readonly fanPercent: number;
+}
+
+/** Every physical control on the device. */
+export const DEVICE_BUTTONS = [
+  "up",
+  "down",
+  "left",
+  "right",
+  "a",
+  "b",
+  "x",
+  "y",
+  "start",
+  "select",
+  "l",
+  "r",
+  "talk",
+] as const;
+export type DeviceButton = (typeof DEVICE_BUTTONS)[number];
+
+/** Left stick, each axis -1 to 1. The device has none; controllers on the simulator do. */
+export interface Stick {
+  readonly x: number;
+  readonly y: number;
+}
+
+export type InputEvent =
+  | { readonly type: "button"; readonly button: DeviceButton; readonly pressed: boolean }
+  | { readonly type: "stick"; readonly stick: Stick };
+
+export type Unsubscribe = () => void;
+
+/** The mic while the talk button is held: 16 kHz mono 32-bit float PCM in chunks. */
+export interface Mic {
+  start(onChunk: (pcm: Float32Array) => void): Promise<void>;
+  /** Stops capture and resolves once the last chunk was delivered. */
+  stop(): Promise<void>;
+}
+
+export const MIC_SAMPLE_RATE = 16000;
+
 export interface Platform {
   /** The store for one profile. */
   store(id: StoreId): KeyValueStore;
@@ -44,4 +90,10 @@ export interface Platform {
   secret(): Promise<Uint8Array>;
   battery?(): BatteryStatus;
   wifi?(): WifiStatus;
+  thermal?(): ThermalStatus;
+  /** Button, D-pad and stick events from the hardware (the simulator's keyboard, pad or screen). */
+  onInput?(listener: (event: InputEvent) => void): Unsubscribe;
+  /** Called after battery, Wi-Fi or heat readings change. */
+  onStatusChange?(listener: () => void): Unsubscribe;
+  readonly mic?: Mic;
 }
