@@ -177,6 +177,8 @@ export interface ActionDef<S extends ActionSchema = ActionSchema> {
   readonly targets?: readonly string[];
   /** What it can do to its targets' presence, so the auto-test bot knows what may open up. */
   readonly changes?: "show" | "hide" | "remove";
+  /** Semantic checks (a variable, level or menu that must exist). `at` is the action's path. */
+  check?(action: z.output<S>, view: RecipeView, at: string, err: ReportError): void;
   run(action: z.output<S>, ctx: PlayContext): void;
 }
 

@@ -28,6 +28,55 @@ describe("collectPlayerText (kid-mode text screening)", () => {
     ]);
   });
 
+  it("finds the text in levels, menus, if items, the HUD and scripts (format 2)", () => {
+    const recipe = minimalRecipe();
+    recipe.variables = { coins: { initial: 0 } };
+    recipe.hud = { variables: [{ var: "coins", label: "Coins" }] };
+    recipe.levels = [
+      {
+        id: "cave",
+        title: "The Cave",
+        level: [{ id: "cave-floor", size: [10, 1, 10], position: [0, -0.5, 0] }],
+      },
+    ];
+    recipe.menus = [
+      {
+        id: "shop",
+        title: "Shop",
+        text: "Buy something",
+        options: [
+          {
+            label: "Sword",
+            do: [
+              {
+                action: "if",
+                test: { var: "coins", op: ">=", value: 3 },
+                then: [{ action: "message", text: "Got it" }],
+                else: [{ action: "message", text: "Too poor" }],
+              },
+            ],
+          },
+        ],
+      },
+    ];
+    recipe.scripts = { greet: 'message("Hello there"); let x = { a: "inner" };' };
+    recipe.rules = [{ when: { event: "game.start" }, do: [{ action: "run", script: "greet" }] }];
+    const r = validateRecipe(recipe);
+    if (!r.ok) throw new Error(JSON.stringify(r.errors));
+    expect(collectPlayerText(r.recipe)).toEqual([
+      { path: "meta.title", text: "Test Run" },
+      { path: "hud.variables[0].label", text: "Coins" },
+      { path: "levels[0].title", text: "The Cave" },
+      { path: "menus[0].title", text: "Shop" },
+      { path: "menus[0].text", text: "Buy something" },
+      { path: "menus[0].options[0].label", text: "Sword" },
+      { path: "menus[0].options[0].do[0].then[0].text", text: "Got it" },
+      { path: "menus[0].options[0].do[0].else[0].text", text: "Too poor" },
+      { path: "scripts.greet[0]", text: "Hello there" },
+      { path: "scripts.greet[1]", text: "inner" },
+    ]);
+  });
+
   it("trims text and rejects empty or long text", () => {
     const r = validateRecipe({ ...minimalRecipe(), meta: { title: "  Hi  " } });
     expect(r.ok && r.recipe.meta.title).toBe("Hi");
@@ -59,9 +108,20 @@ describe("collectPlayerText (kid-mode text screening)", () => {
     expect([...new Set(free)].sort()).toEqual([
       "$schema", // editor hint, never shown
       "hud.counter.label",
+      "hud.variables.label",
+      "levels.title",
+      "menus.options.do.else.text",
+      "menus.options.do.text",
+      "menus.options.do.then.text",
+      "menus.options.label",
+      "menus.text",
+      "menus.title",
       "meta.description",
       "meta.title",
+      "rules.do.else.text",
       "rules.do.text",
+      "rules.do.then.text",
+      "scripts", // screened as the text literals in each script
     ]);
   });
 });

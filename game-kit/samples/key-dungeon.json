@@ -1,0 +1,224 @@
+{
+  "$schema": "../schema/recipe.v2.schema.json",
+  "formatVersion": 2,
+  "meta": {
+    "title": "Key Dungeon",
+    "description": "Find three keys to open the dungeon door, shop for a sword, then beat the boss.",
+    "template": "topdown-adventure"
+  },
+  "world": { "sky": "sunset", "killY": -10, "music": "lib:forest-walk" },
+  "player": {
+    "controller": { "part": "player.topdown" },
+    "model": "lib:explorer",
+    "spawn": [0, 0, -10]
+  },
+  "camera": { "part": "camera.topdown" },
+  "level": [
+    { "id": "ground", "size": [30, 1, 30], "position": [0, -0.5, 0], "material": "stone" },
+    { "id": "wall-west", "size": [1, 2, 30], "position": [-15, 1, 0], "material": "brick" },
+    { "id": "wall-east", "size": [1, 2, 30], "position": [15, 1, 0], "material": "brick" },
+    { "id": "wall-south", "size": [30, 2, 1], "position": [0, 1, -15], "material": "brick" },
+    { "id": "wall-north-left", "size": [13, 2, 1], "position": [-8.5, 1, 15], "material": "brick" },
+    { "id": "wall-north-right", "size": [13, 2, 1], "position": [8.5, 1, 15], "material": "brick" },
+    {
+      "id": "door",
+      "size": [4, 2, 1],
+      "position": [0, 1, 15],
+      "material": "wood",
+      "model": "lib:wooden-gate"
+    },
+    {
+      "id": "shop-mat",
+      "role": "decor",
+      "size": [3, 0.1, 3],
+      "position": [10, 0.05, 8],
+      "material": "#c9a227"
+    },
+    { "id": "shop", "role": "zone", "size": [3, 2, 3], "position": [10, 1, 8] },
+    { "id": "stairs", "role": "zone", "size": [4, 2, 2], "position": [0, 1, 17] },
+    { "id": "stairs-floor", "size": [6, 1, 4], "position": [0, -0.5, 17], "material": "stone" }
+  ],
+  "entities": [
+    {
+      "id": "key-1",
+      "tag": "key",
+      "part": "pickup.collectible",
+      "position": [-10, 0.5, -8],
+      "value": 50,
+      "model": "lib:key"
+    },
+    {
+      "id": "key-2",
+      "tag": "key",
+      "part": "pickup.collectible",
+      "position": [10, 0.5, -2],
+      "value": 50,
+      "model": "lib:key"
+    },
+    {
+      "id": "key-3",
+      "tag": "key",
+      "part": "pickup.collectible",
+      "position": [-8, 0.5, 8],
+      "value": 50,
+      "model": "lib:key"
+    },
+    {
+      "id": "coin",
+      "tag": "coin",
+      "part": "pickup.collectible",
+      "position": [-8, 0.5, -4],
+      "value": 10,
+      "model": "lib:star",
+      "repeat": { "count": 5, "step": [4, 0, 0] }
+    },
+    {
+      "id": "guard",
+      "part": "enemy",
+      "behaviour": "chase",
+      "defeatBy": "attack",
+      "health": 2,
+      "position": [-8, 0, 2],
+      "model": "lib:slime"
+    }
+  ],
+  "goal": { "part": "goal.reach", "target": "stairs" },
+  "next": "boss-room",
+  "levels": [
+    {
+      "id": "boss-room",
+      "title": "The Boss Room",
+      "sky": "night",
+      "spawn": [0, 0, -8],
+      "level": [
+        { "id": "boss-floor", "size": [20, 1, 20], "position": [0, -0.5, 0], "material": "stone" },
+        {
+          "id": "boss-wall-west",
+          "size": [1, 2, 20],
+          "position": [-10, 1, 0],
+          "material": "brick"
+        },
+        { "id": "boss-wall-east", "size": [1, 2, 20], "position": [10, 1, 0], "material": "brick" },
+        {
+          "id": "boss-wall-south",
+          "size": [20, 2, 1],
+          "position": [0, 1, -10],
+          "material": "brick"
+        },
+        { "id": "boss-wall-north", "size": [20, 2, 1], "position": [0, 1, 10], "material": "brick" }
+      ],
+      "entities": [
+        {
+          "id": "boss",
+          "part": "enemy",
+          "behaviour": "chase",
+          "defeatBy": "attack",
+          "health": 5,
+          "points": 200,
+          "scale": 2,
+          "position": [0, 0, 5],
+          "model": "lib:slime"
+        },
+        {
+          "id": "boss-heart",
+          "part": "pickup.health",
+          "position": [-6, 0.5, -6],
+          "model": "lib:heart"
+        }
+      ],
+      "goal": { "part": "goal.defeat", "target": "boss" }
+    }
+  ],
+  "variables": {
+    "keys": { "initial": 0, "min": 0, "max": 3 },
+    "coins": { "initial": 0, "min": 0, "max": 99, "save": true },
+    "swords": { "initial": 0, "min": 0, "max": 3 }
+  },
+  "menus": [
+    {
+      "id": "title",
+      "title": "Key Dungeon",
+      "text": "Find 3 keys, open the door and beat the boss.\nCoins saved: {coins}   Best score: {best}",
+      "options": [{ "label": "Play" }]
+    },
+    {
+      "id": "shop",
+      "title": "Shop",
+      "text": "Coins: {coins}   Swords: {swords}",
+      "options": [
+        {
+          "label": "Sword (3 coins)",
+          "if": { "var": "coins", "op": ">=", "value": 3 },
+          "do": [
+            { "action": "add", "var": "coins", "amount": -3 },
+            { "action": "add", "var": "swords" },
+            { "action": "sound", "sound": "lib:ding" }
+          ]
+        },
+        {
+          "label": "Heart (2 coins)",
+          "if": { "var": "coins", "op": ">=", "value": 2 },
+          "do": [
+            { "action": "add", "var": "coins", "amount": -2 },
+            { "action": "heal", "amount": 1 }
+          ]
+        },
+        { "label": "Leave" }
+      ]
+    }
+  ],
+  "scripts": {
+    "boss-start": "if (vars.swords > 0) {\n  message({ text: \"Your sword glows. Strike hard!\" });\n} else {\n  message({ text: \"No sword? Then be quick!\" });\n}",
+    "boss-down": "// A bonus for every sword bought and every coin still in your pocket.\naddScore(100 * vars.swords + 10 * vars.coins);\nsave();"
+  },
+  "rules": [
+    { "when": { "event": "game.start" }, "do": [{ "action": "menu", "menu": "title" }] },
+    {
+      "when": { "event": "pickup.collected", "target": "key" },
+      "do": [
+        { "action": "add", "var": "keys" },
+        {
+          "action": "if",
+          "test": { "var": "keys", "op": "<", "value": 3 },
+          "then": [{ "action": "message", "text": "Key {keys} of 3" }]
+        }
+      ]
+    },
+    {
+      "when": { "event": "pickup.collected", "target": "coin" },
+      "do": [{ "action": "add", "var": "coins" }]
+    },
+    {
+      "when": { "event": "zone.entered", "target": "shop" },
+      "do": [{ "action": "menu", "menu": "shop" }]
+    },
+    {
+      "when": {
+        "event": "condition",
+        "if": { "var": "keys", "op": ">=", "value": 3 },
+        "once": true
+      },
+      "do": [
+        { "action": "despawn", "target": "door" },
+        { "action": "sound", "sound": "lib:gate-open" },
+        { "action": "message", "text": "The door is open!" }
+      ]
+    },
+    {
+      "when": { "event": "level.started", "target": "boss-room" },
+      "do": [{ "action": "run", "script": "boss-start" }]
+    },
+    {
+      "when": { "event": "enemy.defeated", "target": "boss" },
+      "do": [{ "action": "run", "script": "boss-down" }]
+    }
+  ],
+  "hud": {
+    "counter": { "target": "key", "label": "Keys" },
+    "variables": [
+      { "var": "coins", "label": "Coins" },
+      { "var": "swords", "label": "Swords" }
+    ]
+  },
+  "save": { "bestScore": true }
+}

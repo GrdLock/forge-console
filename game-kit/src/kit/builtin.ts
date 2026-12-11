@@ -10,6 +10,8 @@ import { healAction } from "../actions/heal.ts";
 import { messageAction } from "../actions/message.ts";
 import { loseAction, winAction } from "../actions/outcome.ts";
 import { soundAction } from "../actions/sound.ts";
+import { gotoAction, menuAction, runAction, saveAction } from "../actions/flow.ts";
+import { addAction, setAction } from "../actions/variables.ts";
 import { despawnAction, hideAction, showAction } from "../actions/visibility.ts";
 import { chaseCamera } from "../parts/camera-chase.ts";
 import { followCamera } from "../parts/camera-follow.ts";
@@ -68,6 +70,13 @@ export const BUILT_IN: readonly KitDefinition[] = [
   soundAction,
   winAction,
   loseAction,
+  // Format 2: variables, levels, menus, save data and scripts
+  setAction,
+  addAction,
+  gotoAction,
+  menuAction,
+  saveAction,
+  runAction,
 ];
 
 /** The kit every Forge game uses today. */

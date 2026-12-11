@@ -6,7 +6,24 @@ import { validateRecipe } from "./validate.ts";
 describe("recipe format versions", () => {
   it("passes a current recipe through unchanged", () => {
     const recipe = minimalRecipe();
-    expect(migrateRecipe(recipe)).toEqual({ ok: true, recipe, from: 1 });
+    expect(migrateRecipe(recipe)).toEqual({ ok: true, recipe, from: 2 });
+  });
+
+  it("turns format 1 into format 2 by changing only the version and the schema link", () => {
+    const v1 = {
+      ...minimalRecipe(),
+      formatVersion: 1,
+      $schema: "https://example.org/game-kit/schema/recipe.v1.schema.json",
+    };
+    expect(migrateRecipe(v1)).toEqual({
+      ok: true,
+      from: 1,
+      recipe: {
+        ...v1,
+        formatVersion: 2,
+        $schema: "https://example.org/game-kit/schema/recipe.v2.schema.json",
+      },
+    });
   });
 
   it("explains a missing version", () => {

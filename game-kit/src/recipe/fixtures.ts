@@ -3,7 +3,7 @@ import type { RecipeInput } from "./schema.ts";
 
 export function minimalRecipe(): RecipeInput & Record<string, unknown> {
   return {
-    formatVersion: 1,
+    formatVersion: 2,
     meta: { title: "Test Run" },
     player: { controller: { part: "player.platformer" } },
     camera: { part: "camera.follow" },

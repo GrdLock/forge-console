@@ -1,6 +1,6 @@
 {
-  "$schema": "../schema/recipe.v1.schema.json",
-  "formatVersion": 1,
+  "$schema": "../schema/recipe.v2.schema.json",
+  "formatVersion": 2,
   "meta": {
     "title": "Top-Down Adventure",
     "description": "Find the three keys to open the gate, then head for the exit.",

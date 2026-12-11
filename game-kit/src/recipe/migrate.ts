@@ -7,9 +7,19 @@ import { RECIPE_FORMAT_VERSION } from "./schema.ts";
 
 type JsonObject = Record<string, unknown>;
 
-/** `MIGRATIONS[n]` turns a version-n recipe into version n + 1. Empty while only v1 exists. */
+/** `MIGRATIONS[n]` turns a version-n recipe into version n + 1. */
 export type Migrations = Readonly<Record<number, (recipe: JsonObject) => JsonObject>>;
-export const MIGRATIONS: Migrations = {};
+export const MIGRATIONS: Migrations = {
+  // Format 2 only adds fields, so a format 1 recipe needs nothing but the new number (set by
+  // migrateRecipe) and, if it names one, the new JSON Schema.
+  1: (recipe) =>
+    typeof recipe.$schema === "string"
+      ? {
+          ...recipe,
+          $schema: recipe.$schema.replace("recipe.v1.schema.json", "recipe.v2.schema.json"),
+        }
+      : recipe,
+};
 
 export type MigrateResult =
   | { readonly ok: true; readonly recipe: JsonObject; readonly from: number }

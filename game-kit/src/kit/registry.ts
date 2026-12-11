@@ -79,6 +79,7 @@ export function buildRegistry(definitions: readonly KitDefinition[]): Registry {
         checkText(name, def.settings, def.playerText);
         break;
       case "action":
+        if (name === "if") throw new Error(`"if" is part of the recipe format, not an action name`);
         add(actions, name, def, "rule action");
         checkText(name, def.schema, def.playerText);
         break;

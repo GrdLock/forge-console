@@ -24,4 +24,17 @@ export const CORE_EVENTS = [
     name: "timer.elapsed",
     description: "fires once, when.seconds into the game",
   }),
+  defineEvent({
+    name: "condition",
+    description: "fires each time when.if becomes true (format 2)",
+  }),
+  defineEvent({
+    name: "level.started",
+    description:
+      "the player starts a level, the first one included; target is its id. Only in games with levels (format 2)",
+  }),
+  defineEvent({
+    name: "level.completed",
+    description: "the player meets a level's goal; target is its id (format 2)",
+  }),
 ] as const;

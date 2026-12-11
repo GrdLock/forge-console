@@ -1,6 +1,6 @@
 {
-  "$schema": "../schema/recipe.v1.schema.json",
-  "formatVersion": 1,
+  "$schema": "../schema/recipe.v2.schema.json",
+  "formatVersion": 2,
   "meta": {
     "title": "Cat Cloud Jump",
     "description": "A cat hops across fluffy clouds, collects fish, bops a crab and reaches the flag.",

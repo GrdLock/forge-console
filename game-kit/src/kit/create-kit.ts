@@ -16,7 +16,7 @@ import {
   buildRecipeSchemas,
 } from "../recipe/schema.ts";
 import { checkRecipeWith } from "../recipe/semantic.ts";
-import { type GameSession, startSession } from "../runtime/engine.ts";
+import { type GameSession, type SessionOptions, startSession } from "../runtime/engine.ts";
 import type { KitDefinition } from "./define.ts";
 import { type PlayerText, collectPlayerTextWith } from "./player-text.ts";
 import { type Registry, buildRegistry } from "./registry.ts";
@@ -40,8 +40,8 @@ export interface Kit {
   expand(recipe: Recipe): ExpandedRecipe;
   /** Every string a player will see, for the safety filter. */
   collectPlayerText(recipe: Recipe): PlayerText[];
-  /** Start a game from a recipe this kit validated. */
-  createSession(recipe: Recipe): GameSession;
+  /** Start a game from a recipe this kit validated, with save data from an earlier play. */
+  createSession(recipe: Recipe, options?: SessionOptions): GameSession;
 }
 
 /** Build a kit. Throws if a definition is a duplicate or shows unscreened text. */
@@ -75,6 +75,6 @@ export function createKit(definitions: readonly KitDefinition[]): Kit {
     checkRecipe: (recipe) => checkRecipeWith(recipe, registry),
     expand: (recipe) => expandRecipeWith(recipe, registry),
     collectPlayerText: (recipe) => collectPlayerTextWith(recipe, registry),
-    createSession: (recipe) => startSession(recipe, registry),
+    createSession: (recipe, options) => startSession(recipe, registry, options),
   };
 }

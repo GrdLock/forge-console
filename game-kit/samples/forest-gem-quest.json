@@ -1,6 +1,6 @@
 {
-  "$schema": "../schema/recipe.v1.schema.json",
-  "formatVersion": 1,
+  "$schema": "../schema/recipe.v2.schema.json",
+  "formatVersion": 2,
   "meta": {
     "title": "Forest Gem Quest",
     "description": "Find three gems hidden in the forest to open the gate. Watch out for slimes!",

@@ -3,7 +3,9 @@
  * (strictly in kid mode) before the game can be played. Parts and actions declare their text
  * fields (`playerText`), and the registry refuses any free-text field they don't declare.
  */
+import { recipeItems } from "../recipe/items.ts";
 import type { Recipe } from "../recipe/schema.ts";
+import { parseScript, stringLiterals } from "../script/parse.ts";
 import type { Registry } from "./registry.ts";
 
 export interface PlayerText {
@@ -32,6 +34,9 @@ export function collectPlayerTextWith(recipe: Recipe, registry: Registry): Playe
       if (typeof text === "string") out.push({ path: `${at}.${field}`, text });
     }
   };
+  recipe.hud.variables?.forEach((v, i) =>
+    out.push({ path: `hud.variables[${i}].label`, text: v.label }),
+  );
   const { controller } = recipe.player;
   take("player.controller", controller, registry.players.get(controller.part)?.playerText);
   take("camera", recipe.camera, registry.cameras.get(recipe.camera.part)?.playerText);
@@ -39,10 +44,35 @@ export function collectPlayerTextWith(recipe: Recipe, registry: Registry): Playe
     take(`entities[${i}]`, e, registry.entities.get(e.part)?.playerText),
   );
   take("goal", recipe.goal, registry.goals.get(recipe.goal.part)?.playerText);
-  recipe.rules.forEach((rule, i) =>
-    rule.do.forEach((action, j) =>
-      take(`rules[${i}].do[${j}]`, action, registry.actions.get(action.action)?.playerText),
-    ),
-  );
+  recipe.levels?.forEach((level, n) => {
+    if (level.title !== undefined) out.push({ path: `levels[${n}].title`, text: level.title });
+    level.entities.forEach((e, i) =>
+      take(`levels[${n}].entities[${i}]`, e, registry.entities.get(e.part)?.playerText),
+    );
+    if (level.goal)
+      take(`levels[${n}].goal`, level.goal, registry.goals.get(level.goal.part)?.playerText);
+  });
+  recipe.menus?.forEach((menu, m) => {
+    out.push({ path: `menus[${m}].title`, text: menu.title });
+    if (menu.text !== undefined) out.push({ path: `menus[${m}].text`, text: menu.text });
+    menu.options.forEach((o, i) =>
+      out.push({ path: `menus[${m}].options[${i}].label`, text: o.label }),
+    );
+  });
+  // Actions wherever they are: rules, if items and menu options.
+  for (const { action, at } of recipeItems(recipe).actions)
+    take(at, action, registry.actions.get(action.action)?.playerText);
+  // A script can only show text written in it (see runtime/script-host.ts), so screening its
+  // text literals screens everything it could show.
+  for (const [name, source] of Object.entries(recipe.scripts ?? {})) {
+    let literals: string[];
+    try {
+      literals = stringLiterals(parseScript(source));
+    } catch {
+      // Unparseable scripts fail validation; screen the whole source to be safe.
+      literals = [source];
+    }
+    literals.forEach((text, i) => out.push({ path: `scripts.${name}[${i}]`, text }));
+  }
   return out;
 }

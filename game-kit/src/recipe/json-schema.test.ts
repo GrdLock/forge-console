@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import committed from "../../schema/recipe.v1.schema.json" with { type: "json" };
+import committed from "../../schema/recipe.v2.schema.json" with { type: "json" };
 import { recipeJsonSchema } from "./json-schema.ts";
 
 describe("recipe JSON Schema", () => {

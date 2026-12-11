@@ -1,22 +1,26 @@
 /**
- * The game recipe, format version 1: the single source of truth for the recipe's shape.
- * TypeScript types, the validator and the JSON Schema (schema/recipe.v1.schema.json) all come
- * from here. Field descriptions end up in the JSON Schema, which the AI reads.
+ * The game recipe, format version 2: the single source of truth for the recipe's shape.
+ * TypeScript types, the validator and the JSON Schema (schema/recipe.v2.schema.json) all come
+ * from here. Format 2 only adds to format 1 (variables and conditions, levels, menus, save data
+ * and scripts), so a format 1 recipe is a format 2 recipe with a different version number. Field descriptions end up in the JSON Schema, which the AI reads.
  * Human guide: docs/recipe-format.md.
  */
 import { z } from "zod";
 import type { Registry } from "../kit/registry.ts";
 import type { Vec3 } from "../math/vec3.ts";
+import { MAX_SCRIPT_LENGTH } from "../script/parse.ts";
 import {
   assetRefSchema,
   idSchema,
   intSetting,
   playerText,
+  scriptNameSchema,
   setting,
+  varNameSchema,
   vec3Schema,
 } from "../schema-helpers.ts";
 
-export const RECIPE_FORMAT_VERSION = 1;
+export const RECIPE_FORMAT_VERSION = 2;
 
 export const RECIPE_SCHEMA_ID = `https://github.com/GrdLock/forge-console/blob/main/game-kit/schema/recipe.v${RECIPE_FORMAT_VERSION}.schema.json`;
 
@@ -26,7 +30,21 @@ export const LIMITS = {
   entities: 200,
   rules: 50,
   actionsPerRule: 10,
+  /** Levels besides the main one. */
+  levels: 8,
+  variables: 20,
+  menus: 8,
+  menuOptions: 6,
+  scripts: 10,
+  hudVariables: 3,
 } as const;
+
+/** Numbers every game has, readable in conditions and scripts; no variable may use these names. */
+export const BUILT_IN_NUMBERS = ["score", "health", "lives", "time", "best"] as const;
+/** Names a variable can't have. */
+export const RESERVED_NAMES: readonly string[] = [...BUILT_IN_NUMBERS, "level"];
+
+const SKIES = ["day", "sunset", "night", "space", "underwater"] as const;
 
 const ORIGIN: Vec3 = [0, 0, 0];
 
@@ -126,7 +144,51 @@ const hudSchema = z.strictObject({
     })
     .optional()
     .describe("Show how many of something have been collected"),
+  variables: z
+    .array(
+      z.strictObject({
+        var: varNameSchema.describe("A variable from `variables`"),
+        label: playerText(20),
+      }),
+    )
+    .max(LIMITS.hudVariables)
+    .optional()
+    .describe("Show variables on screen (format 2)"),
 });
+
+const compareSchema = z
+  .strictObject({
+    var: varNameSchema.describe(
+      `A variable, or one of ${BUILT_IN_NUMBERS.join(", ")} (time is seconds into the game)`,
+    ),
+    op: z.enum(["==", "!=", "<", "<=", ">", ">="]).default("=="),
+    value: z.number().min(-1e6).max(1e6),
+  })
+  .describe("Compare a number: { var, op, value }");
+const conditionTerm = z.union([
+  compareSchema,
+  z.strictObject({ not: compareSchema }).describe("True when the comparison is false"),
+]);
+/** A test on the game's numbers. Nesting stops at all/any of (not) comparisons. */
+export const conditionSchema = z
+  .union([
+    conditionTerm,
+    z.strictObject({ all: z.array(conditionTerm).min(1).max(8) }).describe("All of these"),
+    z.strictObject({ any: z.array(conditionTerm).min(1).max(8) }).describe("Any of these"),
+  ])
+  .describe("A test on variables and built-in numbers (format 2)");
+export type Condition = z.output<typeof conditionSchema>;
+export type Comparison = z.output<typeof compareSchema>;
+
+const variableSchema = z
+  .strictObject({
+    initial: z.number().min(-1e6).max(1e6).default(0).describe("Starting value"),
+    min: z.number().min(-1e6).max(1e6).optional().describe("Never goes below this"),
+    max: z.number().min(-1e6).max(1e6).optional().describe("Never goes above this"),
+    save: z.boolean().default(false).describe("Remember it between plays"),
+  })
+  .describe("A number the game keeps track of");
+export type VariableDef = z.output<typeof variableSchema>;
 
 /**
  * The part slots of a recipe, loosely typed: the recipe only knows a part by its name. Each
@@ -193,9 +255,19 @@ export function buildRecipeSchemas(registry: Registry) {
     pick(registry.goals, (d) => described(d.settings, d.description)),
     "goal part",
   );
-  const action = union<ActionSettings, ActionInput>(
+  const actionOptions = pick(registry.actions, (d) => described(d.schema, d.description));
+  const action = union<ActionSettings, ActionInput>("action", actionOptions, "rule action");
+  const ifItem = z
+    .strictObject({
+      action: z.literal("if"),
+      test: conditionSchema,
+      then: z.array(action).min(1).max(LIMITS.actionsPerRule).describe("Done when test holds"),
+      else: z.array(action).max(LIMITS.actionsPerRule).optional().describe("Done otherwise"),
+    })
+    .describe("Do some actions only when a condition holds (format 2)");
+  const item = union<ActionSettings, ActionInput>(
     "action",
-    pick(registry.actions, (d) => described(d.schema, d.description)),
+    [...actionOptions, ifItem],
     "rule action",
   );
 
@@ -224,15 +296,58 @@ export function buildRecipeSchemas(registry: Registry) {
         .optional()
         .describe("For timer.elapsed: fire once at this many seconds into the game"),
       once: z.boolean().optional().describe("Fire only the first time"),
+      if: conditionSchema
+        .optional()
+        .describe("Only when this holds. With the condition event: fire each time it becomes true"),
+      level: idSchema.optional().describe("Only while the player is in this level"),
     })
     .describe("When this happens…");
 
   const ruleSchema = z
     .strictObject({
       when: whenSchema,
-      do: z.array(action).min(1).max(LIMITS.actionsPerRule).describe("…do these, in order"),
+      do: z.array(item).min(1).max(LIMITS.actionsPerRule).describe("…do these, in order"),
     })
     .describe("When X happens, do Y");
+
+  const extraLevel = z
+    .strictObject({
+      id: idSchema.describe('Level id (not "main", the top-level level)'),
+      title: playerText(40).optional(),
+      level: z.array(levelObjectSchema).max(LIMITS.levelObjects).default([]),
+      entities: z.array(entity).max(LIMITS.entities).default([]),
+      spawn: vec3Schema.default([0, 1, 0]).describe("Start position in this level (feet)"),
+      yaw: setting(0, -360, 360, "Start direction in this level, degrees"),
+      goal: goal
+        .optional()
+        .describe("Meeting it finishes the level; without one, only goto leaves"),
+      next: idSchema.optional().describe("Level to go to when the goal is met; none wins the game"),
+      sky: z.enum(SKIES).optional(),
+      music: assetRefSchema.optional(),
+    })
+    .describe("Another level. Score, health, lives and variables carry over");
+
+  const menu = z
+    .strictObject({
+      id: idSchema,
+      title: playerText(40),
+      text: playerText(200).optional(),
+      options: z
+        .array(
+          z.strictObject({
+            label: playerText(30),
+            if: conditionSchema.optional().describe("Greyed out unless this holds"),
+            do: z
+              .array(item)
+              .max(LIMITS.actionsPerRule)
+              .default([])
+              .describe("Done when chosen, after the menu closes"),
+          }),
+        )
+        .min(1)
+        .max(LIMITS.menuOptions),
+    })
+    .describe("A menu that pauses the game: title screen, shop, choice. Up/down and A to pick");
 
   const recipeSchema = z
     .strictObject({
@@ -249,7 +364,7 @@ export function buildRecipeSchemas(registry: Registry) {
       world: z
         .strictObject({
           gravity: setting(20, 1, 60, "Gravity, m/s² (20 feels snappier than real life)"),
-          sky: z.enum(["day", "sunset", "night", "space", "underwater"]).default("day"),
+          sky: z.enum(SKIES).default("day"),
           killY: setting(-20, -500, 500, "Falling below this height costs a life, metres"),
           music: assetRefSchema.optional(),
         })
@@ -268,6 +383,32 @@ export function buildRecipeSchemas(registry: Registry) {
       goal,
       rules: z.array(ruleSchema).max(LIMITS.rules).default([]),
       hud: hudSchema.prefault({}),
+      variables: z
+        .record(varNameSchema, variableSchema)
+        .optional()
+        .describe(`Numbers the game keeps track of (format 2, at most ${LIMITS.variables})`),
+      next: idSchema
+        .optional()
+        .describe("Level to go to when the main goal is met (format 2); none wins the game"),
+      levels: z
+        .array(extraLevel)
+        .max(LIMITS.levels)
+        .optional()
+        .describe("More levels (format 2). The top-level level, entities and goal are level main"),
+      menus: z.array(menu).max(LIMITS.menus).optional().describe("Menus (format 2)"),
+      save: z
+        .strictObject({
+          level: z.boolean().default(false).describe("Start again at the furthest level reached"),
+          bestScore: z.boolean().default(false).describe("Remember the best score (best)"),
+        })
+        .optional()
+        .describe("What to remember between plays (format 2), besides variables with save"),
+      scripts: z
+        .record(scriptNameSchema, z.string().min(1).max(MAX_SCRIPT_LENGTH))
+        .optional()
+        .describe(
+          `Forge Script for logic rules can't express (format 2, at most ${LIMITS.scripts}); run with the run action. JavaScript-like: let, const, if, while, for, numbers, objects, lists. Reads vars, score, health, lives, time, best, level, event, player; every rule action is a function, e.g. addScore(5), show("door"), set({var: "keys", value: 0})`,
+        ),
     })
     .describe(
       "A Forge game recipe. World: Y up, +X right, +Z forward, metres, degrees. See docs/recipe-format.md",
@@ -287,6 +428,17 @@ export type RecipeInput = z.input<RecipeSchema>;
 export type LevelObject = z.output<typeof levelObjectSchema>;
 export type Entity = Recipe["entities"][number];
 export type Rule = z.output<RuleSchema>;
+/** An item in a rule's `do` list: a registered action or an `if`. */
 export type RuleAction = Rule["do"][number];
+/** The `if` item in a `do` list. */
+export interface IfItem {
+  readonly action: "if";
+  readonly test: Condition;
+  readonly then: readonly ActionSettings[];
+  readonly else?: readonly ActionSettings[] | undefined;
+}
+export const isIf = (item: ActionSettings): item is IfItem & ActionSettings => item.action === "if";
+export type Menu = NonNullable<Recipe["menus"]>[number];
+export type ExtraLevel = NonNullable<Recipe["levels"]>[number];
 /** A registered event name. */
 export type GameEventType = string;

@@ -5,6 +5,7 @@
  */
 import type { Vec3 } from "../math/vec3.ts";
 import type { ExpandedEntity, ExpandedLevelObject, ExpandedRecipe } from "../recipe/expand.ts";
+import type { Menu, VariableDef } from "../recipe/schema.ts";
 import type { GameEvent, KitCommand, Outcome, PlayerObservation } from "../runtime/commands.ts";
 import type { BoostKind } from "../schema-helpers.ts";
 
@@ -96,6 +97,24 @@ export interface PlayContext {
   find(target: string): Thing[];
   /** End the game. The first ending in a frame wins. */
   end(outcome: Exclude<Outcome, "running">, reason: string): void;
+  /** The level the player is in. */
+  readonly level: string;
+  /** The event that made this action run, or null (a menu choice, a timer). */
+  readonly event: GameEvent | null;
+  /** A variable or a built-in number (score, health, lives, time, best). */
+  getVar(name: string): number;
+  /** Set a variable, kept within its min and max. */
+  setVar(name: string, value: number): void;
+  /** Go to a level at the end of this frame. */
+  gotoLevel(id: string): void;
+  /** Open a menu: the game pauses until an option is chosen. */
+  openMenu(id: string): void;
+  /** Send the save data now. */
+  save(): void;
+  /** Run a script from the recipe's `scripts`. */
+  runScript(name: string): void;
+  /** Fill `{name}` placeholders with variables and built-in numbers. */
+  fill(text: string): string;
 }
 
 /** Where a running level object is now (moving platforms move). */
@@ -123,17 +142,31 @@ export interface GoalRuntime {
   laps?(): { done: number; total: number };
 }
 
-/** A whole recipe after `repeat`, with lookups for semantic checks and goals. */
+/**
+ * A whole recipe after `repeat`, with lookups for semantic checks and goals. Zones, pickups
+ * and enemies are those of one level (`levelId`); the rest is the whole game's.
+ */
 export interface RecipeView {
+  /** The game as the level sees it (its things, spawn and goal in the top-level places). */
   readonly game: ExpandedRecipe;
-  /** The level object with this id and role `zone`. */
+  readonly levelId: string;
+  /** The level object in this level with this id and role `zone`. */
   zone(id: string): ExpandedLevelObject | undefined;
-  /** Whether any level object or entity has this id or tag. */
+  /** Whether any level object or entity, in any level, has this id or tag. */
   known(target: string): boolean;
-  /** Entities whose part is collectable, matching `target` when given. */
+  /** Entities in this level whose part is collectable, matching `target` when given. */
   collectables(target?: string): ExpandedEntity[];
-  /** Entities that can be defeated, matching `target` when given. */
+  /** Entities in this level that can be defeated, matching `target` when given. */
   defeatables(target?: string): ExpandedEntity[];
+  /** A declared variable. */
+  variable(name: string): VariableDef | undefined;
+  /** Whether conditions can read this name: a variable or a built-in number. */
+  readable(name: string): boolean;
+  /** Every level id, main first. */
+  readonly levelIds: readonly string[];
+  menu(id: string): Menu | undefined;
+  /** A script's source. */
+  script(name: string): string | undefined;
 }
 
 /** Reports a semantic error: `path` like `goal.target`, a short `code` and a plain message. */

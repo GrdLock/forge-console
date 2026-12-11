@@ -12,9 +12,13 @@
  *   were removed, or the player can get stuck somewhere with no way back and nothing to fall
  *   off.
  *
+ * A script that fails (a mistake, or running out of steps) counts as a crash, and a menu with
+ * nothing to pick as a softlock.
+ *
  * The bot moves by putting the player where it wants to be (faster than any player), but
- * only to places the reach map says a player could get to. It is deterministic and engine-
- * neutral: it plays through a `BotDriver`, the fake world by default.
+ * only to places the reach map says a player could get to. It plays every level it gets to,
+ * one at a time, and picks menu options in turn. It is deterministic and engine-neutral: it
+ * plays through a `BotDriver`, the fake world by default.
  */
 import { type GameInput, NO_INPUT, makeInput } from "../input.ts";
 import { defaultKit } from "../kit/builtin.ts";
@@ -22,8 +26,11 @@ import type { Kit } from "../kit/create-kit.ts";
 import type { GoalNeeds, Movement } from "../kit/define.ts";
 import { type Vec3, distance } from "../math/vec3.ts";
 import type { ExpandedEntity, ExpandedLevelObject, ExpandedRecipe } from "../recipe/expand.ts";
+import { recipeItems } from "../recipe/items.ts";
 import type { Recipe } from "../recipe/schema.ts";
-import type { FrameResult } from "../runtime/commands.ts";
+import type { FrameResult, KitCommand } from "../runtime/commands.ts";
+import { MAIN_LEVEL, allLevels } from "../runtime/levels.ts";
+import { parseScript, stringLiterals } from "../script/parse.ts";
 import { recipeView } from "../kit/view.ts";
 import { BOT_FPS, type BotDriver, type DriverFactory, fakeWorldDriver } from "./driver.ts";
 import { type ReachMap, type ReachTarget, buildReachMap } from "./reach.ts";
@@ -70,8 +77,18 @@ const MAX_WAIT = 600;
 const ROUTE_SLACK = 0.8;
 /** Walker assumed for a player part that doesn't describe its movement. */
 const WALKER: Movement = { speed: 5, jumpHeight: 0 };
+/** Frames the bot gives a menu before calling it stuck. */
+const MENU_FRAMES = 120;
 
-class BotCrash extends Error {}
+/** Stops the bot with a finding. */
+class BotStop extends Error {
+  readonly finding: Finding;
+  constructor(finding: Finding) {
+    super(finding.message);
+    this.finding = finding;
+  }
+}
+const crash = (message: string) => new BotStop({ kind: "crash", message });
 
 const fmt = (v: Vec3) => `[${v.map((n) => Math.round(n * 10) / 10).join(", ")}]`;
 
@@ -87,10 +104,14 @@ export function autoTest(recipe: Recipe, options: AutoTestOptions = {}): BotRepo
   let areas = 0;
 
   const drivers: BotDriver[] = [];
-  /** A driver whose every frame is counted and checked for broken numbers. */
+  /**
+   * A driver whose every frame is counted and checked for broken numbers and failed scripts,
+   * and which works any open menu itself.
+   */
   const drive = (): BotDriver => {
     const d = start(recipe);
     drivers.push(d);
+    const menus = menuPicker();
     return {
       session: d.session,
       place: (feet) => d.place(feet),
@@ -98,10 +119,13 @@ export function autoTest(recipe: Recipe, options: AutoTestOptions = {}): BotRepo
         return d.player;
       },
       step(input) {
-        const r = d.step(input);
+        const r = d.step(menus.input() ?? input);
         frames++;
         const bad = brokenNumber(r);
-        if (bad) throw new BotCrash(`the game sent a broken number in a ${bad} command`);
+        if (bad) throw crash(`the game sent a broken number in a ${bad} command`);
+        if (r.events.some((e) => e.type === "script.error"))
+          throw crash(`a script failed: ${d.session.snapshot().scriptErrors.at(-1) ?? "unknown"}`);
+        menus.watch(r.commands);
         return r;
       },
     };
@@ -109,25 +133,71 @@ export function autoTest(recipe: Recipe, options: AutoTestOptions = {}): BotRepo
 
   try {
     const game = kit.expand(recipe);
-    const plan = makePlan(game, kit);
-    areas = plan.map.areas;
+    const plans = allLevels(game).map((l) => makePlan(game, kit, l.id));
+    const plan = plans[0]!;
+    areas = plans.reduce((n, p) => n + p.map.areas, 0);
     checkStart(drive(), plan, findings);
-    if (findings.length === 0) checkPaper(plan, findings);
+    for (const p of plans) if (findings.length === 0) checkPaper(p, findings);
     if (findings.length === 0) {
-      const play = playThrough(drive(), plan);
+      const play = playThrough(drive(), plans);
       outcome = play.outcome;
       wonAt = play.wonAt;
       findings.push(...play.findings);
       notes.push(...play.notes);
     }
   } catch (e) {
-    findings.push({
-      kind: "crash",
-      message: `the game crashed: ${e instanceof Error ? e.message : String(e)}`,
-    });
+    findings.push(
+      e instanceof BotStop
+        ? e.finding
+        : {
+            kind: "crash",
+            message: `the game crashed: ${e instanceof Error ? e.message : String(e)}`,
+          },
+    );
   }
   for (const d of drivers) d.dispose?.();
   return { ok: findings.length === 0, findings, notes, stats: { frames, outcome, wonAt, areas } };
+}
+
+/**
+ * Works menus: picks each menu's options in turn, one per time it opens (so a shop is
+ * tried with each choice), moving the highlight with the stick and pressing A, with a
+ * neutral frame between presses.
+ */
+function menuPicker() {
+  let open: Extract<KitCommand, { type: "menu" }> | null = null;
+  let want = -1;
+  let rest = false;
+  let waited = 0;
+  const opened = new Map<string, number>();
+  return {
+    input(): GameInput | null {
+      if (!open) return null;
+      if (want < 0 || ++waited > MENU_FRAMES)
+        throw new BotStop({
+          kind: "softlock",
+          message: `menu "${open.id}" can't be left: none of its options can be picked when it opens. Give it an option without a condition`,
+        });
+      rest = !rest;
+      if (!rest || want < 0) return NO_INPUT;
+      if (open.selected !== want) return makeInput({ stick: { x: 0, y: -1 } });
+      return makeInput({ a: true });
+    },
+    watch(commands: readonly KitCommand[]) {
+      for (const c of commands) {
+        if (c.type === "menu.close") open = null;
+        if (c.type !== "menu") continue;
+        if (open?.id !== c.id) {
+          const n = opened.get(c.id) ?? 0;
+          opened.set(c.id, n + 1);
+          const enabled = c.options.flatMap((o, i) => (o.enabled ? [i] : []));
+          want = enabled.length ? enabled[n % enabled.length]! : -1;
+          waited = 0;
+        }
+        open = c;
+      }
+    },
+  };
 }
 
 /** The first command type with a NaN or infinite number in it, if any. */
@@ -142,9 +212,11 @@ function brokenNumber(result: FrameResult): string | null {
   return null;
 }
 
-/** What the bot knows about a game before playing it. */
+/** What the bot knows about one level of a game before playing it. */
 interface Plan {
+  /** The game as the level sees it (its things, spawn and goal in the top-level places). */
   readonly game: ExpandedRecipe;
+  readonly levelId: string;
   readonly kit: Kit;
   readonly movement: Movement;
   readonly needs: GoalNeeds;
@@ -156,13 +228,16 @@ interface Plan {
   readonly spawnArea: number | null;
 }
 
-function makePlan(game: ExpandedRecipe, kit: Kit): Plan {
+function makePlan(whole: ExpandedRecipe, kit: Kit, levelId: string = MAIN_LEVEL): Plan {
   const { registry } = kit;
+  const view = recipeView(whole, registry, levelId);
+  const game = view.game;
   const player = registry.players.get(game.player.controller.part);
   const base = player?.movement?.(game.player.controller as never) ?? WALKER;
   let speed = 1;
   let jump = 1;
-  for (const e of game.entities) {
+  // Boosts carry over between levels, so any level's count.
+  for (const e of allLevels(whole).flatMap((l) => l.entities)) {
     const b = registry.entities.get(e.part)?.traits?.boost?.(e as never);
     if (b?.speed) speed = Math.max(speed, b.speed);
     if (b?.jump) jump = Math.max(jump, b.jump);
@@ -171,28 +246,36 @@ function makePlan(game: ExpandedRecipe, kit: Kit): Plan {
 
   const showable = new Set<string>();
   const removable = new Set<string>();
-  for (const rule of game.rules)
-    for (const action of rule.do) {
-      const def = registry.actions.get(action.action);
-      if (!def?.changes) continue;
-      for (const field of def.targets ?? []) {
-        const target = (action as unknown as Record<string, unknown>)[field];
-        if (typeof target !== "string") continue;
-        if (def.changes === "show") showable.add(target);
-        else removable.add(target);
-      }
+  for (const { action } of recipeItems(whole).actions) {
+    const def = registry.actions.get(action.action);
+    if (!def?.changes) continue;
+    for (const field of def.targets ?? []) {
+      const target = (action as unknown as Record<string, unknown>)[field];
+      if (typeof target !== "string") continue;
+      if (def.changes === "show") showable.add(target);
+      else removable.add(target);
     }
+  }
+  // A script may show or remove anything it names.
+  for (const source of Object.values(whole.scripts ?? {}))
+    for (const text of stringLiterals(parseScript(source)))
+      if (view.known(text)) {
+        showable.add(text);
+        removable.add(text);
+      }
   const named = (set: ReadonlySet<string>, thing: { id: string; tag: string }) =>
     set.has(thing.id) || set.has(thing.tag);
 
-  const goalDef = registry.goals.get(game.goal.part);
-  const needs = goalDef?.needs?.(game.goal as never, recipeView(game, registry)) ?? { things: [] };
+  const goal = allLevels(whole).find((l) => l.id === levelId)?.goal;
+  const goalDef = goal && registry.goals.get(goal.part);
+  const needs = (goal && goalDef?.needs?.(goal as never, view)) ?? { things: [] };
 
   const solids = game.level.filter((o) => o.role === "solid" && (!o.hidden || named(showable, o)));
   const passable = new Set(solids.filter((o) => named(removable, o)).map((o) => o.id));
   const map = buildReachMap(solids, movement, game.world.gravity, passable);
   return {
     game,
+    levelId,
     kit,
     movement,
     needs,
@@ -351,15 +434,17 @@ interface PlayResult {
 }
 
 /** Play the game for real: visit what can be reached, round after round, then wait. */
-function playThrough(d: BotDriver, plan: Plan): PlayResult {
-  const { game, kit, needs } = plan;
+function playThrough(d: BotDriver, plans: readonly Plan[]): PlayResult {
+  let plan = plans[0]!;
+  const { kit } = plan;
   const { registry } = kit;
   const findings: Finding[] = [];
   const notes: string[] = [];
-  const solidIds = new Set(game.level.filter((o) => o.role === "solid").map((o) => o.id));
-  const visible = new Map<string, boolean>(
-    [...game.level, ...game.entities].map((t) => [t.id, !t.hidden]),
+  const everything = plans.flatMap((p) => [...p.game.level, ...p.game.entities]);
+  const solidIds = new Set(
+    plans.flatMap((p) => p.game.level.filter((o) => o.role === "solid").map((o) => o.id)),
   );
+  const visible = new Map<string, boolean>(everything.map((t) => [t.id, !t.hidden]));
   const removed = new Set<string>();
   const enemyAt = new Map<string, Vec3>();
   let mapDirty = true;
@@ -367,6 +452,8 @@ function playThrough(d: BotDriver, plan: Plan): PlayResult {
   let reach: ReadonlySet<number> = new Set();
   /** Needed things removed without being collected, defeated or entered. */
   const lost = new Set<string>();
+  /** Bumped on every level change, so a round stops visiting the old level. */
+  let levelChanges = 0;
 
   const watch = (r: FrameResult) => {
     const done = new Set(
@@ -384,12 +471,16 @@ function playThrough(d: BotDriver, plan: Plan): PlayResult {
         if (solidIds.has(c.id)) mapDirty = true;
         const snap = d.session.snapshot();
         if (
-          needs.things.includes(c.id) &&
+          plan.needs.things.includes(c.id) &&
           !done.has(c.id) &&
           !snap.collected.includes(c.id) &&
           !snap.defeated.includes(c.id)
         )
           lost.add(c.id);
+      } else if (c.type === "level.load") {
+        plan = plans.find((p) => p.levelId === c.id) ?? plan;
+        mapDirty = true;
+        levelChanges++;
       }
     }
   };
@@ -400,6 +491,7 @@ function playThrough(d: BotDriver, plan: Plan): PlayResult {
   const refreshMap = () => {
     if (!mapDirty) return;
     mapDirty = false;
+    const { game } = plan;
     const solids = game.level.filter(
       (o) => o.role === "solid" && !removed.has(o.id) && visible.get(o.id) !== false,
     );
@@ -408,7 +500,7 @@ function playThrough(d: BotDriver, plan: Plan): PlayResult {
     reach = area === null ? new Set() : map.reachableFrom(area);
   };
   const canReach = (id: string) =>
-    targetsOf(game, id).some((t) => map.canTouch(t, reach)) ||
+    targetsOf(plan.game, id).some((t) => map.canTouch(t, reach)) ||
     (enemyAt.has(id) && map.canTouch({ center: enemyAt.get(id)!, size: [1.5, 2, 1.5] }, reach));
 
   const entityKind = (e: ExpandedEntity): "pickup" | "enemy" | null => {
@@ -419,16 +511,18 @@ function playThrough(d: BotDriver, plan: Plan): PlayResult {
   };
   const present = (id: string) => !removed.has(id) && visible.get(id) !== false;
 
-  const visit = (id: string) => {
-    if (!running() || !present(id)) return;
+  const visit = (id: string, level: number) => {
+    if (!running() || level !== levelChanges || !present(id)) return;
     refreshMap();
     if (!canReach(id)) return;
+    const { game } = plan;
     const obj = game.level.find((o) => o.id === id);
     if (obj) {
       d.place(obj.position);
       return frames(3);
     }
-    const e = game.entities.find((x) => x.id === id)!;
+    const e = game.entities.find((x) => x.id === id);
+    if (!e) return;
     if (entityKind(e) === "enemy") {
       const p = enemyAt.get(id) ?? e.position ?? targetsOf(game, id)[0]!.center;
       d.place([p[0], p[1] + 1.2, p[2]]);
@@ -441,23 +535,23 @@ function playThrough(d: BotDriver, plan: Plan): PlayResult {
   };
 
   frames(10);
-  const pickups = game.entities.filter((e) => entityKind(e) === "pickup").map((e) => e.id);
-  const enemies = game.entities.filter((e) => entityKind(e) === "enemy").map((e) => e.id);
-  const zones = game.level.filter((o) => o.role === "zone").map((o) => o.id);
-  const order = needs.inOrder ? [...needs.things.slice(1), needs.things[0]!] : null;
 
   const progress = () => {
     const s = d.session.snapshot();
-    return [
+    return JSON.stringify([
       s.collected.length,
       s.defeated.length,
       s.zonesEntered.length,
       s.laps,
       s.score,
       removed.size,
-    ].join();
+      s.level,
+      levelChanges,
+      s.variables,
+    ]);
   };
   const waitForTimers = () => {
+    const { game, needs } = plan;
     const timers = game.rules
       .filter((r) => r.when.event === "timer.elapsed" && r.when.seconds !== undefined)
       .map((r) => r.when.seconds!);
@@ -470,11 +564,14 @@ function playThrough(d: BotDriver, plan: Plan): PlayResult {
 
   for (let round = 0; round < MAX_ROUNDS && running(); round++) {
     const before = progress();
-    if (order) for (const id of order) visit(id);
+    const { game, needs } = plan;
+    const level = levelChanges;
+    if (needs.inOrder)
+      for (const id of [...needs.things.slice(1), needs.things[0]!]) visit(id, level);
     else {
-      for (const id of pickups) visit(id);
-      for (const id of enemies) visit(id);
-      for (const id of zones) visit(id);
+      for (const e of game.entities) if (entityKind(e) === "pickup") visit(e.id, level);
+      for (const e of game.entities) if (entityKind(e) === "enemy") visit(e.id, level);
+      for (const o of game.level) if (o.role === "zone") visit(o.id, level);
     }
     if (!running() || progress() !== before) continue;
     waitForTimers();
@@ -513,6 +610,11 @@ function diagnose(
   },
 ): Finding {
   const { game, needs, map } = plan;
+  if (needs.things.length === 0 && needs.waitSeconds === undefined)
+    return {
+      kind: "unwinnable",
+      message: `the bot got stuck in level "${plan.levelId}": it has no goal, and nothing the bot did there ran a goto to leave it. Give the level a goal and a next level, or a rule that goes on`,
+    };
   const done = new Set([...snap.collected, ...snap.defeated, ...snap.zonesEntered]);
   const remaining = needs.things.filter((id) => !done.has(id));
   const stillNeeded = needs.inOrder

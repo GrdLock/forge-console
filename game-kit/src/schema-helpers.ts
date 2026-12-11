@@ -38,3 +38,13 @@ export const playerText = (max: number) => z.string().trim().min(1).max(max);
 /** What a boost makes stronger. */
 export const boostKind = z.enum(["speed", "jump"]);
 export type BoostKind = z.output<typeof boostKind>;
+
+/** A game variable's name: starts with a lowercase letter, then letters and digits (coins, bossHealth). */
+export const varNameSchema = z
+  .string()
+  .regex(/^[a-z][a-zA-Z0-9]{0,23}$/, "use a name like coins or bossHealth (letters and digits)");
+
+/** A script's name, as `run` actions call it. */
+export const scriptNameSchema = z
+  .string()
+  .regex(/^[a-z][a-zA-Z0-9-]{0,31}$/, "use a name like open-door or bossTurn");

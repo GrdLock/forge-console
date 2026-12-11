@@ -31,6 +31,7 @@ export * from "./parts/player-platformer.ts";
 export * from "./parts/player-topdown.ts";
 export * from "./recipe/errors.ts";
 export * from "./recipe/expand.ts";
+export * from "./recipe/items.ts";
 export * from "./recipe/json-schema.ts";
 export * from "./recipe/migrate.ts";
 export * from "./recipe/schema.ts";
@@ -39,6 +40,13 @@ export * from "./recipe/validate.ts";
 export * from "./runtime/commands.ts";
 export * from "./runtime/levels.ts";
 export * from "./runtime/rules.ts";
+export * from "./runtime/save.ts";
+export {
+  MAX_SCRIPT_LENGTH,
+  ScriptSyntaxError,
+  parseScript,
+  stringLiterals,
+} from "./script/parse.ts";
 export * from "./runtime/session.ts";
 export * from "./templates.ts";
 export * from "./assets/catalog.ts";

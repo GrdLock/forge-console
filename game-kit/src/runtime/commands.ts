@@ -14,8 +14,13 @@
  *   pushes them, and reads back where they are and what they hit (`observations.physics`).
  * - Levels are built from `levelContent` (levels.ts); `level.load` / `level.unload` swap them.
  *
- * Recipe format v1 never sends the physics or level commands; they are here so later formats
- * can, without changing the adapter contract's shape.
+ * - Menus (`menu`, `menu.close`) are drawn by the adapter but run by the kit: while one is
+ *   open the session pauses play and reads the stick and A itself.
+ * - Save data (`save`) is handed to whoever started the game, to keep for the next play.
+ *
+ * No format sends the physics commands yet; they are here so later ones can, without
+ * changing the adapter contract's shape. Format 1 games never send level, menu or save
+ * commands.
  */
 import type { Vec3 } from "../math/vec3.ts";
 
@@ -123,8 +128,31 @@ export type KitCommand =
   /** Take a level's objects, entities and physics objects out of the scene. */
   | { readonly type: "level.unload"; readonly id: string }
   | { readonly type: "message"; readonly text: string; readonly seconds: number }
+  /** Show a menu (or update it: a new selection, options greyed out or not). Play is paused. */
+  | {
+      readonly type: "menu";
+      readonly id: string;
+      readonly title: string;
+      readonly text: string | null;
+      readonly options: readonly MenuOption[];
+      /** Index of the highlighted option, or -1 when none can be picked. */
+      readonly selected: number;
+    }
+  /** Take the menu away; play goes on. */
+  | { readonly type: "menu.close" }
+  /** Keep this for the next play of the same game (see createSession's `saved`). */
+  | { readonly type: "save"; readonly data: SaveData }
   | { readonly type: "hud"; readonly hud: HudState }
   | { readonly type: "outcome"; readonly outcome: "won" | "lost"; readonly reason: string };
+
+export interface MenuOption {
+  readonly label: string;
+  /** False when its condition doesn't hold: shown greyed out, can't be picked. */
+  readonly enabled: boolean;
+}
+
+/** What a game remembers between plays: a few named numbers. */
+export type SaveData = Readonly<Record<string, number>>;
 
 export interface HudState {
   readonly score: number | null;
@@ -133,6 +161,8 @@ export interface HudState {
   readonly timeLeft: number | null;
   readonly counter: { readonly label: string; readonly value: number } | null;
   readonly laps: { readonly done: number; readonly total: number } | null;
+  /** Variables shown on screen (format 2); missing when the recipe shows none. */
+  readonly variables?: readonly { readonly label: string; readonly value: number }[];
 }
 
 export interface GameEvent {

@@ -4,7 +4,7 @@
  */
 import type { Registry } from "../kit/registry.ts";
 import { type Vec3, add, scale } from "../math/vec3.ts";
-import type { Entity, LevelObject, Recipe } from "./schema.ts";
+import type { Entity, ExtraLevel, LevelObject, Recipe } from "./schema.ts";
 
 export interface Expanded {
   /** Unique id; copies made by `repeat` get `<id>-1`, `<id>-2`, … */
@@ -18,16 +18,23 @@ export interface Expanded {
 export type ExpandedLevelObject = Omit<LevelObject, "repeat" | "tag" | "id"> & Expanded;
 export type ExpandedEntity = Omit<Entity, "repeat" | "tag" | "id"> & Expanded;
 
-export interface ExpandedRecipe extends Omit<Recipe, "level" | "entities"> {
+export interface ExpandedLevel extends Omit<ExtraLevel, "level" | "entities"> {
   readonly level: ExpandedLevelObject[];
   readonly entities: ExpandedEntity[];
 }
 
+/** The recipe after `repeat`. `level` and `entities` are the main level's; `levels` the others. */
+export interface ExpandedRecipe extends Omit<Recipe, "level" | "entities" | "levels"> {
+  readonly level: ExpandedLevelObject[];
+  readonly entities: ExpandedEntity[];
+  readonly levels: ExpandedLevel[];
+}
+
 const offsetPath = (path: readonly Vec3[] | undefined, by: Vec3) => path?.map((p) => add(p, by));
 
-export function expandLevelObject(obj: LevelObject, index: number): ExpandedLevelObject[] {
+export function expandLevelObject(obj: LevelObject, index: number, at = ""): ExpandedLevelObject[] {
   const { repeat, tag, ...rest } = obj;
-  const source = `level[${index}]`;
+  const source = `${at}level[${index}]`;
   const base = { ...rest, tag: tag ?? obj.id, source };
   if (!repeat) return [base];
   return Array.from({ length: repeat.count }, (_, i) => {
@@ -41,9 +48,14 @@ export function expandLevelObject(obj: LevelObject, index: number): ExpandedLeve
   });
 }
 
-export function expandEntity(entity: Entity, index: number, registry: Registry): ExpandedEntity[] {
+export function expandEntity(
+  entity: Entity,
+  index: number,
+  registry: Registry,
+  at = "",
+): ExpandedEntity[] {
   const { repeat, tag, ...rest } = entity;
-  const source = `entities[${index}]`;
+  const source = `${at}entities[${index}]`;
   const base: ExpandedEntity = { ...rest, tag: tag ?? entity.id, source };
   if (!repeat) return [base];
   const offset = registry.entities.get(entity.part)?.offset;
@@ -55,18 +67,27 @@ export function expandEntity(entity: Entity, index: number, registry: Registry):
   });
 }
 
-/** How many level objects and entities a recipe makes once `repeat` is expanded. */
-export function expandedCounts(recipe: Recipe): { level: number; entities: number } {
+/** How many level objects and entities one level makes once `repeat` is expanded. */
+export function expandedCounts(level: {
+  readonly level: readonly LevelObject[];
+  readonly entities: readonly Entity[];
+}): { level: number; entities: number } {
   const count = (items: readonly { repeat?: { count: number } | undefined }[]) =>
     items.reduce((n, item) => n + (item.repeat?.count ?? 1), 0);
-  return { level: count(recipe.level), entities: count(recipe.entities) };
+  return { level: count(level.level), entities: count(level.entities) };
 }
 
 export function expandRecipeWith(recipe: Recipe, registry: Registry): ExpandedRecipe {
+  const { levels, ...rest } = recipe;
   return {
-    ...recipe,
-    level: recipe.level.flatMap(expandLevelObject),
+    ...rest,
+    level: recipe.level.flatMap((o, i) => expandLevelObject(o, i)),
     entities: recipe.entities.flatMap((e, i) => expandEntity(e, i, registry)),
+    levels: (levels ?? []).map((l, n) => ({
+      ...l,
+      level: l.level.flatMap((o, i) => expandLevelObject(o, i, `levels[${n}].`)),
+      entities: l.entities.flatMap((e, i) => expandEntity(e, i, registry, `levels[${n}].`)),
+    })),
   };
 }
 

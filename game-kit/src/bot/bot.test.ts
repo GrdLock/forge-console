@@ -218,3 +218,74 @@ describe("crashes", () => {
     expect(text(r)).toMatch(/broken number in a move command/);
   });
 });
+
+describe("format 2 games", () => {
+  /** Main's flag leads to a cave whose exit opens once its gem is taken; a shop opens at the start. */
+  const adventure = (change: (json: Json) => void = () => {}) =>
+    edit(minimalRecipe(), (j) => {
+      j.variables = { coins: { initial: 0 } };
+      j.next = "cave";
+      j.levels = [
+        {
+          id: "cave",
+          spawn: [0, 1, -4],
+          level: [
+            { id: "cave-floor", size: [10, 1, 10], position: [0, -0.5, 0] },
+            { id: "cave-exit", role: "zone", size: [2, 3, 2], position: [0, 1.5, 4], hidden: true },
+          ],
+          entities: [{ id: "gem", part: "pickup.collectible", position: [0, 0, 0] }],
+          goal: { part: "goal.reach", target: "cave-exit" },
+        },
+      ];
+      j.menus = [
+        {
+          id: "welcome",
+          title: "Welcome",
+          options: [{ label: "Play", do: [{ action: "set", var: "coins", value: 1 }] }],
+        },
+      ];
+      j.scripts = { open: 'if (level == "cave") show("cave-exit");' };
+      j.rules = [
+        { when: { event: "game.start" }, do: [{ action: "menu", menu: "welcome" }] },
+        {
+          when: { event: "pickup.collected", target: "gem" },
+          do: [{ action: "run", script: "open" }],
+        },
+      ];
+      change(j);
+    });
+
+  it("plays through a menu and two levels to a win", () => {
+    const r = autoTest(adventure());
+    expect(r.findings).toEqual([]);
+    expect(r.stats.outcome).toBe("won");
+  });
+
+  it("a script that fails is a crash", () => {
+    const r = autoTest(adventure((j) => (j.scripts.open = 'show("cave-exit"); while (true) {}')));
+    expect(kinds(r)).toEqual(["crash"]);
+    expect(text(r)).toMatch(
+      /a script failed: open: line 1, column \d+: the script ran out of steps/,
+    );
+  });
+
+  it("a menu with nothing to pick is a softlock", () => {
+    const r = autoTest(
+      adventure((j) => (j.menus[0].options[0].if = { var: "coins", op: ">", value: 5 })),
+    );
+    expect(kinds(r)).toEqual(["softlock"]);
+    expect(text(r)).toMatch(/menu "welcome" can't be left/);
+  });
+
+  it("checks every level on paper", () => {
+    const r = autoTest(adventure((j) => (j.levels[0].level[1].position = [0, 30, 4])));
+    expect(kinds(r)).toEqual(["unwinnable"]);
+    expect(text(r)).toMatch(/can't reach cave-exit/);
+  });
+
+  it("a level with no goal and no way on", () => {
+    const r = autoTest(adventure((j) => delete j.levels[0].goal));
+    expect(kinds(r)).toEqual(["unwinnable"]);
+    expect(text(r)).toMatch(/stuck in level "cave"/);
+  });
+});

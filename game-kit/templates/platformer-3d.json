@@ -1,6 +1,6 @@
 {
-  "$schema": "../schema/recipe.v1.schema.json",
-  "formatVersion": 1,
+  "$schema": "../schema/recipe.v2.schema.json",
+  "formatVersion": 2,
   "meta": {
     "title": "3D Platformer",
     "description": "Jump across platforms, ride the lift, collect the stars and reach the flag.",

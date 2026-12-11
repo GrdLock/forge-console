@@ -1,15 +1,18 @@
 /**
  * A tiny stand-in for an engine adapter, for tests now and the auto-test bot later. It moves
  * the player with the velocity the session asks for and lands it on top of solid boxes
- * (rotation is ignored). No walls, no slopes: good enough to play recipes headless.
+ * (rotation is ignored). No walls, no slopes: good enough to play recipes headless. It builds
+ * every level and keeps only the loaded one solid (`level.load`, `level.unload`).
  */
 import { type GameInput, NO_INPUT } from "../input.ts";
 import type { Vec3 } from "../math/vec3.ts";
 import type { ExpandedRecipe } from "../recipe/expand.ts";
 import type { FrameResult, KitFrameObservations } from "../runtime/commands.ts";
+import { MAIN_LEVEL, allLevels } from "../runtime/levels.ts";
 import type { GameSession } from "../runtime/session.ts";
 
 interface Solid {
+  readonly level: string;
   position: Vec3;
   readonly size: Vec3;
   visible: boolean;
@@ -23,19 +26,28 @@ export interface FakeWorld {
   /** Put the player somewhere directly (test shortcut). */
   place(position: Vec3): void;
   readonly player: { position: Vec3; velocity: Vec3; grounded: boolean };
+  /** The level built now, or null between `level.unload` and `level.load`. */
+  readonly level: string | null;
 }
 
 export function createFakeWorld(game: ExpandedRecipe): FakeWorld {
   const solids = new Map<string, Solid>();
-  for (const obj of game.level) {
-    if (obj.role !== "solid") continue;
-    solids.set(obj.id, {
-      position: obj.motion ? obj.motion.path[0]! : obj.position,
-      size: obj.size,
-      visible: !obj.hidden,
-      removed: false,
-    });
-  }
+  let loaded: string | null = MAIN_LEVEL;
+  /** Build a level as written (a reloaded level starts fresh, as in an adapter). */
+  const build = (id: string) => {
+    const content = allLevels(game).find((l) => l.id === id);
+    for (const obj of content?.level ?? []) {
+      if (obj.role !== "solid") continue;
+      solids.set(obj.id, {
+        level: id,
+        position: obj.motion ? obj.motion.path[0]! : obj.position,
+        size: obj.size,
+        visible: !obj.hidden,
+        removed: false,
+      });
+    }
+  };
+  build(MAIN_LEVEL);
   const player = { position: game.player.spawn, velocity: [0, 0, 0] as Vec3, grounded: false };
 
   /** Top of a solid under (x, z), if any, between `low` and `high`. */
@@ -54,6 +66,9 @@ export function createFakeWorld(game: ExpandedRecipe): FakeWorld {
 
   return {
     player,
+    get level() {
+      return loaded;
+    },
     observe: () => ({
       player: { position: player.position, velocity: player.velocity, grounded: player.grounded },
     }),
@@ -86,6 +101,21 @@ export function createFakeWorld(game: ExpandedRecipe): FakeWorld {
           case "remove": {
             const s = solids.get(c.id);
             if (s) s.removed = true;
+            break;
+          }
+          case "level.unload":
+            for (const [id, s] of solids) if (s.level === c.id) solids.delete(id);
+            if (loaded === c.id) loaded = null;
+            break;
+          case "level.load": {
+            loaded = c.id;
+            build(c.id);
+            const content = allLevels(game).find((l) => l.id === c.id);
+            if (content) {
+              player.position = content.spawn;
+              player.velocity = [0, 0, 0];
+              player.grounded = false;
+            }
             break;
           }
           default:
