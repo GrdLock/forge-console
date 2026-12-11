@@ -15,10 +15,12 @@ About 90% of building and testing happens here.
 
 ## 2. The full OS in a virtual machine
 
-The same Linux image the device will use (`os/`), built for two targets:
+The same Linux image the device will use (`os/`), built for two targets and run in QEMU inside WSL2 (session 9, done; see [os-image.md](os-image.md)):
 
-- **ARM64 under QEMU:** the device's chip type. Slow, but proves the real image boots, updates and rolls back, and that user separation and lockdown work.
-- **x86-64 under WSL2 or VirtualBox:** the same OS for the PC's own processor; much faster, with GPU support, for whole-system testing.
+- **ARM64:** the device's chip type, with the device's bootloader (U-Boot). Emulated, so slow, but it proves the real image boots, updates and rolls back, and that the lockdown works.
+- **x86-64:** the same OS for the PC's own processor, with KVM; much faster, for whole-system testing. The screen is drawn in software, so 3D games are slow there too.
+
+`pnpm os:build <target>`, `pnpm os:run <target>`, `pnpm os:test <target>`. The packaged app can also be tried without a VM: `pnpm device`.
 
 ## 3. What can't be emulated
 

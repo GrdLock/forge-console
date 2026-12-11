@@ -14,7 +14,7 @@
 - **Launcher:** "Retro games" on the home screen lists them. An adult sees all and approves or hides each for kids. A kid sees only approved ones, and the kid time limit counts the play.
 - **Process:** RetroArch is started with `-L <core> --config <generated cfg> <rom>` for the mode that is playing. Kid mode gets a config with no RetroArch menu. Esc quits, or Start+Select on a pad. Adults open the menu with F1.
 - **Controls:** by position (Forge A, the south button, is RetroPad B). Keyboard: arrows, Space, J, K, L, Q, E, Enter, Right Shift. USB pads use RetroArch's own profiles; the device's own pad gets a generated "Forge Console" profile.
-- **Not covered yet:** PS2 and GameCube; the sandbox and network wall around RetroArch (session 9); the device pad's real button codes (Phase 1).
+- **Not covered yet:** PS2 and GameCube; RetroArch in the OS image, with the sandbox and network wall around it (session 9b); the device pad's real button codes (Phase 1).
 
 ### Trying it on the PC simulator
 

@@ -76,8 +76,8 @@ A small, locked-down Linux image boots straight into one full-screen app. Users 
 | Layer | Choice | Why |
 | --- | --- | --- |
 | Bootloader | U-Boot with verified boot | Standard for ARM boards; signed images stop tampering |
-| Operating system | Custom Linux built with Buildroot or Yocto | Boots in seconds, only what the device needs |
-| Updates | A/B partitions with over-the-air updates (e.g. RAUC or Mender) | A failed update rolls back instead of bricking |
+| Operating system | Custom Linux built with Buildroot | Boots in seconds, only what the device needs |
+| Updates | A/B partitions with signed RAUC updates (over the air later) | A failed update rolls back instead of bricking |
 | Graphics | DRM/KMS + Vulkan and OpenGL ES drivers, no desktop | Full-screen, fast, low memory |
 | Shell app | Creator OS home: make, play, my games, gallery, settings | The product people actually see |
 | App runtime | Electron, full screen under the `cage` kiosk compositor; the same app is the PC simulator | Chromium has the best WebGL on Mali; one sandboxed renderer per game. See [architecture.md](architecture.md) |
@@ -169,7 +169,7 @@ Each phase starts once the gate before it is passed, so custom hardware money is
 
 ## The build plan: start here
 
-Work in this order: one-time setup, then 12 Claude Code sessions that build the whole system on your PC (Phase 0), then the dev board, then custom hardware. Each step has a clear "done when" so you always know whether to move on.
+Work in this order: one-time setup, then 13 Claude Code sessions that build the whole system on your PC (Phase 0), then the dev board, then custom hardware. Each step has a clear "done when" so you always know whether to move on.
 
 ### Step 1: one-time setup (about an hour)
 
@@ -196,7 +196,7 @@ Work in this order: one-time setup, then 12 Claude Code sessions that build the 
 
 Switch models in Claude Code with `/model opus`, `/model opusplan`, `/model sonnet` or `/model haiku`, and effort with `/effort high`. Leave effort at medium unless the table says high.
 
-### Step 2: Phase 0, build it all on the PC (12 sessions)
+### Step 2: Phase 0, build it all on the PC (13 sessions)
 
 One session per row, in order; ✅ marks the ones done. Start each in plan mode (Shift+Tab), agree the plan, then let it build. Paste the starting prompt as your first message.
 
@@ -213,7 +213,8 @@ One session per row, in order; ✅ marks the ones done. Start each in plan mode 
 | ✅ | 7 | Auto-test bot and benchmark | Opus, high | "Build the auto-test bot (crash, softlock, unwinnable checks) and the 20-request benchmark with a pass-rate and cost-per-game report, plus about 5 stretch requests for advanced games tracked separately." | Benchmark report runs for each model |
 | ✅ | 7b | Recipe format v2 | Opus, high, plan mode | "Read docs/advanced-games.md. Add recipe v2: variables and conditions in rules, multiple levels and menus, save data, and sandboxed scripts with a step budget. Migrate v1 recipes." | v1 samples migrate unchanged; the stretch benchmark scores go up |
 | ✅ | 8 | RetroArch integration | Sonnet | "Integrate RetroArch: launch games from the shell, controller mapping, kid-mode approved games." | A game launches from the home screen; kid mode hides unapproved ones |
-| ⬜ | 9 | Linux OS image | Opus, high (Fable if stuck) | "In WSL2, build the Buildroot image for ARM64 (QEMU) and x86-64 (VM) that boots straight into the shell, with A/B updates." | Image boots to the shell in both VMs; an update rolls back cleanly |
+| ✅ | 9 | Linux OS image | Opus, high (Fable if stuck) | "In WSL2, build the Buildroot image for ARM64 (QEMU) and x86-64 (VM) that boots straight into the shell, with A/B updates." | Image boots to the shell in both VMs; an update rolls back cleanly |
+| ⬜ | 9b | OS wall for kid mode | Opus, high, plan mode | "Read docs/os-image.md and docs/architecture.md. In the OS image, make adult and kid mode separate Linux users (PIN and AI keys behind a small root helper), move the AI service into its own process, and add RetroArch behind a network and file wall. Kid-mode tests for every part." | In both VMs, a process running as the kid user cannot read adult games, settings or AI keys; a retro game runs with no network |
 
 Gate to Phase 1: at least 16 of the 20 benchmark requests come out playable (a suggested bar; adjust once you see real results). Session 7 results: 20/20 with haiku, sonnet and opus; see [benchmark.md](benchmark.md). Session 7b (format 2) raised the stretch scores from 20–25 to 75–95, and core stays 20/20.
 
@@ -254,6 +255,6 @@ None right now. All decisions are logged in [decisions.md](decisions.md).
 ## Checklist
 
 - [x] Step 1: one-time setup
-- [ ] Step 2: Phase 0 sessions 1 to 9 (with 2b, 4b and 7b) on the PC; 1 to 8 done
+- [ ] Step 2: Phase 0 sessions 1 to 9 (with 2b, 4b, 7b and 9b) on the PC; all done except 9b
 - [ ] Step 3: dev board, then the Phase 1 gate
 - [ ] Step 4: custom board, shell and family testing

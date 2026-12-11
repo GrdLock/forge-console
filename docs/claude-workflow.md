@@ -38,6 +38,7 @@ Switch with `/model <alias>`; set effort with `/effort`. Leave effort at medium 
    - 7b. Recipe format v2: variables, levels, save data, scripts
 8. RetroArch integration
 9. Linux image in QEMU (ARM64) and a fast x86 VM
+   - 9b. OS wall for kid mode: separate Linux users, AI service process, RetroArch in the image
 
 Later: dev board bring-up (Opus, Fable for hard driver problems), Waydroid on the dev board, KiCad schematic and CAD reviews in the Project.
 

@@ -19,6 +19,7 @@ Phase 0: building the PC simulator and the core software. No hardware has been o
 | [docs/ai-providers.md](docs/ai-providers.md) | Claude subscription sign-in, API keys, offline models |
 | [docs/android-and-emulation.md](docs/android-and-emulation.md) | RetroArch and Waydroid plans |
 | [docs/testing-without-hardware.md](docs/testing-without-hardware.md) | Simulator, QEMU and VM plan before buying hardware |
+| [docs/os-image.md](docs/os-image.md) | The Linux image: what is in it, updates and rollback, how to build and test it |
 | [docs/hardware/board-fab-process.md](docs/hardware/board-fab-process.md) | How the board gets made, and how to check it first |
 | [docs/claude-workflow.md](docs/claude-workflow.md) | How this project is built with Claude: sessions, models, rules |
 | [docs/research/competitors.md](docs/research/competitors.md) | Similar devices and projects |
@@ -31,6 +32,7 @@ Concept hardware files (3D model, drawing sheet, board layout sketch) are in [ha
 | --- | --- |
 | `platform/` | The device interface (buttons, mic, battery, Wi-Fi, storage, profile) |
 | `simulator/` | Desktop app that mimics the device on a PC |
+| `device/` | The app as it runs on the handheld, packaged for the OS image |
 | `shell/` | Launcher, adult and kid modes, settings, AI accounts |
 | `game-kit/` | Recipe schema, kit parts, auto-test bot |
 | `adapters/babylon/` | Runs game recipes on Babylon.js |
@@ -38,7 +40,7 @@ Concept hardware files (3D model, drawing sheet, board layout sketch) are in [ha
 | `benchmark/` | The 20 fixed game requests and scoring |
 | `emulator/` | RetroArch integration and approved-games list |
 | `android/` | Waydroid integration and approved-apps list |
-| `os/` | Linux image build (ARM64 device and QEMU, x86-64 VM) |
+| `os/` | Linux image build (Buildroot; ARM64 and x86-64, tested in QEMU), A/B updates |
 | `hardware/` | KiCad, CAD and concept files |
 
 ## Credits

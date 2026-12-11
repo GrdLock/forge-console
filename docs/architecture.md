@@ -39,7 +39,7 @@ flowchart TB
 | Game renderer | `adapters/babylon/` + `game-kit/` + recipe | Draw the game; receive input; ask main to save or exit | Use the network, files, Node, other games, or the AI service |
 | AI service | `ai-service/` | Call AI providers; read its own encrypted key store; run the safety filter; validate recipes with `game-kit` | Touch the screen, files outside its store, or games |
 | Auto-test bot | `game-kit/` (bot), headless in the AI service on the kit's fake world; the Babylon adapter offers a Havok driver for the same bot | Drive a game with fake input and report crashes, softlocks, unwinnable levels | Anything a game can't |
-| Platform service | `simulator/` on PC; Linux services on device | Report buttons, touch, mic audio, battery, heat, Wi-Fi, storage; switch the OS user | Anything game- or AI-related |
+| Platform service | `simulator/` on PC; `device/` (reading Linux) on the device | Report buttons, touch, mic audio, battery, heat, Wi-Fi, storage; switch the OS user | Anything game- or AI-related |
 
 How a game renderer is locked down (built in sessions 3 and 5):
 - `sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, and a preload that exposes only the game API below.
@@ -57,12 +57,14 @@ How a game renderer is locked down (built in sessions 3 and 5):
 | `platform/` | `@forge/platform` | Everywhere (types and small helpers) | Nothing heavy | Engines, simulator |
 | `shell/` | `@forge/shell` | Electron main and launcher renderer | `@forge/platform`, `@forge/game-kit`, `@forge/ai-service` (types and client), `@forge/emulator` | Engines, `@forge/simulator` |
 | `simulator/` | `@forge/simulator` | Electron on a PC | `@forge/platform`, `@forge/shell` | Engines |
+| `device/` | `@forge/device` | Electron on the handheld (and in the OS image's VMs) | `@forge/platform`, `@forge/shell`, `@forge/game-kit`, `@forge/ai-service`, `@forge/adapter-babylon` (game page only) | Engines directly, `@forge/simulator`, `@forge/benchmark`, provider SDKs |
 | `emulator/` | `@forge/emulator` | Shell main | `@forge/platform` | Engines, simulator |
 | `benchmark/` | `@forge/benchmark` | Node (PC only) | Anything it needs to drive the full loop | Engines directly |
 
 Rules that apply everywhere:
 - **Only `adapters/` imports a game engine** (CLAUDE.md rule 2). A future `adapters/three/` follows the same rule.
 - **Only tests import the simulator.** Production code depends on `@forge/platform`, so it can't tell a PC from the device.
+- **What the simulator and the device app share lives in neither.** The Electron host logic both need (the shell door, the play registry, game paths, window options, the input map, speech results) is `@forge/shell/host` (`shell/src/host/`); file storage is `@forge/platform/node`; the game renderer page and the two preloads are in `device/` and the simulator loads them from there.
 - **`game-kit` is the bottom layer.** It must run inside a sandboxed game, in the bot and in ai-service, so it can't use Node, the DOM directly or any other module.
 
 `android/` (Phase 1) will follow the same rules as `emulator/`. `os/` and `hardware/` are not TypeScript and are outside the workspace.
@@ -125,8 +127,8 @@ Kid mode is the stricter default. Every point below needs tests before it is cal
 
 | Where | What it enforces | Built in |
 | --- | --- | --- |
-| OS | Adult and kid are separate Linux users with separate home folders; kid mode can't read adult games, keys or settings | Session 9 |
-| Simulator | The same separation, as separate data files per profile under `.forge/simulator/`; only the launcher can use the shell door; a game window opens only for a play the shell issued | Session 6, done (`simulator/src/ipc.test.ts`, `plays.test.ts`) |
+| OS | The app runs as one unprivileged, locked-down Linux user that can write only its own data (session 9, done: `tests/os.test.ts` and the VM boot test). Adult and kid as separate Linux users with separate home folders, so kid mode can't read adult games, keys or settings even if the app is broken into | Session 9b |
+| Simulator | The same separation, as separate data files per profile under `.forge/simulator/`; only the launcher can use the shell door; a game window opens only for a play the shell issued | Session 6, done (`shell/src/host/ipc.test.ts`, `plays.test.ts`) |
 | Shell main | PIN to leave kid mode; daily time limits; kid library shows only kid-made or adult-approved games; settings, dev tools and AI accounts hidden; sharing off or approved devices only | Session 5, done: default-deny request table, PIN with lockout, per-day time limit, kid library, approved lists, strict fallbacks (tests in `shell/src/*.test.ts`) |
 | AI service | Strict on-device filter on requests and output; kid-specific instructions on every request; provider moderation; the mode always comes from the shell, never from the request text | Session 4 |
 | game-kit / bot | Text and art in a game are checked before it can be played (`collectPlayerText` gives the filter every player-visible string; a test fails if a new free-text field is missed). The bot runs on every recipe the AI makes, in both modes, and a game it finds broken is never handed over | Sessions 2 and 7, done |
@@ -155,7 +157,7 @@ If any of these can't decide (missing data, a crash, an unknown mode), it falls 
 - **Games** have no network, no files, no Node and no access to other games or the AI service. They talk only to shell main through the game API.
 - **Screening happens on the device first.** Speech becomes text on the device, and the safety filter runs before any request leaves it.
 - **The launcher** has no direct network or file access either; everything goes through typed messages to shell main.
-- **Updates** come only from signed A/B images (session 9).
+- **Updates** come only from signed A/B bundles; a system that doesn't bring the launcher up is rolled back (session 9, done: see [os-image.md](os-image.md)). The boot chain itself is not verified yet (Phase 1).
 
 ## Folder layout inside a package
 
@@ -163,10 +165,11 @@ Each package keeps its source in `src/`, with `index.ts` as its public entry poi
 
 ## Deferred and open
 
-- **Electron packaging for ARM64 Linux** under `cage`, and the boot path into it: session 9 (QEMU) and Phase 1 (dev board).
+- **Electron packaging for ARM64 Linux** under `cage`, and the boot path into it: done for the VMs in session 9 (`device/`, `os/`, see [os-image.md](os-image.md)); the dev board is Phase 1.
+- **Verified boot** (signed boot chain, checked system partition): Phase 1, because the root of trust is the RK3588 hardware.
 - **Speech to text** on the PC runs Whisper tiny.en locally in a hidden simulator page (done, session 6). The model downloads once (about 40 MB) and is then cached; the on-device model for the real hardware is Phase 1.
-- **AI service in its own process:** the simulator runs `createAiService` inside Electron main for now. Moving it to a `utilityProcess` behind a MessagePort (keys still encrypted in the shell's store, passed per call) is open and belongs with the packaging work in session 9.
+- **AI service in its own process:** the simulator runs `createAiService` inside Electron main for now. Moving it to a `utilityProcess` behind a MessagePort (keys still encrypted in the shell's store, passed per call) is open: session 9b, together with the separate adult and kid Linux users. The device app does the same as the simulator for now.
 - **The on-device model on the NPU** and how offline mode picks between it and the home PC: Phase 1.
 - **Waydroid** integration: Phase 1.
-- **RetroArch on the device:** the runner, config and a joypad profile are done and tested with a stand-in executable; a real RetroArch with real cores, the device gamepad's evdev codes (`emulator/src/controls.ts`) and the network and file wall around the process need the Linux image (session 9) and the dev board (Phase 1). RetroArch's menu combo values are written for the 1.x releases and should be checked against the installed version.
+- **RetroArch on the device:** the runner, config and a joypad profile are done and tested with a stand-in executable; a real RetroArch with real cores, the device gamepad's evdev codes (`emulator/src/controls.ts`) and the network and file wall around the process need RetroArch in the Linux image (session 9b) and the dev board (Phase 1). The device app has no retro games yet. RetroArch's menu combo values are written for the 1.x releases and should be checked against the installed version.
 - **TypeScript 7:** the repo uses TypeScript 6.0 because typescript-eslint doesn't support 7 yet. Move up once it does.
