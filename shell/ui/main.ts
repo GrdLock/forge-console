@@ -17,10 +17,16 @@ import {
   type ShellState,
   createClient,
 } from "../src/protocol.ts";
+import type { DeviceStatus, HostBridge } from "../src/bridge.ts";
 import { h, toast } from "./dom.ts";
 import { startNavigation } from "./nav.ts";
+import { createVoice, isYes } from "./voice.ts";
+
+/** Present when a host app (the simulator, later the device) runs the launcher. */
+const bridge = (window as unknown as { forge?: HostBridge }).forge;
 
 const rpc = createClient(async (req) => {
+  if (bridge) return (await bridge.ipc(req)) as Response;
   const r = await fetch("/ipc", { method: "POST", body: JSON.stringify(req) });
   return (await r.json()) as Response;
 });
@@ -54,6 +60,8 @@ let screen: Screen = "home";
 let context: {
   game?: GameSummary | undefined;
   playId?: string | undefined;
+  /** Why the game window closed, once it has. */
+  ended?: string | undefined;
   plan?: { planId: string; title: string; summary: string } | undefined;
 } = {};
 let poller: number | undefined;
@@ -104,9 +112,11 @@ async function render(): Promise<void> {
       {},
       screen !== "home" && h("button", { onclick: back }, "← Back"),
       h("h1", {}, TITLES[screen]),
+      bridge && h("span", { class: "badge", id: "devstatus" }, statusText()),
       kid && h("span", { class: "badge" }, `${time.remainingMinutes} min left today`),
       h("span", { class: `badge ${state.mode}` }, kid ? "Kid mode" : "Adult mode"),
     ),
+    ...(deviceStatus?.notices ?? []).map((n) => h("div", { class: "notice" }, n.text)),
     h("main", {}, body),
   );
   app.style.cssText = "display:flex;flex-direction:column;height:100%";
@@ -194,23 +204,13 @@ function make(): HTMLElement {
     const request = input.value.trim();
     if (!request) return;
     status.textContent = "Thinking up a plan…";
-    const p = await ask("make.plan", { request });
+    await planRequest(request);
     status.textContent = "";
-    if (p) {
-      context.plan = p;
-      await render();
-    }
   };
   const buildIt = async () => {
-    if (!plan) return;
     status.textContent = "Building your game…";
-    const out = await ask("make.build", { planId: plan.planId });
+    await buildPlan(false);
     status.textContent = "";
-    if (out) {
-      context.plan = undefined;
-      toast(`${out.game.title} is ready!`, true);
-      await go("games");
-    }
   };
 
   if (plan) {
@@ -243,6 +243,36 @@ function make(): HTMLElement {
     );
   }
   return root;
+}
+
+/** Ask the AI for a plan and show it. */
+async function planRequest(request: string): Promise<void> {
+  const p = await ask("make.plan", { request });
+  if (p) {
+    context.plan = p;
+    await go("make");
+  }
+}
+
+/** Build the plan on screen. By voice the new game starts playing straight away. */
+async function buildPlan(thenPlay: boolean): Promise<void> {
+  const plan = context.plan;
+  if (!plan) return;
+  const out = await ask("make.build", { planId: plan.planId });
+  if (!out) return;
+  context.plan = undefined;
+  toast(`${out.game.title} is ready!`, true);
+  if (thenPlay && bridge) await startPlay(out.game);
+  else await go("games");
+}
+
+async function refineGame(game: GameSummary, request: string, thenPlay: boolean): Promise<void> {
+  const out = await ask("game.refine", { id: game.id, request });
+  if (!out) return;
+  toast("Done! You can undo it any time.", true);
+  context.game = out.game;
+  if (thenPlay && bridge) await startPlay(out.game);
+  else await go("games");
 }
 
 async function games(): Promise<HTMLElement> {
@@ -324,12 +354,8 @@ function refine(): HTMLElement {
     const request = input.value.trim();
     if (!request) return;
     status.textContent = "Changing your game…";
-    const out = await ask("game.refine", { id: game.id, request });
+    await refineGame(game, request, false);
     status.textContent = "";
-    if (out) {
-      toast("Done! You can undo it any time.", true);
-      await go("games");
-    }
   };
   input.addEventListener("keydown", (e) => e.key === "Enter" && void send());
   return h(
@@ -349,45 +375,82 @@ function refine(): HTMLElement {
 async function startPlay(g: GameSummary): Promise<void> {
   const out = await ask("game.play", { id: g.id });
   if (!out) return;
-  context = { ...context, playId: out.playId, game: g };
+  context = { ...context, playId: out.playId, game: g, ended: undefined };
+  if (bridge && !(await bridge.game.open(out.playId))) {
+    toast("The game window would not open.");
+  }
   await go("play");
 }
 
 async function stopPlay(): Promise<void> {
   if (context.playId) await rpc("play.stop", { playId: context.playId });
   context.playId = undefined;
+  await bridge?.game.close();
   await go("games");
 }
 
 function play(): HTMLElement {
   const game = context.game;
   const playId = context.playId;
-  if (!game || !playId) return h("p", {}, "Nothing is running.");
-  // Check in regularly: this keeps kid play time counted and stops play at the limit.
-  poller = window.setInterval(async () => {
-    const r = await rpc("play.check", { playId });
-    if (r.ok && !r.data.allowed) {
-      context.playId = undefined;
-      toast("Time's up for today!");
-      void go("home");
-    } else if (!r.ok) {
-      void go("home");
-    } else {
-      const badge = document.querySelector("header .badge");
-      if (state.mode === "kid" && badge)
-        badge.textContent = `${r.data.time.remainingMinutes} min left today`;
-    }
-  }, 5000);
+  clearInterval(poller);
+  poller = undefined;
+  if (!game || (!playId && !context.ended)) return h("p", {}, "Nothing is running.");
+  // Check in regularly: this keeps kid play time counted and stops play at the limit. Once the
+  // game window has closed nothing is running, so nothing is counted.
+  if (playId)
+    poller = window.setInterval(async () => {
+      const r = await rpc("play.check", { playId });
+      if (r.ok && !r.data.allowed) {
+        context.playId = undefined;
+        void bridge?.game.close();
+        toast("Time's up for today!");
+        void go("home");
+      } else if (!r.ok) {
+        void go("home");
+      } else {
+        const badge = document.querySelector("header .badge:not(#devstatus)");
+        if (state.mode === "kid" && badge)
+          badge.textContent = `${r.data.time.remainingMinutes} min left today`;
+      }
+    }, 5000);
   return h(
     "div",
     {},
     h("h2", {}, game.title),
+    !bridge &&
+      h(
+        "p",
+        { class: "muted" },
+        "Games run in the simulator app. Here a stand-in screen keeps the time limit honest.",
+      ),
+    bridge &&
+      !context.ended &&
+      h("p", { class: "muted" }, "Playing. Press Select or Esc to leave the game."),
+    bridge &&
+      context.ended &&
+      h(
+        "p",
+        {},
+        context.ended === "quit"
+          ? "Nice game! Hold the talk button and say what to change, or play again."
+          : "This game stopped. Hold the talk button and say what to fix, or try again.",
+      ),
     h(
-      "p",
-      { class: "muted" },
-      "The game window opens here once the simulator hosts games (Phase 0, session 6). Time still counts.",
+      "div",
+      { class: "row" },
+      bridge &&
+        context.ended &&
+        h("button", { class: "primary", onclick: () => void startPlay(game) }, "Play again"),
+      bridge &&
+        context.ended &&
+        game.canRefine &&
+        h("button", { onclick: () => void go("refine") }, "Change it"),
+      h(
+        "button",
+        { class: bridge && context.ended ? "" : "primary", onclick: () => void stopPlay() },
+        bridge && context.ended ? "Done" : "Stop playing",
+      ),
     ),
-    h("button", { class: "primary", onclick: () => void stopPlay() }, "Stop playing"),
   );
 }
 
@@ -714,5 +777,104 @@ async function activity(): Promise<HTMLElement> {
   return root;
 }
 
-startNavigation(back);
+// --- host features: device status, the talk button and the game window ------------------------
+let deviceStatus: DeviceStatus | undefined;
+
+function statusText(): string {
+  const d = deviceStatus;
+  if (!d) return "";
+  const bat = `${d.battery.charging ? "⚡" : "🔋"} ${d.battery.percent}%`;
+  return `${bat}  ${d.wifi.connected ? "Wi-Fi" : "No Wi-Fi"}${d.thermal.celsius >= 80 ? "  🌡 hot" : ""}`;
+}
+
+const talkbar = h("div", { id: "talkbar" });
+document.getElementById("screen")!.append(talkbar);
+function say(text: string, kind: "" | "live" | "bad" = ""): void {
+  talkbar.textContent = text;
+  talkbar.className = kind;
+  talkbar.style.display = text ? "block" : "none";
+}
+
+/** What a spoken request means on the current screen. */
+async function onSpeech(text: string): Promise<void> {
+  say(`“${text}”`);
+  const busy = (msg: string) => say(msg, "live");
+  const game = context.game;
+  if (screen === "make" && context.plan) {
+    if (isYes(text)) {
+      busy("Building your game…");
+      await buildPlan(true);
+      return say("");
+    }
+    context.plan = undefined;
+  }
+  if (game?.canRefine && (screen === "refine" || screen === "play")) {
+    busy("Changing your game…");
+    if (context.playId) {
+      await rpc("play.stop", { playId: context.playId });
+      context.playId = undefined;
+    }
+    await refineGame(game, text, true);
+    return say("");
+  }
+  if (!["home", "make", "games"].includes(screen)) return say("");
+  busy("Thinking up a plan…");
+  await planRequest(text);
+  say("");
+}
+
+if (bridge) {
+  const voice = createVoice(bridge, {
+    onState(state) {
+      if (state === "listening") say("Listening… let go when you're done", "live");
+      else if (state === "thinking") say("Working out what you said…", "live");
+    },
+    onText: (text) => void onSpeech(text),
+    onFailure(reason) {
+      say(
+        reason === "too-short"
+          ? "Hold the talk button while you speak."
+          : reason === "nothing-heard"
+            ? "I didn't catch that. Try again?"
+            : reason === "no-mic"
+              ? "I can't use the microphone."
+              : "I couldn't understand that. The first time, the speech model needs the internet to download.",
+        "bad",
+      );
+      setTimeout(() => talkbar.className === "bad" && say(""), 5000);
+    },
+  });
+  // Talk from the host's buttons, or the backquote key when this view has the keyboard.
+  bridge.onDeviceInput((e) => {
+    if (e.type !== "button" || e.button !== "talk") return;
+    if (e.pressed) voice.press();
+    else voice.release();
+  });
+  document.addEventListener("keydown", (e) => e.code === "Backquote" && !e.repeat && voice.press());
+  document.addEventListener("keyup", (e) => e.code === "Backquote" && voice.release());
+
+  bridge.onStatus((s) => {
+    const changed = JSON.stringify(s.notices) !== JSON.stringify(deviceStatus?.notices);
+    deviceStatus = s;
+    const chip = document.getElementById("devstatus");
+    if (chip) chip.textContent = statusText();
+    if (changed && !voice.listening) void render();
+  });
+  deviceStatus = await bridge.status();
+
+  bridge.game.onClosed(({ playId, reason }) => {
+    if (playId !== context.playId) return;
+    context.ended = reason;
+    context.playId = undefined;
+    void rpc("play.stop", { playId });
+    if (screen === "play") void render();
+  });
+}
+
+startNavigation(
+  back,
+  bridge
+    ? (b) => bridge.onDeviceInput((e) => e.type === "button" && b(e.button, e.pressed))
+    : undefined,
+);
 await go("home");

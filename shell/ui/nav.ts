@@ -40,7 +40,24 @@ export function moveFocus(dx: number, dy: number): void {
   best?.focus();
 }
 
-export function startNavigation(onBack: () => void): void {
+export function startNavigation(
+  onBack: () => void,
+  /** The host's own buttons (on-screen or a gamepad it reads), when there is a host. */
+  subscribeButtons?: (listener: (button: string, pressed: boolean) => void) => void,
+): void {
+  subscribeButtons?.((button, pressed) => {
+    if (!pressed) return;
+    const dirs: Record<string, [number, number]> = {
+      left: [-1, 0],
+      right: [1, 0],
+      up: [0, -1],
+      down: [0, 1],
+    };
+    const d = dirs[button];
+    if (d) moveFocus(d[0], d[1]);
+    else if (button === "a") (document.activeElement as HTMLElement | null)?.click();
+    else if (button === "b" || button === "select") onBack();
+  });
   document.addEventListener("keydown", (e) => {
     const target = e.target as HTMLElement;
     const typing = target instanceof HTMLInputElement && target.type !== "button";
