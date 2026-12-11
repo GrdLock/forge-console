@@ -73,11 +73,13 @@ export function definePickup<S extends PickupSettings>(def: {
   readonly description: string;
   /** What collecting it does to the game. */
   readonly collect: (pickup: EntityOf<S>, ctx: PlayContext) => void;
+  /** Collecting it makes the player faster or jump higher (for the auto-test bot). */
+  readonly boost?: (pickup: EntityOf<S>) => { readonly speed?: number; readonly jump?: number };
 }) {
   return defineEntity({
     settings: def.settings,
     description: def.description,
-    traits: { collectable: true },
+    traits: { collectable: true, ...(def.boost ? { boost: def.boost } : {}) },
     priority: 0,
     init: initialPickupState,
     update(thing, ctx) {

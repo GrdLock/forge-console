@@ -136,6 +136,8 @@ export const platformerPart = definePlayer({
   settings: platformerSettings,
   description: "Run and jump (A); B attacks. For 3D and side-on platformers",
   canAttack: true,
+  // A second jump in the air adds about one more full jump.
+  movement: (s) => ({ speed: s.maxSpeed, jumpHeight: s.jumpHeight * (s.doubleJump ? 2 : 1) }),
   init: initialPlatformerState,
   step: stepPlatformer,
 });

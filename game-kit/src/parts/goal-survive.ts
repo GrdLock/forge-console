@@ -10,6 +10,7 @@ export const surviveGoalSettings = z.strictObject({
 export const surviveGoal = defineGoal({
   settings: surviveGoalSettings,
   description: "Win by staying alive for seconds",
+  needs: (goal) => ({ things: [], waitSeconds: goal.seconds }),
   create: (goal) => ({
     evaluate: (elapsed) => (elapsed >= goal.seconds ? "won" : "running"),
     timeLeft: (elapsed) => Math.max(0, goal.seconds - elapsed),

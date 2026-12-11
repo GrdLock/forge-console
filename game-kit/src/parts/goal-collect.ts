@@ -31,6 +31,11 @@ export const collectGoal = defineGoal({
         `goal.count is ${goal.count}, but only ${available} pickups match "${goal.target}"`,
       );
   },
+  needs: (goal, view) => ({
+    things: view.collectables(goal.target).map((e) => e.id),
+    ...(goal.count === undefined ? {} : { count: goal.count }),
+    timeLimit: goal.timeLimit,
+  }),
   create(goal, view) {
     const needed = goal.count ?? view.collectables(goal.target).length;
     let collected = 0;

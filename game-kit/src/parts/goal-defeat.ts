@@ -26,6 +26,10 @@ export const defeatGoal = defineGoal({
           : `goal.target "${goal.target}" matches no enemy that can be defeated`,
       );
   },
+  needs: (goal, view) => ({
+    things: view.defeatables(goal.target).map((e) => e.id),
+    timeLimit: goal.timeLimit,
+  }),
   create(goal, view) {
     const needed = view.defeatables(goal.target).length;
     let defeated = 0;

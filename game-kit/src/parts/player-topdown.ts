@@ -81,6 +81,7 @@ export const topdownPart = definePlayer({
   settings: topdownSettings,
   description: "Walk in any direction seen from above; X dashes, B attacks",
   canAttack: true,
+  movement: (s) => ({ speed: s.maxSpeed, jumpHeight: 0 }),
   init: initialTopdownState,
   step: stepTopdown,
 });

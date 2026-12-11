@@ -15,4 +15,5 @@ export const boostPickupPart = definePickup({
   settings: boostPickupSettings,
   description: "Speed or jump boost for a few seconds (boost pads, power-ups)",
   collect: (p, ctx) => ctx.boost(p.kind, p.multiplier, p.seconds),
+  boost: (p) => (p.kind === "speed" ? { speed: p.multiplier } : { jump: p.multiplier }),
 });

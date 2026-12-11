@@ -72,6 +72,11 @@ export const raceGoal = defineGoal({
       seen.add(id);
     });
   },
+  needs: (goal) => ({
+    things: goal.checkpoints,
+    inOrder: { rounds: goal.laps },
+    timeLimit: goal.timeLimit,
+  }),
   create(goal) {
     let race = initialRaceState();
     return {

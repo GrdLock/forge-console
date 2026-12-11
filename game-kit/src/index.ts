@@ -42,5 +42,7 @@ export * from "./runtime/rules.ts";
 export * from "./runtime/session.ts";
 export * from "./templates.ts";
 export * from "./assets/catalog.ts";
-export * from "./check/quick-check.ts";
+export * from "./bot/bot.ts";
+export * from "./bot/driver.ts";
+export * from "./bot/reach.ts";
 export * from "./assets/feedback.ts";

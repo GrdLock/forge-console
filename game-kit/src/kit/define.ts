@@ -51,11 +51,35 @@ export interface EventDef {
   readonly description: string;
 }
 
+/** How far a player can get on its own, for the auto-test bot's map of what is reachable. */
+export interface Movement {
+  /** Top ground speed, m/s. */
+  readonly speed: number;
+  /** Highest it can get above the ground it stands on, metres (0 = it can't jump). */
+  readonly jumpHeight: number;
+}
+
+/** What a goal needs, so the auto-test bot knows what to go for and can say why it can't win. */
+export interface GoalNeeds {
+  /** Ids of the things to collect, defeat or enter. */
+  readonly things: readonly string[];
+  /** How many of `things` are needed; all of them when left out. */
+  readonly count?: number;
+  /** `things` must be entered in this order, `rounds` times over (race laps). */
+  readonly inOrder?: { readonly rounds: number };
+  /** Seconds the player must last. */
+  readonly waitSeconds?: number;
+  /** Seconds before the game is lost. */
+  readonly timeLimit?: number | undefined;
+}
+
 export interface PlayerPartDef<S extends PartSchema = PartSchema, State = unknown> extends Common {
   readonly kind: "player";
   readonly settings: S;
   /** Whether B attacks nearby things this player faces (a kart's B brakes instead). */
   readonly canAttack: boolean;
+  /** Speed and jump height, for the auto-test bot. Without it the bot assumes a walker. */
+  movement?(settings: z.output<S>): Movement;
   init(facingYaw: number): State;
   step(
     settings: z.output<S>,
@@ -113,6 +137,8 @@ export interface EntityPartDef<
     readonly collectable?: boolean;
     /** Counts toward defeat goals. */
     defeatable?(entity: EntityOf<S, O>): boolean;
+    /** Collecting it can make the player faster or jump higher (multipliers), for the bot. */
+    boost?(entity: EntityOf<S, O>): { readonly speed?: number; readonly jump?: number };
   };
   /**
    * Order within each phase of a frame: lower runs first, then recipe order. Pickups are 0
@@ -137,6 +163,8 @@ export interface GoalPartDef<S extends PartSchema = PartSchema> extends Common {
   readonly settings: S;
   check?(settings: z.output<S>, view: RecipeView, err: ReportError): void;
   create(settings: z.output<S>, view: RecipeView): GoalRuntime;
+  /** What winning takes, for the auto-test bot. */
+  needs?(settings: z.output<S>, view: RecipeView): GoalNeeds;
 }
 
 export interface ActionDef<S extends ActionSchema = ActionSchema> {
@@ -147,6 +175,8 @@ export interface ActionDef<S extends ActionSchema = ActionSchema> {
   readonly playerText?: readonly string[];
   /** Fields that name things by id or tag; checked to exist. */
   readonly targets?: readonly string[];
+  /** What it can do to its targets' presence, so the auto-test bot knows what may open up. */
+  readonly changes?: "show" | "hide" | "remove";
   run(action: z.output<S>, ctx: PlayContext): void;
 }
 

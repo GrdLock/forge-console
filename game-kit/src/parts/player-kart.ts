@@ -82,6 +82,7 @@ export const kartPart = definePlayer({
   settings: kartSettings,
   description: "Drive: A accelerates, B brakes and reverses, the stick steers",
   canAttack: false,
+  movement: (s) => ({ speed: s.topSpeed, jumpHeight: 0 }),
   init: initialKartState,
   step: stepKart,
 });

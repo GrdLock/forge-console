@@ -21,6 +21,7 @@ export const reachGoal = defineGoal({
         `goal.target "${goal.target}" must be the id of a level object with role "zone"`,
       );
   },
+  needs: (goal) => ({ things: [goal.target], timeLimit: goal.timeLimit }),
   create(goal) {
     let reached = false;
     return {
