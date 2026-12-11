@@ -9,8 +9,11 @@ describe("device window", () => {
       frame: false,
       closable: false,
       movable: false,
-      resizable: false,
     });
+  });
+
+  it("lets the compositor size the kiosk window, so it fills any screen", () => {
+    expect(deviceWindowOptions(false)).not.toHaveProperty("resizable");
   });
 
   it("is an ordinary 1280x720 window when tried on a PC", () => {

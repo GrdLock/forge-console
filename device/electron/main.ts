@@ -13,6 +13,7 @@
  * RetroArch, the mic and speech to text, and the AI service in its own process (session 9b and
  * Phase 1).
  */
+import { writeSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { BrowserWindow, Menu, WebContentsView, app, ipcMain, protocol, session } from "electron";
@@ -31,7 +32,7 @@ import {
 import { READY_FILE_ENV, markReady } from "../src/health.ts";
 import { createLinuxPlatform } from "../src/linux-platform.ts";
 import { contentType, insideDir } from "../src/paths.ts";
-import { deviceWindowOptions, isWindowed } from "../src/window.ts";
+import { DEVICE_SCALE_FACTOR, deviceWindowOptions, isWindowed } from "../src/window.ts";
 
 const APP_SCHEME = "forge-app";
 const LAUNCHER_URL = `${APP_SCHEME}://launcher/`;
@@ -51,6 +52,10 @@ protocol.registerSchemesAsPrivileged([
     privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
   },
 ]);
+
+if (!isWindowed(process.env)) {
+  app.commandLine.appendSwitch("force-device-scale-factor", DEVICE_SCALE_FACTOR);
+}
 
 const forbidden = () => new Response("Forbidden", { status: 403 });
 const notFound = () => new Response("Not found", { status: 404 });
@@ -229,16 +234,20 @@ async function main(): Promise<void> {
 }
 
 // Anything unexpected ends the app; on the device systemd starts it again.
-process.on("uncaughtException", (error) => {
-  console.error(
-    `forge: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
-  );
+function fatal(message: string): void {
+  // Written at once: a line still queued when the app exits would never reach the system log.
+  try {
+    writeSync(2, `forge: ${message}\n`);
+  } catch {
+    // Nowhere to say it.
+  }
   app.exit(1);
+}
+
+process.on("uncaughtException", (error) => {
+  fatal(error instanceof Error ? (error.stack ?? error.message) : String(error));
 });
 
 void main().catch((error: unknown) => {
-  console.error(
-    `forge: could not start: ${error instanceof Error ? error.message : String(error)}`,
-  );
-  app.exit(1);
+  fatal(`could not start: ${error instanceof Error ? error.message : String(error)}`);
 });

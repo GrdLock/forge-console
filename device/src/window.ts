@@ -19,12 +19,18 @@ export function deviceWindowOptions(windowed: boolean) {
         fullscreen: true,
         kiosk: true,
         frame: false,
-        resizable: false,
+        // Not a fixed size: the compositor gives the window the whole screen, whatever its size.
         movable: false,
         minimizable: false,
         closable: false,
       } as const);
 }
+
+/**
+ * The launcher and the games are laid out for the 1280x720 screen in CSS pixels. Without this,
+ * Chromium picks a zoom from the screen's physical size (a 5 inch 720p panel would get about 3x).
+ */
+export const DEVICE_SCALE_FACTOR = "1";
 
 /** Whether to run in a window: only when asked for by name. */
 export function isWindowed(env: Readonly<Record<string, string | undefined>>): boolean {
