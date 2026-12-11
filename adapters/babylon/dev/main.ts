@@ -46,6 +46,14 @@ for (const [file, mod] of Object.entries(made)) {
   const title = (mod.default as { meta?: { title?: string } }).meta?.title;
   games[`made: ${title ?? file.split("/").pop()}`] = mod.default;
 }
+// Games made by `pnpm benchmark`, one folder per run (gitignored, may be empty).
+const benchmarked = import.meta.glob<{ default: unknown }>("../../../.forge/benchmark/*/*.json", {
+  eager: true,
+});
+for (const [file, mod] of Object.entries(benchmarked)) {
+  const [run, name] = file.split("/").slice(-2);
+  games[`bench: ${run}/${name?.replace(/\.json$/, "")}`] = mod.default;
+}
 for (const name of Object.keys(games)) pick.add(new Option(name, name));
 
 const engine = new Engine(canvas, true, { adaptToDeviceRatio: false });

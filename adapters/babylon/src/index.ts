@@ -7,6 +7,7 @@ export const MODULE_NAME = "@forge/adapter-babylon";
 
 export { type Animated, animate } from "./animation.ts";
 export { NO_SOUND, type SoundPlayer, createBlipSound } from "./audio.ts";
+export { babylonBotDriver } from "./bot-driver.ts";
 export { applyCommand, type CommandTarget } from "./commands.ts";
 export {
   type GameOptions,
