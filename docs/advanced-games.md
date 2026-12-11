@@ -33,7 +33,10 @@ The adapter only handles the player's collisions today, and everything else move
 - **Loading and unloading a level** by command, so games can have more than one.
 - Keep the three templates as recipes, never special cases in the adapter.
 
-### 3. AI service as a tool loop (session 4)
+### 3. AI service as a tool loop (session 4): done
+
+Done on 2026-12-10: see [ai-providers.md](ai-providers.md). Until then:
+
 
 Advanced games won't come out right in one AI reply. Build `ai-service` so a request can run as a loop in which the model calls tools: validate the recipe, run the bot, read errors and logs, then fix and retry. Every request has a cost and time budget. Simple games finish in one pass; advanced ones get more turns. This also fits Claude subscription sign-in, which runs through the Agent SDK.
 

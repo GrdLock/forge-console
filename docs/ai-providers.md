@@ -26,7 +26,49 @@ Keys are stored encrypted on the device and only ever sent to their own provider
 
 ## Provider layer design
 
-- `ai-service/providers/` has one connector per provider (`claude`, `openai`, `xai`, `ollama`) behind one interface.
-- The game kit's instructions and docs are sent the same way to every provider; prompt caching is used where the provider supports it.
-- Game quality differs by provider, so the 20-request benchmark is run against each one.
-- Kid-mode requests add kid-specific instructions and pass the on-device filter first, whatever the provider.
+Built in Phase 0 session 4 (2026-12-10). Code: `ai-service/src/`.
+
+### One request, one tool loop
+
+`plan`, `build` and `refine` each run as a loop in which the model calls tools until the task is done or its budget runs out:
+
+| Tool | Used by | What it does |
+| --- | --- | --- |
+| `propose_plan` | plan | Records the template, title and plain-words plan; ends the step |
+| `get_template` | build | Returns a starter template recipe |
+| `check_recipe` | build, refine | Validates and test-runs a draft without finishing |
+| `patch_recipe` | refine | Applies JSON Patch operations to the current recipe, then checks it |
+| `submit_recipe` | build, refine | Same checks; when they pass, the task is done |
+
+The checks, in order: the kit's validator (`validateRecipe`), every `lib:` name in the asset catalog, the safety filter on every string a player will see (`collectPlayerText`), and `quickCheck` (game-kit), a short headless run on the fake world that catches crashes, unsafe starts and games won or lost by standing still. Its explorer also tries to win and leaves a note when it can't. The full auto-test bot is session 7.
+
+Budgets (`ai-service/src/budget.ts`): kid mode $0.75, 180 s, 12 turns; adult mode $2, 300 s, 20 turns. The loop stops at whichever runs out first.
+
+### Runners and providers
+
+| Provider id | Runner | Library | Notes |
+| --- | --- | --- | --- |
+| `claude-subscription` | Agent SDK runner | `@anthropic-ai/claude-agent-sdk` | The unmodified Agent SDK with the owner's own Claude Code sign-in. Our tools are its only tools (in-process MCP server); Claude Code's built-in tools, settings files and saved sessions are off; any API key in the environment is removed so the subscription is used. Budget through `maxTurns`, `maxBudgetUsd` and an abort timer |
+| `claude` | Messages runner (our loop) | `@anthropic-ai/sdk` | Default model `claude-opus-5-5`, adaptive thinking at medium effort, the stable instructions and the tool list cached, thinking blocks sent back unchanged, server-side refusal fallback (`fallbacks: "default"`) |
+| `openai`, `xai`, `ollama` | Messages runner | `openai` | One OpenAI-compatible adapter (chat completions with function calling). xAI at `https://api.x.ai/v1`, Ollama at `OLLAMA_HOST/v1`. Default models in `providers/index.ts` are placeholders until each is tried: pass `--model` |
+
+The service takes a main and a fallback provider. It moves to the fallback only when a provider is down (network, outage, rate limit, missing or bad key, not signed in), never because a recipe came out wrong.
+
+Instructions (`prompts/`): a stable part, the same for every request and cached where the provider supports it (how recipes work, templates, the asset list, the recipe JSON Schema), then a kid or adult add-on, then the task. Kid mode also gets smaller budgets and the strict filter. The mode always comes from the shell; a missing or unknown mode is kid mode.
+
+The safety filter (`safety/filter.ts`) is a stub: word and pattern lists, strict in kid mode (violence, gore, weapons, adult themes, rude words, personal details, links) and light in adult mode (sexual content, self-harm, hate). It runs on the request before any provider is called, on the plan, and on the game's player text. A real classifier replaces the lists later behind the same interface.
+
+Keys come through a `KeySource`: `.env` in development, the encrypted device store later (session 5). Errors are scrubbed of anything that looks like a key before they are returned.
+
+### Trying it
+
+```
+pnpm make "Make a cat platformer" --provider claude-subscription --mode kid
+pnpm play
+```
+
+`pnpm make` writes the recipe to `.forge/games/` and `pnpm play` lists it as "made: <title>".
+
+Tested live so far: none yet (the Claude subscription run is pending a fresh Claude Code sign-in on the dev PC). The Claude API, OpenAI, xAI and Ollama adapters are covered by unit tests against canned responses only.
+
+The game kit's instructions and docs are sent the same way to every provider, and the 20-request benchmark (session 7) will compare quality and cost per game across them.

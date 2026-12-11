@@ -34,7 +34,7 @@ Allowed imports between modules are in `docs/architecture.md` and enforced by li
 - `shell/` – launcher, adult/kid modes, settings, AI accounts screen
 - `game-kit/` – recipe schema, part registry (`kit/`), kit parts (`parts/`: controllers, cameras, enemies, pickups, goals), rule actions (`actions/`), auto-test bot
 - `adapters/babylon/` – runs recipes on Babylon.js (future: `adapters/three/`, `adapters/godot/`)
-- `ai-service/` – request pipeline, safety filter, providers (`claude`, `openai`, `xai`, `ollama`)
+- `ai-service/` – tool loop (plan, build, refine), safety filter, budgets, providers (`claude` API key, Claude subscription via the Agent SDK, and one OpenAI-compatible adapter for `openai`, `xai`, `ollama`). The only module that may import AI provider SDKs
 - `benchmark/` – the 20 fixed game requests and scoring
 - `emulator/` – RetroArch integration and the approved-games list
 - `android/` – Waydroid integration, controller mapping and the approved-apps list
@@ -51,6 +51,7 @@ Language: TypeScript for everything above `os/` unless a module says otherwise. 
 - Lint: `pnpm lint` · Typecheck: `pnpm typecheck` · Format: `pnpm format`
 - Regenerate the recipe JSON Schema after changing the Zod schema: `pnpm schema`
 - Play recipes in the browser (templates and samples, keyboard or gamepad): `pnpm play`, then open http://localhost:5173
+- Make a game with the AI service: `pnpm make "Make a cat platformer" [--provider claude-subscription|claude|openai|xai|ollama] [--mode kid|adult]`; it lands in `.forge/games/` (gitignored) and shows up in `pnpm play`
 - Still to come: run simulator, run benchmark, build OS image.
 
 ## How we work
