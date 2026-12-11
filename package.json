@@ -19,7 +19,9 @@
     "make": "pnpm --filter @forge/ai-service make",
     "benchmark": "pnpm --filter @forge/benchmark benchmark",
     "launcher": "pnpm --filter @forge/shell launcher",
-    "simulator": "pnpm --filter @forge/simulator start"
+    "simulator": "pnpm --filter @forge/simulator start",
+    "device": "pnpm --filter @forge/device start",
+    "device:build": "pnpm --filter @forge/device build"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

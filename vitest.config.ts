@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     projects: [
       "simulator",
+      "device",
       "shell",
       "game-kit",
       "adapters/*",

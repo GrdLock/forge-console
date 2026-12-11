@@ -1,5 +1,6 @@
 packages:
   - simulator
+  - device
   - shell
   - game-kit
   - adapters/*

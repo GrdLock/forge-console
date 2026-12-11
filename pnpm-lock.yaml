@@ -271,6 +271,31 @@ importers:
         specifier: workspace:*
         version: link:../game-kit
 
+  device:
+    dependencies:
+      '@forge/adapter-babylon':
+        specifier: workspace:*
+        version: link:../adapters/babylon
+      '@forge/ai-service':
+        specifier: workspace:*
+        version: link:../ai-service
+      '@forge/game-kit':
+        specifier: workspace:*
+        version: link:../game-kit
+      '@forge/platform':
+        specifier: workspace:*
+        version: link:../platform
+      '@forge/shell':
+        specifier: workspace:*
+        version: link:../shell
+    devDependencies:
+      electron:
+        specifier: ^45.7.0
+        version: 45.7.0
+      vite:
+        specifier: ^8.4.2
+        version: 8.4.2(@types/node@24.19.5)
+
   emulator:
     dependencies:
       '@forge/platform':

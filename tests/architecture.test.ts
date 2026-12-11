@@ -55,16 +55,22 @@ const cases: { file: string; code: string; allowed: boolean; why: string }[] = [
     why: "tests keep the engine ban",
   },
   {
-    file: "simulator/game/main.ts",
+    file: "device/game/main.ts",
     code: 'import "@babylonjs/core/scene.js";',
     allowed: false,
     why: "the game page reaches the engine only through the adapter",
   },
   {
-    file: "simulator/game/main.ts",
+    file: "device/game/main.ts",
     code: 'import "@forge/adapter-babylon/browser";',
     allowed: true,
-    why: "the simulator's game page composes the adapter and the kit",
+    why: "the game page composes the adapter and the kit",
+  },
+  {
+    file: "device/electron/main.ts",
+    code: 'import "@babylonjs/core";',
+    allowed: false,
+    why: "only adapters touch the engine",
   },
   {
     file: "simulator/electron/main.ts",
@@ -262,6 +268,42 @@ const cases: { file: string; code: string; allowed: boolean; why: string }[] = [
     code: 'import "@forge/platform";',
     allowed: true,
     why: "the shell talks to the device through platform",
+  },
+  {
+    file: "device/electron/main.ts",
+    code: 'import "@forge/simulator";',
+    allowed: false,
+    why: "the device app is production code: it depends on platform, not the simulator",
+  },
+  {
+    file: "device/src/linux-platform.ts",
+    code: 'import "@forge/simulator";',
+    allowed: false,
+    why: "the device's platform is the real one, not the simulator's",
+  },
+  {
+    file: "device/electron/main.ts",
+    code: 'import "@forge/shell/host";',
+    allowed: true,
+    why: "the device app hosts the shell with the same sandbox code as the simulator",
+  },
+  {
+    file: "device/electron/main.ts",
+    code: 'import "@anthropic-ai/sdk";',
+    allowed: false,
+    why: "only ai-service talks to AI providers",
+  },
+  {
+    file: "device/electron/main.ts",
+    code: 'import "@forge/benchmark";',
+    allowed: false,
+    why: "the benchmark is a PC tool",
+  },
+  {
+    file: "shell/src/host/game-paths.ts",
+    code: 'import "@forge/simulator";',
+    allowed: false,
+    why: "host code is shared by the simulator and the device, so it can't depend on either",
   },
   {
     file: "shell/src/launcher.test.ts",

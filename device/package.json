@@ -1,0 +1,23 @@
+{
+  "name": "@forge/device",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "node scripts/build.ts",
+    "start": "node scripts/run.ts"
+  },
+  "dependencies": {
+    "@forge/adapter-babylon": "workspace:*",
+    "@forge/ai-service": "workspace:*",
+    "@forge/game-kit": "workspace:*",
+    "@forge/platform": "workspace:*",
+    "@forge/shell": "workspace:*"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "vite": "^8.4.2"
+  }
+}

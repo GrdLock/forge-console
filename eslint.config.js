@@ -64,6 +64,10 @@ const EMULATOR_BANNED = {
   message:
     "emulator may import only @forge/platform: it finds ROMs and runs RetroArch, nothing else.",
 };
+const DEVICE_BANNED = {
+  group: ["@forge/benchmark", "@forge/benchmark/*"],
+  message: "The device app hosts the shell and games; the benchmark is a PC tool.",
+};
 const ADAPTER_BANNED = {
   group: ["@forge/*", "!@forge/game-kit", "!@forge/game-kit/*"],
   message: "Adapters may import only @forge/game-kit and their own engine.",
@@ -78,6 +82,7 @@ const AREAS = [
   { dir: "emulator", banned: [ENGINE, SIMULATOR, EMULATOR_BANNED, PROVIDER_SDKS] },
   { dir: "adapters", banned: [SIMULATOR, ADAPTER_BANNED, PROVIDER_SDKS] },
   { dir: "simulator", banned: [ENGINE, PROVIDER_SDKS] },
+  { dir: "device", banned: [ENGINE, SIMULATOR, DEVICE_BANNED, PROVIDER_SDKS] },
 ];
 
 const TEST_FILES = ["**/*.test.ts", "tests/**/*.ts"];
