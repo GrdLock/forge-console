@@ -38,7 +38,22 @@ const result = (subtype: string, extra: object = {}) => ({
   subtype,
   total_cost_usd: 0.12,
   num_turns: 3,
-  usage: { input_tokens: 100, output_tokens: 50, cache_read_input_tokens: 900 },
+  // The main loop's last turn only; modelUsage is what counts.
+  usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 1 },
+  modelUsage: {
+    main: {
+      inputTokens: 60,
+      outputTokens: 40,
+      cacheReadInputTokens: 800,
+      cacheCreationInputTokens: 0,
+    },
+    side: {
+      inputTokens: 40,
+      outputTokens: 10,
+      cacheReadInputTokens: 100,
+      cacheCreationInputTokens: 0,
+    },
+  },
   ...extra,
 });
 
@@ -77,6 +92,8 @@ describe("Agent SDK runner (Claude subscription)", () => {
       "mcp__forge__submit_recipe",
     ]);
     expect(o.settingSources).toEqual([]);
+    expect(o.strictMcpConfig).toBe(true);
+    expect(o.skills).toEqual([]);
     expect(o.persistSession).toBe(false);
     expect(o.permissionMode).toBe("dontAsk");
     expect(o.maxTurns).toBe(6);

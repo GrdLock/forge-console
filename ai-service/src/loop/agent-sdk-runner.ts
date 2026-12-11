@@ -68,6 +68,10 @@ export function agentSdkRunner(options: AgentSdkOptions = {}): Runner {
             allowedTools: req.tools.map((t) => `mcp__${SERVER}__${t.name}`),
             permissionMode: "dontAsk",
             settingSources: [],
+            // Only our tool server and no skills: the user's own MCP connectors, plugins and
+            // skills would otherwise add their tool lists to every request (and its cost).
+            strictMcpConfig: true,
+            skills: [],
             persistSession: false,
             maxTurns: req.budget.maxTurns,
             maxBudgetUsd: req.budget.maxUsd,
@@ -79,14 +83,17 @@ export function agentSdkRunner(options: AgentSdkOptions = {}): Runner {
         });
         for await (const message of messages) {
           if (message.type !== "result") continue;
+          // modelUsage covers every call the cost does; `usage` is the main loop's last turn.
+          const all = Object.values(message.modelUsage ?? {});
+          const sum = (pick: (u: (typeof all)[number]) => number): number =>
+            all.reduce((n, u) => n + pick(u), 0);
           cost = {
             usd: message.total_cost_usd,
-            inputTokens:
-              message.usage.input_tokens +
-              (message.usage.cache_read_input_tokens ?? 0) +
-              (message.usage.cache_creation_input_tokens ?? 0),
-            outputTokens: message.usage.output_tokens,
-            cachedInputTokens: message.usage.cache_read_input_tokens ?? 0,
+            inputTokens: sum(
+              (u) => u.inputTokens + u.cacheReadInputTokens + u.cacheCreationInputTokens,
+            ),
+            outputTokens: sum((u) => u.outputTokens),
+            cachedInputTokens: sum((u) => u.cacheReadInputTokens),
             turns: message.num_turns,
             seconds: 0,
           };
