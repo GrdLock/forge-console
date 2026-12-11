@@ -59,11 +59,15 @@ export async function createGuardHost(options: GuardHostOptions): Promise<GuardH
 
   const syncRoms = async (): Promise<RomMirrorResult> => {
     try {
-      return await syncRomMirror({
+      const result = await syncRomMirror({
         romsDir: options.romsDir,
         mirrorDir: options.kidRomsDir,
         approved: await guard.approvals("roms"),
       });
+      // How many, never which: a game's name says something about the family.
+      if (result.missing.length > 0)
+        log(`${result.missing.length} approved ROM(s) could not be put in the kid's ROM folder`);
+      return result;
     } catch {
       log("could not update the kid's ROM folder");
       return { linked: [], missing: [] };

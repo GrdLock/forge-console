@@ -322,6 +322,8 @@ async function main(): Promise<void> {
       void run.done.then((reason) => {
         if (retroRun?.run !== run) return;
         retroRun = undefined;
+        // RetroArch's own output is not kept (it names the game file); this much is.
+        if (reason === "crashed") console.warn("[retro] the game stopped by itself");
         if (launcher.isDestroyed()) return;
         launcher.send("forge:game-closed", { playId, reason });
         win.focus();

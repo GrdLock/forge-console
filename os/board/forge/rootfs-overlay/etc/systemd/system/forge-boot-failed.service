@@ -1,6 +1,0 @@
-[Unit]
-Description=Handle a Forge shell that keeps failing
-
-[Service]
-Type=oneshot
-ExecStart=/usr/libexec/forge/boot-failed crashed
