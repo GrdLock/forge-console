@@ -1,0 +1,16 @@
+# The guard's socket for the adult's session. systemd makes it, owned by that one user, before
+# any Forge program runs: being able to open it is what tells the guard who is asking.
+[Unit]
+Description=Forge guard socket (adult)
+
+[Socket]
+ListenStream=/run/forge-guard/adult.sock
+SocketUser=forge-adult
+SocketGroup=forge-adult
+SocketMode=0600
+DirectoryMode=0755
+FileDescriptorName=adult
+Service=forge-guard.service
+
+[Install]
+WantedBy=sockets.target

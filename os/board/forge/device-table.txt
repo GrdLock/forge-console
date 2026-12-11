@@ -1,0 +1,14 @@
+# File modes Forge sets on top of the packages' own (Buildroot applies this table last).
+#
+# No program in the image may run with more rights than the user who starts it: nobody logs in,
+# and the kid's user must find nothing to climb with. Three packages would set special bits:
+# - BusyBox makes itself setuid root for su, passwd and ping, which no Forge user needs.
+# - D-Bus has a setuid helper for starting services itself; systemd starts them here.
+# - bubblewrap (the sandbox around RetroArch) works through user namespaces, as an ordinary
+#   program.
+# os/scripts/vm.py checks the booted image for setuid and setgid files.
+#
+# <name>	<type>	<mode>	<uid>	<gid>	<major>	<minor>	<start>	<inc>	<count>
+/bin/busybox	f	755	0	0	-	-	-	-	-
+/usr/libexec/dbus-daemon-launch-helper	f	750	0	dbus	-	-	-	-	-
+/usr/bin/bwrap	f	755	0	0	-	-	-	-	-

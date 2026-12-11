@@ -1,0 +1,26 @@
+config BR2_PACKAGE_FORGE_RETROARCH
+	bool "forge-retroarch"
+	depends on BR2_PACKAGE_HAS_LIBEGL
+	depends on BR2_PACKAGE_HAS_LIBGLES
+	depends on BR2_PACKAGE_HAS_UDEV
+	depends on BR2_PACKAGE_WAYLAND
+	select BR2_PACKAGE_ALSA_LIB
+	select BR2_PACKAGE_LIBXKBCOMMON
+	select BR2_PACKAGE_WAYLAND_PROTOCOLS
+	select BR2_PACKAGE_ZLIB
+	help
+	  RetroArch, the front end that runs the emulator cores, built
+	  for the Forge handheld: it draws on Wayland with OpenGL ES,
+	  plays sound through ALSA and reads gamepads through udev.
+
+	  It is built with no networking code at all (no netplay, no
+	  updater, no achievements, no remote commands), and the Forge
+	  app only ever starts it inside a bubblewrap sandbox that has
+	  no network either. Only the program is installed: Forge
+	  writes its configuration before every launch.
+
+	  https://www.retroarch.com/
+
+comment "forge-retroarch needs EGL, OpenGL ES, udev and Wayland"
+	depends on !BR2_PACKAGE_HAS_LIBEGL || !BR2_PACKAGE_HAS_LIBGLES || \
+		!BR2_PACKAGE_HAS_UDEV || !BR2_PACKAGE_WAYLAND

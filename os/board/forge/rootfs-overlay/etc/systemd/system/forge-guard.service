@@ -1,0 +1,52 @@
+# forge-guard: the one Forge program that runs as root. It keeps the PIN, the mode, the adult's
+# settings, approved lists and history, and the AI keys in a folder only root can read; answers
+# the two sessions and the AI service on one socket each (the socket is who is asking); keeps
+# the kid's ROM folder in step with the approved list; and starts the session of the current
+# mode, swapping the two on a mode change. No network, no screen, plain Node (no Electron app).
+[Unit]
+Description=Forge guard (PIN, mode, adult records, AI keys)
+Requires=forge-data.service forge-guard-adult.socket forge-guard-kid.socket forge-guard-ai.socket
+After=data.mount forge-data.service forge-guard-adult.socket forge-guard-kid.socket forge-guard-ai.socket
+
+[Service]
+ExecStart=/opt/forge/electron/electron /opt/forge/app/guard.mjs
+Environment=ELECTRON_RUN_AS_NODE=1
+Environment=FORGE_GUARD_DATA=/data/forge/guard
+Environment=FORGE_ADULT_DATA=/data/forge/adult/store
+Environment=FORGE_ROMS=/data/forge/roms
+Environment=FORGE_KID_ROMS=/data/forge/kid-roms
+Restart=always
+RestartSec=1
+
+# Root, but with only what the job needs: reading the adult's games and ROM folder
+# (DAC_READ_SEARCH) and linking approved ROMs for the kid and making them readable (FOWNER).
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_FOWNER
+AmbientCapabilities=
+NoNewPrivileges=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+ProtectSystem=strict
+# The whole of /data/forge as one mount: the kid's ROM folder holds hard links to the adult's
+# ROM files, and a hard link can't cross from one mount to another (each path named here becomes
+# its own). What root may write is still decided by file modes: without DAC_OVERRIDE it can't
+# write the sessions' own folders, and they are read-only here on top of that.
+ReadWritePaths=/data/forge
+ReadOnlyPaths=/data/forge/adult /data/forge/kid
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

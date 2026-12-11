@@ -1,0 +1,16 @@
+# The AI service's socket for the kid's session, owned by that one user. A request that arrives
+# here runs in kid mode, whatever it says.
+[Unit]
+Description=Forge AI service socket (kid)
+
+[Socket]
+ListenStream=/run/forge-ai/kid.sock
+SocketUser=forge-kid
+SocketGroup=forge-kid
+SocketMode=0600
+DirectoryMode=0755
+FileDescriptorName=kid
+Service=forge-ai.service
+
+[Install]
+WantedBy=sockets.target

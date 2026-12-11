@@ -33,8 +33,15 @@ mkdir -p "$TARGET_DIR/data" "$TARGET_DIR/boot/efi"
 
 # Scripts and units from the overlay: fixed modes, whatever the checkout had.
 chmod 0755 "$TARGET_DIR"/usr/libexec/forge/*
-chmod 0644 "$TARGET_DIR"/etc/systemd/system/forge-* "$TARGET_DIR"/etc/systemd/system/*.mount \
-	"$TARGET_DIR"/etc/systemd/network/*.network "$TARGET_DIR"/usr/lib/tmpfiles.d/forge.conf
+for dir in systemd/system systemd/network forge sysctl.d; do
+	find "$TARGET_DIR/etc/$dir" -type d -exec chmod 0755 {} +
+	find "$TARGET_DIR/etc/$dir" -type f -exec chmod 0644 {} +
+done
+chmod 0644 "$TARGET_DIR/usr/lib/tmpfiles.d/forge.conf"
+# The one-user shell of earlier builds is gone: two sessions, started by forge-guard.
+rm -f "$TARGET_DIR/etc/systemd/system/forge-shell.service" \
+	"$TARGET_DIR/etc/systemd/system/forge-boot-failed.service" \
+	"$TARGET_DIR/etc/systemd/system/multi-user.target.wants/forge-shell.service"
 
 cat >"$TARGET_DIR/etc/forge-release" <<RELEASE
 NAME=Forge
@@ -56,13 +63,22 @@ fi
 sed -i "s|@BOOT_TIMEOUT@|$BOOT_TIMEOUT|" "$TARGET_DIR/etc/systemd/system/forge-boot-watchdog.timer"
 
 # --- the shell ---------------------------------------------------------------------------------
-# These targets are virtual machines with no GPU the guest can use: draw in software.
+# These targets are virtual machines with no GPU the guest can use: draw in software
+# (LIBGL_ALWAYS_SOFTWARE is for RetroArch, which the app passes it on to).
 cat >"$TARGET_DIR/etc/forge/shell.env" <<ENV
 WLR_RENDERER=pixman
 WLR_NO_HARDWARE_CURSORS=1
+LIBGL_ALWAYS_SOFTWARE=1
 FORGE_ELECTRON_FLAGS=--disable-gpu --enable-unsafe-swiftshader --enable-logging=stderr
 ENV
 chmod 0644 "$TARGET_DIR/etc/forge/shell.env"
+
+# --- the wall around kid mode ------------------------------------------------------------------
+# guardctl sends one request to a Forge socket: the VM tests use it to show what each user can
+# and can't get. It has no powers of its own, and a release image still doesn't carry it.
+if [ "$FORGE_VARIANT" != dev ]; then
+	rm -f "$TARGET_DIR/opt/forge/app/guardctl.mjs"
+fi
 
 rm -f "$TARGET_DIR/etc/forge/broken"
 if [ "${FORGE_BROKEN:-0}" = 1 ]; then
@@ -76,7 +92,11 @@ enable() { # unit, target
 enable data.mount local-fs.target
 enable boot-efi.mount local-fs.target
 enable forge-data.service multi-user.target
-enable forge-shell.service multi-user.target
+# The guard starts the app session of the current mode itself; neither session is enabled.
+enable forge-guard.service multi-user.target
+for socket in forge-guard-adult forge-guard-kid forge-guard-ai forge-ai-adult forge-ai-kid; do
+	enable "$socket.socket" sockets.target
+done
 enable forge-mark-good.path multi-user.target
 enable forge-boot-watchdog.timer timers.target
 mkdir -p "$TARGET_DIR/etc/systemd/system/multi-user.target.wants"

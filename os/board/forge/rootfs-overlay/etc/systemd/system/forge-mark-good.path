@@ -1,9 +1,11 @@
-# The shell wrote its ready file: this system works.
+# A session's app wrote its ready file: this system works. One line for each session, not a
+# wildcard: systemd can't watch for a file inside a folder that it only knows by pattern.
 [Unit]
 Description=Wait for the Forge shell to come up
 
 [Path]
-PathExists=/run/forge/ready
+PathExists=/run/forge-adult/ready
+PathExists=/run/forge-kid/ready
 Unit=forge-mark-good.service
 
 [Install]

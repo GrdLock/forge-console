@@ -19,6 +19,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { SYSTEMS } from "../emulator/src/index.ts";
 
 const os = path.resolve("os");
 const board = path.join(os, "board", "forge");
@@ -74,12 +75,65 @@ describe("Buildroot", () => {
   });
 });
 
-describe("the shell service", () => {
-  const unit = read(units, "forge-shell.service");
+/** The image's users: name -> the fields of its line in users.table. */
+function users(): Map<
+  string,
+  { uid: number; group: string; password: string; shell: string; groups: string[] }
+> {
+  const out = new Map();
+  for (const line of read(board, "users.table").split(/\r?\n/)) {
+    if (!line.trim() || line.startsWith("#")) continue;
+    // name uid group gid password home shell groups comment
+    const [name, uid, group, , password, , shell, groups] = line.split(/\s+/);
+    out.set(name, {
+      uid: Number(uid),
+      group,
+      password,
+      shell,
+      groups: groups === "-" ? [] : (groups ?? "").split(",").sort(),
+    });
+  }
+  return out;
+}
 
-  it("runs as the forge user, never root", () => {
-    expect(unitValues(unit, "User")).toEqual(["forge"]);
-    expect(unitValues(unit, "Group")).toEqual(["forge"]);
+describe("the image's users", () => {
+  it("are one per mode and one for the AI service, and nothing else", () => {
+    expect([...users().keys()].sort()).toEqual(["forge-adult", "forge-ai", "forge-kid"]);
+  });
+
+  it("cannot log in and are in no admin group", () => {
+    for (const [name, user] of users()) {
+      expect(user.group, name).toBe(name);
+      expect(user.uid, name).toBeGreaterThanOrEqual(1000);
+      expect(user.password, name).toBe("*");
+      expect(user.shell, name).toBe("/bin/false");
+      for (const group of user.groups)
+        expect(["audio", "input", "seat", "video", "forge-kid"], name).toContain(group);
+    }
+  });
+
+  it("let the adult's user into the kid's files, and never the other way round", () => {
+    const all = users();
+    expect(all.get("forge-adult")?.groups).toEqual([
+      "audio",
+      "forge-kid",
+      "input",
+      "seat",
+      "video",
+    ]);
+    expect(all.get("forge-kid")?.groups).toEqual(["audio", "input", "seat", "video"]);
+    // The AI service needs no screen, sound or buttons, and nobody's files.
+    expect(all.get("forge-ai")?.groups).toEqual([]);
+  });
+});
+
+describe("the app sessions", () => {
+  const unit = read(units, "forge-shell@.service");
+  const dropIn = (mode: string) => read(units, `forge-shell@${mode}.service.d`, "paths.conf");
+
+  it("run as the mode's own user, never root", () => {
+    expect(unitValues(unit, "User")).toEqual(["forge-%i"]);
+    expect(unitValues(unit, "Group")).toEqual(["forge-%i"]);
   });
 
   it("cannot gain privileges", () => {
@@ -89,38 +143,315 @@ describe("the shell service", () => {
     expect(unitValues(unit, "RestrictSUIDSGID")).toEqual(["yes"]);
   });
 
-  it("can write only to its own data", () => {
+  it("have no network", () => {
+    expect(unitValues(unit, "PrivateNetwork")).toEqual(["yes"]);
+  });
+
+  it("can write only to their own data", () => {
     expect(unitValues(unit, "ProtectSystem")).toEqual(["strict"]);
-    expect(unitValues(unit, "ReadWritePaths")).toEqual(["/data/forge"]);
+    expect(unitValues(unit, "ReadWritePaths")).toEqual(["/data/forge/%i"]);
     expect(unitValues(unit, "UMask")).toEqual(["0077"]);
   });
 
-  it("does not turn off Chromium's sandbox", () => {
+  it("leave /proc whole, or RetroArch's sandbox could not be made", () => {
+    // bubblewrap mounts its own /proc; the kernel refuses when the session's is partly covered.
+    const all = unit + dropIn("adult") + dropIn("kid");
+    for (const key of [
+      "ProtectKernelTunables",
+      "ProtectKernelLogs",
+      "ProtectHostname",
+      "ProtectProc",
+      "ProcSubset",
+      "RestrictNamespaces",
+    ])
+      expect(unitValues(all, key), key).toEqual([]);
+  });
+
+  it("get a network namespace with a loopback and nothing else", () => {
+    expect(read(board, "rootfs-overlay", "etc", "sysctl.d", "50-forge.conf")).toMatch(
+      /^net\.core\.fb_tunnels_only_for_init_net = 1$/m,
+    );
+  });
+
+  it("reach the guard and the AI service only through their own sockets", () => {
+    const env = unitValues(unit, "Environment");
+    expect(env).toContain("FORGE_GUARD_SOCKET=/run/forge-guard/%i.sock");
+    expect(env).toContain("FORGE_AI_SOCKET=/run/forge-ai/%i.sock");
+    expect(unitValues(unit, "Requires")[0]).toContain("forge-guard-%i.socket");
+  });
+
+  it("differ only in which folders they see, and the kid's sees less", () => {
+    for (const mode of ["adult", "kid"]) {
+      const keys = dropIn(mode)
+        .split(/\r?\n/)
+        .filter((line) => line.includes("=") && !line.startsWith("#"))
+        .map((line) => line.split("=")[0]);
+      // A drop-in could undo any line of the unit. These two keys can't make it weaker.
+      for (const key of keys) expect(["ReadWritePaths", "InaccessiblePaths"], mode).toContain(key);
+    }
+    expect(unitValues(dropIn("kid"), "ReadWritePaths")).toEqual([]);
+    const hidden = unitValues(dropIn("kid"), "InaccessiblePaths").join(" ");
+    for (const folder of ["/data/forge/adult", "/data/forge/guard", "/data/forge/roms"])
+      expect(hidden).toContain(folder);
+    expect(unitValues(dropIn("adult"), "ReadWritePaths")).toEqual([
+      "/data/forge/kid /data/forge/roms /data/forge/bios",
+    ]);
+    expect(read(board, "rootfs-overlay", "etc", "forge", "session-kid.env")).toMatch(
+      /^FORGE_ROMS=\/data\/forge\/kid-roms$/m,
+    );
+  });
+
+  it("do not turn off Chromium's sandbox", () => {
     const everything =
       unit +
+      dropIn("adult") +
+      dropIn("kid") +
       read(board, "post-build.sh") +
       read(board, "rootfs-overlay", "etc", "forge", "shell.env");
     expect(everything).not.toMatch(
       /--no-sandbox|--disable-setuid-sandbox|ELECTRON_DISABLE_SANDBOX/,
     );
   });
+});
 
-  it("belongs to a user that cannot log in and is in no admin group", () => {
-    const line = read(board, "users.table")
-      .split(/\r?\n/)
-      .find((l) => l.startsWith("forge "));
-    // name uid group gid password home shell groups comment
-    const [name, uid, group, , password, , shell, groups] = (line ?? "").split(/\s+/);
-    expect([name, group]).toEqual(["forge", "forge"]);
-    expect(Number(uid)).toBeGreaterThanOrEqual(1000);
-    expect(password).toBe("*");
-    expect(shell).toBe("/bin/false");
-    expect((groups ?? "").split(",").sort()).toEqual(["audio", "input", "seat", "video"]);
+describe("the guard (root helper)", () => {
+  const unit = read(units, "forge-guard.service");
+
+  it("is root with two capabilities and nothing else", () => {
+    expect(unitValues(unit, "User")).toEqual([]);
+    expect(unitValues(unit, "CapabilityBoundingSet")).toEqual(["CAP_DAC_READ_SEARCH CAP_FOWNER"]);
+    expect(unitValues(unit, "AmbientCapabilities")).toEqual([""]);
+    expect(unitValues(unit, "NoNewPrivileges")).toEqual(["yes"]);
   });
 
-  it("keeps its data folders private", () => {
-    const prepare = read(board, "rootfs-overlay", "usr", "libexec", "forge", "prepare-data");
-    expect(prepare).toMatch(/install -d -m 0700 -o forge -g forge \/data\/forge /);
+  it("has no network and no devices", () => {
+    expect(unitValues(unit, "PrivateNetwork")).toEqual(["yes"]);
+    expect(unitValues(unit, "RestrictAddressFamilies")).toEqual(["AF_UNIX"]);
+    expect(unitValues(unit, "PrivateDevices")).toEqual(["yes"]);
+  });
+
+  it("writes only its own folder and the two ROM folders, never a session's", () => {
+    expect(unitValues(unit, "ProtectSystem")).toEqual(["strict"]);
+    // One mount for its own folder and the two ROM folders (hard links can't cross mounts).
+    expect(unitValues(unit, "ReadWritePaths")).toEqual(["/data/forge"]);
+    expect(unitValues(unit, "ReadOnlyPaths")).toEqual(["/data/forge/adult /data/forge/kid"]);
+    // Root without these could write anywhere on the data partition whatever the file modes.
+    expect(unitValues(unit, "CapabilityBoundingSet")[0]).not.toMatch(
+      /DAC_OVERRIDE|SYS_ADMIN|CHOWN/,
+    );
+    expect(unitValues(unit, "UMask")).toEqual(["0077"]);
+  });
+
+  it("is plain Node, not an Electron app", () => {
+    expect(unitValues(unit, "ExecStart")).toEqual([
+      "/opt/forge/electron/electron /opt/forge/app/guard.mjs",
+    ]);
+    expect(unitValues(unit, "Environment")).toContain("ELECTRON_RUN_AS_NODE=1");
+  });
+});
+
+describe("the AI service", () => {
+  const unit = read(units, "forge-ai.service");
+
+  it("is its own user with no privileges and none of the data", () => {
+    expect(unitValues(unit, "User")).toEqual(["forge-ai"]);
+    expect(unitValues(unit, "CapabilityBoundingSet")).toEqual([""]);
+    expect(unitValues(unit, "NoNewPrivileges")).toEqual(["yes"]);
+    expect(unitValues(unit, "ProtectSystem")).toEqual(["strict"]);
+    expect(unitValues(unit, "ReadWritePaths")).toEqual([]);
+    expect(unitValues(unit, "InaccessiblePaths")).toEqual(["/data"]);
+  });
+
+  it("is the only Forge service that keeps the network", () => {
+    const services = readdirSync(units).filter((f) => /^forge-.*\.service$/.test(f));
+    const longRunning = services.filter((f) => !/Type=oneshot/.test(read(units, f)));
+    expect(longRunning.sort()).toEqual([
+      "forge-ai.service",
+      "forge-guard.service",
+      "forge-shell@.service",
+    ]);
+    const networked = longRunning.filter(
+      (f) => unitValues(read(units, f), "PrivateNetwork")[0] !== "yes",
+    );
+    expect(networked).toEqual(["forge-ai.service"]);
+  });
+
+  it("gets the keys from the guard on its own socket", () => {
+    expect(unitValues(unit, "Environment")).toContain(
+      "FORGE_GUARD_SOCKET=/run/forge-guard/ai.sock",
+    );
+  });
+});
+
+describe("the sockets", () => {
+  const sockets = [
+    {
+      file: "forge-guard-adult.socket",
+      path: "/run/forge-guard/adult.sock",
+      user: "forge-adult",
+      name: "adult",
+      service: "forge-guard.service",
+    },
+    {
+      file: "forge-guard-kid.socket",
+      path: "/run/forge-guard/kid.sock",
+      user: "forge-kid",
+      name: "kid",
+      service: "forge-guard.service",
+    },
+    {
+      file: "forge-guard-ai.socket",
+      path: "/run/forge-guard/ai.sock",
+      user: "forge-ai",
+      name: "ai",
+      service: "forge-guard.service",
+    },
+    {
+      file: "forge-ai-adult.socket",
+      path: "/run/forge-ai/adult.sock",
+      user: "forge-adult",
+      name: "adult",
+      service: "forge-ai.service",
+    },
+    {
+      file: "forge-ai-kid.socket",
+      path: "/run/forge-ai/kid.sock",
+      user: "forge-kid",
+      name: "kid",
+      service: "forge-ai.service",
+    },
+  ];
+
+  it("are exactly these five", () => {
+    expect(
+      readdirSync(units)
+        .filter((f) => f.endsWith(".socket"))
+        .sort(),
+    ).toEqual(sockets.map((s) => s.file).sort());
+  });
+
+  it.each(sockets)("$file belongs to $user alone and names its caller", (socket) => {
+    const unit = read(units, socket.file);
+    expect(unitValues(unit, "ListenStream")).toEqual([socket.path]);
+    expect(unitValues(unit, "SocketUser")).toEqual([socket.user]);
+    expect(unitValues(unit, "SocketGroup")).toEqual([socket.user]);
+    expect(unitValues(unit, "SocketMode")).toEqual(["0600"]);
+    expect(unitValues(unit, "FileDescriptorName")).toEqual([socket.name]);
+    expect(unitValues(unit, "Service")).toEqual([socket.service]);
+  });
+});
+
+describe("the data partition", () => {
+  const prepare = read(board, "rootfs-overlay", "usr", "libexec", "forge", "prepare-data");
+  const line = (folder: string) =>
+    prepare
+      .replace(/\\\r?\n\s*/g, "")
+      .split(/\r?\n/)
+      .find((l) => l.startsWith("install ") && l.split(/\s+/).includes(folder));
+
+  it("keeps root's records to root", () => {
+    expect(line("/data/forge/guard")).toMatch(/^install -d -m 0700 -o root -g root /);
+  });
+
+  it("keeps the adult's games and ROMs to the adult's user", () => {
+    for (const folder of ["/data/forge/adult", "/data/forge/adult/store", "/data/forge/roms"])
+      expect(line(folder), folder).toMatch(/^install -d -m 0700 -o forge-adult -g forge-adult /);
+  });
+
+  it("shares the kid's games with the adult's user through the kid's group only", () => {
+    expect(line("/data/forge/kid")).toMatch(/^install -d -m 0750 -o forge-kid -g forge-kid /);
+    expect(line("/data/forge/kid/store")).toMatch(/^install -d -m 2770 -o forge-kid -g forge-kid /);
+  });
+
+  it("lets the kid's user read the approved-ROM folder and only root write it", () => {
+    expect(line("/data/forge/kid-roms")).toMatch(/^install -d -m 0750 -o root -g forge-kid /);
+  });
+
+  it("opens nothing to everyone but the way in and the BIOS folder", () => {
+    const open = prepare
+      .replace(/\\\r?\n\s*/g, "")
+      .split(/\r?\n/)
+      .filter((l) => l.startsWith("install ") && /-m 0?[0-7]*[1-7]\b/.test(l.split(" -o ")[0]!));
+    expect(open.map((l) => l.split(/\s+/).slice(8).join(" "))).toEqual([
+      "/data/forge",
+      "/data/forge/bios",
+    ]);
+  });
+});
+
+describe("retro games in the image", () => {
+  const packages = path.join(os, "package");
+  const config = read(os, "configs", "forge_common.config");
+  const cores = readdirSync(packages).filter((name) => name.startsWith("forge-libretro-"));
+
+  it("builds RetroArch with no networking code", () => {
+    const mk = read(packages, "forge-retroarch", "forge-retroarch.mk");
+    expect(mk).toMatch(/^FORGE_RETROARCH_CONF_OPTS = --disable-networking$/m);
+    expect(mk).not.toMatch(
+      /--enable-(networking|netplay\w*|command|cheevos|discord|translate|ssl|online_updater|update_\w+)/,
+    );
+    // Only the program is installed: no global configuration that could say otherwise.
+    expect(mk).toContain("$(@D)/retroarch $(TARGET_DIR)/usr/bin/retroarch");
+  });
+
+  it("pins RetroArch by version and sha256", () => {
+    const mk = read(packages, "forge-retroarch", "forge-retroarch.mk");
+    const version = /^FORGE_RETROARCH_VERSION = (\d+\.\d+\.\d+)$/m.exec(mk)?.[1];
+    expect(version).toBeDefined();
+    expect(read(packages, "forge-retroarch", "forge-retroarch.hash")).toMatch(
+      new RegExp(`^sha256 {2}[0-9a-f]{64} {2}forge-retroarch-${version}\\.tar\\.gz$`, "m"),
+    );
+  });
+
+  it("pins every emulator core by commit and sha256", () => {
+    expect(cores.length).toBeGreaterThan(0);
+    for (const name of cores) {
+      const mk = read(packages, name, `${name}.mk`);
+      const commit = /_VERSION = ([0-9a-f]{40})$/m.exec(mk)?.[1];
+      expect(commit, name).toBeDefined();
+      expect(read(packages, name, `${name}.hash`), name).toMatch(
+        new RegExp(`^sha256 {2}[0-9a-f]{64} {2}${name}-${commit}\\.tar\\.gz$`, "m"),
+      );
+      expect(mk, name).toMatch(/_SITE = \$\(call github,libretro,/);
+    }
+  });
+
+  it("installs only cores for systems Forge knows", () => {
+    const known = SYSTEMS.map((system) => `${system.core}.so`);
+    for (const name of cores) {
+      const mk = read(packages, name, `${name}.mk`);
+      const installed = /FORGE_LIBRETRO_INSTALL,(?:.*\/)?([a-z0-9_]+_libretro\.so)\)/.exec(mk)?.[1];
+      expect(known, name).toContain(installed);
+    }
+  });
+
+  it("has every package in the build and in the menu", () => {
+    const menu = read(os, "Config.in");
+    for (const name of ["forge-retroarch", ...cores]) {
+      const symbol = `BR2_PACKAGE_${name.toUpperCase().replaceAll("-", "_")}`;
+      expect(config, name).toMatch(new RegExp(`^${symbol}=y$`, "m"));
+      expect(menu, name).toContain(`/package/${name}/Config.in`);
+      expect(read(packages, name, "Config.in"), name).toContain(`config ${symbol}\n`);
+    }
+  });
+
+  it("has the sandbox tool, as an ordinary program", () => {
+    expect(config).toMatch(/^BR2_PACKAGE_BUBBLEWRAP=y$/m);
+    expect(config).toMatch(/^BR2_ROOTFS_DEVICE_TABLE=".*board\/forge\/device-table\.txt"$/m);
+    expect(read(board, "device-table.txt")).toMatch(/^\/usr\/bin\/bwrap\tf\t755\t0\t0\t/m);
+  });
+
+  it("gives no program more rights than the user who starts it", () => {
+    // Every line of Forge's own table of file modes: no setuid, setgid or sticky bit.
+    const lines = read(board, "device-table.txt")
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith("/"));
+    expect(lines.map((line) => line.split("\t")[0])).toEqual([
+      "/bin/busybox",
+      "/usr/libexec/dbus-daemon-launch-helper",
+      "/usr/bin/bwrap",
+    ]);
+    for (const line of lines) expect(line.split("\t")[2], line).toMatch(/^7[05][05]$/);
   });
 });
 
@@ -132,9 +463,16 @@ describe("updates", () => {
   });
 
   it("marks a system good only once the shell is up", () => {
-    expect(unitValues(read(units, "forge-mark-good.path"), "PathExists")).toEqual([
-      "/run/forge/ready",
+    // Either session's app. Spelled out: a wildcard folder is not watched reliably.
+    const watch = read(units, "forge-mark-good.path");
+    expect(unitValues(watch, "PathExists")).toEqual([
+      "/run/forge-adult/ready",
+      "/run/forge-kid/ready",
     ]);
+    expect(unitValues(watch, "PathExistsGlob")).toEqual([]);
+    expect(unitValues(read(units, "forge-shell@.service"), "Environment")).toContain(
+      "FORGE_READY_FILE=/run/forge-%i/ready",
+    );
     expect(unitValues(read(units, "forge-mark-good.service"), "ExecStart")).toEqual([
       "/usr/bin/rauc status mark-good",
     ]);
@@ -146,8 +484,11 @@ describe("updates", () => {
   });
 
   it("restarts when the shell never comes up", () => {
-    const shell = read(units, "forge-shell.service");
-    expect(unitValues(shell, "OnFailure")).toEqual(["forge-boot-failed.service"]);
+    const shell = read(units, "forge-shell@.service");
+    expect(unitValues(shell, "OnFailure")).toEqual(["forge-boot-failed@%i.service"]);
+    expect(unitValues(read(units, "forge-boot-failed@.service"), "ExecStart")).toEqual([
+      "/usr/libexec/forge/boot-failed crashed %i",
+    ]);
     // Without this systemd calls OnFailure on the first crash, not when the tries run out.
     expect(unitValues(shell, "RestartMode")).toEqual(["direct"]);
     expect(read(units, "forge-boot-watchdog.timer")).toContain("OnBootSec=@BOOT_TIMEOUT@");
@@ -181,7 +522,14 @@ describe.skipIf(process.platform === "win32")("image variants (post-build.sh)", 
     const target = path.join(work, `${variant}-${Object.keys(extra).join("")}`);
     cpSync(path.join(board, "rootfs-overlay"), target, { recursive: true });
     mkdirSync(path.join(target, "etc"), { recursive: true });
-    writeFileSync(path.join(target, "etc", "shadow"), "root::19000:0:99999:7:::\nforge:*:::::::\n");
+    writeFileSync(
+      path.join(target, "etc", "shadow"),
+      "root::19000:0:99999:7:::\nforge-adult:*:::::::\n",
+    );
+    // What the app package would have put there.
+    mkdirSync(path.join(target, "opt", "forge", "app"), { recursive: true });
+    for (const file of ["main.mjs", "guard.mjs", "ai.mjs", "guardctl.mjs"])
+      writeFileSync(path.join(target, "opt", "forge", "app", file), "");
     // What the CUPS package (a library Electron needs) would have put there.
     for (const file of [
       "usr/lib/systemd/system/cups.service",
@@ -245,15 +593,23 @@ describe.skipIf(process.platform === "win32")("image variants (post-build.sh)", 
     ]);
   });
 
-  it("starts the shell and the health check in both", () => {
+  it("starts the guard and the health check in both, and no session by itself", () => {
     for (const variant of ["dev", "release"]) {
       const target = build(variant);
       const wanted = readdirSync(system(target, "multi-user.target.wants")).sort();
+      // The guard starts the session of the current mode; nothing else may start one.
       expect(wanted).toEqual([
         "forge-data.service",
+        "forge-guard.service",
         "forge-mark-good.path",
-        "forge-shell.service",
         "seatd.service",
+      ]);
+      expect(readdirSync(system(target, "sockets.target.wants")).sort()).toEqual([
+        "forge-ai-adult.socket",
+        "forge-ai-kid.socket",
+        "forge-guard-adult.socket",
+        "forge-guard-ai.socket",
+        "forge-guard-kid.socket",
       ]);
       expect(readdirSync(system(target, "timers.target.wants"))).toEqual([
         "forge-boot-watchdog.timer",
@@ -261,6 +617,12 @@ describe.skipIf(process.platform === "win32")("image variants (post-build.sh)", 
       expect(read(system(target, "forge-boot-watchdog.timer"))).toContain("OnBootSec=180s");
       expect(existsSync(path.join(target, "etc", "forge", "broken"))).toBe(false);
     }
+  });
+
+  it("carries the socket test tool only in a dev image", () => {
+    const app = (target: string) => readdirSync(path.join(target, "opt", "forge", "app")).sort();
+    expect(app(build("dev"))).toEqual(["ai.mjs", "guard.mjs", "guardctl.mjs", "main.mjs"]);
+    expect(app(build("release"))).toEqual(["ai.mjs", "guard.mjs", "main.mjs"]);
   });
 
   it("leaves no print server or network listener from CUPS", () => {

@@ -1,0 +1,10 @@
+config BR2_PACKAGE_FORGE_LIBRETRO_PCSX_REARMED
+	bool "forge-libretro-pcsx-rearmed"
+	depends on BR2_PACKAGE_FORGE_RETROARCH
+	select BR2_PACKAGE_ZLIB
+	help
+	  The libretro emulator core for PlayStation (PCSX ReARMed),
+	  installed to /usr/lib/libretro for RetroArch. Pinned to one
+	  commit of the libretro repository.
+
+	  https://github.com/libretro/pcsx_rearmed
