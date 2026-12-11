@@ -59,22 +59,44 @@ Not in the OS image. The VMs draw in software and add nothing here.
 
 ## Session order
 
-| Session | Work | Model |
-| --- | --- | --- |
-| 10 | Plan: game runtime 2 and the Forge game library. 2D engine choice (compare e.g. Phaser and PixiJS against Babylon's 2D), game package format (manifest, data, code modules, assets), how code games stay safe in kid mode, bot test interface, what happens to recipes and rule 2 in `CLAUDE.md`. Study Dead Hours. A small spike: the dog race in 2D on the chosen engine. Output: `docs/` updates and `docs/decisions.md`, no big code | Opus, plan mode |
-| 11 | 2D runtime, library core and reference game 1: 2D platformer | Opus to plan, then Sonnet to build |
-| 12 | Reference game 2: racing (2D or 3D, decided in 10) | Opus to plan, then Sonnet to build |
-| 13 | Reference game 3: top-down adventure | Opus to plan, then Sonnet to build |
-| 14 | AI service 2: design, questions, plan, build as code plus data, playtest loop with vision check, progress events | Opus, plan mode |
-| 15 | Asset pipeline: style sheet, sprites, tiles, backgrounds, cache, draw your own character | Opus to plan, then Sonnet to build |
-| 16 | Quality benchmark tier and cost per game | Sonnet |
-| 17 | Launcher: new home screen, guided creation, questions and plan, progress screen, and the new logo (see Brand below) | Sonnet |
-| 18 | Kid mode content settings per child | Sonnet, plan mode |
-| 19 | Offline AI on a home PC: a small Forge PC helper (installs Ollama and a model, shows up on the home network), a pairing screen on the device, and the fallback order cloud, then home PC, then on-device | Opus, plan mode |
-| 20 | Getting games and ROMs onto the device: import from microSD, and from the PC helper over Wi-Fi. The device fetches from the helper; nothing on the device accepts connections (see os-image.md). Imports land unapproved for kid mode | Sonnet, plan mode |
-| 21 | Updates screen: check, download, verify the signature, install to the other slot, restart. Never during play; the adult chooses when | Sonnet |
-| 22 | Recovery mode and factory reset in the OS image, tested in the VMs (see [install-and-recovery.md](install-and-recovery.md)) | Opus, high, plan mode |
-| 23 | Claude sign-in in the device app (works in the x86-64 VM: the AI service has the network). The talk button waits for the dev board, which has a mic | Sonnet |
+One session per row, in order. When a session is done and checked, its ⬜ becomes ✅ and its box in the checklist below is ticked. Reference games 11 to 13 also wait for a playtest by the owner's daughter before the next session starts. Plans for plan-mode sessions are kept in `docs/plans/session-NN.md`.
+
+| Done | Session | Work | Model |
+| --- | --- | --- | --- |
+| ⬜ | 10 | Plan: game runtime 2 and the Forge game library. 2D engine choice (compare e.g. Phaser and PixiJS against Babylon's 2D), game package format (manifest, data, code modules, assets), how code games stay safe in kid mode, bot test interface, what happens to recipes and rule 2 in `CLAUDE.md`. Study Dead Hours. A small spike: the dog race in 2D on the chosen engine. Output: `docs/` updates and `docs/decisions.md`, no big code | Opus, plan mode |
+| ⬜ | 11 | 2D runtime, library core and reference game 1: 2D platformer | Opus to plan, then Sonnet to build |
+| ⬜ | 12 | Reference game 2: racing (2D or 3D, decided in 10) | Opus to plan, then Sonnet to build |
+| ⬜ | 13 | Reference game 3: top-down adventure | Opus to plan, then Sonnet to build |
+| ⬜ | 14 | AI service 2: design, questions, plan, build as code plus data, playtest loop with vision check, progress events | Opus, plan mode |
+| ⬜ | 15 | Asset pipeline: style sheet, sprites, tiles, backgrounds, cache, draw your own character | Opus to plan, then Sonnet to build |
+| ⬜ | 16 | Quality benchmark tier and cost per game | Sonnet |
+| ⬜ | 17 | Launcher: new home screen, guided creation, questions and plan, progress screen, and the new logo (see Brand below) | Sonnet |
+| ⬜ | 18 | Kid mode content settings per child | Sonnet, plan mode |
+| ⬜ | 19 | Offline AI on a home PC: a small Forge PC helper (installs Ollama and a model, shows up on the home network), a pairing screen on the device, and the fallback order cloud, then home PC, then on-device | Opus, plan mode |
+| ⬜ | 20 | Getting games and ROMs onto the device: import from microSD, and from the PC helper over Wi-Fi. The device fetches from the helper; nothing on the device accepts connections (see os-image.md). Imports land unapproved for kid mode | Sonnet, plan mode |
+| ⬜ | 21 | Updates screen: check, download, verify the signature, install to the other slot, restart. Never during play; the adult chooses when | Sonnet |
+| ⬜ | 22 | Recovery mode and factory reset in the OS image, tested in the VMs (see [install-and-recovery.md](install-and-recovery.md)) | Opus, high, plan mode |
+| ⬜ | 23 | Claude sign-in in the device app (works in the x86-64 VM: the AI service has the network). The talk button waits for the dev board, which has a mic | Sonnet |
+
+### Checklist
+
+- [ ] 10. Plan: game runtime 2, the Forge game library, 2D engine choice, dog-race spike
+- [ ] 11. 2D runtime, library core and reference game 1: 2D platformer
+  - [ ] Playtested by the owner's daughter
+- [ ] 12. Reference game 2: racing
+  - [ ] Playtested by the owner's daughter
+- [ ] 13. Reference game 3: top-down adventure
+  - [ ] Playtested by the owner's daughter
+- [ ] 14. AI service 2
+- [ ] 15. Asset pipeline
+- [ ] 16. Quality benchmark tier and cost per game
+- [ ] 17. Launcher, guided creation and the new logo
+- [ ] 18. Kid mode content settings per child
+- [ ] 19. Offline AI on a home PC
+- [ ] 20. Games and ROMs onto the device
+- [ ] 21. Updates screen
+- [ ] 22. Recovery mode and factory reset
+- [ ] 23. Claude sign-in in the device app
 
 Still for the dev board (Phase 1 in [design.md](design.md)): Waydroid and Android stores, the small AI model on the NPU, the talk button on the device, and flashing the device over USB.
 
