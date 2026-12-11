@@ -169,7 +169,7 @@ Each phase starts once the gate before it is passed, so custom hardware money is
 
 ## The build plan: start here
 
-Work in this order: one-time setup, then 9 Claude Code sessions that build the whole system on your PC (Phase 0), then the dev board, then custom hardware. Each step has a clear "done when" so you always know whether to move on.
+Work in this order: one-time setup, then 12 Claude Code sessions that build the whole system on your PC (Phase 0), then the dev board, then custom hardware. Each step has a clear "done when" so you always know whether to move on.
 
 ### Step 1: one-time setup (about an hour)
 
@@ -198,22 +198,22 @@ Switch models in Claude Code with `/model opus`, `/model opusplan`, `/model sonn
 
 ### Step 2: Phase 0, build it all on the PC (12 sessions)
 
-One session per row, in order. Start each in plan mode (Shift+Tab), agree the plan, then let it build. Paste the starting prompt as your first message.
+One session per row, in order; ✅ marks the ones done. Start each in plan mode (Shift+Tab), agree the plan, then let it build. Paste the starting prompt as your first message.
 
-| # | Session | Model | Starting prompt | Done when |
-| --- | --- | --- | --- | --- |
-| 1 | Architecture and tooling | Opus, high, plan mode | "Read CLAUDE.md and docs/. Set up the monorepo (pnpm workspaces, TypeScript, Vitest, ESLint) and write docs/architecture.md: how the simulator, shell, game kit, adapter and AI service talk to each other." | `pnpm test` runs; architecture doc committed |
-| 2 | Game recipe format and game kit core | Opus, high, plan mode | "Design the engine-neutral game recipe format (JSON schema + validator) and the first kit parts: player controller, camera, pickups, enemy, goal. Write 3 sample recipes." | Sample recipes validate; kit parts have tests |
-| 2b | Kit part registry | Opus, high, plan mode | "Read docs/advanced-games.md. Replace the fixed part, goal, camera, action and event lists in game-kit with a registry, so a new part is one self-contained file. Keep the samples working unchanged." | Existing tests and samples pass; a test-only part needs no change outside its own file |
-| 3 | Babylon adapter and first 3 templates | `opusplan` | "Build adapters/babylon so recipes run in a browser. Templates: 3D platformer, top-down adventure, kart racer. Leave room in the contract for physics objects, named animations and loading levels (see docs/advanced-games.md), stubbed if needed." | All 3 sample games play with a gamepad; templates are recipes, not special cases in the adapter |
-| 4 | AI service and providers | `opusplan` | "Build ai-service as a tool loop: the model can validate the recipe, run checks and fix errors within a cost and time budget. Add kid/adult instructions, a stub safety filter, and providers for Claude, OpenAI, xAI and Ollama behind one interface. Output must be a valid recipe." | "Make a cat platformer" gives a playable game with each provider you have a key for |
-| 4b | Art, sound and look | `opusplan` | "Build the built-in asset library: low-poly models for the `lib:` names the templates and samples use (player characters, enemies, pickups, props, with idle/move/jump/attack animations), sound effects and a few music loops, all with licences that allow a public repo (CC0 or made for Forge). Plug the models in through the adapter's `AssetResolver` and the sounds through `SoundPlayer`, served as approved game assets. Add a lighting pass: shadows, simple particles for pickups and hits, better materials." | The 3 templates and 3 samples show real models, sounds and music instead of placeholders, and still run smoothly at 720p |
-| 5 | Launcher, modes and settings | Sonnet | "Build the shell: home screen, adult and kid modes, PIN, time limits, approved lists, AI accounts screen." | Kid mode restrictions pass their tests |
-| 6 | Simulator window | Sonnet | "Build the simulator: 1280×720 device frame, on-screen buttons, gamepad mapping, PC mic as the talk button with local speech-to-text, fake battery/heat/Wi-Fi." | Full loop works by voice: talk → game → play → refine |
-| 7 | Auto-test bot and benchmark | Opus, high | "Build the auto-test bot (crash, softlock, unwinnable checks) and the 20-request benchmark with a pass-rate and cost-per-game report, plus about 5 stretch requests for advanced games tracked separately." | Benchmark report runs for each model |
-| 7b | Recipe format v2 | Opus, high, plan mode | "Read docs/advanced-games.md. Add recipe v2: variables and conditions in rules, multiple levels and menus, save data, and sandboxed scripts with a step budget. Migrate v1 recipes." | v1 samples migrate unchanged; the stretch benchmark scores go up |
-| 8 | RetroArch integration | Sonnet | "Integrate RetroArch: launch games from the shell, controller mapping, kid-mode approved games." | A game launches from the home screen; kid mode hides unapproved ones |
-| 9 | Linux OS image | Opus, high (Fable if stuck) | "In WSL2, build the Buildroot image for ARM64 (QEMU) and x86-64 (VM) that boots straight into the shell, with A/B updates." | Image boots to the shell in both VMs; an update rolls back cleanly |
+| Done | # | Session | Model | Starting prompt | Done when |
+| --- | --- | --- | --- | --- | --- |
+| ✅ | 1 | Architecture and tooling | Opus, high, plan mode | "Read CLAUDE.md and docs/. Set up the monorepo (pnpm workspaces, TypeScript, Vitest, ESLint) and write docs/architecture.md: how the simulator, shell, game kit, adapter and AI service talk to each other." | `pnpm test` runs; architecture doc committed |
+| ✅ | 2 | Game recipe format and game kit core | Opus, high, plan mode | "Design the engine-neutral game recipe format (JSON schema + validator) and the first kit parts: player controller, camera, pickups, enemy, goal. Write 3 sample recipes." | Sample recipes validate; kit parts have tests |
+| ✅ | 2b | Kit part registry | Opus, high, plan mode | "Read docs/advanced-games.md. Replace the fixed part, goal, camera, action and event lists in game-kit with a registry, so a new part is one self-contained file. Keep the samples working unchanged." | Existing tests and samples pass; a test-only part needs no change outside its own file |
+| ✅ | 3 | Babylon adapter and first 3 templates | `opusplan` | "Build adapters/babylon so recipes run in a browser. Templates: 3D platformer, top-down adventure, kart racer. Leave room in the contract for physics objects, named animations and loading levels (see docs/advanced-games.md), stubbed if needed." | All 3 sample games play with a gamepad; templates are recipes, not special cases in the adapter |
+| ✅ | 4 | AI service and providers | `opusplan` | "Build ai-service as a tool loop: the model can validate the recipe, run checks and fix errors within a cost and time budget. Add kid/adult instructions, a stub safety filter, and providers for Claude, OpenAI, xAI and Ollama behind one interface. Output must be a valid recipe." | "Make a cat platformer" gives a playable game with each provider you have a key for |
+| ✅ | 4b | Art, sound and look | `opusplan` | "Build the built-in asset library: low-poly models for the `lib:` names the templates and samples use (player characters, enemies, pickups, props, with idle/move/jump/attack animations), sound effects and a few music loops, all with licences that allow a public repo (CC0 or made for Forge). Plug the models in through the adapter's `AssetResolver` and the sounds through `SoundPlayer`, served as approved game assets. Add a lighting pass: shadows, simple particles for pickups and hits, better materials." | The 3 templates and 3 samples show real models, sounds and music instead of placeholders, and still run smoothly at 720p |
+| ⬜ | 5 | Launcher, modes and settings | Sonnet | "Build the shell: home screen, adult and kid modes, PIN, time limits, approved lists, AI accounts screen." | Kid mode restrictions pass their tests |
+| ⬜ | 6 | Simulator window | Sonnet | "Build the simulator: 1280×720 device frame, on-screen buttons, gamepad mapping, PC mic as the talk button with local speech-to-text, fake battery/heat/Wi-Fi." | Full loop works by voice: talk → game → play → refine |
+| ⬜ | 7 | Auto-test bot and benchmark | Opus, high | "Build the auto-test bot (crash, softlock, unwinnable checks) and the 20-request benchmark with a pass-rate and cost-per-game report, plus about 5 stretch requests for advanced games tracked separately." | Benchmark report runs for each model |
+| ⬜ | 7b | Recipe format v2 | Opus, high, plan mode | "Read docs/advanced-games.md. Add recipe v2: variables and conditions in rules, multiple levels and menus, save data, and sandboxed scripts with a step budget. Migrate v1 recipes." | v1 samples migrate unchanged; the stretch benchmark scores go up |
+| ⬜ | 8 | RetroArch integration | Sonnet | "Integrate RetroArch: launch games from the shell, controller mapping, kid-mode approved games." | A game launches from the home screen; kid mode hides unapproved ones |
+| ⬜ | 9 | Linux OS image | Opus, high (Fable if stuck) | "In WSL2, build the Buildroot image for ARM64 (QEMU) and x86-64 (VM) that boots straight into the shell, with A/B updates." | Image boots to the shell in both VMs; an update rolls back cleanly |
 
 Gate to Phase 1: at least 16 of the 20 benchmark requests come out playable (a suggested bar; adjust once you see real results).
 
@@ -221,21 +221,21 @@ Gate to Phase 1: at least 16 of the 20 benchmark requests come out playable (a s
 
 Buy: an RK3588 dev board with 16 GB RAM (Orange Pi 5 or Radxa ROCK 5B), a 5 inch touchscreen, a heatsink and fan, a USB gamepad, a USB mic, the board's power supply, and a microSD card or eMMC module.
 
-| Session | Model | Done when |
-| --- | --- | --- |
-| Bring up the OS image on the board | Opus, high; Fable for stubborn boot or driver problems | Boots to the shell on the touchscreen |
-| GPU speed and tuning | Opus | The 3 templates run smoothly at 720p |
-| Local AI on the NPU | Sonnet | Offline tweaks work without internet |
-| Waydroid and Android stores | Sonnet | A Play Store or Aurora game runs; kid approvals work |
-| Benchmark on real hardware | Sonnet | Passes the Phase 1 gate |
+| Done | Session | Model | Done when |
+| --- | --- | --- | --- |
+| ⬜ | Bring up the OS image on the board | Opus, high; Fable for stubborn boot or driver problems | Boots to the shell on the touchscreen |
+| ⬜ | GPU speed and tuning | Opus | The 3 templates run smoothly at 720p |
+| ⬜ | Local AI on the NPU | Sonnet | Offline tweaks work without internet |
+| ⬜ | Waydroid and Android stores | Sonnet | A Play Store or Aurora game runs; kid approvals work |
+| ⬜ | Benchmark on real hardware | Sonnet | Passes the Phase 1 gate |
 
 ### Step 4: Phases 2 to 4, custom hardware
 
-1. **Schematic** (Claude Code + KiCad, Opus high): start from the compute module maker's reference carrier board, then add power, audio, buttons and connectors. Review it in the claude.ai Project before layout.
-2. **Board layout and checks**: run ERC and DRC, simulate the power circuits, 3D fit check in the shell, community review. See `docs/hardware/board-fab-process.md`.
-3. **Shell** (Claude Code, Sonnet): turn the concept model into a printable shell with real mounting points; test-print at home.
-4. **Order**: upload the files to JLCPCB or PCBWay with assembly; buy the module, screen and cells separately.
-5. **Build and test**: first power-up on a current-limited supply through the debug port, then board v2 with fixes, family testing, and the finished resin shell.
+- [ ] 1. **Schematic** (Claude Code + KiCad, Opus high): start from the compute module maker's reference carrier board, then add power, audio, buttons and connectors. Review it in the claude.ai Project before layout.
+- [ ] 2. **Board layout and checks**: run ERC and DRC, simulate the power circuits, 3D fit check in the shell, community review. See `docs/hardware/board-fab-process.md`.
+- [ ] 3. **Shell** (Claude Code, Sonnet): turn the concept model into a printable shell with real mounting points; test-print at home.
+- [ ] 4. **Order**: upload the files to JLCPCB or PCBWay with assembly; buy the module, screen and cells separately.
+- [ ] 5. **Build and test**: first power-up on a current-limited supply through the debug port, then board v2 with fixes, family testing, and the finished resin shell.
 
 ### Habits for every session
 
@@ -254,6 +254,6 @@ None right now. All decisions are logged in [decisions.md](decisions.md).
 ## Checklist
 
 - [x] Step 1: one-time setup
-- [ ] Step 2: Phase 0 sessions 1 to 9 (with 2b and 7b) on the PC
+- [ ] Step 2: Phase 0 sessions 1 to 9 (with 2b, 4b and 7b) on the PC; 1 to 4b done
 - [ ] Step 3: dev board, then the Phase 1 gate
 - [ ] Step 4: custom board, shell and family testing
