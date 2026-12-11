@@ -108,6 +108,13 @@ export interface FrameScene {
 
 export type Scene = LevelScene | FrameScene;
 
+/** A text with its words filled in by the page from the screened text table. */
+export interface ResolvedText extends SceneText {
+  readonly text: string;
+}
+/** What the adapter draws: a checked frame whose texts have been turned into words. */
+export type RenderFrame = Omit<FrameScene, "texts"> & { readonly texts: readonly ResolvedText[] };
+
 /** The screen the game is drawn on: 32 x 18 tiles at 40 px. */
 export const VIEW = { width: 1280, height: 720, tilesX: 32, tilesY: 18, tile: 40 } as const;
 

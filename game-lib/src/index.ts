@@ -11,3 +11,7 @@ export * from "./package/hash.ts";
 export * from "./package/limits.ts";
 export * from "./package/load.ts";
 export * from "./package/schema.ts";
+export * from "./audio/library.ts";
+export * from "./core/input.ts";
+export * from "./core/runtime.ts";
+export * from "./bot/interface.ts";

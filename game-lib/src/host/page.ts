@@ -1,0 +1,249 @@
+/**
+ * The page side of a game: starts the worker, sends input, checks everything that comes back
+ * (safety layer 4), watches the worker (layer 6) and gives the adapter checked scenes with the
+ * words filled in. Typed against small interfaces, never DOM types, so it runs in tests.
+ */
+import { BUILTIN_MUSIC, BUILTIN_SOUNDS } from "../audio/library.ts";
+import type { PadState } from "../core/input.ts";
+import type { Bundle } from "../package/schema.ts";
+import { PACKAGE_LIMITS } from "../package/limits.ts";
+import { type SceneVocabulary, checkFrameScene, checkLevelScene } from "../scene/check.ts";
+import type { LevelScene, RenderFrame } from "../scene/protocol.ts";
+import { formatText } from "../text/table.ts";
+import { type AssistSettings, type StartMessage, parseWorkerMessage } from "./messages.ts";
+
+export interface WorkerPort {
+  postMessage(message: unknown): void;
+  terminate(): void;
+  onmessage: ((event: { data: unknown }) => void) | null;
+  onerror: ((event: unknown) => void) | null;
+}
+
+export interface SceneRenderer {
+  showLevel(scene: LevelScene): void;
+  showFrame(frame: RenderFrame): void;
+}
+
+export interface GameApi {
+  ready(): void;
+  save(data: unknown): void;
+  exit(reason: "quit" | "error", message?: string): void;
+}
+
+export interface Clock {
+  now(): number;
+  setInterval(fn: () => void, ms: number): unknown;
+  clearInterval(handle: unknown): void;
+}
+
+export const HOST_LIMITS = {
+  /** No frame for this long while visible: the worker is dead or stuck. */
+  silenceMs: 500,
+  /** More faults than this in a play ends it. */
+  maxFaults: 600,
+} as const;
+
+export interface GameHostOptions {
+  readonly worker: WorkerPort;
+  readonly bundle: Bundle;
+  readonly renderer: SceneRenderer;
+  readonly api: GameApi;
+  readonly clock: Clock;
+  readonly visible: () => boolean;
+  /** Only true when shell main chose the test preload (unpackaged, non-release, adult). */
+  readonly testBridge: boolean;
+  readonly seed: number;
+  readonly saved: unknown;
+  readonly assist?: AssistSettings;
+  /** Called once per second or so with the worker's step timing, for the dev overlay. */
+  readonly onStats?: (stats: HostStats) => void;
+}
+
+export interface HostStats {
+  readonly faults: number;
+  readonly stepMs: { readonly mean: number; readonly max: number };
+}
+
+export interface GameHost {
+  sendInput(pad: PadState): void;
+  pause(): void;
+  resume(): void;
+  /** The bot test interface of the running game; rejects unless the test bridge is on. */
+  test(call: string, args?: unknown[]): Promise<unknown>;
+  stop(): void;
+  readonly faults: number;
+  readonly running: boolean;
+}
+
+/** What a package may show: its own names plus the built-in library's. */
+export function vocabularyFor(bundle: Bundle): SceneVocabulary {
+  const byKind = (kind: "sound" | "music") =>
+    Object.entries(bundle.manifest.assets)
+      .filter(([, a]) => a.kind === kind)
+      .map(([id]) => id);
+  const keysOf = (schema: string): Set<string> => {
+    const entry = Object.entries(bundle.manifest.data).find(([, d]) => d.schema === schema);
+    const value = entry ? bundle.data[entry[0]] : undefined;
+    return new Set(typeof value === "object" && value !== null ? Object.keys(value) : []);
+  };
+  return {
+    text: bundle.text,
+    looks: keysOf("looks"),
+    sounds: new Set([...BUILTIN_SOUNDS, ...byKind("sound")]),
+    music: new Set([...BUILTIN_MUSIC, ...byKind("music")]),
+    themes: keysOf("tiles"),
+    backgrounds: keysOf("backgrounds"),
+  };
+}
+
+export function createGameHost(options: GameHostOptions): GameHost {
+  const { worker, bundle, renderer, api, clock } = options;
+  const vocab = vocabularyFor(bundle);
+  const maxSave = Math.min(bundle.manifest.save.maxBytes, PACKAGE_LIMITS.saveBytes);
+  let faults = 0;
+  let running = true;
+  let paused = false;
+  let ready = false;
+  let lastFrameAt = clock.now();
+  let nextTestId = 1;
+  let stats = { mean: 0, max: 0 };
+  const pending = new Map<number, { resolve(v: unknown): void; reject(e: Error): void }>();
+
+  const fail = (message: string) => {
+    if (!running) return;
+    running = false;
+    clock.clearInterval(watchdog);
+    worker.terminate();
+    for (const p of pending.values()) p.reject(new Error("the game stopped"));
+    pending.clear();
+    api.exit("error", message);
+  };
+  const count = (n: number) => {
+    faults += n;
+    if (faults > HOST_LIMITS.maxFaults) fail("This game stopped.");
+  };
+
+  const watchdog = clock.setInterval(() => {
+    if (!running || !ready || paused || !options.visible()) {
+      lastFrameAt = clock.now();
+      return;
+    }
+    if (clock.now() - lastFrameAt > HOST_LIMITS.silenceMs) fail("This game stopped.");
+  }, 100);
+
+  worker.onerror = () => fail("This game stopped.");
+  worker.onmessage = (event) => {
+    if (!running) return;
+    const msg = parseWorkerMessage(event.data);
+    if (!msg) return count(1);
+    switch (msg.type) {
+      case "ready":
+        ready = true;
+        lastFrameAt = clock.now();
+        api.ready();
+        break;
+      case "level": {
+        const checked = checkLevelScene(msg.scene, vocab);
+        count(checked.faults.length);
+        if (checked.scene) renderer.showLevel(checked.scene);
+        break;
+      }
+      case "frame": {
+        lastFrameAt = clock.now();
+        const checked = checkFrameScene(msg.scene, vocab);
+        count(checked.faults.length);
+        stats = msg.stepMs;
+        if (checked.scene && running) {
+          renderer.showFrame({
+            ...checked.scene,
+            texts: checked.scene.texts.map((t) => ({
+              ...t,
+              text: formatText(vocab.text, t.key, t.args),
+            })),
+          });
+          options.onStats?.({ faults, stepMs: stats });
+        }
+        break;
+      }
+      case "save": {
+        const size = JSON.stringify(msg.data)?.length ?? Infinity;
+        if (size <= maxSave) api.save(msg.data);
+        else count(1);
+        break;
+      }
+      case "exit":
+        running = false;
+        clock.clearInterval(watchdog);
+        worker.terminate();
+        api.exit("quit");
+        break;
+      case "stopped":
+        fail("This game stopped.");
+        break;
+      case "testResult": {
+        const p = pending.get(msg.id);
+        if (p) {
+          pending.delete(msg.id);
+          if (msg.error !== undefined) p.reject(new Error(msg.error));
+          else p.resolve(msg.value);
+        }
+        break;
+      }
+    }
+  };
+
+  const startMessage: StartMessage = {
+    type: "start",
+    code: bundle.code,
+    modules: bundle.manifest.modules.map((m) => m.path),
+    entry: bundle.manifest.entry,
+    family: bundle.manifest.family,
+    data: bundle.data,
+    schemas: Object.fromEntries(
+      Object.entries(bundle.manifest.data).map(([p, d]) => [p, d.schema]),
+    ),
+    textKeys: Object.keys(bundle.text),
+    save: options.saved,
+    seed: options.seed,
+    assist: options.assist ?? { invulnerable: false },
+    test: options.testBridge,
+    maxSaveBytes: maxSave,
+  };
+  worker.postMessage(startMessage);
+
+  let seq = 0;
+  return {
+    sendInput(pad) {
+      if (running) worker.postMessage({ type: "input", seq: ++seq, pad });
+    },
+    pause() {
+      paused = true;
+      if (running) worker.postMessage({ type: "pause" });
+    },
+    resume() {
+      paused = false;
+      lastFrameAt = clock.now();
+      if (running) worker.postMessage({ type: "resume" });
+    },
+    test(call, args = []) {
+      if (!options.testBridge || !running) return Promise.reject(new Error("no test interface"));
+      const id = nextTestId++;
+      return new Promise((resolve, reject) => {
+        pending.set(id, { resolve, reject });
+        worker.postMessage({ type: "test", id, call, args });
+      });
+    },
+    stop() {
+      if (!running) return;
+      running = false;
+      clock.clearInterval(watchdog);
+      worker.terminate();
+    },
+    get faults() {
+      return faults;
+    },
+    get running() {
+      return running;
+    },
+  };
+}
