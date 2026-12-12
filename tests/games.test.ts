@@ -190,7 +190,9 @@ describe("Lumi's screens", () => {
             const template = bundle.text[t.key] ?? "";
             for (const m of template.matchAll(BUTTON_TOKEN)) {
               expect(isHintButton(m[1]), `${t.key}: {btn:${m[1]}}`).toBe(true);
-              expect(KEYBOARD_KEYS[m[1] as HintButton].length).toBeGreaterThan(0);
+              // a real binding on the keyboard too (going back is the B button)
+              const bound = m[1] === "back" ? "b" : (m[1] as HintButton);
+              expect(KEYBOARD_KEYS[bound].length, `{btn:${m[1]}}`).toBeGreaterThan(0);
               hinted.set(s, true);
             }
           }
