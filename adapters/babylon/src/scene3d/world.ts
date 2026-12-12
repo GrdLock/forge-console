@@ -1,0 +1,163 @@
+/**
+ * One level's world: the ground, the road meshes, the water, the track parts that are models,
+ * the scenery, and the lookups (where the road is, how high the ground is) the rest of the
+ * renderer needs. Built when a level scene arrives and thrown away when the next one does.
+ */
+import { Color3, type Mesh, type Scene, type TransformNode, Quaternion } from "./babylon3d.ts";
+import { type Materials, alphaMaterial, freezeStatic, makeMesh } from "./build.ts";
+import type { Environment, LevelScene3D, ModelsFile } from "./lib.ts";
+import { type Instance, type ModelCache, instantiate } from "./models.ts";
+import { type MeshData, addFacet, emptyMesh, isEmpty } from "./mesh-data.ts";
+import { RoadIndex } from "./road-index.ts";
+import { buildRoadMeshes, frameAtS } from "./road-geometry.ts";
+import { Scenery } from "./scenery.ts";
+import { snapScenery } from "./scatter.ts";
+import { type Terrain, buildTerrain } from "./terrain.ts";
+import { basisQuat, hexRgb } from "./vec.ts";
+
+export interface WorldStats {
+  readonly roadSamples: number;
+  readonly sceneryInstances: number;
+  readonly sceneryChunks: number;
+  readonly vertices: number;
+  readonly triangles: number;
+  readonly buildMs: number;
+}
+
+export class World {
+  readonly terrain: Terrain;
+  readonly index: RoadIndex;
+  readonly scenery: Scenery;
+  readonly stats: WorldStats;
+  private readonly meshes: Mesh[] = [];
+  private readonly extras: { dispose(): void }[] = [];
+  private readonly parts: { inst: Instance; model: string }[] = [];
+
+  constructor(
+    private readonly scene: Scene,
+    private readonly materials: Materials,
+    private readonly cache: ModelCache,
+    models: ModelsFile,
+    readonly env: Environment,
+    readonly level: LevelScene3D,
+  ) {
+    const t0 = performance.now();
+    this.terrain = buildTerrain(level.roads, env);
+    const ground = this.terrain;
+    this.index = new RoadIndex(level.roads);
+    const keep = (m: Mesh): Mesh => {
+      freezeStatic(m);
+      this.meshes.push(m);
+      return m;
+    };
+    keep(makeMesh(scene, "ground", this.terrain.mesh, materials.lit));
+    let vertices = this.terrain.mesh.positions.length / 3;
+    let triangles = this.terrain.mesh.indices.length / 3;
+
+    const roads = buildRoadMeshes(level.roads, level.parts, env, {
+      heightAt: ground.heightAt,
+      colorAt: ground.colorAt,
+      shoulder: ground.cell * 1.5,
+    });
+    const add = (name: string, data: MeshData, mat: Mesh["material"]): void => {
+      if (isEmpty(data)) return;
+      vertices += data.positions.length / 3;
+      triangles += data.indices.length / 3;
+      keep(makeMesh(scene, name, data, mat as never));
+    };
+    add("road", roads.lit, materials.lit);
+    add("road-glow", roads.glow, materials.glow);
+    add("road-decal", roads.decal, materials.decal);
+    add("road-decal-glow", roads.decalGlow, materials.decalGlow);
+
+    if (this.terrain.waterY !== null && env.water) {
+      const t = this.terrain;
+      const water = emptyMesh();
+      const y = this.terrain.waterY;
+      const c = hexRgb(env.water.color);
+      addFacet(
+        water,
+        [
+          [t.minX, y, t.minZ],
+          [t.minX, y, t.maxZ],
+          [t.maxX, y, t.maxZ],
+          [t.maxX, y, t.minZ],
+        ],
+        c,
+        [0, 1, 0],
+      );
+      const mesh = makeMesh(
+        scene,
+        "water",
+        water,
+        alphaMaterial(scene, "water-mat", new Color3(c[0], c[1], c[2]), env.water.alpha),
+      );
+      this.extras.push(mesh.material!);
+      freezeStatic(mesh);
+      this.meshes.push(mesh);
+    }
+
+    // track parts that name a model (an arch, a sign, a grandstand) stand where the part is
+    this.placeParts(level);
+
+    this.scenery = new Scenery(scene, materials, models, cache);
+    const index = this.index;
+    const onRoad = (x: number, y: number, z: number): boolean => {
+      const hit = index.nearest(x, y, z, 12);
+      return hit !== null && Math.abs(hit.lat) <= hit.half + 0.5 && Math.abs(hit.height) < 1.5;
+    };
+    this.scenery.build(
+      level.scenery.map((b) => ({ model: b.model, t: snapScenery(b.t, ground.heightAt, onRoad) })),
+    );
+    this.stats = {
+      roadSamples: level.roads.reduce((a, r) => a + r.n, 0),
+      sceneryInstances: this.scenery.totalInstances,
+      sceneryChunks: this.scenery.chunkCount,
+      vertices,
+      triangles,
+      buildMs: performance.now() - t0,
+    };
+  }
+
+  private placeParts(level: LevelScene3D): void {
+    this.disposeParts();
+    for (const part of level.parts) {
+      const road = level.roads[part.road];
+      if (!part.model || !road) continue;
+      const f = frameAtS(road, part.s);
+      const asm = this.cache.get(part.model);
+      const inst = instantiate(this.scene, asm, null);
+      const p = f.pos;
+      inst.root.position.set(
+        p[0] + f.side[0] * part.lat,
+        p[1] + f.side[1] * part.lat,
+        p[2] + f.side[2] * part.lat,
+      );
+      const q = basisQuat(f.fwd, f.up);
+      inst.root.rotationQuaternion = new Quaternion(q[0], q[1], q[2], q[3]);
+      this.parts.push({ inst, model: part.model });
+    }
+  }
+
+  private disposeParts(): void {
+    for (const p of this.parts) p.inst.dispose();
+    this.parts.length = 0;
+  }
+
+  /** A library model finished loading: parts that were stand-ins are made properly. */
+  refreshModels(): void {
+    if (this.parts.some((p) => p.inst.asm.pending)) this.placeParts(this.level);
+    this.scenery.retry();
+  }
+
+  dispose(): void {
+    this.disposeParts();
+    this.scenery.dispose();
+    for (const m of this.meshes) m.dispose();
+    this.meshes.length = 0;
+    for (const e of this.extras) e.dispose();
+    this.extras.length = 0;
+  }
+}
+
+export type { TransformNode };

@@ -20,3 +20,6 @@ export function createEngine(canvas: HTMLCanvasElement, width: number, height: n
 export function createScene(engine: Engine): Scene {
   return new Scene(engine);
 }
+
+/** Runs a 3D game package on a page (the device's game page imports this for `dimension: "3d"`). */
+export { type PackagePage3d, type PackagePage3dOptions, runPackagePage3d } from "./scene3d/page.ts";

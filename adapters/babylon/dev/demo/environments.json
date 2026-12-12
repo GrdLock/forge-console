@@ -1,0 +1,112 @@
+{
+  "env": {
+    "sky": ["#5db7ff", "#e8f6ff"],
+    "sun": {
+      "dir": [0.45, -0.8, 0.4],
+      "color": "#fff4d6",
+      "intensity": 1.1
+    },
+    "ambient": "#9fb4d4",
+    "fog": {
+      "color": "#d4ecff",
+      "near": 140,
+      "far": 620
+    },
+    "ground": {
+      "color": "#6cc45c",
+      "color2": "#58b04e",
+      "hills": {
+        "height": 22,
+        "scale": 380,
+        "seed": 3
+      }
+    },
+    "weather": "none",
+    "clouds": 10,
+    "scatter": {
+      "trees": [
+        {
+          "model": "tree"
+        }
+      ]
+    },
+    "kerb": ["#ff4f4f", "#ffffff"],
+    "fence": "#b8864e",
+    "hedge": "#3f9a4a"
+  },
+  "env-snow": {
+    "sky": ["#8fc4f0", "#f4fbff"],
+    "sun": {
+      "dir": [0.3, -0.7, 0.5],
+      "color": "#f0f6ff",
+      "intensity": 1
+    },
+    "ambient": "#aab8d0",
+    "fog": {
+      "color": "#e8f2ff",
+      "near": 120,
+      "far": 520
+    },
+    "ground": {
+      "color": "#f6fbff",
+      "color2": "#e0ecf8",
+      "hills": {
+        "height": 30,
+        "scale": 420,
+        "seed": 9
+      }
+    },
+    "weather": "snow",
+    "clouds": 10,
+    "scatter": {
+      "trees": [
+        {
+          "model": "pine"
+        }
+      ],
+      "rocks": [
+        {
+          "model": "rock"
+        }
+      ]
+    },
+    "surfaces": {
+      "ice": "#9fdcf8",
+      "snow": "#f2f7ff"
+    },
+    "kerb": ["#3b6fe0", "#ffffff"]
+  },
+  "env-night": {
+    "sky": ["#1d1450", "#6a4aa8"],
+    "sun": {
+      "dir": [0.2, -0.9, 0.3],
+      "color": "#b8a8ff",
+      "intensity": 0.7
+    },
+    "ambient": "#5a4a98",
+    "fog": {
+      "color": "#3a2a78",
+      "near": 80,
+      "far": 420
+    },
+    "ground": {
+      "color": "#4a3a88",
+      "color2": "#3a2a70",
+      "hills": {
+        "height": 26,
+        "scale": 300,
+        "seed": 5
+      }
+    },
+    "weather": "none",
+    "clouds": 4,
+    "scatter": {
+      "trees": [
+        {
+          "model": "tree"
+        }
+      ]
+    },
+    "kerb": ["#a060ff", "#ffffff"]
+  }
+}

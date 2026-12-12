@@ -242,6 +242,9 @@ importers:
       '@forge/game-kit':
         specifier: workspace:*
         version: link:../../game-kit
+      '@forge/game-lib':
+        specifier: workspace:*
+        version: link:../../game-lib
     devDependencies:
       '@gltf-transform/core':
         specifier: ^4.5.1

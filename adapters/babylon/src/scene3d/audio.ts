@@ -1,0 +1,237 @@
+/**
+ * Sound for 3D games: the library's player (a sound or music loop by name, decoded once, played
+ * after the first key press) plus two voices that need no files: an engine hum whose pitch and
+ * loudness follow the frame's `engine`, and a skid noise. Copied from the 2D adapter's player,
+ * because each adapter keeps to its own engine.
+ */
+
+export interface AudioSource {
+  /** Where a built-in or package sound or track lives, or undefined if there is none. */
+  url(kind: "sound" | "music", name: string): string | undefined;
+  /** 0..1 volume from the manifest. */
+  volume(kind: "sound" | "music", name: string): number;
+}
+
+export interface GameAudio3d {
+  /** Call from a user gesture (key, touch, click). */
+  unlock(): void;
+  play(name: string): void;
+  music(name: string | null): void;
+  /** The engine hum: pitch (1 is a cruise) and volume 0..1. */
+  engine(pitch: number, volume: number): void;
+  /** Hold the skid noise on or off. */
+  skid(on: boolean): void;
+  mute(muted: boolean): void;
+  stop(): void;
+}
+
+export function createAudio3d(source: AudioSource): GameAudio3d {
+  const Ctx: typeof AudioContext | undefined =
+    typeof AudioContext !== "undefined"
+      ? AudioContext
+      : (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  let ctx: AudioContext | null = null;
+  let master: GainNode | null = null;
+  const buffers = new Map<string, Promise<AudioBuffer | null>>();
+  let wantedMusic: string | null = null;
+  let musicSource: AudioBufferSourceNode | null = null;
+  let musicGain: GainNode | null = null;
+  let muted = false;
+  const lastPlayed = new Map<string, number>();
+  // the synthesised voices
+  let hum: { gain: GainNode; oscs: OscillatorNode[]; filter: BiquadFilterNode } | null = null;
+  let skidVoice: { gain: GainNode } | null = null;
+  let wantedEngine = { pitch: 1, volume: 0 };
+  let wantedSkid = false;
+
+  function context(): AudioContext | null {
+    if (!Ctx) return null;
+    if (!ctx) {
+      ctx = new Ctx();
+      master = ctx.createGain();
+      master.gain.value = muted ? 0 : 0.8;
+      master.connect(ctx.destination);
+    }
+    return ctx;
+  }
+
+  function load(kind: "sound" | "music", name: string): Promise<AudioBuffer | null> {
+    const key = `${kind}:${name}`;
+    let p = buffers.get(key);
+    if (!p) {
+      const url = source.url(kind, name);
+      const c = context();
+      p =
+        url && c
+          ? fetch(url)
+              .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("missing"))))
+              .then((data) => c.decodeAudioData(data))
+              .catch(() => null)
+          : Promise.resolve(null);
+      buffers.set(key, p);
+    }
+    return p;
+  }
+
+  function startMusic(): void {
+    const c = ctx;
+    if (!c || !master || c.state !== "running") return;
+    const name = wantedMusic;
+    if (musicSource) {
+      const old = musicSource;
+      const oldGain = musicGain;
+      musicSource = null;
+      oldGain?.gain.setTargetAtTime(0, c.currentTime, 0.2);
+      setTimeout(() => {
+        try {
+          old.stop();
+        } catch {
+          /* already stopped */
+        }
+      }, 900);
+    }
+    if (!name) return;
+    void load("music", name).then((buffer) => {
+      if (!buffer || wantedMusic !== name || !ctx || !master) return;
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      gain.gain.setTargetAtTime(0.4 * source.volume("music", name), ctx.currentTime, 0.4);
+      src.connect(gain).connect(master);
+      src.start();
+      musicSource = src;
+      musicGain = gain;
+    });
+  }
+
+  /** Builds the engine hum and the skid noise once the context is running. */
+  function voices(): void {
+    const c = ctx;
+    if (!c || !master || c.state !== "running" || hum) return;
+    const filter = c.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 520;
+    const gain = c.createGain();
+    gain.gain.value = 0;
+    const oscs = [c.createOscillator(), c.createOscillator()];
+    oscs[0]!.type = "sawtooth";
+    oscs[1]!.type = "square";
+    for (const o of oscs) {
+      o.frequency.value = 60;
+      o.connect(filter);
+      o.start();
+    }
+    filter.connect(gain).connect(master);
+    hum = { gain, oscs, filter };
+    // skid: filtered noise
+    const length = c.sampleRate;
+    const noise = c.createBuffer(1, length, c.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource();
+    src.buffer = noise;
+    src.loop = true;
+    const band = c.createBiquadFilter();
+    band.type = "bandpass";
+    band.frequency.value = 1800;
+    band.Q.value = 0.8;
+    const sg = c.createGain();
+    sg.gain.value = 0;
+    src.connect(band).connect(sg).connect(master);
+    src.start();
+    skidVoice = { gain: sg };
+    applyVoices();
+  }
+
+  function applyVoices(): void {
+    const c = ctx;
+    if (!c || !hum) return;
+    const pitch = Math.max(0.2, wantedEngine.pitch);
+    const base = 48 * pitch;
+    hum.oscs[0]!.frequency.setTargetAtTime(base, c.currentTime, 0.05);
+    hum.oscs[1]!.frequency.setTargetAtTime(base * 1.5, c.currentTime, 0.05);
+    hum.filter.frequency.setTargetAtTime(380 + 520 * pitch, c.currentTime, 0.08);
+    hum.gain.gain.setTargetAtTime(0.11 * wantedEngine.volume, c.currentTime, 0.08);
+    skidVoice?.gain.gain.setTargetAtTime(wantedSkid ? 0.07 : 0, c.currentTime, 0.04);
+  }
+
+  return {
+    unlock() {
+      const c = context();
+      if (!c) return;
+      if (c.state === "suspended")
+        void c.resume().then(() => {
+          startMusic();
+          voices();
+        });
+      else voices();
+    },
+    play(name) {
+      const c = ctx;
+      if (!c || c.state !== "running" || !master) {
+        void load("sound", name); // warm the cache so the first play isn't late
+        return;
+      }
+      // the same sound twice in a few milliseconds is one sound
+      const now = c.currentTime;
+      if (now - (lastPlayed.get(name) ?? -1) < 0.04) return;
+      lastPlayed.set(name, now);
+      void load("sound", name).then((buffer) => {
+        if (!buffer || !ctx || !master) return;
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        const gain = ctx.createGain();
+        gain.gain.value = source.volume("sound", name);
+        src.connect(gain).connect(master);
+        src.start();
+      });
+    },
+    music(name) {
+      if (name === wantedMusic) return;
+      wantedMusic = name;
+      if (name) void load("music", name);
+      startMusic();
+    },
+    engine(pitch, volume) {
+      if (pitch === wantedEngine.pitch && volume === wantedEngine.volume) return;
+      wantedEngine = { pitch, volume };
+      applyVoices();
+    },
+    skid(on) {
+      if (on === wantedSkid) return;
+      wantedSkid = on;
+      applyVoices();
+    },
+    mute(m) {
+      muted = m;
+      if (master && ctx) master.gain.setTargetAtTime(m ? 0 : 0.8, ctx.currentTime, 0.05);
+    },
+    stop() {
+      wantedMusic = null;
+      try {
+        musicSource?.stop();
+      } catch {
+        /* already stopped */
+      }
+      musicSource = null;
+      hum = null;
+      skidVoice = null;
+      void ctx?.close();
+      ctx = null;
+      master = null;
+    },
+  };
+}
+
+/** A player that does nothing (tests, and pages with no sound). */
+export const NO_AUDIO3D: GameAudio3d = {
+  unlock() {},
+  play() {},
+  music() {},
+  engine() {},
+  skid() {},
+  mute() {},
+  stop() {},
+};

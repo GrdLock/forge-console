@@ -1,0 +1,339 @@
+/**
+ * Draws game-package 3D scenes with Babylon.js: the only place that touches the engine for 3D
+ * packages. It implements the library's `SceneRenderer3D` (a level once, then a frame per step)
+ * and knows nothing of any game: models, environments and looks are all by name from the
+ * package's data, library models by `lib:` name, text and sound by key.
+ *
+ * `showLevel` builds the world (ground, roads, scenery, sky); `showFrame` keeps the newest frame
+ * and plays its sounds and starts its effects; `render` (once per page frame, driven by the
+ * engine's loop unless `autoRender` is off) poses the camera and every object, draws the overlay
+ * if it changed, and renders the scene.
+ */
+import type { Bundle } from "@forge/game-lib";
+import {
+  type AbstractEngine,
+  Color3,
+  Color4,
+  FreeCamera,
+  Quaternion,
+  Scene,
+  Vector3,
+} from "./babylon3d.ts";
+import { type Materials, createMaterials } from "./build.ts";
+import { type GameAudio3d, NO_AUDIO3D } from "./audio.ts";
+import { Effects } from "./effects.ts";
+import type {
+  Environment,
+  EnvironmentsFile,
+  LevelScene3D,
+  LooksFile,
+  ModelsFile,
+  RenderFrame3D,
+  SceneRenderer3D,
+} from "./lib.ts";
+import { type LibrarySource, ModelCache } from "./models.ts";
+import { ObjectLayer } from "./objects.ts";
+import { Overlay, type OverlayContext } from "./overlay.ts";
+import { BlobShadows, type ShadowPlace, placeShadow } from "./shadows.ts";
+import { Sky } from "./sky.ts";
+import { Weather } from "./weather.ts";
+import { type World, World as WorldBuilder } from "./world.ts";
+import { basisQuat, cross3, norm3 } from "./vec.ts";
+
+export type Quality = "low" | "normal" | "high";
+
+export interface SceneRenderer3dOptions {
+  readonly engine: AbstractEngine;
+  /** The overlay canvas's 2D context (1280 x 720). */
+  readonly overlay: OverlayContext;
+  readonly bundle: Bundle;
+  readonly audio?: GameAudio3d;
+  /** Where the built-in library's models are served, and its manifest. */
+  readonly library?: LibrarySource | null;
+  readonly quality?: Quality;
+  /** Run the engine's own render loop (default). Tests turn it off and call `render()`. */
+  readonly autoRender?: boolean;
+}
+
+export interface RenderStats {
+  /** Objects posed in the last frame. */
+  objects: number;
+  /** Scenery meshes drawn (chunks times parts). */
+  sceneryMeshes: number;
+  effects: number;
+  /** The last level's numbers, or null before one. */
+  level: World["stats"] | null;
+  /** Milliseconds spent in `render()` (posing, overlay and the engine's draw submit). */
+  renderMs: number;
+}
+
+export interface SceneRenderer3d extends SceneRenderer3D {
+  /** Poses everything from the newest frame and draws one image. */
+  render(): void;
+  readonly scene: Scene;
+  readonly camera: FreeCamera;
+  readonly audio: GameAudio3d;
+  readonly stats: RenderStats;
+  /** The current world (null before the first level). */
+  readonly world: World | null;
+  /** Library models that finished loading since the last call (tests wait on this). */
+  whenModelsLoaded(): Promise<void>;
+  destroy(): void;
+}
+
+/** One data file by its schema name (a package may name its files freely). */
+export function dataBySchema<T>(bundle: Bundle, schema: string): T {
+  const entry = Object.entries(bundle.manifest.data).find(([, d]) => d.schema === schema);
+  return (entry ? bundle.data[entry[0]] : {}) as T;
+}
+
+export const DEFAULT_ENVIRONMENT: Environment = {
+  sky: ["#6fb7ff", "#e8f4ff"],
+  sun: { dir: [0.4, -1, 0.3], color: "#fff4d6", intensity: 1 },
+  ambient: "#8899aa",
+  fog: { color: "#d4e8ff", near: 150, far: 700 },
+  ground: { color: "#6aaa55" },
+  weather: "none",
+  clouds: 8,
+  scatter: {},
+};
+
+const EMPTY_LEVEL: LevelScene3D = {
+  type: "level3d",
+  environment: "",
+  roads: [],
+  parts: [],
+  scenery: [],
+  music: null,
+};
+
+const DEG = Math.PI / 180;
+
+/** The library models a package could ask for by name, found in its data, to load before they show. */
+export function libraryNames(...data: unknown[]): string[] {
+  const found = new Set<string>();
+  const text = data.map((d) => JSON.stringify(d ?? null)).join(" ");
+  for (const m of text.matchAll(/lib:[a-z0-9][a-z0-9._-]{0,39}/g)) found.add(m[0]);
+  return [...found];
+}
+
+export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRenderer3d {
+  const { engine, bundle } = options;
+  const audio = options.audio ?? NO_AUDIO3D;
+  const quality = options.quality ?? "normal";
+  const models = dataBySchema<ModelsFile>(bundle, "models");
+  const environments = dataBySchema<EnvironmentsFile>(bundle, "environments");
+  const looks = dataBySchema<LooksFile>(bundle, "looks");
+
+  const scene = new Scene(engine);
+  scene.skipPointerMovePicking = true;
+  scene.clearColor = new Color4(0.8, 0.9, 1, 1);
+  scene.ambientColor = Color3.Black();
+  const camera = new FreeCamera("cam", new Vector3(0, 5, -10), scene);
+  camera.minZ = 0.25;
+  camera.maxZ = 1200;
+  camera.rotationQuaternion = new Quaternion();
+  camera.inputs.clear();
+  scene.activeCamera = camera;
+
+  const materials: Materials = createMaterials(scene);
+  let modelsLoaded: (() => void) | null = null;
+  const cache = new ModelCache(scene, materials, models, options.library ?? null, () => {
+    world?.refreshModels();
+    modelsLoaded?.();
+  });
+  const objects = new ObjectLayer(scene, cache);
+  const shadows = new BlobShadows(scene);
+  const effects = new Effects(scene, quality === "low" ? 160 : 480);
+  const overlay = new Overlay(options.overlay);
+  overlay.setLooks(looks);
+  for (const name of libraryNames(models, environments)) void cache.preload(name);
+
+  let world: World | null = null;
+  let sky: Sky | null = null;
+  let weather: Weather | null = null;
+  let env: Environment = DEFAULT_ENVIRONMENT;
+  let cullDistance = 800;
+  let skidUntil = 0;
+  let latest: RenderFrame3D | null = null;
+  let fresh = false;
+  let seconds = 0;
+  let lastNow = performance.now();
+  let destroyed = false;
+  const stats: RenderStats = { objects: 0, sceneryMeshes: 0, effects: 0, level: null, renderMs: 0 };
+  const places: ShadowPlace[] = [];
+  const tmpQ: [number, number, number, number] = [0, 0, 0, 1];
+
+  function showLevel(level: LevelScene3D): void {
+    world?.dispose();
+    sky?.dispose();
+    weather?.dispose();
+    objects.clear();
+    effects.clear();
+    env = environments[level.environment] ?? DEFAULT_ENVIRONMENT;
+    const far = Math.max(600, env.fog.far * 1.35);
+    camera.maxZ = far;
+    cullDistance = env.fog.far * 1.1 + 30;
+    sky = new Sky(scene, env, { far });
+    weather = new Weather(scene, quality === "low" ? "none" : env.weather);
+    world = new WorldBuilder(scene, materials, cache, models, env, level);
+    overlay.setRoads(level.roads);
+    audio.music(level.music);
+    stats.level = world.stats;
+    // the next frame poses the camera and everything again
+    fresh = latest !== null;
+  }
+
+  function ensureWorld(): void {
+    if (!world) showLevel({ ...EMPTY_LEVEL });
+  }
+
+  function showFrame(frame: RenderFrame3D): void {
+    ensureWorld();
+    latest = frame;
+    fresh = true;
+    for (const s of frame.sounds) audio.play(s);
+    audio.engine(frame.engine.pitch, frame.engine.volume);
+    effects.emit(frame.effects);
+    if (frame.effects.some((e) => e.name === "skid")) skidUntil = performance.now() + 160;
+  }
+
+  function poseCamera(frame: RenderFrame3D): void {
+    const c = frame.camera;
+    let px = c.x;
+    let py = c.y;
+    let pz = c.z;
+    let dx = c.tx - px;
+    let dy = c.ty - py;
+    let dz = c.tz - pz;
+    const dl = Math.hypot(dx, dy, dz);
+    if (dl < 1e-6) {
+      dx = 0;
+      dy = 0;
+      dz = 1;
+    } else {
+      dx /= dl;
+      dy /= dl;
+      dz /= dl;
+    }
+    // roll turns the camera's up about the view direction
+    const view: [number, number, number] = [dx, dy, dz];
+    const right = norm3(cross3([0, 1, 0], view), [1, 0, 0]);
+    const camUp = norm3(cross3(view, right), [0, 1, 0]);
+    const s = Math.sin(c.roll);
+    const k = Math.cos(c.roll);
+    const up: [number, number, number] = [
+      right[0] * s + camUp[0] * k,
+      right[1] * s + camUp[1] * k,
+      right[2] * s + camUp[2] * k,
+    ];
+    if (c.shake > 0) {
+      const j = c.shake * 0.09;
+      px += (Math.random() - 0.5) * j * (right[0] + 1);
+      py += (Math.random() - 0.5) * j;
+      pz += (Math.random() - 0.5) * j * (right[2] + 1);
+    }
+    camera.position.set(px, py, pz);
+    const q = basisQuat(view, up, tmpQ);
+    const rq = camera.rotationQuaternion!;
+    rq.x = q[0];
+    rq.y = q[1];
+    rq.z = q[2];
+    rq.w = q[3];
+    camera.fov = c.fov * DEG;
+  }
+
+  function render(): void {
+    if (destroyed) return;
+    const t0 = performance.now();
+    const dt = Math.min(0.05, (t0 - lastNow) / 1000);
+    lastNow = t0;
+    seconds += dt;
+    ensureWorld();
+    const w = world!;
+    if (latest && fresh) {
+      fresh = false;
+      poseCamera(latest);
+      objects.update(latest.objects, latest.camera, cullDistance, seconds, dt);
+      places.length = 0;
+      for (const spot of objects.spots) {
+        const p = placeShadow(spot, w.index, w.terrain.heightAt, (road, sample) => {
+          const r = w.level.roads[road]!;
+          return [r.up[sample * 3]!, r.up[sample * 3 + 1]!, r.up[sample * 3 + 2]!];
+        });
+        if (p) places.push(p);
+      }
+      shadows.update(places);
+      overlay.draw(
+        {
+          texts: latest.texts,
+          hud: latest.hud,
+          markers: latest.markers,
+          minimap: latest.minimap,
+          fade: latest.overlay.fade,
+          dim: latest.overlay.dim,
+        },
+        seconds,
+      );
+      stats.objects = objects.drawn;
+    } else if (latest) {
+      overlay.draw(
+        {
+          texts: latest.texts,
+          hud: latest.hud,
+          markers: latest.markers,
+          minimap: latest.minimap,
+          fade: latest.overlay.fade,
+          dim: latest.overlay.dim,
+        },
+        seconds,
+      );
+    }
+    audio.skid(t0 < skidUntil);
+    const cp = camera.position;
+    effects.update(dt);
+    weather?.update(seconds, cp.x, cp.y, cp.z);
+    sky?.update(cp.x, cp.y, cp.z, seconds);
+    w.scenery.update(cp.x, cp.y, cp.z, cullDistance);
+    stats.sceneryMeshes = w.scenery.instances;
+    stats.effects = effects.alive;
+    scene.render();
+    stats.renderMs = performance.now() - t0;
+  }
+
+  if (options.autoRender !== false) engine.runRenderLoop(render);
+
+  return {
+    showLevel,
+    showFrame,
+    render,
+    scene,
+    camera,
+    audio,
+    stats,
+    get world() {
+      return world;
+    },
+    whenModelsLoaded() {
+      return new Promise((resolve) => {
+        modelsLoaded = () => {
+          modelsLoaded = null;
+          resolve();
+        };
+      });
+    },
+    destroy() {
+      destroyed = true;
+      engine.stopRenderLoop(render);
+      audio.stop();
+      world?.dispose();
+      sky?.dispose();
+      weather?.dispose();
+      objects.clear();
+      shadows.dispose();
+      effects.dispose();
+      cache.dispose();
+      scene.dispose();
+    },
+  };
+}

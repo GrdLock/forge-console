@@ -1,0 +1,410 @@
+/**
+ * Models as Babylon nodes. A model from `models.json` becomes a few cached source meshes (its
+ * still parts merged into one lit and one glowing mesh, each moving part its own small mesh
+ * around its own centre), and every object that uses it is a cheap tree of instances of those
+ * meshes: a root, a node per moving part that the roles animate, and a node per mount where
+ * other models (wheels, a racer, a flag) are attached. Library glTF models (`lib:name`) load
+ * once and are instanced the same way; until one has loaded it shows as a plain box.
+ */
+import { type LibraryManifest, type ModelEntry, fileUrl } from "../library/manifest.ts";
+import {
+  type AbstractMesh,
+  type AnimationGroup,
+  type AssetContainer,
+  LoadAssetContainerAsync,
+  type Mesh,
+  type Scene,
+  TransformNode,
+} from "./babylon3d.ts";
+import { type Materials, makeMesh } from "./build.ts";
+import type { Model, ModelsFile } from "./lib.ts";
+import { isEmpty } from "./mesh-data.ts";
+import { type ModelBuild, type MovingPart, buildModel } from "./primitives.ts";
+
+export const MOUNT_NAMES = [
+  "wheelFL",
+  "wheelFR",
+  "wheelRL",
+  "wheelRR",
+  "seat",
+  "flag",
+  "hat",
+] as const;
+export type MountName = (typeof MOUNT_NAMES)[number];
+
+const MOUNTS_OF_KIND: Record<string, readonly MountName[]> = {
+  wheel: ["wheelFL", "wheelFR", "wheelRL", "wheelRR"],
+  seat: ["seat"],
+  flag: ["flag"],
+  hat: ["hat"],
+};
+export const mountsForKind = (kind: string | undefined): readonly MountName[] =>
+  (kind ? MOUNTS_OF_KIND[kind] : undefined) ?? [];
+
+export interface LibrarySource {
+  readonly baseUrl: string;
+  readonly manifest: LibraryManifest;
+}
+
+/** One model, built once: the source meshes every instance copies. */
+export interface Assembly {
+  readonly id: string;
+  /** Half-width, height and half-length. */
+  readonly size: readonly [number, number, number];
+  /** Radius of the blob shadow (0: none). */
+  readonly shadow: number;
+  /** The kind of mount this model goes on, when it is a part of another model. */
+  readonly mountKind: string | undefined;
+  readonly mounts: Readonly<Partial<Record<MountName, readonly [number, number, number]>>>;
+  readonly lit: Mesh | null;
+  readonly glow: Mesh | null;
+  readonly movers: readonly { readonly part: MovingPart; readonly mesh: Mesh }[];
+  /** A library glTF model (loaded), instead of the meshes above. */
+  readonly lib: LibModel | null;
+  /** True while a library model is still loading and this is a stand-in. */
+  readonly pending: boolean;
+}
+
+export interface LibModel {
+  readonly name: string;
+  readonly container: AssetContainer;
+  readonly entry: ModelEntry;
+  /** Scale, and the shift that puts the model's feet at the origin and its middle on it. */
+  readonly scale: number;
+  readonly shift: readonly [number, number, number];
+  readonly clips: Readonly<Record<string, string>>;
+}
+
+export interface Mover {
+  readonly node: TransformNode;
+  readonly part: MovingPart;
+  angle: number;
+}
+
+export interface Instance {
+  readonly root: TransformNode;
+  readonly movers: Mover[];
+  readonly mounts: Map<MountName, TransformNode>;
+  readonly asm: Assembly;
+  clips: Map<string, AnimationGroup> | null;
+  playing: string;
+  dispose(): void;
+}
+
+/** How big a library model is when drawn: a size of one of its sides, in metres. */
+export interface LibSize {
+  readonly axis: "x" | "y" | "z" | "max";
+  readonly metres: number;
+}
+
+/** Library models come in whatever size their artists chose; these set them to the game's scale. */
+export const LIB_SIZES: Readonly<Record<string, LibSize>> = {
+  kart: { axis: "z", metres: 2.6 },
+  "kart-red": { axis: "z", metres: 2.6 },
+  "pine-tree": { axis: "y", metres: 7 },
+  "palm-tree": { axis: "y", metres: 7 },
+  flag: { axis: "y", metres: 4 },
+  "start-arch": { axis: "x", metres: 15.5 },
+  "boost-pad": { axis: "x", metres: 5.5 },
+  "wooden-gate": { axis: "x", metres: 7 },
+  "thorn-bush": { axis: "max", metres: 1.6 },
+  hero: { axis: "y", metres: 1.7 },
+  explorer: { axis: "y", metres: 1.8 },
+  cat: { axis: "y", metres: 1.2 },
+  slime: { axis: "y", metres: 1.1 },
+  crab: { axis: "max", metres: 1.3 },
+  beetle: { axis: "max", metres: 1.3 },
+};
+/** Anything not listed (pickups and the like). */
+export const LIB_DEFAULT: LibSize = { axis: "max", metres: 1 };
+
+export const libScale = (name: string, extent: readonly [number, number, number]): number => {
+  const size = LIB_SIZES[name] ?? LIB_DEFAULT;
+  const e =
+    size.axis === "x"
+      ? extent[0]
+      : size.axis === "y"
+        ? extent[1]
+        : size.axis === "z"
+          ? extent[2]
+          : Math.max(...extent);
+  return e > 1e-6 ? size.metres / e : 1;
+};
+
+const BOX_MODEL: Model = {
+  size: [0.5, 1, 0.5],
+  parts: [{ s: "box", p: [0, 0.5, 0], size: [1, 1, 1], c: "#9a9aa8" }],
+};
+
+export class ModelCache {
+  private readonly built = new Map<string, Assembly>();
+  private readonly loading = new Map<string, Promise<void>>();
+  private readonly loaded = new Map<string, LibModel | null>();
+  /** Bumped whenever a library model finishes loading: objects built from stand-ins rebuild. */
+  version = 0;
+
+  constructor(
+    private readonly scene: Scene,
+    private readonly materials: Materials,
+    private readonly models: ModelsFile,
+    private readonly library: LibrarySource | null,
+    private readonly onLoaded: () => void = () => {},
+  ) {}
+
+  isLibrary(id: string): boolean {
+    return id.startsWith("lib:");
+  }
+
+  /** Starts loading a library model (a no-op for any other id, or if it is loading already). */
+  preload(id: string): Promise<void> {
+    if (!this.isLibrary(id) || !this.library) return Promise.resolve();
+    const name = id.slice(4);
+    let p = this.loading.get(name);
+    if (!p) {
+      p = this.loadLibrary(name).then((lib) => {
+        this.loaded.set(name, lib);
+        this.version++;
+        this.onLoaded();
+      });
+      this.loading.set(name, p);
+    }
+    return p;
+  }
+
+  /** True when `id` can be drawn properly now (a model of the package, or a loaded library one). */
+  ready(id: string): boolean {
+    return !this.isLibrary(id) || this.loaded.has(id.slice(4));
+  }
+
+  get(id: string, tint?: string, tint2?: string): Assembly {
+    const lib = this.isLibrary(id);
+    const loaded = lib ? this.loaded.get(id.slice(4)) : undefined;
+    const pending = lib && loaded === undefined;
+    if (pending) void this.preload(id);
+    const key = lib ? (loaded ? id : `${id}#pending`) : `${id}|${tint ?? ""}|${tint2 ?? ""}`;
+    let asm = this.built.get(key);
+    if (!asm) {
+      asm =
+        lib && loaded ? this.libAssembly(id, loaded) : this.procAssembly(id, tint, tint2, pending);
+      this.built.set(key, asm);
+    }
+    return asm;
+  }
+
+  private procAssembly(
+    id: string,
+    tint: string | undefined,
+    tint2: string | undefined,
+    pending: boolean,
+  ): Assembly {
+    const model = this.models[id] ?? BOX_MODEL;
+    const build: ModelBuild = buildModel(model, tint, tint2);
+    const lit = isEmpty(build.lit)
+      ? null
+      : makeMesh(this.scene, `${id}-lit`, build.lit, this.materials.lit);
+    const glow = isEmpty(build.glow)
+      ? null
+      : makeMesh(this.scene, `${id}-glow`, build.glow, this.materials.glow);
+    for (const m of [lit, glow]) if (m) m.isVisible = false;
+    const movers = build.moving.map((part) => {
+      const mesh = makeMesh(
+        this.scene,
+        `${id}-${part.role}`,
+        part.mesh,
+        part.glow ? this.materials.glow : this.materials.lit,
+      );
+      mesh.isVisible = false;
+      return { part, mesh };
+    });
+    return {
+      id,
+      size: model.size,
+      shadow: model.shadow ?? Math.max(model.size[0], model.size[2]) * 0.95,
+      mountKind: model.mount,
+      mounts: model.mounts ?? {},
+      lit,
+      glow,
+      movers,
+      lib: null,
+      pending,
+    };
+  }
+
+  private libAssembly(id: string, lib: LibModel): Assembly {
+    return {
+      id,
+      size: [1, 1, 1],
+      shadow: 0,
+      mountKind: undefined,
+      mounts: {},
+      lit: null,
+      glow: null,
+      movers: [],
+      lib,
+      pending: false,
+    };
+  }
+
+  private async loadLibrary(name: string): Promise<LibModel | null> {
+    const entry = this.library?.manifest.models[name];
+    if (!this.library || !entry) return null;
+    try {
+      const container = await LoadAssetContainerAsync(
+        fileUrl(this.library.baseUrl, entry.file),
+        this.scene,
+      );
+      // measure one copy: its box decides the scale and the shift that stands it on the origin
+      const probe = container.instantiateModelsToScene((s) => `probe:${name}:${s}`, false);
+      const holder = new TransformNode(`probe-${name}`, this.scene);
+      const facing = new TransformNode(`probe-${name}-facing`, this.scene);
+      facing.parent = holder;
+      facing.rotation.y = ((entry.yaw ?? 0) * Math.PI) / 180;
+      for (const n of probe.rootNodes) n.parent = facing;
+      holder.computeWorldMatrix(true);
+      const { min, max } = holder.getHierarchyBoundingVectors(true);
+      for (const g of probe.animationGroups) g.dispose();
+      holder.dispose(false, false);
+      for (const n of probe.rootNodes) n.dispose();
+      const extent: [number, number, number] = [max.x - min.x, max.y - min.y, max.z - min.z];
+      const scale = libScale(name, extent);
+      return {
+        name,
+        container,
+        entry,
+        scale,
+        shift: [(-(min.x + max.x) / 2) * scale, -min.y * scale, (-(min.z + max.z) / 2) * scale],
+        clips: entry.animations ?? {},
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  dispose(): void {
+    for (const a of this.built.values()) {
+      a.lit?.dispose();
+      a.glow?.dispose();
+      for (const m of a.movers) m.mesh.dispose();
+    }
+    this.built.clear();
+    for (const l of this.loaded.values()) l?.container.dispose();
+    this.loaded.clear();
+  }
+}
+
+let serial = 0;
+
+/** A tree of instances of an assembly, ready to be placed under a node and animated. */
+export function instantiate(scene: Scene, asm: Assembly, parent: TransformNode | null): Instance {
+  const root = new TransformNode(`${asm.id}#${++serial}`, scene);
+  if (parent) root.parent = parent;
+  const movers: Mover[] = [];
+  const mounts = new Map<MountName, TransformNode>();
+  let clips: Map<string, AnimationGroup> | null = null;
+  const disposers: (() => void)[] = [];
+  const attach = (src: Mesh, at: TransformNode): void => {
+    const inst = src.createInstance(`${asm.id}-i`);
+    inst.parent = at;
+    inst.isPickable = false;
+    inst.doNotSyncBoundingInfo = false;
+  };
+
+  if (asm.lib) {
+    const lib = asm.lib;
+    const holder = new TransformNode(`${lib.name}-holder`, scene);
+    holder.parent = root;
+    holder.scaling.setAll(lib.scale);
+    holder.position.set(lib.shift[0], lib.shift[1], lib.shift[2]);
+    const facing = new TransformNode(`${lib.name}-facing`, scene);
+    facing.parent = holder;
+    facing.rotation.y = ((lib.entry.yaw ?? 0) * Math.PI) / 180;
+    const copy = lib.container.instantiateModelsToScene((s) => `${lib.name}#${serial}:${s}`, false);
+    for (const n of copy.rootNodes) n.parent = facing;
+    for (const m of facing.getChildMeshes()) (m as AbstractMesh).isPickable = false;
+    clips = new Map();
+    const byClip = new Map(lib.container.animationGroups.map((g, i) => [g.name, i]));
+    for (const [kitName, clip] of Object.entries(lib.clips)) {
+      const i = byClip.get(clip);
+      const g = i === undefined ? undefined : copy.animationGroups[i];
+      if (g) {
+        g.stop();
+        clips.set(kitName, g);
+      }
+    }
+    for (const g of copy.animationGroups) if (![...clips.values()].includes(g)) g.stop();
+    disposers.push(() => {
+      for (const g of copy.animationGroups) g.dispose();
+      for (const n of copy.rootNodes) n.dispose();
+      for (const s of copy.skeletons) s.dispose();
+    });
+  } else {
+    if (asm.lit) attach(asm.lit, root);
+    if (asm.glow) attach(asm.glow, root);
+    for (const m of asm.movers) {
+      const node = new TransformNode(`${asm.id}-${m.part.role}`, scene);
+      node.parent = root;
+      node.position.set(m.part.centre[0], m.part.centre[1], m.part.centre[2]);
+      attach(m.mesh, node);
+      movers.push({ node, part: m.part, angle: 0 });
+    }
+    for (const name of MOUNT_NAMES) {
+      const p = asm.mounts[name];
+      if (!p) continue;
+      const node = new TransformNode(`${asm.id}-${name}`, scene);
+      node.parent = root;
+      node.position.set(p[0], p[1], p[2]);
+      mounts.set(name, node);
+    }
+  }
+  return {
+    root,
+    movers,
+    mounts,
+    asm,
+    clips,
+    playing: "",
+    dispose() {
+      for (const d of disposers) d();
+      root.dispose(false, false);
+    },
+  };
+}
+
+/** What the roles do, for a moving part at time `t` (seconds), moving `speed` m/s, steering `steer`. */
+export function updateMover(
+  m: Mover,
+  t: number,
+  dt: number,
+  speed: number,
+  steer: number,
+  lively: number,
+): void {
+  const { part, node } = m;
+  const rate = part.rate;
+  switch (part.role) {
+    case "wheel":
+      m.angle += (speed / part.radius) * rate * dt;
+      node.rotation.x = m.angle;
+      break;
+    case "steer":
+      node.rotation.y = steer * (part.amp ?? 0.45);
+      break;
+    case "spin":
+      node.rotation.y = t * rate * 2;
+      break;
+    case "bob":
+      node.position.y = part.centre[1] + Math.sin(t * rate * 3) * (part.amp ?? 0.2);
+      break;
+    case "wiggle":
+      node.rotation.y = Math.sin(t * rate * 7) * (part.amp ?? 0.2) * lively;
+      break;
+    case "sway":
+      node.rotation.z = Math.sin(t * rate * 2.2) * (part.amp ?? 0.2);
+      break;
+    case "pulse": {
+      const k = 1 + Math.sin(t * rate * 4) * (part.amp ?? 0.2);
+      node.scaling.set(k, k, k);
+      break;
+    }
+  }
+}

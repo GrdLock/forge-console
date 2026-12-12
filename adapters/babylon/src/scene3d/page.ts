@@ -1,0 +1,126 @@
+/**
+ * Runs a 3D game package on a page: the worker, the library's page host, the Babylon scene
+ * renderer and the pad. Used by the device's game page and by the dev page, so both play a game
+ * the same way. The 3D twin of the 2D adapter's `runPackagePage`.
+ */
+import type { Bundle } from "@forge/game-lib";
+import { type GameApi, type GameHost, createGameHost } from "@forge/game-lib/host";
+import { Engine } from "@babylonjs/core/Engines/engine.js";
+import { createPadReader } from "../input/pad-reader.ts";
+import { type LibraryManifest } from "../library/manifest.ts";
+import { createAudio3d } from "./audio.ts";
+import { type Quality, type SceneRenderer3d, createSceneRenderer3d } from "./renderer.ts";
+import { OVERLAY_H, OVERLAY_W } from "./overlay-layout.ts";
+import type { OverlayContext } from "./overlay.ts";
+
+export interface PackagePage3dOptions {
+  readonly stage: HTMLElement;
+  readonly bundle: Bundle;
+  /** Where the built-in library is served (`/library`). */
+  readonly libraryUrl: string;
+  readonly worker: Worker;
+  readonly api: GameApi;
+  readonly saved: unknown;
+  readonly seed?: number;
+  readonly assist?: boolean;
+  /** Open the bot's test interface. Only a page whose host allowed the test hook passes true. */
+  readonly testBridge?: boolean;
+  /** Called when the host says the game has stopped (a worker failure, say). */
+  readonly onStopped?: (message: string) => void;
+  /** `low` for weak GPUs (fewer particles, no weather), `high` for the best look. */
+  readonly quality?: Quality;
+}
+
+export interface PackagePage3d {
+  readonly host: GameHost;
+  readonly renderer: SceneRenderer3d;
+  readonly canvas: HTMLCanvasElement;
+  /** Time between animation frames in ms, newest last: for fps measurement. */
+  readonly frames: number[];
+  readonly info: { fps: number; stepMs: { mean: number; max: number }; faults: number };
+}
+
+export async function runPackagePage3d(options: PackagePage3dOptions): Promise<PackagePage3d> {
+  const { bundle, libraryUrl, stage } = options;
+  const manifest = (await (await fetch(`${libraryUrl}/manifest.json`)).json()) as LibraryManifest;
+  const entry = (kind: "sound" | "music", name: string) =>
+    (kind === "sound" ? manifest.sounds : manifest.music)[name];
+
+  const canvas = document.createElement("canvas");
+  canvas.width = OVERLAY_W;
+  canvas.height = OVERLAY_H;
+  canvas.style.display = "block";
+  const layer = document.createElement("canvas");
+  layer.width = OVERLAY_W;
+  layer.height = OVERLAY_H;
+  layer.style.cssText = "position:absolute;left:0;top:0;pointer-events:none";
+  stage.style.position = stage.style.position || "relative";
+  stage.append(canvas, layer);
+  const engine = new Engine(canvas, true, {
+    adaptToDeviceRatio: false,
+    antialias: true,
+    powerPreference: "high-performance",
+  });
+  engine.setSize(OVERLAY_W, OVERLAY_H);
+
+  const audio = createAudio3d({
+    url: (kind, name) => {
+      const e = entry(kind, name);
+      return e ? `${libraryUrl}/${e.file}` : undefined;
+    },
+    volume: (kind, name) => entry(kind, name)?.volume ?? 1,
+  });
+  const renderer = createSceneRenderer3d({
+    engine,
+    overlay: layer.getContext("2d") as unknown as OverlayContext,
+    bundle,
+    audio,
+    library: { baseUrl: libraryUrl, manifest },
+    ...(options.quality ? { quality: options.quality } : {}),
+  });
+  const pads = createPadReader();
+  pads.onGesture(() => audio.unlock());
+
+  const info = { fps: 0, stepMs: { mean: 0, max: 0 }, faults: 0 };
+  const host = createGameHost({
+    worker: options.worker as never,
+    bundle,
+    renderer,
+    api: options.api,
+    clock: {
+      now: () => performance.now(),
+      setInterval: (fn, ms) => setInterval(fn, ms),
+      clearInterval: (h) => clearInterval(h as number),
+    },
+    visible: () => document.visibilityState === "visible",
+    testBridge: options.testBridge === true,
+    seed: options.seed ?? Math.floor(Math.random() * 1e9),
+    saved: options.saved,
+    assist: { invulnerable: options.assist === true },
+    inputKind: () => pads.kind,
+    onStats: (s) => {
+      info.faults = s.faults;
+      info.stepMs = s.stepMs;
+    },
+  });
+
+  const frames: number[] = [];
+  let last = performance.now();
+  let counted = 0;
+  let fpsAt = last;
+  const tick = (now: number): void => {
+    frames.push(now - last);
+    if (frames.length > 40000) frames.splice(0, 10000);
+    last = now;
+    if (host.running) host.sendInput(pads.read());
+    counted++;
+    if (now - fpsAt > 500) {
+      info.fps = (counted * 1000) / (now - fpsAt);
+      counted = 0;
+      fpsAt = now;
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  return { host, renderer, canvas, frames, info };
+}
