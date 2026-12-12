@@ -872,6 +872,379 @@ function crystalCaverns(): LevelOut {
   );
 }
 
+// ======== World 4: Sky Kingdom =================================================================
+
+const SKY = { ground: [], sky: ["A", "R"] };
+
+/**
+ * A climbing shaft for the sky levels, from `bottom` up to `top` between columns `x0` and `x1`:
+ * clouds on the left (3 rows apart), wheels in the middle, planks with springs on the right.
+ */
+function skyClimb(c: Course, x0: number, x1: number, bottom: number, top: number): void {
+  const w = x1 - x0;
+  const third = Math.floor(w / 3);
+  // left: clouds to bounce up, three rows apart, side to side and never one over the other
+  const cw = Math.min(5, Math.floor((third - 1) / 2));
+  for (let y = bottom - 3, k = 0; y > top; y -= 3, k++)
+    c.text(x0 + (k % 2 ? 2 + cw : 1), y, "o".repeat(cw));
+  // middle: wheels, one above the other, 12 rows apart, then a ladder of planks to the top
+  const mid = x0 + third + Math.floor(third / 2);
+  let last = bottom;
+  for (let y = bottom - 6, k = 0; y > top + 4; y -= 12, k++) {
+    c.part("movers", {
+      x: mid - 1,
+      y,
+      w: 3,
+      path: "loop",
+      r: 4,
+      speed: 1.5,
+      start: (k * 90) % 360,
+    });
+    last = y;
+  }
+  for (let y = last - 7, k = 0; y > top; y -= 3, k++) c.text(mid - 3 + (k % 2) * 3, y, "====");
+  // right: planks five rows apart, side to side, with a spring at the inner end of each (never
+  // under the plank above it)
+  const r = x0 + 2 * third;
+  for (let y = bottom - 5, k = 0; y > top; y -= 5, k++) {
+    const a = k % 2 === 0;
+    c.text(r + (a ? 0 : 5), y, "=====");
+    c.text(r + (a ? 4 : 5), y - 1, "S");
+  }
+  c.text(r + 2, bottom - 1, "S");
+}
+
+/**
+ * 4-1 Cloud Hop. Challenge 4, wheels: the mist rises and you climb, by clouds, wheels or springs;
+ * then across the top and down the far side, a staircase of clouds and planks.
+ */
+function cloudHop(): LevelOut {
+  const H = 120;
+  const c = new Course(H, 114);
+  c.begin("sky").flat(102);
+  c.fill(0, 0, 2, 114, "#");
+  c.fill(64, 7, 2, 107, "#");
+  c.fill(100, 0, 2, 114, "#");
+  c.text(4, 113, "P  1        2               3");
+  // beat 1, safe: the first wheel turns over flat ground, before the mist starts to rise
+  skyClimb(c, 2, 64, 114, 8);
+  c.text(30, 112, "* *");
+  // ledges across the whole shaft: checkpoints, and a breather each
+  for (const y of [66, 36]) {
+    c.fill(2, y, 62, 1, "=");
+    c.text(32, y - 1, "K");
+  }
+  // lanterns: one up each way
+  c.text(7, 49, "L");
+  c.text(33, 54, "L");
+  c.text(56, 23, "L");
+  c.text(10, 80, "* * *");
+  c.text(44, 70, "* * *");
+  // the top: a cloud field, its ends over the clouds and the planks, and on over the wall
+  c.fill(13, 6, 29, 1, "o");
+  c.fill(42, 6, 30, 1, "=");
+  c.text(20, 5, "*  *  *  *  *");
+  c.text(68, 5, "K");
+  c.part("formations", { kind: "flyer", x: 33, y: 80, count: 3, gap: 3, pattern: "circle" });
+  c.part("formations", { kind: "flyer", x: 33, y: 50, count: 3, gap: 3, pattern: "circle" });
+  c.part("formations", { kind: "flyer", x: 33, y: 22, count: 4, gap: 3, pattern: "circle" });
+  c.part("scroll", { axis: "up", from: 100, to: 0, speed: 1.4, chase: "rising-mist" });
+  // beat 4: down the far side, floor by floor, each with its gap at the other end; wheels
+  // turning in the gaps of some, bugs on others, crumbling clouds near the bottom
+  for (let i = 0; i < 17; i++) {
+    const y = 12 + 6 * i;
+    const right = i % 2 === 0;
+    const kind = i > 12 ? "c" : "=";
+    for (let x = 66; x < 100; x++) if (right ? x < 94 : x > 71) c.set(x, y, kind);
+    if (i % 4 === 1) c.text(80, y - 1, "e");
+    if (i % 4 === 3) c.text(right ? 74 : 90, y - 1, "* * *");
+    if (i % 5 === 2)
+      c.part("movers", { x: right ? 95 : 67, y: y + 3, w: 3, path: "loop", r: 2, speed: 1.2 });
+  }
+  c.text(84, 59, "H");
+  c.text(92, 113, "G");
+  return finish(c, {
+    id: "4-1",
+    theme: "cloud",
+    background: "sky",
+    music: "happy-tune",
+    challenge: 4,
+    signature: "wheels",
+    signs: ["cloud", "wheel", "spring"],
+    deco: { ...SKY, seed: 41 },
+  });
+}
+
+/** 4-2 Storm Front. Challenge 4, wind: clouds in the gusts, a bridge of spinners, the low road. */
+function stormFront(): LevelOut {
+  const c = new Course(44, 30);
+  c.begin("start").flat(16).above(2, 1, "P").above(10, 1, "* *");
+  // beat 1, safe: a gust over flat ground, pushing you along
+  c.begin("first-gust").flat(30).above(2, 1, "1").above(10, 3, "* * * *");
+  c.add("wind", 6, 8, { w: 22, h: 8, force: 5 });
+  c.begin("gust-gaps").flat(6).gap(4).flat(6).gap(5).flat(8).above(8, 3, "*").above(18, 3, "*");
+  c.part("wind", { x: c.col(0), y: 18, w: 29, h: 12, force: 5 });
+  c.begin("checkpoint").flat(10).above(4, 1, "K");
+  // three ways: storm clouds above (wind), the middle bridge (spinners), the low road (bees)
+  c.begin("three-ways");
+  const k0 = c.x;
+  const n = 96;
+  c.flat(n);
+  c.rock(k0, n, 30);
+  c.carve(k0, 31, n, 6);
+  for (const x of [6, 50, 86]) c.carve(k0 + x, 30, 4, 1);
+  // the middle: the bridge (the ground line), with spinners to time
+  c.part("hazards", { kind: "spinner", x: k0 + 20.5, y: 26, balls: 4, speed: 0.4 });
+  c.part("hazards", { kind: "spinner", x: k0 + 40.5, y: 26, balls: 4, speed: -0.45 });
+  c.part("hazards", { kind: "spinner", x: k0 + 70.5, y: 26, balls: 5, speed: 0.5, double: true });
+  c.text(k0 + 26, 28, "* * *");
+  c.text(k0 + 56, 28, "* * *");
+  // above: storm clouds in the wind, reached by a spring
+  c.text(k0 + 2, 29, "S");
+  c.text(k0 + 5, 25, "ooooo   ooooo   ooooo   ooooo   ooooo   ooooo   ooooo   ooooo   ooooo");
+  c.text(k0 + 6, 24, "*       S           *         *");
+  c.text(k0 + 10, 19, "=======");
+  c.text(k0 + 12, 18, "*L*");
+  c.part("wind", { x: k0 + 4, y: 15, w: n - 8, h: 10, force: -3 });
+  // below: the low road, bees in waves
+  c.text(k0 + 4, 36, "     *  *       e       *  *        e      9");
+  c.add("formations", 24, -4, { kind: "flyer", count: 4, gap: 2, pattern: "wave" });
+  c.add("formations", 62, -4, { kind: "flyer", count: 4, gap: 2, pattern: "wave" });
+  c.block(k0 + 49, 37, ["ffff", "fLff"]);
+  c.fill(k0 + n - 4, 34, 4, 3, "#");
+  c.text(k0 + n - 3, 33, "S");
+  c.carve(k0 + n - 4, 30, 4, 1);
+  c.begin("bridge-end").flat(10).above(4, 1, "K").above(7, 1, "H");
+  // beat 3, the set piece: the storm front, gusts, falling bridges and spinners together
+  c.begin("storm-crossing").flat(4);
+  const s0 = c.x;
+  c.gap(60);
+  for (let i = 0; i < 6; i++) c.part("movers", { x: s0 + 2 + i * 10, y: 30, w: 5, path: "fall" });
+  c.part("hazards", { kind: "swing", x: s0 + 14.5, y: 21, len: 5, arc: 50, speed: 0.5 });
+  c.part("hazards", { kind: "swing", x: s0 + 34.5, y: 21, len: 5, arc: 50, speed: 0.6 });
+  c.part("hazards", { kind: "swing", x: s0 + 54.5, y: 21, len: 5, arc: 50, speed: 0.55 });
+  c.part("wind", { x: s0, y: 18, w: 60, h: 12, force: 3 });
+  c.text(s0 + 4, 27, "*         *         *         *         *");
+  c.fill(s0, 38, 60, 1, "o");
+  c.text(s0 + 30, 37, "*");
+  c.flat(8);
+  c.begin("cloud-climb").flat(10).above(4, 1, "S").above(7, 6, "======").above(8, 7, "* *");
+  c.begin("checkpoint-2").flat(10).above(4, 1, "K");
+  // beat 4, a last test: the wind against you over gaps, with a saw on the way
+  c.begin("headwind").flat(4).gap(4).flat(5).gap(4).flat(5).gap(5).flat(10);
+  c.part("wind", { x: c.col(0), y: 16, w: 37, h: 14, force: -4 });
+  c.add("hazards", 30, 3, { kind: "saw", dx: 0, dy: -4, speed: 2 });
+  c.above(6, 3, "*").above(15, 3, "*").above(24, 3, "*");
+  c.begin("spinner-walk").flat(58).above(6, 3, "* *").above(20, 1, "e").above(33, 3, "* *");
+  c.add("hazards", 13, 3, { kind: "spinner", balls: 4, speed: 0.5 });
+  c.add("hazards", 28, 7, { kind: "swing", len: 5, arc: 45, speed: 0.6 });
+  c.add("hazards", 46, 3, { kind: "spinner", balls: 4, speed: -0.55 });
+  c.above(52, 3, "* *");
+  c.begin("goal").flat(22).above(5, 1, "e").above(15, 1, "G");
+  return finish(c, {
+    id: "4-2",
+    theme: "cloud",
+    background: "storm",
+    music: "happy-tune",
+    challenge: 4,
+    signature: "wind",
+    signs: ["wind"],
+    deco: { ...SKY, seed: 42 },
+  });
+}
+
+/** 4-3 The Grumblecloud. Challenge 5: climb the rising sky three ways, then the boss. */
+function grumblecloud(): LevelOut {
+  const H = 64;
+  const c = new Course(H, 58);
+  c.begin("climb").flat(32);
+  c.fill(0, 0, 2, 58, "#");
+  c.fill(30, 15, 2, 43, "#");
+  c.text(4, 57, "P  1    K");
+  skyClimb(c, 2, 30, 58, 16);
+  c.part("formations", { kind: "flyer", x: 15, y: 46, count: 3, gap: 3, pattern: "circle" });
+  c.text(10, 40, "L");
+  c.fill(2, 36, 28, 1, "=");
+  c.text(15, 35, "K");
+  c.text(6, 23, "* * *");
+  // the top of the climb: a ledge of planks across the shaft, one step below the arena floor
+  c.fill(2, 15, 28, 1, "=");
+  // the arena: as the Grumblecloud's lair has always been, up at the top
+  c.begin("arena").flat(80);
+  c.rock(30, 82, 14);
+  c.carve(30, 0, 2, 14);
+  c.text(33, 13, "K  2   *");
+  c.text(44, 12, "====");
+  c.text(59, 12, "==");
+  c.text(75, 12, "==");
+  c.text(45, 11, "L");
+  c.part("scroll", { axis: "up", from: 56, to: 2, speed: 1.2, chase: "rising-mist" });
+  return finish(
+    c,
+    {
+      id: "4-3",
+      theme: "cloud",
+      background: "storm",
+      music: "surf-rock",
+      challenge: 5,
+      signature: "boss",
+      signs: ["rise", "boss"],
+      deco: { ...SKY, seed: 43 },
+    },
+    {
+      boss: {
+        look: "grumblecloud",
+        x: 75,
+        y: 14,
+        hearts: 3,
+        left: 54,
+        right: 96,
+        name: "boss.name",
+      },
+    },
+  );
+}
+
+// ======== The Night Garden (bonus) =============================================================
+
+/**
+ * One stretch of the garden with three ways through: the high way on planks (`hi` row), the
+ * garden path (the ground), and the low way under it (`lo` row), with holes to drop down.
+ */
+function threeWays(c: Course, n: number, lo: number): number {
+  const k0 = c.x;
+  const top = c.gy;
+  c.flat(n);
+  c.rock(k0, n, top);
+  c.carve(k0, top + 1, n, lo - top - 1);
+  c.fill(k0, lo, n, 1, "#");
+  for (const x of [4, Math.floor(n / 2), n - 8]) c.carve(k0 + x, top, 3, 1);
+  // out of the low way: a step, then a spring up through a hole to the path
+  c.fill(k0 + n - 6, lo - 3, 6, 3, "#");
+  c.text(k0 + n - 3, lo - 4, "S");
+  c.carve(k0 + n - 4, top, 4, 1);
+  return k0;
+}
+
+/** Night Garden. Challenge 5: everything Lumi has learned, three ways at once, two challenge rooms. */
+function nightGarden(): LevelOut {
+  const H = 50;
+  const c = new Course(H, 24);
+  c.begin("start").flat(14).above(2, 1, "P").above(7, 1, "1").above(10, 1, "I");
+  // beat 1: a first door, on flat ground: into a little room and straight back out
+  c.begin("first-door").flat(17).above(3, 1, "2").above(12, 1, "* *");
+  c.add("doors", 7, 1, { to: [c.col(14), c.gy - 1] });
+  // three ways, first stretch: beat blocks above, walkers and a spinner on the path, water below
+  c.begin("three-ways-1");
+  const a0 = threeWays(c, 90, 32);
+  c.text(a0 + 2, 23, "S");
+  c.text(a0 + 5, 18, "=====  [[[  ]]]  =====  ]]]  [[[  =====  [[[  ]]]  =====  ]]]  [[[  =====");
+  c.text(a0 + 6, 17, "* *          L          * *                      * *");
+  c.text(a0 + 10, 23, "e         h         *  *  *          e          t         e        s");
+  c.part("hazards", { kind: "spinner", x: a0 + 42.5, y: 21, balls: 4, speed: 0.5 });
+  c.fill(a0 + 20, 28, 40, 4, "w");
+  c.fill(a0 + 19, 28, 1, 4, "#");
+  c.fill(a0 + 60, 28, 1, 4, "#");
+  c.text(a0 + 30, 30, "*  *  *");
+  c.text(a0 + 70, 31, "cccc");
+  c.text(a0 + 76, 31, "e");
+  // the door to the first challenge room, on the path
+  c.part("doors", { x: a0 + 64, y: 23, to: [24, 46] });
+  c.begin("checkpoint").flat(10).above(4, 1, "K");
+  // remix: a falling bridge under swinging hazards
+  c.begin("falling-bridge").flat(4);
+  const f0 = c.x;
+  c.gap(40);
+  for (let i = 0; i < 5; i++) c.part("movers", { x: f0 + 2 + i * 8, y: 24, w: 4, path: "fall" });
+  c.part("hazards", { kind: "swing", x: f0 + 12.5, y: 16, len: 5, arc: 55, speed: 0.6 });
+  c.part("hazards", { kind: "swing", x: f0 + 28.5, y: 16, len: 5, arc: 55, speed: 0.7 });
+  c.fill(f0, 34, 40, 1, "o");
+  c.text(f0 + 8, 21, "*   *   *   *   *");
+  c.flat(6);
+  // three ways, second stretch: wheels above, a timed switch race on the path, crumble below
+  c.begin("three-ways-2");
+  const b0 = threeWays(c, 90, 32);
+  for (let i = 0; i < 5; i++)
+    c.part("movers", {
+      x: b0 + 10 + i * 18,
+      y: 17,
+      w: 3,
+      path: "loop",
+      r: 3,
+      speed: 1.6,
+      start: i * 72,
+    });
+  c.text(b0 + 46, 14, "L");
+  c.add("switches", 18, 1, { color: "green", mode: "timed", seconds: 5 });
+  c.text(b0 + 24, 24, "}}}}}}}}}}}}");
+  c.carve(b0 + 24, 25, 12, 7);
+  c.text(b0 + 38, 24, "####");
+  c.text(b0 + 25, 21, "* * * * * *");
+  for (let i = 0; i < 4; i++) c.text(b0 + 8 + i * 16, 31, "cccccc");
+  c.text(b0 + 60, 23, "e          h");
+  c.text(b0 + 2, 23, "K");
+  c.part("doors", { x: b0 + 76, y: 23, to: [74, 46] });
+  c.begin("checkpoint-2").flat(10).above(4, 1, "K");
+  // remix finale: spinners and a crusher in a headwind
+  c.begin("finale").flat(64);
+  c.part("wind", { x: c.col(0), y: 10, w: 64, h: 14, force: -3 });
+  c.add("hazards", 10, 3, { kind: "spinner", balls: 4, speed: 0.6 });
+  c.add("hazards", 26, 6, { kind: "crusher", w: 2, drop: 5 });
+  c.add("hazards", 38, 3, { kind: "spinner", balls: 5, speed: -0.6, double: true });
+  c.above(18, 3, "* *").above(32, 3, "* *").above(44, 1, "H");
+  c.add("hazards", 54, 7, { kind: "swing", len: 5, arc: 50, speed: 0.6 });
+  c.above(59, 1, "e");
+  c.begin("moon-steps")
+    .flat(4)
+    .gap(4)
+    .flat(5)
+    .gap(4)
+    .flat(5)
+    .gap(5)
+    .flat(8)
+    .above(6, 3, "*")
+    .above(15, 3, "*");
+  c.above(24, 3, "*");
+  c.begin("goal").flat(20).above(6, 1, "I").above(12, 1, "G");
+  // the challenge rooms, down under the garden: in by a door, a lantern at the end, out by a door
+  const W = c.x;
+  c.fill(0, 36, W, H - 36, "#");
+  c.carve(22, 39, 46, 8);
+  c.carve(72, 39, 46, 8);
+  c.part("rooms", { x: 22, y: 36, w: 46, h: 13, kind: "challenge" });
+  c.part("rooms", { x: 72, y: 36, w: 46, h: 13, kind: "challenge" });
+  // room 1: springs over spike pits
+  for (let i = 0; i < 4; i++) {
+    c.carve(28 + i * 9, 47, 4, 2);
+    for (let x = 28 + i * 9; x < 32 + i * 9; x++) c.set(x, 48, "^");
+    c.set(26 + i * 9, 46, "S");
+  }
+  c.text(25, 45, "3");
+  c.text(64, 46, "L");
+  c.part("doors", { x: 66, y: 46, to: [a0 + 70, 23] });
+  // room 2: crumbling floors and beat blocks over spikes
+  for (let x = 76; x < 112; x++) c.set(x, 47, "^");
+  c.text(76, 46, "cccc  [[[[  cccc  ]]]]  cccc  [[[[");
+  c.text(112, 46, "L");
+  c.fill(112, 47, 6, 1, "#");
+  c.part("doors", { x: 116, y: 46, to: [b0 + 72, 23] });
+  return finish(
+    c,
+    {
+      id: "garden",
+      theme: "garden",
+      background: "night",
+      music: "forest-walk",
+      challenge: 5,
+      signature: "doors",
+      signs: ["dark", "door", "challenge"],
+      dark: true,
+      deco: { ground: ["I", "X"], sky: ["R"], seed: 51 },
+    },
+    { beats: [{ color: "red", seconds: 1.5 }] },
+  );
+}
+
 export const WORLDS: LevelOut[] = [
   meadowMorning(),
   rollingHills(),
@@ -882,4 +1255,8 @@ export const WORLDS: LevelOut[] = [
   icySlopes(),
   snowballChase(),
   crystalCaverns(),
+  cloudHop(),
+  stormFront(),
+  grumblecloud(),
+  nightGarden(),
 ];
