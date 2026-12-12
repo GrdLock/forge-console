@@ -38,6 +38,8 @@ case "$version" in *[!A-Za-z0-9._-]* | "") die "version may only use letters, di
 mkdir -p "$SRC_DIR"
 rsync -a --delete --exclude='/scripts/__pycache__' "$OS_DIR/" "$SRC_DIR/os/"
 rsync -a --delete "$REPO_DIR/device/dist/app/" "$SRC_DIR/app/"
+# A release image has no test hook at all: the preload file isn't in it.
+[ "$variant" = release ] && rm -f "$SRC_DIR/app/game-test-preload.cjs"
 find "$SRC_DIR" -type d -exec chmod 0755 {} +
 find "$SRC_DIR" -type f -exec chmod 0644 {} +
 chmod 0755 "$SRC_DIR"/os/board/forge/*.sh "$SRC_DIR"/os/scripts/*.sh "$SRC_DIR"/os/scripts/*.py

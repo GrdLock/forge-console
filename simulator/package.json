@@ -16,7 +16,9 @@
     "@forge/adapter-babylon": "workspace:*",
     "@forge/ai-service": "workspace:*",
     "@forge/emulator": "workspace:*",
+    "@forge/adapter-pixi": "workspace:*",
     "@forge/game-kit": "workspace:*",
+    "@forge/game-lib": "workspace:*",
     "@forge/platform": "workspace:*",
     "@forge/shell": "workspace:*",
     "@huggingface/transformers": "^4.3.2"

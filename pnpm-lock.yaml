@@ -292,6 +292,9 @@ importers:
       '@forge/adapter-babylon':
         specifier: workspace:*
         version: link:../adapters/babylon
+      '@forge/adapter-pixi':
+        specifier: workspace:*
+        version: link:../adapters/pixi
       '@forge/ai-service':
         specifier: workspace:*
         version: link:../ai-service
@@ -301,6 +304,9 @@ importers:
       '@forge/game-kit':
         specifier: workspace:*
         version: link:../game-kit
+      '@forge/game-lib':
+        specifier: workspace:*
+        version: link:../game-lib
       '@forge/platform':
         specifier: workspace:*
         version: link:../platform
@@ -358,6 +364,9 @@ importers:
       '@forge/game-kit':
         specifier: workspace:*
         version: link:../game-kit
+      '@forge/game-lib':
+        specifier: workspace:*
+        version: link:../game-lib
       '@forge/platform':
         specifier: workspace:*
         version: link:../platform
@@ -371,6 +380,9 @@ importers:
       '@forge/adapter-babylon':
         specifier: workspace:*
         version: link:../adapters/babylon
+      '@forge/adapter-pixi':
+        specifier: workspace:*
+        version: link:../adapters/pixi
       '@forge/ai-service':
         specifier: workspace:*
         version: link:../ai-service
@@ -380,6 +392,9 @@ importers:
       '@forge/game-kit':
         specifier: workspace:*
         version: link:../game-kit
+      '@forge/game-lib':
+        specifier: workspace:*
+        version: link:../game-lib
       '@forge/platform':
         specifier: workspace:*
         version: link:../platform

@@ -642,3 +642,24 @@ describe.skipIf(process.platform === "win32")("image variants (post-build.sh)", 
     expect(() => build("debug")).toThrow();
   });
 });
+
+describe("the game test hook stays out of release images (test 55)", () => {
+  it("drops the test preload from a release variant's copy of the app", () => {
+    const build = read(os, "scripts", "build.sh");
+    expect(build).toMatch(
+      /\[ "\$variant" = release \] && rm -f "\$SRC_DIR\/app\/game-test-preload\.cjs"/,
+    );
+  });
+  it("lets the device build leave the preload out with --release", () => {
+    const script = readFileSync(path.resolve("device", "scripts", "build.ts"), "utf8");
+    expect(script).toMatch(/process\.argv\.includes\("--release"\)/);
+    expect(script).toMatch(/release\s*\?\s*\{\}\s*:\s*\{ "game-test-preload"/);
+  });
+  it("is only ever picked by shell main through testHookAllowed", () => {
+    for (const file of ["device/electron/main.ts", "simulator/electron/main.ts"]) {
+      const text = readFileSync(path.resolve(file), "utf8");
+      expect(text, file).toMatch(/testHookAllowed\(\{[^}]*mode: shell\.mode\(\)/s);
+      expect(text, file).toMatch(/preload: testHook \? testPreload/);
+    }
+  });
+});

@@ -8,6 +8,8 @@
  *   guardctl.mjs           a test tool for the image's VM tests; release images leave it out
  *   launcher-preload.cjs   the launcher's bridge to main
  *   game-preload.cjs       the narrow game API
+ *   game-test-preload.cjs  the bot's test hook for a game page (left out by --release)
+ *   games/                 the built-in game packages (checked bundles)
  *   launcher/              the launcher page (shell/ui)
  *   game/                  the game page: index.html and assets/ (adapter, game kit, Havok)
  *   library/               the built-in models, sounds and music
@@ -17,10 +19,14 @@ import { cpSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { build } from "vite";
+import { buildBundle } from "@forge/game-lib/build";
+import { findGameFolders, readGameFolder } from "../../scripts/game-folder.ts";
 
 const device = resolve(import.meta.dirname, "..");
 const root = resolve(device, "..");
 const out = join(device, "dist", "app");
+// `--release` leaves out everything only a test needs (the game test preload).
+const release = process.argv.includes("--release");
 const common = { configFile: false, logLevel: "warn", publicDir: false } as const;
 
 rmSync(out, { recursive: true, force: true });
@@ -72,6 +78,9 @@ await build({
       entry: {
         "launcher-preload": join(device, "electron", "launcher-preload.ts"),
         "game-preload": join(device, "electron", "game-preload.ts"),
+        ...(release
+          ? {}
+          : { "game-test-preload": join(device, "electron", "game-test-preload.ts") }),
       },
       formats: ["cjs"],
       fileName: (_format, name) => `${name}.cjs`,
@@ -94,6 +103,8 @@ await build({
   ...common,
   root,
   base: "/",
+  // The game worker is its own file, assets/worker-<hash>.js (the one file served with eval's CSP).
+  worker: { format: "es" },
   build: {
     outDir: join(out, "game"),
     emptyOutDir: true,
@@ -104,6 +115,17 @@ renameSync(join(out, "game", "device", "game", "index.html"), join(out, "game", 
 rmSync(join(out, "game", "device"), { recursive: true });
 
 cpSync(join(root, "assets", "library"), join(out, "library"), { recursive: true });
+
+// The built-in games (game packages under games/), as checked bundles the shell lists.
+mkdirSync(join(out, "games"), { recursive: true });
+for (const dir of findGameFolders(join(root, "games"))) {
+  const built = await buildBundle(readGameFolder(dir));
+  if (!built.bundle) throw new Error(`${dir} did not build: ${built.errors.join("; ")}`);
+  writeFileSync(
+    join(out, "games", `${built.bundle.manifest.id}.forge.json`),
+    JSON.stringify(built.bundle),
+  );
+}
 
 const electron = (
   createRequire(join(device, "package.json"))("electron/package.json") as { version: string }

@@ -11,6 +11,7 @@
  *
  * Built by `pnpm simulator` (scripts/run.ts) and started with FORGE_ROOT set to the repo root.
  */
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join, normalize, resolve, sep } from "node:path";
 import {
@@ -31,6 +32,8 @@ import { fileSecret, fileStore, localDate } from "@forge/platform/node";
 import { type DeviceStatus, type SpeechOutcome, createShell, fakeAi } from "@forge/shell";
 import {
   GAME_BLOCKED_URLS,
+  gameCsp,
+  testHookAllowed,
   GAME_SCHEME,
   GAME_WEB_PREFERENCES,
   LAUNCHER_WEB_PREFERENCES,
@@ -41,13 +44,26 @@ import {
   noticesFor,
   routeGameRequest,
 } from "@forge/shell/host";
+import { buildBundle } from "@forge/game-lib/build";
 import { createServer } from "vite";
+import { findGameFolders, readGameFolder } from "../../scripts/game-folder.ts";
 import { createFakeDevice } from "../src/device.ts";
 
 const root = resolve(process.env.FORGE_ROOT ?? process.cwd());
 const dist = join(root, "simulator", "dist");
 const dataDir = process.env.FORGE_SIM_DATA ?? join(root, ".forge", "simulator");
 const libraryDir = join(root, "assets", "library");
+
+/** The built-in games (game packages under games/), built from source at start-up. */
+async function readBuiltinGames(): Promise<unknown[]> {
+  const out: unknown[] = [];
+  for (const dir of findGameFolders(join(root, "games"))) {
+    const built = await buildBundle(readGameFolder(dir));
+    if (built.bundle) out.push(built.bundle);
+    else console.warn(`[games] ${dir} did not build: ${built.errors.join("; ")}`);
+  }
+  return out;
+}
 
 // RetroArch (session 8). The ROM folder holds one folder per console (roms/snes/Game.sfc); none of
 // it is ever committed. Without RetroArch the launcher still lists the games, but can't play them.
@@ -115,6 +131,7 @@ async function main(): Promise<void> {
   const shell = await createShell({
     platform,
     retro: retro.catalog,
+    builtinGames: await readBuiltinGames(),
     createAi: process.env.FORGE_FAKE_AI
       ? () => fake.service
       : (config) => remoteAi(ai.send, () => ({ access: accessDataOf(config) })),
@@ -262,8 +279,8 @@ async function main(): Promise<void> {
   };
 
   const openGame = (playId: string): boolean => {
-    const recipe = plays.recipeFor(playId);
-    if (recipe === undefined) return false;
+    const kind = plays.kindFor(playId);
+    if (kind === undefined) return false;
     closeGame();
     const ses = session.fromPartition(`forge-game-${playId}`);
     ses.setPermissionRequestHandler((_wc, permission, cb) => cb(gamePermissionAllowed(permission)));
@@ -273,24 +290,37 @@ async function main(): Promise<void> {
       const url = new URL(req.url);
       if (url.host !== "game") return new Response("Forbidden", { status: 403 });
       const route = routeGameRequest(url.pathname);
+      const withCsp = (res: Response): Response => {
+        const csp = gameCsp(route, kind);
+        if (csp) res.headers.set("content-security-policy", csp);
+        return res;
+      };
       try {
         switch (route.kind) {
           case "page":
-            return await proxy("/device/game/index.html");
+            return withCsp(await proxy("/device/game/index.html"));
           case "recipe":
-            return Response.json(recipe);
+            return kind === "recipe"
+              ? Response.json(plays.recipeFor(playId))
+              : new Response("Not found", { status: 404 });
+          case "package":
+            return kind === "package"
+              ? withCsp(Response.json(plays.packageFor(playId)))
+              : new Response("Not found", { status: 404 });
           case "saved":
             return Response.json(plays.savedFor(playId));
           case "app":
-            return await proxy(route.path + url.search);
+            return withCsp(await proxy(route.path + url.search));
           case "library": {
             const file = normalize(join(libraryDir, route.path));
             if (!file.startsWith(libraryDir + sep))
               return new Response("Forbidden", { status: 403 });
             const ext = file.slice(file.lastIndexOf(".")).toLowerCase();
-            return new Response(await readFile(file), {
-              headers: { "content-type": MIME[ext] ?? "application/octet-stream" },
-            });
+            return withCsp(
+              new Response(await readFile(file), {
+                headers: { "content-type": MIME[ext] ?? "application/octet-stream" },
+              }),
+            );
           }
           default:
             console.warn(`[game] refused ${url.pathname}`);
@@ -302,11 +332,19 @@ async function main(): Promise<void> {
       }
     });
 
+    // The bot's test hook: adult mode, unpackaged, non-release only (the shell's own mode).
+    const testPreload = join(dist, "game-test-preload.cjs");
+    const testHook =
+      testHookAllowed({
+        packaged: app.isPackaged,
+        release: process.env.FORGE_RELEASE === "1",
+        mode: shell.mode(),
+      }) && existsSync(testPreload);
     const view = new WebContentsView({
       webPreferences: {
         ...GAME_WEB_PREFERENCES,
         session: ses,
-        preload: join(dist, "game-preload.cjs"),
+        preload: testHook ? testPreload : join(dist, "game-preload.cjs"),
       },
     });
     const wc = view.webContents;

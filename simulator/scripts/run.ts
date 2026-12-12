@@ -9,9 +9,15 @@ import { build } from "vite";
 
 const sim = resolve(import.meta.dirname, "..");
 const root = resolve(sim, "..");
-const entries = ["launcher-preload", "game-preload", "frame-preload", "stt-preload"];
+const entries = [
+  "launcher-preload",
+  "game-preload",
+  "game-test-preload",
+  "frame-preload",
+  "stt-preload",
+];
 // The launcher and game preloads are the device app's own; the simulator adds the frame and speech.
-const shared = new Set(["launcher-preload", "game-preload"]);
+const shared = new Set(["launcher-preload", "game-preload", "game-test-preload"]);
 const preloadDir = (name: string) =>
   join(shared.has(name) ? join(root, "device") : sim, "electron");
 

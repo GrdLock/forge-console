@@ -22,7 +22,7 @@
  *
  * Not here yet: the mic and speech to text (Phase 1).
  */
-import { writeSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -55,6 +55,8 @@ import {
   GAME_BLOCKED_URLS,
   GAME_SCHEME,
   GAME_WEB_PREFERENCES,
+  gameCsp,
+  testHookAllowed,
   LAUNCHER_WEB_PREFERENCES,
   createPlayRegistry,
   createShellDoor,
@@ -77,7 +79,25 @@ const appDir = import.meta.dirname;
 const launcherDir = join(appDir, "launcher");
 const gameDir = join(appDir, "game");
 const libraryDir = join(appDir, "library");
+const gamesDir = join(appDir, "games");
 const dataDir = process.env.FORGE_DATA ?? "/data/forge";
+// A release build says so here and has no test preload file at all (see `pnpm device:build --release`).
+const releaseBuild = process.env.FORGE_RELEASE === "1";
+
+/** The games that ship with the device: checked bundles built into the app (the shell checks them). */
+function readBuiltinGames(): unknown[] {
+  if (!existsSync(gamesDir)) return [];
+  const out: unknown[] = [];
+  for (const file of readdirSync(gamesDir)) {
+    if (!file.endsWith(".forge.json")) continue;
+    try {
+      out.push(JSON.parse(readFileSync(join(gamesDir, file), "utf8")));
+    } catch {
+      console.warn(`forge: ${file} is not readable`);
+    }
+  }
+  return out;
+}
 // Set by the OS image's session units, and only there: this app is behind the wall.
 const guardSocket = process.env.FORGE_GUARD_SOCKET || undefined;
 const aiSocket = process.env.FORGE_AI_SOCKET ?? "/run/forge-ai/unknown.sock";
@@ -166,7 +186,7 @@ async function main(): Promise<void> {
         : (config) => remoteAi(child.send, () => ({ access: accessDataOf(config) })),
     };
   }
-  const shell = await createShell(shellOptions);
+  const shell = await createShell({ ...shellOptions, builtinGames: readBuiltinGames() });
   const plays = createPlayRegistry();
 
   // --- the launcher's own files, and nothing else, on forge-app://launcher/ --------------------
@@ -251,8 +271,8 @@ async function main(): Promise<void> {
   };
 
   const openGame = (playId: string): boolean => {
-    const recipe = plays.recipeFor(playId);
-    if (recipe === undefined) return false;
+    const kind = plays.kindFor(playId);
+    if (kind === undefined) return false;
     closeGame();
     const ses = session.fromPartition(`forge-game-${playId}`);
     ses.setPermissionRequestHandler((_wc, permission, cb) => cb(gamePermissionAllowed(permission)));
@@ -262,28 +282,43 @@ async function main(): Promise<void> {
       const url = new URL(req.url);
       if (url.host !== "game") return forbidden();
       const route = routePackagedGameRequest(url.pathname);
-      switch (route.kind) {
-        case "page":
-          return serveFile(join(gameDir, "index.html"));
-        case "recipe":
-          return Response.json(recipe);
-        case "saved":
-          return Response.json(plays.savedFor(playId));
-        case "app":
-          return serveFile(insideDir(gameDir, route.path));
-        case "library":
-          return serveFile(insideDir(libraryDir, route.path));
-        default:
-          console.warn(`[game] refused ${url.pathname}`);
-          return forbidden();
-      }
+      const serve = async (): Promise<Response> => {
+        switch (route.kind) {
+          case "page":
+            return serveFile(join(gameDir, "index.html"));
+          case "recipe":
+            return kind === "recipe" ? Response.json(plays.recipeFor(playId)) : notFound();
+          case "package":
+            return kind === "package" ? Response.json(plays.packageFor(playId)) : notFound();
+          case "saved":
+            return Response.json(plays.savedFor(playId));
+          case "app":
+            return serveFile(insideDir(gameDir, route.path));
+          case "library":
+            return serveFile(insideDir(libraryDir, route.path));
+          default:
+            console.warn(`[game] refused ${url.pathname}`);
+            return forbidden();
+        }
+      };
+      return serve().then((res) => {
+        const csp = gameCsp(route, kind);
+        if (csp) res.headers.set("content-security-policy", csp);
+        return res;
+      });
     });
+
+    // The bot's test hook: only when shell main allows it, and only if the build has the file.
+    const testPreload = join(appDir, "game-test-preload.cjs");
+    const testHook =
+      testHookAllowed({ packaged: app.isPackaged, release: releaseBuild, mode: shell.mode() }) &&
+      existsSync(testPreload);
 
     const view = new WebContentsView({
       webPreferences: {
         ...GAME_WEB_PREFERENCES,
         session: ses,
-        preload: join(appDir, "game-preload.cjs"),
+        preload: testHook ? testPreload : join(appDir, "game-preload.cjs"),
       },
     });
     const wc = view.webContents;
