@@ -848,6 +848,7 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
     let overlay: FrameScene["overlay"] = { fade, dim: 0 };
     let shake = 0;
     const scr = screen === "pause" ? pausedFrom : screen;
+    const inLevel = (scr === "level" || screen === "done") && sim !== null;
     if ((scr === "level" || screen === "done") && sim) {
       const r = levelCanvas(c);
       cam = r.cam;
@@ -944,7 +945,7 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
     const frame: FrameScene = {
       type: "frame",
       tick,
-      camera: { x: cam.x, y: cam.y, zoom: 1, shake },
+      camera: { x: cam.x, y: cam.y, zoom: inLevel ? tuning.zoom : 1, shake },
       sprites: c.sprites,
       tileEdits: [],
       texts: c.texts,

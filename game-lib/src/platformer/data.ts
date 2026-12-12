@@ -55,7 +55,16 @@ export const BACKGROUND_KINDS = [
   "snow",
   "sun",
   "lighthouse",
+  /** A soft band of colour at a height, for air between layers. */
+  "haze",
+  /** Paler, smaller silhouettes for the far distance. */
+  "far-hills",
+  "far-trees",
+  /** In front of the play area, along the bottom of the screen only, partly see-through. */
+  "foreground",
 ] as const;
+
+export const FOREGROUND_SHAPES = ["grass", "reeds", "icicles", "cloudfront", "leaves"] as const;
 
 const backgroundSchema = z
   .object({
@@ -66,18 +75,28 @@ const backgroundSchema = z
           .object({
             kind: z.enum(BACKGROUND_KINDS),
             color,
-            /** How far it moves with the camera: 0 stays put, 1 moves with the world. */
-            factor: z.number().min(0).max(1),
+            /** How far it moves with the camera: 0 stays put, 1 moves with the world; a foreground 1.2 to 1.5. */
+            factor: z.number().min(0).max(1.5),
+            /** How much of that it moves up and down (tall levels): 0 not at all, default 0.35. */
+            yFactor: z.number().min(0).max(1).optional(),
             /** Where its base sits, as a share of the screen height (0 top, 1 bottom). */
             y: z.number().min(0).max(1.2).optional(),
             seed: z.number().int().min(0).max(9999).optional(),
             /** Drift speed in tiles a second, for clouds and rain. */
             speed: z.number().min(-20).max(20).optional(),
             alpha: z.number().min(0).max(1).optional(),
+            /** For a foreground: what it is. */
+            shape: z.enum(FOREGROUND_SHAPES).optional(),
           })
-          .strict(),
+          .strict()
+          .refine((l) => l.kind === "foreground" || l.factor <= 1, {
+            message: "only a foreground moves faster than the world (factor over 1)",
+          })
+          .refine((l) => l.kind !== "foreground" || l.factor >= 1, {
+            message: "a foreground moves at least as fast as the world (factor 1 to 1.5)",
+          }),
       )
-      .max(8),
+      .max(12),
   })
   .strict();
 export const backgroundsFileSchema = z.record(id, backgroundSchema);
@@ -113,6 +132,8 @@ export const tuningSchema = z
     enemySpeed: n(0.2, 3),
     slopeSpeed: n(4, 30),
     slopeAccel: n(0, 60),
+    /** How close the camera is: 1 shows 32 by 18 tiles, 1.25 shows 25.6 by 14.4 with everything bigger. */
+    zoom: n(1, 1.6),
   })
   .partial()
   .strict();
@@ -145,6 +166,8 @@ export const DEFAULT_TUNING: Tuning = {
   enemySpeed: 1,
   slopeSpeed: 13,
   slopeAccel: 16,
+  // a 5 inch screen: at 1 a tile is 3.4 mm and the hero barely 4; 1.25 makes them a quarter bigger
+  zoom: 1.25,
 };
 
 // ---- levels -------------------------------------------------------------------------------

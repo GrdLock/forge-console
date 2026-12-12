@@ -20,9 +20,6 @@ import {
 import { type EnemyKind, type ParsedLevel, parseLevel } from "./parse.ts";
 
 export const HW = 0.34;
-/** The view, in tiles. */
-const VW = 32;
-const VH = 18;
 export const BODY_H = 0.92;
 
 interface Enemy {
@@ -243,6 +240,9 @@ export function createSim(data: LevelData, options: SimOptions): Sim {
   const H = level.height;
   const maxHearts = options.helper ? T.helperHearts : T.maxHearts;
   const jumpV = Math.sqrt(2 * T.gravity * T.jumpHeight);
+  /** The view, in tiles: 32 by 18 at zoom 1. */
+  const VW = 32 / T.zoom;
+  const VH = 18 / T.zoom;
 
   const state: SimState = {
     tick: 0,
@@ -898,7 +898,7 @@ export function createSim(data: LevelData, options: SimOptions): Sim {
         p.safeX = p.x;
         p.safeY = p.y;
         s.cam.x = clamp(p.x - VW / 2, 0, Math.max(0, W - VW));
-        s.cam.y = clamp(p.y - 10, 0, Math.max(0, H - VH));
+        s.cam.y = clamp(p.y - VH * 0.55, 0, Math.max(0, H - VH));
         snapRoomCamera();
         sound("swoosh");
         met("doors");
@@ -1556,13 +1556,15 @@ export function createSim(data: LevelData, options: SimOptions): Sim {
   }
 
   // ---- camera ----------------------------------------------------------------------------------
-  function cameraStep(): void {
+  function cameraStep(snap = false): void {
     const p = s.p;
     let tx = W <= VW ? (W - VW) / 2 : clamp(p.x + p.face * 1.5 - VW / 2, 0, W - VW);
     let ty = s.cam.y;
     const centre = p.y - 1;
-    if (centre < s.cam.y + 5) ty = centre - 5;
-    else if (centre > s.cam.y + 12) ty = centre - 12;
+    const upper = VH * 0.28;
+    const lower = VH * 0.67;
+    if (centre < s.cam.y + upper) ty = centre - upper;
+    else if (centre > s.cam.y + lower) ty = centre - lower;
     ty = H <= VH ? (H - VH) / 2 : clamp(ty, 0, H - VH);
     // a room holds the camera inside it
     const room = roomAt(p.x, p.y);
@@ -1586,6 +1588,7 @@ export function createSim(data: LevelData, options: SimOptions): Sim {
         ky = 1;
       }
     }
+    if (snap) kx = ky = 1;
     s.cam.x += (tx - s.cam.x) * kx;
     s.cam.y += (ty - s.cam.y) * ky;
     s.shake = Math.max(0, s.shake - STEP * 1.2);
@@ -1624,7 +1627,7 @@ export function createSim(data: LevelData, options: SimOptions): Sim {
     const out: SceneSprite[] = [];
     const p = s.p;
     const inView = (x: number, y: number) =>
-      x > s.cam.x - 3 && x < s.cam.x + 35 && y > s.cam.y - 3 && y < s.cam.y + 21;
+      x > s.cam.x - 3 && x < s.cam.x + VW + 3 && y > s.cam.y - 3 && y < s.cam.y + VH + 3;
     for (const d of level.deco) {
       if (inView(d.x, d.y))
         out.push({ id: `d${d.x}_${d.y}`, look: d.look, x: d.x, y: d.y, z: -2, t: s.time });
@@ -1785,7 +1788,7 @@ export function createSim(data: LevelData, options: SimOptions): Sim {
                 id: "chase",
                 look: sc.chase,
                 x: s.scroll.s - 1.2,
-                y: s.cam.y + 15,
+                y: s.cam.y + VH * 0.83,
                 sx: 3,
                 sy: 3,
                 rot: (s.time * 3) % (Math.PI * 2),
@@ -1795,9 +1798,9 @@ export function createSim(data: LevelData, options: SimOptions): Sim {
             : {
                 id: "chase",
                 look: sc.chase,
-                x: s.cam.x + 16,
+                x: s.cam.x + VW / 2,
                 y: s.scroll.s + VH + 0.6,
-                sx: 34,
+                sx: VW + 2,
                 sy: 1,
                 t: s.time,
                 z: 2,
@@ -1905,6 +1908,9 @@ export function createSim(data: LevelData, options: SimOptions): Sim {
     }
     return null;
   }
+
+  // the first view is already where the player is (a tall level starts at its bottom)
+  for (let i = 0; i < 3; i++) cameraStep(true);
 
   function target(): { x: number; y: number } {
     const b = s.boss;
