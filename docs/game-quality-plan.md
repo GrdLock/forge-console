@@ -90,7 +90,7 @@ One session per row, in order. When a session is done and checked, its ⬜ becom
 - [x] 11. 2D runtime, library core and reference game 1: 2D platformer
   - [x] Playtested by the owner's daughter
 - [x] 11b. Playtest fixes and level depth: library depth, Lumi's levels rebuilt
-  - [ ] Playtested by the owner's daughter
+  - [x] Playtested by the owner's daughter
 - [ ] 12. Reference game 2: racing
   - [ ] Playtested by the owner's daughter
 - [ ] 13. Reference game 3: top-down adventure
