@@ -119,6 +119,22 @@ async function play(name: string): Promise<void> {
   (window as unknown as { forge: unknown }).forge = current;
 }
 
+// 2D game packages play on the Pixi page (pnpm play starts both).
+void fetch("/api/games2d")
+  .then((r) => r.json() as Promise<string[]>)
+  .then((ids) => {
+    const host = document.querySelector<HTMLElement>("#games2d")!;
+    host.append("2D games: ");
+    for (const id of ids) {
+      const a = document.createElement("a");
+      a.href = `http://localhost:5176/?game=${encodeURIComponent(id)}`;
+      a.textContent = id;
+      a.style.marginRight = "8px";
+      host.append(a);
+    }
+  })
+  .catch(() => undefined);
+
 pick.addEventListener("change", () => void play(pick.value));
 document.querySelector("#restart")!.addEventListener("click", () => {
   current?.restart();
