@@ -7,15 +7,20 @@
  * port of its own (`FORGE_2D_PORT`, default 5186) and stops it after. Not part of `pnpm check`.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { chromium } from "playwright";
-import { open2dPage } from "./page-2d.ts";
+import { open2dPage, open3dPage } from "./page-2d.ts";
+import { readGameFolder } from "./game-folder.ts";
 
 const args = process.argv.slice(2);
 const game = args[0] && !args[0].startsWith("--") ? args[0] : "lumi";
 const seconds = Number(args[args.indexOf("--seconds") + 1] || 20);
-const LEVELS = ["1-1", "2-2", "3-2", "4-3"];
-// a page of its own, so the measurement is of today's code even if an old `pnpm play:2d` is up
-const page2d = await open2dPage();
+const is3d =
+  (readGameFolder(resolve("games", game)).manifest as { dimension: string }).dimension === "3d";
+// a racer is measured on the busiest track of each cup (the most scenery, hazards and branches)
+const LEVELS = is3d ? ["meadow", "beach", "caves", "town", "summit"] : ["1-1", "2-2", "3-2", "4-3"];
+// a page of its own, so the measurement is of today's code even if an old `pnpm play` is up
+const page2d = await (is3d ? open3dPage() : open2dPage());
 const URL = page2d.url;
 
 const browser = await chromium.launch({
@@ -37,6 +42,7 @@ interface Row {
   p95: number;
   p99: number;
   over20: number;
+  over50: number;
   stepMax: number;
 }
 const rows: Row[] = [];
@@ -52,6 +58,7 @@ function stats(deltas: number[]): Omit<Row, "level" | "throttle" | "stepMax"> {
     p95: at(0.95),
     p99: at(0.99),
     over20: (deltas.filter((d) => d > 20).length / deltas.length) * 100,
+    over50: (deltas.filter((d) => d > 50).length / deltas.length) * 100,
   };
 }
 
@@ -75,14 +82,24 @@ for (const throttle of [1, 4]) {
       [level] as const,
     );
     await page.bringToFront();
-    await page.keyboard.down("ArrowRight");
+    if (!is3d) await page.keyboard.down("ArrowRight");
+    else await page.keyboard.down("Space"); // gas; a racer drives itself into the track edge and is carried back
     // warm up, then measure while the player runs right and jumps now and then
     const t0 = Date.now();
-    await page.waitForTimeout(2500);
+    await page.waitForTimeout(is3d ? 6000 : 2500); // the countdown and the first bend
     await page.evaluate(() =>
       (globalThis as never as { __forge: { resetFrames(): void } }).__forge.resetFrames(),
     );
-    while (Date.now() - t0 < 2500 + seconds * 1000) {
+    let turn = 0;
+    while (Date.now() - t0 < (is3d ? 6000 : 2500) + seconds * 1000) {
+      if (is3d) {
+        // swing left and right so the camera, the scenery and the drift effects all work
+        const key = turn++ % 2 ? "ArrowLeft" : "ArrowRight";
+        await page.keyboard.down(key);
+        await page.waitForTimeout(900);
+        await page.keyboard.up(key);
+        continue;
+      }
       await page.keyboard.down("Space");
       await page.waitForTimeout(260);
       await page.keyboard.up("Space");
@@ -101,16 +118,20 @@ for (const throttle of [1, 4]) {
 await browser.close();
 page2d.close();
 
-const header = "level   cpu   frames    fps    p50    p95    p99  >20ms%  stepMax";
+const header = "level   cpu   frames    fps    p50    p95    p99  >20ms% >50ms%  stepMax";
 console.log(`\n${game} at 1280x720, ${seconds}s per level\n${header}`);
 for (const r of rows) {
   console.log(
     `${r.level.padEnd(6)} ${`${r.throttle}x`.padStart(4)} ${String(r.frames).padStart(8)} ${r.fps.toFixed(1).padStart(6)} ` +
       `${r.p50.toFixed(1).padStart(6)} ${r.p95.toFixed(1).padStart(6)} ${r.p99.toFixed(1).padStart(6)} ` +
-      `${r.over20.toFixed(2).padStart(7)} ${r.stepMax.toFixed(1).padStart(8)}`,
+      `${r.over20.toFixed(2).padStart(7)} ${r.over50.toFixed(2).padStart(6)} ${r.stepMax.toFixed(1).padStart(8)}`,
   );
 }
-const failed = rows.filter((r) => r.p95 > 16.7 || r.over20 > 1);
+// 2D holds the 60 fps budget; the 3D racer's gate is 30 fps (p95 at most 33.3 ms, at most 1% of
+// frames over 50 ms), with 60 fps as the goal (the p95 column shows how close it gets)
+const failed = rows.filter((r) =>
+  is3d ? r.p95 > 33.3 || r.over50 > 1 : r.p95 > 16.7 || r.over20 > 1,
+);
 mkdirSync(".forge", { recursive: true });
 writeFileSync(".forge/fps.json", JSON.stringify(rows, null, 2));
 console.log(

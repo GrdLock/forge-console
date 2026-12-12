@@ -25,7 +25,7 @@ export const TEXT: Record<string, string> = {
   "ui.home.trial": "Time trial",
   "ui.home.garage": "Garage",
   "ui.home.options": "Helpers",
-  "ui.acorns": "Acorns {0}",
+  "ui.coins": "Acorns {0}",
   "ui.cups.title": "Choose a cup",
   "ui.cup.locked": "Locked",
   "ui.medal.1": "Gold!",
@@ -462,7 +462,7 @@ export const ITEMS: Json = {
   respawn: 8,
   models: { puddle: "puddle", puff: "puff" },
   box: "item-box",
-  acorn: "acorn",
+  coin: "acorn",
 };
 
 export const TUNING: Json = {};

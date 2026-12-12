@@ -100,14 +100,14 @@
       "count": 3
     },
     {
-      "kind": "acorns",
+      "kind": "coins",
       "from": 171,
       "to": 221,
       "lat": 0,
       "step": 7
     },
     {
-      "kind": "acorns",
+      "kind": "coins",
       "from": 571,
       "to": 621,
       "lat": 0,

@@ -83,7 +83,7 @@ export type RaceEventKind =
   | "use"
   | "lap"
   | "finish"
-  | "acorn"
+  | "coin"
   | "pad"
   | "hit"
   | "go"
@@ -118,7 +118,7 @@ export interface Racer {
   stillFor: number;
   /** Wrong-way seconds. */
   wrongWay: number;
-  acorns: number;
+  coins: number;
   lastControls: Controls;
   /** Which branch roads this racer drove (ids). */
   branchesUsed: Set<string>;
@@ -131,7 +131,7 @@ interface Box {
   readonly lat: number;
   respawn: number;
 }
-interface Acorn {
+interface Coin {
   readonly road: number;
   readonly s: number;
   readonly lat: number;
@@ -198,7 +198,7 @@ export interface Race {
   readonly human: Racer;
   readonly laps: number;
   readonly cfg: RaceConfig;
-  readonly items: { boxes: Box[]; acorns: Acorn[]; dropped: Dropped[] };
+  readonly items: { boxes: Box[]; coins: Coin[]; dropped: Dropped[] };
   readonly hazards: HazardPose[];
   phase: "countdown" | "racing" | "finishing" | "done";
   time: number;
@@ -279,7 +279,7 @@ export function createRace(cfg: RaceConfig): Race {
       noiseT: 0,
       stillFor: 0,
       wrongWay: 0,
-      acorns: 0,
+      coins: 0,
       lastControls: NO_CONTROLS,
       branchesUsed: new Set(),
       gasHeld: 0,
@@ -289,7 +289,7 @@ export function createRace(cfg: RaceConfig): Race {
 
   // ---- parts --------------------------------------------------------------------------------
   const boxes: Box[] = [];
-  const acorns: Acorn[] = [];
+  const coins: Coin[] = [];
   const roadIdx = (id: string): number =>
     id === "main" ? 0 : (track.branches.find((b) => b.data.id === id)?.index ?? 0);
   for (const p of cfg.track.parts) {
@@ -301,9 +301,9 @@ export function createRace(cfg: RaceConfig): Race {
         const lat = p.count === 1 ? 0 : ((k / (p.count - 1)) * 2 - 1) * (w / 2 - 2.5);
         boxes.push({ road: ri, s: p.s, lat, respawn: 0 });
       }
-    } else if (p.kind === "acorns") {
+    } else if (p.kind === "coins") {
       for (let sx = p.from; sx <= p.to + 0.001; sx += p.step)
-        acorns.push({ road: ri, s: sx, lat: p.lat, taken: false });
+        coins.push({ road: ri, s: sx, lat: p.lat, taken: false });
     }
   }
   const hazards: HazardPose[] = cfg.track.hazards.map((h) =>
@@ -340,7 +340,7 @@ export function createRace(cfg: RaceConfig): Race {
     human,
     laps,
     cfg,
-    items: { boxes, acorns, dropped },
+    items: { boxes, coins, dropped },
     hazards,
     phase: "countdown",
     time: 0,
@@ -586,14 +586,14 @@ export function createRace(cfg: RaceConfig): Race {
         }
       }
     }
-    for (const a of acorns) {
+    for (const a of coins) {
       if (a.taken) continue;
       for (const r of racers) {
         if (!r.setup.human || r.v.road !== a.road) continue;
         if (Math.abs(r.v.s - a.s) < 2.2 && Math.abs(r.v.lat - a.lat) < 2.6) {
           a.taken = true;
-          r.acorns += 1;
-          emit("acorn", r.index);
+          r.coins += 1;
+          emit("coin", r.index);
           break;
         }
       }

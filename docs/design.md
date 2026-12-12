@@ -81,7 +81,7 @@ A small, locked-down Linux image boots straight into one full-screen app. Users 
 | Graphics | DRM/KMS + Vulkan and OpenGL ES drivers, no desktop | Full-screen, fast, low memory |
 | Shell app | Creator OS home: make, play, my games, gallery, settings | The product people actually see |
 | App runtime | Electron, full screen under the `cage` kiosk compositor; the same app is the PC simulator | Chromium has the best WebGL on Mali; one sandboxed renderer per game. See [architecture.md](architecture.md) |
-| Game runtime | Game packages on the Forge game library (from session 11), drawn by PixiJS 8 for 2D and Babylon.js (Havok physics) for 3D, each behind an adapter; the game's code runs in a worker. Recipes on the game kit keep running on Babylon | See [plans/session-10.md](plans/session-10.md) and [engine-comparison.md](engine-comparison.md) |
+| Game runtime | Game packages on the Forge game library (from session 11), drawn by PixiJS 8 for 2D and Babylon.js for 3D (Havok physics only for recipe games; a 3D package's physics is the library's own), each behind an adapter; the game's code runs in a worker. Recipes on the game kit keep running on Babylon | See [plans/session-10.md](plans/session-10.md) and [engine-comparison.md](engine-comparison.md) |
 | Sandbox | Each game runs in its own process with no network or file access | A broken game can't harm the device or leak data |
 | Emulation | RetroArch | See [android-and-emulation.md](android-and-emulation.md) |
 | Android | Waydroid container | See [android-and-emulation.md](android-and-emulation.md) |

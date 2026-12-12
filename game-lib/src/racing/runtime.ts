@@ -191,7 +191,7 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
   let tourT = 0;
   let finishedAt = -1;
   let resultRows: { id: string; time: number; points: number; place: number }[] = [];
-  let resultInfo = { acorns: 0, bonus: 0, newBest: false, time: 0, lap: 0, place: 0 };
+  let resultInfo = { coins: 0, bonus: 0, newBest: false, time: 0, lap: 0, place: 0 };
   let cupInfo = { place: 0, rewardPart: "", gold: false, standings: [] as string[] };
   let storyPanels: RacingStory["sequences"][string] = [];
   let storyIndex = 0;
@@ -316,8 +316,8 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
       place: x.place,
     }));
     const bonus = Math.max(0, 9 - place * 2) * 2;
-    const got = human.acorns;
-    save.acorns = clamp(save.acorns + got + bonus, 0, 99999);
+    const got = human.coins;
+    save.coins = clamp(save.coins + got + bonus, 0, 99999);
     let newBest = false;
     if (trialMode) {
       const total = Math.round(human.finishTime * 100);
@@ -328,7 +328,7 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
       }
     }
     resultInfo = {
-      acorns: got,
+      coins: got,
       bonus,
       newBest,
       time: human.finishTime,
@@ -336,7 +336,7 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
       place,
     };
     if (cupRun) {
-      cupRun.acorns += got + bonus;
+      cupRun.coins += got + bonus;
       addRace(cupRun, cupsFile, lastOrder, place);
     }
     changed();
@@ -479,7 +479,7 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
     if (v.driftDir !== 0) return "drift";
     return "drive";
   };
-  /** A pose at a place on a road, for things that sit on it (boxes, acorns, hazards). */
+  /** A pose at a place on a road, for things that sit on it (boxes, coins, hazards). */
   const placeAt = (r: Race, road: number, s: number, lat: number): { pos: V3; fwd: V3; up: V3 } => {
     const probe = {
       ...r.human,
@@ -537,14 +537,14 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
           });
       }
       i = 0;
-      for (const a of r.items.acorns) {
+      for (const a of r.items.coins) {
         const id = i++;
         if (a.taken) continue;
         const f = placeAt(r, a.road, a.s, a.lat);
         if (near(f.pos, 120))
           out.push({
             id: `a${id}`,
-            model: items.acorn,
+            model: items.coin,
             x: f.pos[0],
             y: f.pos[1] + 0.9,
             z: f.pos[2],
@@ -762,7 +762,7 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
     if (!trialMode) text(c, "ui.place", 70, 70, 76, "l", [h.place, r.racers.length], "#ffffff");
     text(c, "ui.lap", 1230, 50, 40, "r", [lapNo, r.laps], "#ffffff");
     text(c, "ui.time", 1230, 100, 34, "r", [r.time], "#e6eef8");
-    text(c, "ui.acorns", 70, 130, 30, "l", [h.acorns], "#ffd84a");
+    text(c, "ui.coins", 70, 130, 30, "l", [h.coins], "#ffd84a");
     if (items && h.item) {
       panel(c, "panel-item", 640, 70, 1, 0.9);
       c.hud.push({ look: `item-${h.item}`, x: 640, y: 70 });
@@ -847,7 +847,7 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
           80,
           880,
         );
-        text(c, "ui.acorns", 1230, 50, 30, "r", [save.acorns], "#ffd84a");
+        text(c, "ui.coins", 1230, 50, 30, "r", [save.coins], "#ffd84a");
         hint(c, "ui.choose", 640, 680);
         break;
       case "cups": {
@@ -916,7 +916,7 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
       }
       case "garage": {
         text(c, "ui.garage.title", 640, 60, 52, "c");
-        text(c, "ui.acorns", 1230, 50, 30, "r", [save.acorns], "#ffd84a");
+        text(c, "ui.coins", 1230, 50, 30, "r", [save.coins], "#ffd84a");
         const rows = garageRows();
         rows.forEach((row, i) => {
           const y = 360 + i * 62;
@@ -948,7 +948,7 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
               24,
               "r",
               [opt.price],
-              save.acorns >= opt.price ? "#ffd84a" : "#ff9a9a",
+              save.coins >= opt.price ? "#ffd84a" : "#ff9a9a",
             );
         });
         const cur = rows[cursor]!;
@@ -959,7 +959,7 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
             ? "ui.equip"
             : o.prize
               ? "ui.prize.hint"
-              : save.acorns >= o.price
+              : save.coins >= o.price
                 ? "ui.buy"
                 : "ui.too-dear",
           880,
@@ -1016,7 +1016,7 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
           if (i === 0 || me)
             text(c, "ui.time", 940, y, 30, "r", [row.time], me ? "#ffe27a" : "#cfe0f2");
         });
-        text(c, "ui.reward", 640, 575, 28, "c", [resultInfo.acorns + resultInfo.bonus], "#ffd84a");
+        text(c, "ui.reward", 640, 575, 28, "c", [resultInfo.coins + resultInfo.bonus], "#ffd84a");
         if (resultInfo.newBest) text(c, "ui.new-best", 640, 615, 30, "c", undefined, "#7dffb0");
         text(c, "ui.continue", 640, 670, 30, "c", undefined, "#ccddee", pulse());
         break;
@@ -1154,7 +1154,7 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
     pad: "swoosh",
     boost: "sparkle",
     use: "pop",
-    acorn: "ding",
+    coin: "ding",
     lap: "lap-bell",
     finish: "win",
     spin: "hurt",
@@ -1355,8 +1355,8 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
           if (o.owned) {
             equip(row.kind, o.id);
             sound("ding");
-          } else if (!o.prize && save.acorns >= o.price) {
-            save.acorns -= o.price;
+          } else if (!o.prize && save.coins >= o.price) {
+            save.coins -= o.price;
             save.own.push(o.id);
             equip(row.kind, o.id);
             sound("sparkle");
@@ -1602,7 +1602,7 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
         racers: r?.racers.length ?? 0,
         laps: r?.laps ?? 0,
         item: r?.human.item ?? "",
-        acorns: r?.human.acorns ?? 0,
+        coins: r?.human.coins ?? 0,
         speed: Math.round((r?.human.v.u ?? 0) * 10) / 10,
         tracks: trackIds.length,
         cups: cupsFile.order.length,

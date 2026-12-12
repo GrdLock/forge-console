@@ -80,6 +80,7 @@ const KIND_SCALE: Record<RacerKind, { top: number; accel: number; turn: number; 
     kart: { top: 1, accel: 1, turn: 1, radius: 1.2 },
     car: { top: 1.22, accel: 0.8, turn: 0.62, radius: 1.7 },
     runner: { top: 0.82, accel: 1.25, turn: 1.35, radius: 0.9 },
+    boat: { top: 0.95, accel: 0.85, turn: 0.8, radius: 1.5 },
   };
 
 /** The numbers a kart drives with, from its stats, its kind, the tuning and the class's speed scale. */

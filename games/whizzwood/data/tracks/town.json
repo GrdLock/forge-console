@@ -121,21 +121,21 @@
       "lat": 0
     },
     {
-      "kind": "acorns",
+      "kind": "coins",
       "from": 227,
       "to": 257,
       "lat": 0,
       "step": 7
     },
     {
-      "kind": "acorns",
+      "kind": "coins",
       "from": 379,
       "to": 416,
       "lat": 0,
       "step": 7
     },
     {
-      "kind": "acorns",
+      "kind": "coins",
       "from": 784,
       "to": 834,
       "lat": 0,

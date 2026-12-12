@@ -16,7 +16,7 @@ const sign = (s: number, side: "left" | "right", model = "sign-bend"): Json => (
 const pad = (s: number, lat = 0): Json => ({ kind: "boost", s: Math.round(s), lat });
 const items = (s: number, count = 3): Json => ({ kind: "items", s: Math.round(s), count });
 const acorns = (from: number, to: number, lat = 0, step = 7): Json => ({
-  kind: "acorns",
+  kind: "coins",
   from: Math.round(from),
   to: Math.round(to),
   lat,

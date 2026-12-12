@@ -14,7 +14,7 @@ export interface CupRun {
   /** The ids that race, in grid order (the human first), fixed for the whole cup. */
   readonly field: string[];
   /** Acorns collected during the cup. */
-  acorns: number;
+  coins: number;
 }
 
 export const pointsFor = (table: readonly number[], place: number): number => table[place - 1] ?? 0;
@@ -28,7 +28,7 @@ export function newCupRun(
 ): CupRun {
   const points: Record<string, number> = {};
   for (const id of field) points[id] = 0;
-  return { cup, klass, itemsOn, raceIndex: 0, points, places: [], field: [...field], acorns: 0 };
+  return { cup, klass, itemsOn, raceIndex: 0, points, places: [], field: [...field], coins: 0 };
 }
 
 /** Adds one race's finish order (ids, best first) to the cup. */

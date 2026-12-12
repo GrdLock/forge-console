@@ -28,7 +28,7 @@ const klass = { speed: 1, skill: [0.7, 0.92] as const, catchUp: 0.04, mistakes: 
 const items = itemsSchema.parse({
   odds: [{ fromPlace: 1, weights: { berry: 1 } }],
   box: "box",
-  acorn: "acorn",
+  coin: "coin",
 });
 
 describe("tracks", () => {
@@ -383,9 +383,9 @@ describe("the racing runtime", () => {
     expect(rt.step(press("b")).exit ?? out.exit).toBe(true);
   });
 
-  it("buys a part with acorns, refuses when there are not enough, and keeps the save small", () => {
+  it("buys a part with coins, refuses when there are not enough, and keeps the save small", () => {
     const rt = createRacingRuntime(
-      fixtureContext({ save: { v: 1, acorns: 40, junk: "x y z" } as never }),
+      fixtureContext({ save: { v: 1, coins: 40, junk: "x y z" } as never }),
     );
     const saves: unknown[] = [];
     const tap = (...n: (keyof PadState)[]): void => {
@@ -400,11 +400,11 @@ describe("the racing runtime", () => {
     tap("down");
     tap("a"); // garage
     tap("down"); // body row
-    tap("right"); // body.fast, 30 acorns
+    tap("right"); // body.fast, 30 coins
     tap("a"); // buy
-    const last = saves[saves.length - 1] as { acorns: number; own: string[]; body: string };
+    const last = saves[saves.length - 1] as { coins: number; own: string[]; body: string };
     expect(last.own).toContain("body.fast");
-    expect(last.acorns).toBe(10);
+    expect(last.coins).toBe(10);
     expect(last.body).toBe("body.fast");
     tap("right"); // the prize part: not owned, no price
     tap("a");
@@ -414,7 +414,7 @@ describe("the racing runtime", () => {
   });
 
   it("a damaged save is a fresh start", () => {
-    for (const junk of [null, "x", 5, [], { v: 1, own: 5, acorns: "lots", racer: "../etc" }]) {
+    for (const junk of [null, "x", 5, [], { v: 1, own: 5, coins: "lots", racer: "../etc" }]) {
       const rt = createRacingRuntime(fixtureContext({ save: junk as never }));
       expect(rt.test.facts().autoGas).toBe(true);
     }

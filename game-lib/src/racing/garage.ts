@@ -13,7 +13,7 @@ export interface RacingSave {
   /** Best cup place by `cup.class` (1 gold … 4 finished). */
   medal: Record<string, number>;
   own: string[];
-  acorns: number;
+  coins: number;
   racer: string;
   body: string;
   wheels: string;
@@ -54,7 +54,7 @@ export function cleanSave(
     best: rec(o.best, 1, 99999, 24),
     medal: rec(o.medal, 1, 4, 24),
     own: ids(o.own, 40),
-    acorns: num(o.acorns, 0, 99999, 0),
+    coins: num(o.coins, 0, 99999, 0),
     racer: isId(o.racer) ? o.racer : defaults.racer,
     body: isId(o.body) ? o.body : defaults.body,
     wheels: isId(o.wheels) ? o.wheels : defaults.wheels,

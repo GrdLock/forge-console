@@ -1,5 +1,5 @@
 /**
- * `pnpm games:shots [game] [levels…] [--at 0.1,0.45,0.8]`: screenshots of a 2D game's levels at
+ * `pnpm games:shots [game] [levels…] [--at 0.1,0.45,0.8]`: screenshots of a game's levels (2D, or 3D racing tracks) at
  * 1280x720, taken where the game's own pilot has got to (a share of the way to the goal), into
  * `.forge/shots/`. For looking at levels before a playtest. Needs Playwright's Chromium.
  */
@@ -12,7 +12,7 @@ import { chromium } from "playwright";
 import { createWorkerCore } from "../game-lib/src/host/worker-core.ts";
 import { RUNTIMES } from "../game-lib/src/host/runtimes.ts";
 import { readGameFolder } from "./game-folder.ts";
-import { open2dPage } from "./page-2d.ts";
+import { open2dPage, open3dPage } from "./page-2d.ts";
 
 const args = process.argv.slice(2);
 const atIndex = args.indexOf("--at");
@@ -99,7 +99,10 @@ async function planner(): Promise<{
 }
 
 const plans = await planner();
-const page2d = await open2dPage();
+// the manifest's dimension says which dev page draws the game
+const dimension = (readGameFolder(resolve("games", game)).manifest as { dimension: string })
+  .dimension;
+const page2d = await (dimension === "3d" ? open3dPage() : open2dPage());
 const browser = await chromium.launch();
 mkdirSync(".forge/shots", { recursive: true });
 try {

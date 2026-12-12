@@ -104,7 +104,7 @@ export const partSchema = z.discriminatedUnion("kind", [
     .strict(),
   z
     .object({
-      kind: z.literal("acorns"),
+      kind: z.literal("coins"),
       from: metres,
       to: metres,
       lat: z.number().min(-20).max(20).default(0),
@@ -223,7 +223,7 @@ export type TrackData = z.infer<typeof trackSchema>;
 // ---- racers, karts, cups, items, tuning ----------------------------------------------------
 export const PERSONALITIES = ["careful", "bold", "tricky", "steady"] as const;
 export type Personality = (typeof PERSONALITIES)[number];
-export const KINDS = ["kart", "car", "runner"] as const;
+export const KINDS = ["kart", "car", "runner", "boat"] as const;
 export type RacerKind = (typeof KINDS)[number];
 
 const key = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/);
@@ -349,7 +349,7 @@ export const itemsSchema = z
     respawn: z.number().min(1).max(60).default(8),
     models: z.partialRecord(z.enum(ITEM_IDS), id).default({}),
     box: id,
-    acorn: id,
+    coin: id,
   })
   .strict();
 export type ItemsFile = z.infer<typeof itemsSchema>;

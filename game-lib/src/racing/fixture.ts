@@ -45,7 +45,7 @@ export const FIXTURE_TRACKS = {
       { kind: "boost", s: 250 },
       { kind: "boost", s: 400 },
       { kind: "items", s: 120, count: 3 },
-      { kind: "acorns", from: 20, to: 60 },
+      { kind: "coins", from: 20, to: 60 },
     ],
   }),
   b: track({
@@ -167,7 +167,7 @@ export function fixtureData(): { data: Record<string, unknown>; schemas: Record<
     ],
     models: { puddle: "puddle", puff: "puff" },
     box: "box",
-    acorn: "acorn",
+    coin: "coin",
   });
   const story = racingStorySchema.parse({
     sequences: { intro: [{ look: "dog-face", text: "story.intro" }] },

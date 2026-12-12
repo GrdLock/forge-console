@@ -97,14 +97,14 @@
       "lat": 0
     },
     {
-      "kind": "acorns",
+      "kind": "coins",
       "from": 152,
       "to": 212,
       "lat": 0,
       "step": 7
     },
     {
-      "kind": "acorns",
+      "kind": "coins",
       "from": 386,
       "to": 446,
       "lat": -3,

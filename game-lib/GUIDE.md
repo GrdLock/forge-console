@@ -267,9 +267,11 @@ The runtime uses these look ids, so `looks.json` should have them (a missing one
 
 ## Racing games (`family: "racing"`, `dimension: "3d"`)
 
-A racing game is data plus one line of code: `export default defineRacing({ intro: "intro", ending: "ending" });` (both story names are optional). Reference: `games/whizzwood/` (*Whizzwood Rally*, nine tracks in three cups). It is an example, not a template: make the world, racers, tracks and look from the request.
+A racing game is data plus one line of code: `export default defineRacing({ intro: "intro", ending: "ending" });` (both story names are optional). The library supplies the race, rivals, laps, items, cups, garage, menus, pause and the bot; you supply the world: tracks, racers, vehicles, models, look, text and story.
 
-Use `"dimension": "3d"` and `"library": "1.2"` in the manifest. The 3D scene boundary is the 2D one with models and environments instead of tiles and backgrounds: models only from `models.json` or the built-in `lib:` list, environments only from `environments.json`, text only by key, caps per frame (300 objects, 64 effects, 16 markers, 16 HUD icons, 64 texts) and per scene (30,000 scenery instances, 6,000 road samples, 9 roads).
+**Make the race the request asks for.** Parts make many kinds of race: go-karts through a toy shop, rally cars on a mountain pass, boats down a river road, rabbits and foxes running a forest trail, sled dogs on snow, hover-bikes round a space station, beetles under a garden hedge. Pick the world, the racers, what they ride, the cups (one cup of three tracks or four cups of six), the story and the one idea each track is about from the request, and don't copy another game's names, tracks or story. The built-in racing game on the console is one answer to one request; its data is not a skeleton to fill in. The examples below are small and made up on purpose.
+
+The 3D scene boundary is the 2D one with models and environments instead of tiles and backgrounds: models only from `models.json` or the built-in `lib:` list, environments only from `environments.json`, text only by key, caps per frame (300 objects, 64 effects, 16 markers, 16 HUD icons, 64 texts) and per scene (30,000 scenery instances, 6,000 road samples, 9 roads).
 
 ### Files
 
@@ -277,44 +279,88 @@ Use `"dimension": "3d"` and `"library": "1.2"` in the manifest. The 3D scene bou
 | --- | --- | --- |
 | `data/tracks/<id>.json` | `racing.track` | One per track; the file name is the track id |
 | `data/racers.json` | `racing.racers` | The racers (at least two; one may be `secret`) |
-| `data/karts.json` | `racing.karts` | Kart parts: `body`, `wheels`, `paint`, `flag` |
-| `data/cups.json` | `racing.cups` | Cups of tracks, the points table and the classes |
+| `data/karts.json` | `racing.karts` | The parts a racer's vehicle is made of: `body`, `wheels`, `paint`, `flag` (call them what you like in text: hulls and sails, saddles and collars) |
+| `data/cups.json` | `racing.cups` | Cups of 1 to 6 tracks (1 to 8 cups), the points table and the classes |
 | `data/items.json` | `racing.items` | Item odds by place and the models they use |
 | `data/tuning.json` | `racing.tuning` | Every number is optional: top speed, accel, brake, turn rate, grip, drift turn, gravity, boost, camera and field of view, countdown |
 | `data/story.json` | `racing.story` | Story sequences: `{ look, text, background? }` panels |
-| `data/models.json` | `models` | Karts, wheels, racers, flags, scenery as primitives |
+| `data/models.json` | `models` | Vehicles, wheels, racers, flags, scenery as primitives |
 | `data/environments.json` | `environments` | Sky, sun, fog, ground, water, weather, scatter sets |
 | `data/looks.json` | `looks` | 2D art for the HUD, menus and portraits |
 
-### Tracks (`racing.track`)
+### A track (`racing.track`)
 
-Write a track as a closed loop of control points `[x, z, height]` (metres, Y up, +Z forward, +X right; the first point is on the start line), 8 to 160 of them, 450 to 2,200 m of road. Everything else is placed by **distance `s` along the road** from the start line:
+A closed loop of control points `[x, z, height]` (metres, Y up, +Z forward, +X right; the first point is on the start line), 8 to 160 of them, 450 to 2,200 m of road, 8 to 40 m wide (default 14). Everything else is placed by **distance `s` along the road** from the start line. A small made-up track:
+
+```json
+{
+  "title": "track.bend", "challenge": 2, "signature": "jumps", "laps": 3, "environment": "riverbank",
+  "points": [[0,0,0],[0,120,0],[90,200,6],[200,200,10],[260,100,4],[200,0,0],[100,-40,0]],
+  "banks": [[2,0],[3,12],[4,0]],
+  "sections": [
+    { "from": 300, "to": 380, "surface": "mud", "edge": "hedge" },
+    { "from": 520, "to": 580, "surface": "shallow-water", "edgeL": "rail" }
+  ],
+  "parts": [
+    { "kind": "boost", "s": 150 },
+    { "kind": "ramp", "s": 440, "lift": 14 },
+    { "kind": "items", "s": 90, "count": 3 },
+    { "kind": "coins", "from": 200, "to": 260 }
+  ],
+  "hazards": [{ "kind": "roller", "s": 360, "to": 420, "period": 6, "active": 2, "model": "log" }],
+  "scatter": [{ "set": "reeds", "density": 12 }]
+}
+```
+
+(Shortened for the guide; `pnpm games:build` names every missing or wrong field.) The parts:
 
 - `banks` `[point index, degrees]`: a bank eases from one listed point to the next, so list a zero on each side of a banked bend.
-- `sections` `{ from, to, surface, edge | edgeL | edgeR, verge, tunnel, bridge, sticky, gap, width }`: surfaces `road dirt sand mud ice snow boardwalk shallow-water glow`; edges `none kerb wall fence rail hedge cliff` (wall, fence, rail and hedge stop a kart; kerb, cliff and none do not, and a kart that leaves the road is carried back). `sticky` holds the kart to the road upside down (a loop). A `gap` is no road: it needs a `ramp` part within 70 m before it that carries a slow kart across.
-- `parts`: `boost` pads, `ramp` (`lift` m/s up), `items` (a row of boxes), `acorns` (a line of pickups), `sign`.
-- `branches` (at most 3): `shortcut`, `split` or `secret` roads that leave the main road at `from` and rejoin at `to`, given by their interior control points. A kart that drifts towards one is on it; a split opens gently (keep its first interior point at most about 20 m off the road at 40 m).
-- `hazards`: `roller` (rolls across between `s` and `to`), `gate`, `drawbridge` (a span between `s` and `to` that is a gap while it is up), `geyser`, `crab`; each is time-based (`period`, `phase`, `active`).
+- `sections` `{ from, to, surface, edge | edgeL | edgeR, verge, tunnel, bridge, sticky, gap, width }`: surfaces `road dirt sand mud ice snow boardwalk shallow-water glow`; edges `none kerb wall fence rail hedge cliff` (wall, fence, rail and hedge stop a vehicle; kerb, cliff and none do not, and one that leaves the road is carried back). `sticky` holds the vehicle to the road upside down (a loop). A `gap` is no road: it needs a `ramp` part within 70 m before it that carries a slow vehicle across.
+- `parts`: `boost` pads, `ramp` (`lift` m/s up), `items` (a row of boxes), `coins` (a line of pickups, the game's money), `sign`.
+- `branches` (at most 3): `shortcut`, `split` or `secret` roads that leave the main road at `from` and rejoin at `to`, given by their interior control points. A vehicle that drifts towards one is on it; a split opens gently (keep its first interior point at most about 20 m off the road at 40 m).
+- `hazards`: `roller` (rolls across between `s` and `to`), `gate`, `drawbridge` (a span between `s` and `to` that is a gap while it is up), `geyser`, `crab`; each is time-based (`period`, `phase`, `active`). Hazards are models too: a roller can be a log, a barrel, a tumbleweed or a rolling snowball.
 - `wind` (`force` m/s², sideways), `changes` (from the given lap: open or close a branch, change a surface, show a note), `scatter` (named sets from the environment, with a density along the road), `scenery` (single placed models).
 
 Roads may cross only with 6 m between decks. At most 27% grade, and no bank over 32° outside a loop.
 
-**Design to a challenge band** (`challenge` 1 to 5, `signature` its one idea). The depth report holds a track to its band, and a shortfall is a `flat` finding that blocks a built-in game: length (450 / 600 / 800 / 900 / 1,000 m), bends (3 / 5 / 7 / 8 / 10 turns tighter than 100 m radius, counted once each) and track features (1 to 5 of: two boost pads, a jump, two surfaces, a branch, a hazard, 20 banked samples, a loop, wind, a lap change, three tight bends, 10 m of climb). The signature needs its own proof (three boost pads and the pilot hitting two; three tight bends for drifting; a ramp for jumps; three surfaces; a branch for splits and shortcuts; wind; ice; two hazards; a loop).
+**Design to a challenge band** (`challenge` 1 to 5, `signature` its one idea). The depth report holds a track to its band, and a shortfall is a `flat` finding that blocks a built-in game: length (450 / 600 / 800 / 900 / 1,000 m), bends (3 / 5 / 7 / 8 / 10 turns tighter than 100 m radius, counted once each) and track features (1 to 5 of: two boost pads, a jump, two surfaces, a branch, a hazard, 20 banked samples, a loop, wind, a lap change, three tight bends, 10 m of climb). The signature needs its own proof (three boost pads and the pilot hitting two; three tight bends for drifting; a ramp for jumps; three surfaces; a branch for splits and shortcuts; wind; ice; two hazards; a loop). Make each track about a different idea and give it a different shape: a figure of eight, a long hairpin, a coast road, a loop round a lake.
 
-### Racers, parts, cups, items
+### A racer, a vehicle part, a cup, an item
 
-- A racer has a `model` (its head and body, which sits on the kart's `seat` mount), a `portrait` look, a `weight` (1 to 5), a `personality` (`careful bold tricky steady`) and a `skill` (0.5 to 1) for rivals, and the parts it drives in. Keep the heads big and the back bright: the camera sees racers from behind.
-- A kart part has stat `bonus`es (speed, accel, handling, drift, offroad; 3 is neutral), a `price` in acorns, `owned` from the start, or a `reward` (a cup id: given for finishing that cup with a medal and not for sale).
-- Cups list tracks in order; `rival` is the secret rival raced in the last race; `after` is a story sequence shown after the cup. `classes` are the difficulties (`speed` scale, rival `skill` band, `catchUp` the most a rival's pace is changed to stay near the player, `mistakes`).
-- Items are by place: `berry bunch bubble puddle puff tailwind`, gentle by default and switched off per cup in the cup list. Rubber banding is small and only helps rivals who are behind.
+```json
+"data/racers.json": { "pip": {
+  "name": "name.pip", "kind": "boat", "model": "racer-duck", "portrait": "face-duck",
+  "tint": "#ffd23f", "tint2": "#ff8c1a", "weight": 2, "personality": "bold", "skill": 0.8,
+  "kart": "body.canoe", "wheels": "hull.plain", "paint": "paint.sun", "flag": "flag.none"
+} }
+"data/karts.json": { "body.canoe": {
+  "name": "part.canoe", "kind": "body", "model": "boat-canoe", "bonus": { "handling": 1, "speed": -1 },
+  "weight": -1, "owned": true
+} }
+"data/cups.json": { "cups": { "river": { "name": "cup.river", "tracks": ["bend", "falls", "delta"],
+  "look": "cup-river", "after": "after-river" } }, "order": ["river"], ... }
+"data/items.json": ... one `bubble` item uses the model you name for it
+```
+
+- A racer has a `kind` (`kart`, `car`, `runner`, `boat`: how it handles: cars are fast and wide turning, runners quick off the mark and nimble, boats heavy and drifting), a `model` (the racer; it sits on the vehicle's `seat` mount, or is the whole vehicle for a runner), a `portrait` look, a `weight` (1 to 5), a `personality` (`careful bold tricky steady`) and a `skill` (0.5 to 1) for rivals, and the parts it drives with. Keep the heads big and the back bright: the camera sees racers from behind.
+- A vehicle part has stat `bonus`es (speed, accel, handling, drift, offroad; 3 is neutral), a `price` in coins, `owned` from the start, or a `reward` (a cup id: given for finishing that cup with a medal and not for sale).
+- Cups list tracks in order; `rival` is a secret rival raced in the last race; `after` is a story sequence shown after the cup. `classes` are the difficulties (`speed` scale, rival `skill` band, `catchUp` the most a rival's pace is changed to stay near the player, `mistakes`).
+- Items are by place: `berry bunch bubble puddle puff tailwind` are the six effects (a short boost, a big boost, a shield, a slick patch dropped behind, a shot that slows the one just ahead, and a long strong boost); you pick their models, looks and names, so a berry can be a fish, a rocket or a lollipop. They are gentle by default and can be switched off per cup. Rubber banding is small and only helps rivals who are behind.
 
 ### Models (`models.json`)
 
-A model is up to 48 primitives (`box rbox sphere cylinder cone capsule torus wedge lathe`) with a colour (`#rrggbb`, `$tint`, `$tint2`), and optional `role` animation (`wheel` turns with speed, `spin bob wiggle sway pulse steer`), `glow`, `mounts` (`wheelFL wheelFR wheelRL wheelRR seat flag hat`) and `mount` (the mount kind a model fits). Model space: Y up, +Z forward, metres. A kart is about 2.4 m long and 1.7 m wide; roads are 14 m wide.
+A model is up to 48 primitives (`box rbox sphere cylinder cone capsule torus wedge lathe`) with a colour (`#rrggbb`, `$tint`, `$tint2`), and optional `role` animation (`wheel` turns with speed, `spin bob wiggle sway pulse steer`), `glow`, `mounts` (`wheelFL wheelFR wheelRL wheelRR seat flag hat`) and `mount` (the mount kind a model fits). Model space: Y up, +Z forward, metres. A one-seat vehicle is about 2.4 m long and 1.7 m wide; roads are 14 m wide. One small made-up model:
+
+```json
+"boat-canoe": { "size": [0.8, 0.9, 2], "shadow": 1.4, "tint": "#c0392b", "parts": [
+  { "s": "rbox", "p": [0, 0.3, 0], "size": [1.4, 0.5, 3.6], "c": "$tint" },
+  { "s": "wedge", "p": [0, 0.3, 2.1], "size": [1.4, 0.5, 0.8], "c": "$tint" }
+], "mounts": { "seat": [0, 0.7, -0.2] } }
+```
 
 ### Text keys the racing runtime needs
 
-`game.title ui.start ui.leave ui.skip ui.continue ui.choose ui.back ui.home.cups ui.home.trial ui.home.garage ui.home.options ui.acorns ui.cups.title ui.cups.hint ui.cup.locked ui.medal.1 … ui.medal.4 ui.class ui.items.on ui.items.off ui.trial.title ui.best ui.garage.title ui.row.racer ui.row.body ui.row.wheels ui.row.paint ui.row.flag ui.prev ui.next ui.price ui.prize ui.prize.hint ui.equip ui.buy ui.too-dear ui.stat.speed ui.stat.accel ui.stat.handling ui.stat.drift ui.stat.offroad ui.stat.weight ui.options.title ui.opt.auto ui.opt.steer ui.opt.back ui.on ui.off ui.place ui.lap ui.time ui.count ui.go ui.finish ui.wrongway ui.hint.race ui.paused ui.resume ui.restart ui.quit ui.pause.hint ui.result.title ui.result.row ui.points ui.reward ui.new-best ui.cupend.title ui.unlocked`, plus every name, title, story line and note your data uses. Hints name buttons through `{btn:…}` only. The HUD and menus use these looks: `panel-row panel-wide panel-tall panel-item bar-0 … bar-5 item-<id>` for each item, and one portrait per racer and story speaker.
+`game.title ui.start ui.leave ui.skip ui.continue ui.choose ui.back ui.home.cups ui.home.trial ui.home.garage ui.home.options ui.coins ui.cups.title ui.cups.hint ui.cup.locked ui.medal.1 … ui.medal.4 ui.class ui.items.on ui.items.off ui.trial.title ui.best ui.garage.title ui.row.racer ui.row.body ui.row.wheels ui.row.paint ui.row.flag ui.prev ui.next ui.price ui.prize ui.prize.hint ui.equip ui.buy ui.too-dear ui.stat.speed ui.stat.accel ui.stat.handling ui.stat.drift ui.stat.offroad ui.stat.weight ui.options.title ui.opt.auto ui.opt.steer ui.opt.back ui.on ui.off ui.place ui.lap ui.time ui.count ui.go ui.finish ui.wrongway ui.hint.race ui.paused ui.resume ui.restart ui.quit ui.pause.hint ui.result.title ui.result.row ui.points ui.reward ui.new-best ui.cupend.title ui.unlocked`, plus every name, title, story line and note your data uses. The row names (`ui.row.body`, `ui.row.wheels`) say what the parts are in your game ("Hull", "Sail"). Hints name buttons through `{btn:…}` only. The HUD and menus use these looks: `panel-row panel-wide panel-tall panel-item bar-0 … bar-5 item-<id>` for each item, and one portrait per racer and story speaker.
 
 ### Controls
 
