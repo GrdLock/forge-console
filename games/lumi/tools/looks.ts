@@ -661,6 +661,164 @@ add(
     ]),
   ],
 );
+// ---- level parts: switches, doors, hazards, chasers --------------------------------------------
+add(
+  "switch",
+  [0.5, 0.8],
+  [
+    part([rect(-0.5, -0.32, 1, 0.32, "#6b6f86", 0.06)]),
+    part(
+      [ellipse(0, -0.36, 0.36, 0.16, "$tint"), ellipse(-0.1, -0.42, 0.12, 0.05, "#ffffff", null)],
+      {
+        anim: anim({ idle: { sy: [0.06, 3] }, special: { y: [0.02, 2], hold: 0.1 } }),
+      },
+    ),
+  ],
+);
+add(
+  "door",
+  [0.5, 1.6],
+  [
+    part([
+      rect(-0.55, -1.62, 1.1, 1.62, "#5e3d22", 0.5),
+      rect(-0.44, -1.5, 0.88, 1.5, "#a36b3a", 0.42),
+      line([0, -1.45, 0, 0], "#7a4e28", 0.05),
+      circle(0.25, -0.72, 0.06, "#ffd24a"),
+    ]),
+    part([circle(0, -1.85, 0.12, "#fff6c0", "#ffd24a", 0.03)], {
+      anim: anim({ idle: { sx: [0.25, 3], sy: [0.25, 3] } }),
+    }),
+  ],
+);
+add(
+  "hazard-pivot",
+  [0.2, 0.4],
+  [part([circle(0, -0.3, 0.2, "#4b4f66"), circle(0, -0.3, 0.07, "#c9ccdc", null)])],
+);
+add("hazard-chain", [0.1, 0.2], [part([circle(0, -0.1, 0.07, "#8d90a8", OUT, 0.03)])]);
+add(
+  "hazard-ball",
+  [0.32, 0.64],
+  [
+    part(
+      [
+        poly(
+          Array.from({ length: 16 }, (_, i) => {
+            const a = (i / 16) * Math.PI * 2;
+            const r = i % 2 ? 0.27 : 0.4;
+            return [Math.cos(a) * r, -0.32 + Math.sin(a) * r];
+          }).flat(),
+          "#8a4fd6",
+        ),
+        circle(0, -0.32, 0.22, "#b07cff", null),
+        circle(-0.07, -0.4, 0.06, "#ffffff", null),
+      ],
+      { anim: anim({ idle: { rot: [0.3, 5] } }), pivot: [0, -0.32] },
+    ),
+  ],
+);
+add(
+  "hazard-saw",
+  [0.5, 1],
+  [
+    part([
+      poly(
+        Array.from({ length: 24 }, (_, i) => {
+          const a = (i / 24) * Math.PI * 2;
+          const r = i % 2 ? 0.4 : 0.52;
+          return [Math.cos(a) * r, Math.sin(a) * r];
+        }).flat(),
+        "#c9ccdc",
+      ),
+      circle(0, 0, 0.3, "#e8eaf4", null),
+      circle(0, 0, 0.1, "#6b6f86"),
+    ]),
+  ],
+);
+add(
+  "hazard-crusher",
+  [0.5, 1],
+  [
+    part(
+      [
+        rect(-0.5, -1, 1, 1, "#7a7f99", 0.08),
+        rect(-0.42, -0.22, 0.84, 0.18, "#5b6078", 0.04, null),
+        eye(-0.18, -0.62, 0.11),
+        eye(0.18, -0.62, 0.11),
+        line([-0.32, -0.82, -0.08, -0.74], OUT, 0.06),
+        line([0.32, -0.82, 0.08, -0.74], OUT, 0.06),
+      ],
+      { anim: anim({ attack: { sx: [0.04, 18] } }) },
+    ),
+  ],
+);
+add(
+  "hazard-geyser",
+  [0.5, 0.4],
+  [part([ellipse(0, -0.1, 0.5, 0.16, "#7a6a5a"), ellipse(0, -0.16, 0.22, 0.07, "#3b2f2a", null)])],
+);
+add(
+  "hazard-jet",
+  [0.42, 0.84],
+  [
+    part(
+      [
+        circle(0, -0.42, 0.42, "#bfe9ff", "#5fb6e8", 0.04),
+        circle(-0.12, -0.55, 0.12, "#ffffff", null),
+      ],
+      { anim: anim({ idle: { sx: [0.12, 9], sy: [0.12, 7] } }) },
+    ),
+  ],
+);
+add(
+  "snowball",
+  [0.5, 1],
+  [
+    part([
+      circle(0, 0, 0.5, "#f4f8ff", "#8fa7cf", 0.04),
+      circle(-0.15, -0.18, 0.12, "#ffffff", null),
+      circle(0.2, 0.12, 0.08, "#d6e2f5", null),
+      circle(-0.05, 0.25, 0.06, "#d6e2f5", null),
+    ]),
+  ],
+);
+add(
+  "rising-mist",
+  [0.5, 1.6],
+  [
+    part(
+      [
+        rect(-0.5, -1.2, 1, 3, "#7d6fb8", 0, null),
+        ellipse(-0.3, -1.2, 0.25, 0.2, "#9a8ed0", null),
+        ellipse(0.1, -1.25, 0.3, 0.22, "#9a8ed0", null),
+        ellipse(0.4, -1.18, 0.2, 0.18, "#9a8ed0", null),
+      ],
+      { anim: anim({ idle: { y: [0.08, 2] } }) },
+    ),
+  ],
+);
+add(
+  "mover-crack",
+  [0.5, 0.5],
+  [
+    part([
+      rect(-0.5, -0.5, 1, 0.5, "#b5845a", 0.2),
+      line([-0.2, -0.5, -0.1, -0.3, -0.22, -0.05], "#6e4a2a", 0.04),
+      line([0.22, -0.48, 0.15, -0.2], "#6e4a2a", 0.04),
+    ]),
+  ],
+);
+add(
+  "lift",
+  [0.5, 0.5],
+  [
+    part([
+      rect(-0.5, -0.5, 1, 0.5, "#6b8fc9", 0.15),
+      rect(-0.5, -0.5, 1, 0.12, "#ffd24a", 0.06, null),
+      poly([-0.12, -0.32, 0.12, -0.32, 0, -0.18], "#ffffff", null),
+    ]),
+  ],
+);
 add(
   "helper-icon",
   [0.4, 0.8],

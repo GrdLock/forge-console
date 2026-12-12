@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { BACKGROUNDS, MAP, SHOP, STORY, TEXT, TILES, TUNING } from "./content.ts";
 import { LEVELS, assemble } from "./levels.ts";
 import { LOOKS } from "./looks.ts";
+import { WORLDS } from "./worlds.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const write = (path: string, value: unknown) => {
@@ -20,7 +21,15 @@ const write = (path: string, value: unknown) => {
 };
 
 const levelPaths: Record<string, { schema: string }> = {};
+const rebuilt = new Map(WORLDS.map((l) => [l.id, l.data]));
 for (const def of LEVELS) {
+  const fresh = rebuilt.get(def.id);
+  if (fresh) {
+    write(`data/levels/${def.id}.json`, fresh);
+    levelPaths[`data/levels/${def.id}.json`] = { schema: "platformer.level" };
+    console.log(def.id, (fresh.layout as { width: number }).width, "(rebuilt)");
+    continue;
+  }
   const a = assemble(def);
   const signs: Record<string, string> = {};
   for (const [k, v] of Object.entries({ ...(def.signs ?? {}), "9": "sign.secret" })) {
