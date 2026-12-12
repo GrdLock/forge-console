@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { routeGameRequest, routePackagedGameRequest } from "./game-paths.ts";
+import {
+  GAME_PAGE_CSP,
+  GAME_WORKER_CSP,
+  gameCsp,
+  routeGameRequest,
+  routePackagedGameRequest,
+} from "./game-paths.ts";
+import { testHookAllowed } from "./test-hook.ts";
 import {
   GAME_BLOCKED_URLS,
   GAME_WEB_PREFERENCES,
@@ -68,6 +75,7 @@ describe("what a game may load from a packaged app", () => {
     expect(routePackagedGameRequest("/assets/game-BX3k_9.js")).toEqual({
       kind: "app",
       path: "assets/game-BX3k_9.js",
+      worker: false,
     });
     expect(routePackagedGameRequest("/assets/HavokPhysics-a1.wasm").kind).toBe("app");
   });
@@ -85,7 +93,6 @@ describe("what a game may load from a packaged app", () => {
     "/main.mjs",
     "/launcher/index.html",
     "/launcher-preload.cjs",
-    "/package.json",
     "/.env",
     "/node_modules/zod/index.js",
     "/@fs/data/forge/adult.json",
@@ -93,6 +100,79 @@ describe("what a game may load from a packaged app", () => {
     "/recipe.json/../x",
   ])("refuses %s", (path) => {
     expect(routePackagedGameRequest(path).kind).toBe("denied");
+  });
+});
+
+describe("game packages at the door (tests 50 to 52)", () => {
+  it("routes /package.json in both doors; the host decides who gets it", () => {
+    expect(routeGameRequest("/package.json")).toEqual({ kind: "package" });
+    expect(routePackagedGameRequest("/package.json")).toEqual({ kind: "package" });
+  });
+
+  it("denies traversal and odd paths around the new routes", () => {
+    for (const path of [
+      "/package.json/../x",
+      "/package.json/",
+      "/package.json%2f..%2f.env",
+      "/Package.json",
+      "/worker.js",
+      "/assets/worker-x.js/../../main.mjs",
+      "/assets/worker-.env",
+    ]) {
+      const a = routePackagedGameRequest(path);
+      expect(a.kind === "denied" || (a.kind === "app" && !path.includes("..")), path).toBe(true);
+      expect(routeGameRequest(path).kind === "app" && path.includes(".."), path).toBe(false);
+    }
+  });
+
+  it("marks only the worker script, and gives it (and only it) the eval policy", () => {
+    const packaged = routePackagedGameRequest("/assets/worker-Ab_1-9.js");
+    expect(packaged).toEqual({ kind: "app", path: "assets/worker-Ab_1-9.js", worker: true });
+    const dev = routeGameRequest("/device/game/worker.ts");
+    expect(dev).toMatchObject({ kind: "app", worker: true });
+    expect(routePackagedGameRequest("/assets/game-1.js")).toMatchObject({ worker: false });
+    expect(gameCsp(packaged, "package")).toBe(GAME_WORKER_CSP);
+    expect(gameCsp(dev, "package")).toBe(GAME_WORKER_CSP);
+    for (const route of [
+      routePackagedGameRequest("/"),
+      routePackagedGameRequest("/package.json"),
+      routePackagedGameRequest("/saved.json"),
+      routePackagedGameRequest("/assets/game-1.js"),
+      routePackagedGameRequest("/library/sounds/ding.ogg"),
+    ]) {
+      expect(gameCsp(route, "package")).toBe(GAME_PAGE_CSP);
+    }
+    expect(gameCsp(packaged, "recipe")).toBeUndefined();
+  });
+
+  it("keeps eval and connections out of the page, and connections out of the worker", () => {
+    expect(GAME_PAGE_CSP).not.toMatch(/'unsafe-eval'/);
+    expect(GAME_PAGE_CSP).toMatch(/default-src 'none'/);
+    expect(GAME_PAGE_CSP).toMatch(/connect-src 'self'/);
+    expect(GAME_WORKER_CSP).toMatch(/'unsafe-eval'/);
+    expect(GAME_WORKER_CSP).toMatch(/connect-src 'none'/);
+  });
+});
+
+describe("the test hook (test 53)", () => {
+  it("is allowed only for adult mode, unpackaged and not a release build", () => {
+    for (const packaged of [false, true]) {
+      for (const release of [false, true]) {
+        for (const mode of ["adult", "kid"] as const) {
+          const expected = !packaged && !release && mode === "adult";
+          expect(
+            testHookAllowed({ packaged, release, mode }),
+            `${packaged} ${release} ${mode}`,
+          ).toBe(expected);
+        }
+      }
+    }
+  });
+  it("is refused for anything that isn't exactly the adult mode", () => {
+    expect(testHookAllowed({ packaged: false, release: false, mode: "ADULT" as never })).toBe(
+      false,
+    );
+    expect(testHookAllowed({ packaged: 0 as never, release: false, mode: "adult" })).toBe(false);
   });
 });
 

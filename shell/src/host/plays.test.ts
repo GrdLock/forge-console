@@ -32,6 +32,22 @@ describe("play registry", () => {
     expect(r.savedFor("p2")).toBeNull();
   });
 
+  it("keeps a package play apart from a recipe play", () => {
+    const r = createPlayRegistry();
+    r.observe(
+      { type: "game.play" },
+      { ok: true, data: { playId: "p1", kind: "package", recipe: null, package: { b: 1 } } },
+    );
+    expect(r.kindFor("p1")).toBe("package");
+    expect(r.packageFor("p1")).toEqual({ b: 1 });
+    expect(r.recipeFor("p1")).toBeUndefined();
+    r.observe({ type: "game.play" }, play("p2", { n: 2 }));
+    expect(r.kindFor("p2")).toBe("recipe");
+    expect(r.packageFor("p2")).toBeUndefined();
+    expect(r.kindFor("p1")).toBeUndefined();
+    expect(r.packageFor("nope")).toBeUndefined();
+  });
+
   it("forgets when play stops", () => {
     const r = createPlayRegistry();
     r.observe({ type: "game.play" }, play("p1", {}));
