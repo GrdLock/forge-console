@@ -44,6 +44,8 @@ const MACROS: readonly Macro[] = [
   ),
   macro([P({ down: true, a: true }), 8], [P({}), 8]),
   macro([P({ up: true }), 3], [P({}), 12]),
+  // wait for a beat block or a mover to come round
+  macro([P({}), 30]),
 ];
 
 interface Field {
@@ -51,6 +53,25 @@ interface Field {
   d(x: number, y: number): number;
   /** The same, with a straight-line guess where the graph knows nothing. */
   h(x: number, y: number): number;
+}
+
+/**
+ * Where to stand to get to `target`: the place under it, or, when that is more than a jump below
+ * (a lantern over a gap, to be grabbed in the air), every place within a jump of it.
+ */
+function seedsFor(
+  reach: ReturnType<typeof buildReach>,
+  target: { x: number; y: number },
+): number[] {
+  const below = cellAt(reach, target.x, target.y);
+  const cy = Math.floor(target.y - 0.02);
+  if (below >= 0 && Math.floor(below / reach.width) - cy <= 3) return [below];
+  const cx = Math.floor(target.x);
+  const near: number[] = [];
+  for (let y = Math.max(0, cy - 1); y <= cy + 3 && y < reach.height; y++)
+    for (let x = Math.max(0, cx - 3); x <= cx + 3 && x < reach.width; x++)
+      if (reach.stand(x, y)) near.push(y * reach.width + x);
+  return near.length ? near : below >= 0 ? [below] : [];
 }
 
 /** Distances from every standing place to `target`, for one state of the switch blocks. */
@@ -61,8 +82,8 @@ function distanceField(
   merged: boolean,
 ): Field {
   const reach = buildReach(sim.level, sim.data, state, merged);
-  const seed = cellAt(reach, target.x, target.y);
-  const dist = seed >= 0 ? distances(reach, [seed], true) : null;
+  const seeds = seedsFor(reach, target);
+  const dist = seeds.length ? distances(reach, seeds, true) : null;
   const W = reach.width;
   // the guess for a place off the map must be worse than the longest known way, however long
   let far = 0;
@@ -194,11 +215,14 @@ export function createPilot(
       if (boss) return field.h(s.p.x, s.p.y);
       if (press) return s.on[press] !== pressedFrom ? 0 : field.h(s.p.x, s.p.y) + 1;
       if (options.until) {
-        return (
-          field.h(s.p.x, s.p.y) * 0.5 +
-          Math.abs(s.p.y - 0.45 - t.y) * 0.5 +
-          Math.abs(s.p.x - t.x) * 0.3
-        );
+        // the map's way there; close by (in a straight line or by the map, as under water), also
+        // straight at it (a thing in the air is jumped for), but never straight at it from far
+        // off (it may be behind a wall, through a door)
+        const fh = field.h(s.p.x, s.p.y);
+        const dx = Math.abs(s.p.x - t.x);
+        const dy = Math.abs(s.p.y - 0.45 - t.y);
+        const near = dx + dy < 7 || fh < 5;
+        return near ? fh * 0.5 + dy * 0.5 + dx * 0.3 : fh;
       }
       return field.h(s.p.x, s.p.y);
     };
