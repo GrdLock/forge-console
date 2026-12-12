@@ -4,6 +4,7 @@
  */
 import type { PadState } from "../core/input.ts";
 import type { Scene } from "../scene/protocol.ts";
+import type { Scene3D } from "../scene/protocol3d.ts";
 
 export type Outcome = "playing" | "won" | "lost";
 
@@ -42,7 +43,7 @@ export interface GameUnderTest {
   /** What the game has, to check against the request ("where are the rival dogs?"). */
   facts(): Record<string, number | string | boolean>;
   /** What would be drawn now. */
-  scene(): Scene;
+  scene(): Scene | Scene3D;
   /** The depth of the level last started, with what the run so far measured; null when unknown. */
   depth?(): LevelDepth | null;
 }

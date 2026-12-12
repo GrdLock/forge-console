@@ -5,6 +5,7 @@
 import type { PadState } from "../core/input.ts";
 import { cleanPad } from "../core/input.ts";
 import type { FrameScene, LevelScene } from "../scene/protocol.ts";
+import type { FrameScene3D, LevelScene3D } from "../scene/protocol3d.ts";
 
 export interface AssistSettings {
   /** The bot's route check: nothing hurts the player. */
@@ -42,11 +43,11 @@ export type PageMessage =
 
 export type WorkerMessage =
   | { readonly type: "ready" }
-  | { readonly type: "level"; readonly scene: LevelScene }
+  | { readonly type: "level"; readonly scene: LevelScene | LevelScene3D }
   | {
       readonly type: "frame";
       readonly seq: number;
-      readonly scene: FrameScene;
+      readonly scene: FrameScene | FrameScene3D;
       readonly stepMs: { readonly mean: number; readonly max: number };
     }
   | { readonly type: "save"; readonly data: unknown }
@@ -70,14 +71,14 @@ export function parseWorkerMessage(raw: unknown): WorkerMessage | null {
       return { type: "ready" };
     case "level":
       return isRecord(raw.scene)
-        ? { type: "level", scene: raw.scene as unknown as LevelScene }
+        ? { type: "level", scene: raw.scene as unknown as LevelScene | LevelScene3D }
         : null;
     case "frame":
       return isRecord(raw.scene) && typeof raw.seq === "number"
         ? {
             type: "frame",
             seq: raw.seq,
-            scene: raw.scene as unknown as FrameScene,
+            scene: raw.scene as unknown as FrameScene | FrameScene3D,
             stepMs: isRecord(raw.stepMs)
               ? { mean: Number(raw.stepMs.mean) || 0, max: Number(raw.stepMs.max) || 0 }
               : { mean: 0, max: 0 },

@@ -4,6 +4,8 @@
  */
 import type { ZodType } from "zod";
 import { looksFileSchema } from "../looks/schema.ts";
+import { modelsFileSchema } from "../models/schema.ts";
+import { environmentsFileSchema } from "../world3d/schema.ts";
 import {
   backgroundsFileSchema,
   levelSchema,
@@ -16,6 +18,8 @@ import {
 
 export const DATA_SCHEMAS: Record<string, ZodType> = {
   looks: looksFileSchema,
+  models: modelsFileSchema,
+  environments: environmentsFileSchema,
   tiles: tilesFileSchema,
   backgrounds: backgroundsFileSchema,
   "platformer.tuning": tuningSchema,

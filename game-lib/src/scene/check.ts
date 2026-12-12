@@ -28,6 +28,9 @@ export interface SceneVocabulary {
   readonly music: ReadonlySet<string>;
   readonly themes: ReadonlySet<string>;
   readonly backgrounds: ReadonlySet<string>;
+  /** 3D games: model ids (the package's `models.json` plus `lib:` names) and environments. */
+  readonly models?: ReadonlySet<string>;
+  readonly environments?: ReadonlySet<string>;
 }
 
 export interface Checked<T> {
@@ -38,12 +41,13 @@ export interface Checked<T> {
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const BOUND = 5000;
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
+export const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
-const num = (v: unknown, lo = -BOUND, hi = BOUND): v is number =>
+export const num = (v: unknown, lo = -BOUND, hi = BOUND): v is number =>
   isFiniteNumber(v) && v >= lo && v <= hi;
-const opt = (v: unknown, test: (x: unknown) => boolean): boolean => v === undefined || test(v);
-const isHex = (v: unknown): boolean => typeof v === "string" && HEX.test(v);
+export const opt = (v: unknown, test: (x: unknown) => boolean): boolean =>
+  v === undefined || test(v);
+export const isHex = (v: unknown): boolean => typeof v === "string" && HEX.test(v);
 
 export function checkLevelScene(raw: unknown, vocab: SceneVocabulary): Checked<LevelScene> {
   if (!isRecord(raw) || raw.type !== "level") return { scene: null, faults: ["not a level scene"] };
@@ -85,44 +89,33 @@ export function checkLevelScene(raw: unknown, vocab: SceneVocabulary): Checked<L
   };
 }
 
-export function checkFrameScene(raw: unknown, vocab: SceneVocabulary): Checked<FrameScene> {
-  if (!isRecord(raw) || raw.type !== "frame") return { scene: null, faults: ["not a frame scene"] };
-  const faults: string[] = [];
-  const fault = (why: string) => faults.push(why);
+/** The pieces a 2D and a 3D frame share: text by key, HUD icons, sounds and the overlay. */
+export interface CommonParts {
+  readonly texts: SceneText[];
+  readonly hud: FrameScene["hud"][number][];
+  readonly sounds: string[];
+  readonly overlay: FrameScene["overlay"];
+}
 
-  const cam = isRecord(raw.camera) ? raw.camera : {};
-  const camera =
-    num(cam.x) && num(cam.y) && num(cam.zoom, 0.1, 10) && num(cam.shake, 0, 5)
-      ? { x: cam.x, y: cam.y, zoom: cam.zoom, shake: cam.shake }
-      : (fault("bad camera"), { x: 0, y: 0, zoom: 1, shake: 0 });
+/** A list capped at its limit, with the over-cap noted as a fault. */
+export function cappedList<T>(
+  name: string,
+  value: unknown,
+  fault: (why: string) => void,
+  cap: number,
+): T[] {
+  if (!Array.isArray(value)) return [];
+  if (value.length > cap) fault(`too many ${name}`);
+  return value.slice(0, cap) as T[];
+}
 
-  const capped = <T>(name: keyof typeof SCENE_CAPS, value: unknown): T[] => {
-    if (!Array.isArray(value)) return [];
-    if (value.length > SCENE_CAPS[name]) fault(`too many ${name}`);
-    return value.slice(0, SCENE_CAPS[name]) as T[];
-  };
-
-  const sprites = capped<SceneSprite>("sprites", raw.sprites).filter((s) => {
-    const ok =
-      isRecord(s) &&
-      typeof s.id === "string" &&
-      /^[a-z0-9._:-]{1,48}$/.test(s.id) &&
-      typeof s.look === "string" &&
-      vocab.looks.has(s.look) &&
-      num(s.x) &&
-      num(s.y) &&
-      opt(s.flip, (v) => typeof v === "boolean") &&
-      opt(s.rot, (v) => num(v, -50, 50)) &&
-      opt(s.sx, (v) => num(v, -100, 100)) &&
-      opt(s.sy, (v) => num(v, -100, 100)) &&
-      opt(s.state, (v) => (STATES as readonly unknown[]).includes(v)) &&
-      opt(s.alpha, (v) => num(v, 0, 1)) &&
-      opt(s.z, (v) => num(v, -10, 10)) &&
-      opt(s.tint, isHex) &&
-      opt(s.t, (v) => num(v, 0, 1e6));
-    if (!ok) fault("sprite with an unknown look or bad values");
-    return ok;
-  });
+export function checkCommonParts(
+  raw: Record<string, unknown>,
+  vocab: SceneVocabulary,
+  fault: (why: string) => void,
+): CommonParts {
+  const capped = <T>(name: keyof typeof SCENE_CAPS, value: unknown): T[] =>
+    cappedList<T>(name, value, fault, SCENE_CAPS[name]);
 
   const argOk = (a: unknown): boolean =>
     isRecord(a)
@@ -158,6 +151,64 @@ export function checkFrameScene(raw: unknown, vocab: SceneVocabulary): Checked<F
     return ok;
   });
 
+  const sounds = capped<string>("sounds", raw.sounds).filter((s) => {
+    const ok = typeof s === "string" && vocab.sounds.has(s);
+    if (!ok) fault("unknown sound");
+    return ok;
+  });
+
+  const ov = isRecord(raw.overlay) ? raw.overlay : {};
+  const light = ov.light;
+  const lightOk = isRecord(light) && num(light.x) && num(light.y) && num(light.r, 0, 100);
+  const overlay =
+    num(ov.fade, 0, 1) && num(ov.dim, 0, 1)
+      ? {
+          fade: ov.fade as number,
+          dim: ov.dim as number,
+          ...(lightOk
+            ? { light: { x: light.x as number, y: light.y as number, r: light.r as number } }
+            : {}),
+        }
+      : (fault("bad overlay"), { fade: 0, dim: 0 });
+  return { texts, hud, sounds, overlay };
+}
+
+export function checkFrameScene(raw: unknown, vocab: SceneVocabulary): Checked<FrameScene> {
+  if (!isRecord(raw) || raw.type !== "frame") return { scene: null, faults: ["not a frame scene"] };
+  const faults: string[] = [];
+  const fault = (why: string) => faults.push(why);
+
+  const cam = isRecord(raw.camera) ? raw.camera : {};
+  const camera =
+    num(cam.x) && num(cam.y) && num(cam.zoom, 0.1, 10) && num(cam.shake, 0, 5)
+      ? { x: cam.x, y: cam.y, zoom: cam.zoom, shake: cam.shake }
+      : (fault("bad camera"), { x: 0, y: 0, zoom: 1, shake: 0 });
+
+  const capped = <T>(name: keyof typeof SCENE_CAPS, value: unknown): T[] =>
+    cappedList<T>(name, value, fault, SCENE_CAPS[name]);
+
+  const sprites = capped<SceneSprite>("sprites", raw.sprites).filter((s) => {
+    const ok =
+      isRecord(s) &&
+      typeof s.id === "string" &&
+      /^[a-z0-9._:-]{1,48}$/.test(s.id) &&
+      typeof s.look === "string" &&
+      vocab.looks.has(s.look) &&
+      num(s.x) &&
+      num(s.y) &&
+      opt(s.flip, (v) => typeof v === "boolean") &&
+      opt(s.rot, (v) => num(v, -50, 50)) &&
+      opt(s.sx, (v) => num(v, -100, 100)) &&
+      opt(s.sy, (v) => num(v, -100, 100)) &&
+      opt(s.state, (v) => (STATES as readonly unknown[]).includes(v)) &&
+      opt(s.alpha, (v) => num(v, 0, 1)) &&
+      opt(s.z, (v) => num(v, -10, 10)) &&
+      opt(s.tint, isHex) &&
+      opt(s.t, (v) => num(v, 0, 1e6));
+    if (!ok) fault("sprite with an unknown look or bad values");
+    return ok;
+  });
+
   const effects = capped<SceneEffect>("effects", raw.effects).filter((e) => {
     const ok =
       isRecord(e) &&
@@ -166,12 +217,6 @@ export function checkFrameScene(raw: unknown, vocab: SceneVocabulary): Checked<F
       num(e.y) &&
       opt(e.color, isHex);
     if (!ok) fault("unknown effect");
-    return ok;
-  });
-
-  const sounds = capped<string>("sounds", raw.sounds).filter((s) => {
-    const ok = typeof s === "string" && vocab.sounds.has(s);
-    if (!ok) fault("unknown sound");
     return ok;
   });
 
@@ -190,19 +235,7 @@ export function checkFrameScene(raw: unknown, vocab: SceneVocabulary): Checked<F
     },
   );
 
-  const ov = isRecord(raw.overlay) ? raw.overlay : {};
-  const light = ov.light;
-  const lightOk = isRecord(light) && num(light.x) && num(light.y) && num(light.r, 0, 100);
-  const overlay =
-    num(ov.fade, 0, 1) && num(ov.dim, 0, 1)
-      ? {
-          fade: ov.fade as number,
-          dim: ov.dim as number,
-          ...(lightOk
-            ? { light: { x: light.x as number, y: light.y as number, r: light.r as number } }
-            : {}),
-        }
-      : (fault("bad overlay"), { fade: 0, dim: 0 });
+  const common = checkCommonParts(raw, vocab, fault);
 
   return {
     scene: {
@@ -211,11 +244,11 @@ export function checkFrameScene(raw: unknown, vocab: SceneVocabulary): Checked<F
       camera,
       sprites,
       tileEdits,
-      texts,
-      hud,
+      texts: common.texts,
+      hud: common.hud,
       effects,
-      sounds,
-      overlay,
+      sounds: common.sounds,
+      overlay: common.overlay,
     },
     faults,
   };

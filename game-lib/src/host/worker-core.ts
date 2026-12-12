@@ -145,7 +145,7 @@ export function createWorkerCore(env: WorkerEnv): WorkerCore {
       overruns = ms > BUDGET.stepMs ? overruns + 1 : 0;
       if (overruns >= BUDGET.overrunsInARow) return stop("slow");
       for (const scene of out.scenes) {
-        if (scene.type === "level") env.post({ type: "level", scene });
+        if (scene.type === "level" || scene.type === "level3d") env.post({ type: "level", scene });
         else
           frame = {
             type: "frame",

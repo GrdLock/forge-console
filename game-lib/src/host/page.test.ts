@@ -29,8 +29,8 @@ async function setup(over: { testBridge?: boolean } = {}) {
     worker,
     bundle,
     renderer: {
-      showLevel: (s) => levels.push(s),
-      showFrame: (f) => frames.push(f as never),
+      showLevel: (s: unknown) => levels.push(s),
+      showFrame: (f: unknown) => frames.push(f as never),
     },
     api,
     clock: {

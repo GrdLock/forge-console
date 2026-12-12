@@ -2,10 +2,11 @@
 import type { GameUnderTest } from "../bot/interface.ts";
 import type { PadState } from "./input.ts";
 import type { Scene } from "../scene/protocol.ts";
+import type { Scene3D } from "../scene/protocol3d.ts";
 
 export interface StepOutput {
   /** Level scenes (a new level started) and the frame, in order. */
-  readonly scenes: Scene[];
+  readonly scenes: (Scene | Scene3D)[];
   /** A save to keep, when the game wants one stored. */
   readonly save?: unknown;
   /** The game asks to end (a "quit" from its own menu). */

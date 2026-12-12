@@ -3,13 +3,15 @@
  * (safety layer 4), watches the worker (layer 6) and gives the adapter checked scenes with the
  * words filled in. Typed against small interfaces, never DOM types, so it runs in tests.
  */
-import { BUILTIN_MUSIC, BUILTIN_SOUNDS } from "../audio/library.ts";
+import { BUILTIN_MODELS, BUILTIN_MUSIC, BUILTIN_SOUNDS } from "../audio/library.ts";
 import type { PadState } from "../core/input.ts";
 import type { Bundle } from "../package/schema.ts";
 import { PACKAGE_LIMITS } from "../package/limits.ts";
 import { type SceneVocabulary, checkFrameScene, checkLevelScene } from "../scene/check.ts";
+import { checkFrameScene3d, checkLevelScene3d } from "../scene/check3d.ts";
 import type { LevelScene, RenderFrame } from "../scene/protocol.ts";
-import { formatText } from "../text/table.ts";
+import type { LevelScene3D, RenderFrame3D } from "../scene/protocol3d.ts";
+import { type TextArg, formatText } from "../text/table.ts";
 import type { InputKind } from "../core/buttons.ts";
 import { type AssistSettings, type StartMessage, parseWorkerMessage } from "./messages.ts";
 
@@ -23,6 +25,12 @@ export interface WorkerPort {
 export interface SceneRenderer {
   showLevel(scene: LevelScene): void;
   showFrame(frame: RenderFrame): void;
+}
+
+/** What a 3D adapter gives the host (the manifest's `dimension` says which one is in use). */
+export interface SceneRenderer3D {
+  showLevel(scene: LevelScene3D): void;
+  showFrame(frame: RenderFrame3D): void;
 }
 
 export interface GameApi {
@@ -47,7 +55,7 @@ export const HOST_LIMITS = {
 export interface GameHostOptions {
   readonly worker: WorkerPort;
   readonly bundle: Bundle;
-  readonly renderer: SceneRenderer;
+  readonly renderer: SceneRenderer | SceneRenderer3D;
   readonly api: GameApi;
   readonly clock: Clock;
   readonly visible: () => boolean;
@@ -96,12 +104,15 @@ export function vocabularyFor(bundle: Bundle): SceneVocabulary {
     music: new Set([...BUILTIN_MUSIC, ...byKind("music")]),
     themes: keysOf("tiles"),
     backgrounds: keysOf("backgrounds"),
+    models: new Set([...BUILTIN_MODELS, ...keysOf("models")]),
+    environments: keysOf("environments"),
   };
 }
 
 export function createGameHost(options: GameHostOptions): GameHost {
   const { worker, bundle, renderer, api, clock } = options;
   const vocab = vocabularyFor(bundle);
+  const is3d = bundle.manifest.dimension === "3d";
   const maxSave = Math.min(bundle.manifest.save.maxBytes, PACKAGE_LIMITS.saveBytes);
   let faults = 0;
   let running = true;
@@ -150,25 +161,45 @@ export function createGameHost(options: GameHostOptions): GameHost {
         api.ready();
         break;
       case "level": {
-        const checked = checkLevelScene(msg.scene, vocab);
-        count(checked.faults.length);
-        if (checked.scene) renderer.showLevel(checked.scene);
+        // A scene of the other dimension is a fault, whatever the game says it is.
+        if (is3d !== (msg.scene.type === "level3d")) return count(1);
+        if (is3d) {
+          const checked = checkLevelScene3d(msg.scene, vocab);
+          count(checked.faults.length);
+          if (checked.scene) (renderer as SceneRenderer3D).showLevel(checked.scene);
+        } else {
+          const checked = checkLevelScene(msg.scene, vocab);
+          count(checked.faults.length);
+          if (checked.scene) (renderer as SceneRenderer).showLevel(checked.scene);
+        }
         break;
       }
       case "frame": {
         owedSince = null;
-        const checked = checkFrameScene(msg.scene, vocab);
-        count(checked.faults.length);
+        if (is3d !== (msg.scene.type === "frame3d")) return count(1);
+        const words = (t: { key: string; args?: readonly TextArg[] }) =>
+          formatText(vocab.text, t.key, t.args, options.inputKind?.() ?? "gamepad");
         stats = msg.stepMs;
-        if (checked.scene && running) {
-          renderer.showFrame({
-            ...checked.scene,
-            texts: checked.scene.texts.map((t) => ({
-              ...t,
-              text: formatText(vocab.text, t.key, t.args, options.inputKind?.() ?? "gamepad"),
-            })),
-          });
-          options.onStats?.({ faults, stepMs: stats });
+        if (is3d) {
+          const checked = checkFrameScene3d(msg.scene, vocab);
+          count(checked.faults.length);
+          if (checked.scene && running) {
+            (renderer as SceneRenderer3D).showFrame({
+              ...checked.scene,
+              texts: checked.scene.texts.map((t) => ({ ...t, text: words(t) })),
+            });
+            options.onStats?.({ faults, stepMs: stats });
+          }
+        } else {
+          const checked = checkFrameScene(msg.scene, vocab);
+          count(checked.faults.length);
+          if (checked.scene && running) {
+            (renderer as SceneRenderer).showFrame({
+              ...checked.scene,
+              texts: checked.scene.texts.map((t) => ({ ...t, text: words(t) })),
+            });
+            options.onStats?.({ faults, stepMs: stats });
+          }
         }
         break;
       }
