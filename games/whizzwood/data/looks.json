@@ -123,17 +123,61 @@
       }
     ]
   },
-  "pip-on": {
-    "size": [0.3, 0.6],
+  "bar-0": {
+    "size": [2.1, 0.7],
     "parts": [
       {
         "shapes": [
           {
             "t": "circle",
+            "x": -1.6,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#3a4a66",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
+            "x": -0.8,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#3a4a66",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
             "x": 0,
-            "y": -0.3,
-            "r": 0.28,
-            "fill": "#ffe27a",
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#3a4a66",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
+            "x": 0.8000000000000003,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#3a4a66",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
+            "x": 1.6,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#3a4a66",
             "stroke": {
               "color": "#1d2a3f",
               "width": 0.06
@@ -143,17 +187,317 @@
       }
     ]
   },
-  "pip-off": {
-    "size": [0.3, 0.6],
+  "bar-1": {
+    "size": [2.1, 0.7],
     "parts": [
       {
         "shapes": [
           {
             "t": "circle",
-            "x": 0,
-            "y": -0.3,
-            "r": 0.28,
+            "x": -1.6,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#ffe27a",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
+            "x": -0.8,
+            "y": -0.35,
+            "r": 0.3,
             "fill": "#3a4a66",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
+            "x": 0,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#3a4a66",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
+            "x": 0.8000000000000003,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#3a4a66",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
+            "x": 1.6,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#3a4a66",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "bar-2": {
+    "size": [2.1, 0.7],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "circle",
+            "x": -1.6,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#ffe27a",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
+            "x": -0.8,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#ffe27a",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
+            "x": 0,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#3a4a66",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
+            "x": 0.8000000000000003,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#3a4a66",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
+            "x": 1.6,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#3a4a66",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "bar-3": {
+    "size": [2.1, 0.7],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "circle",
+            "x": -1.6,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#ffe27a",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
+            "x": -0.8,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#ffe27a",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
+            "x": 0,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#ffe27a",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
+            "x": 0.8000000000000003,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#3a4a66",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
+            "x": 1.6,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#3a4a66",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "bar-4": {
+    "size": [2.1, 0.7],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "circle",
+            "x": -1.6,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#ffe27a",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
+            "x": -0.8,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#ffe27a",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
+            "x": 0,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#ffe27a",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
+            "x": 0.8000000000000003,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#ffe27a",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
+            "x": 1.6,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#3a4a66",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "bar-5": {
+    "size": [2.1, 0.7],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "circle",
+            "x": -1.6,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#ffe27a",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
+            "x": -0.8,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#ffe27a",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
+            "x": 0,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#ffe27a",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
+            "x": 0.8000000000000003,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#ffe27a",
+            "stroke": {
+              "color": "#1d2a3f",
+              "width": 0.06
+            }
+          },
+          {
+            "t": "circle",
+            "x": 1.6,
+            "y": -0.35,
+            "r": 0.3,
+            "fill": "#ffe27a",
             "stroke": {
               "color": "#1d2a3f",
               "width": 0.06

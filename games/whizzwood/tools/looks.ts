@@ -78,9 +78,16 @@ panel("panel-wide", 29, 4.8, "#1c2e4a", "#7ad0ff", 0.8);
 panel("panel-tall", 17.5, 13, "#1c2e4a", "#7ad0ff", 0.9);
 panel("panel-item", 2.2, 2.2, "#22334f", "#ffe27a", 0.5);
 
-// ---- lap pips ----------------------------------------------------------------------------------------
-add("pip-on", [0.3, 0.6], [circle(0, -0.3, 0.28, "#ffe27a")]);
-add("pip-off", [0.3, 0.6], [circle(0, -0.3, 0.28, "#3a4a66")]);
+// ---- stat bars (five pips, `bar-n` has n of them lit) ---------------------------------------------------------
+for (let n = 0; n <= 5; n++) {
+  add(
+    `bar-${n}`,
+    [2.1, 0.7],
+    Array.from({ length: 5 }, (_, k) =>
+      circle(-1.6 + k * 0.8, -0.35, 0.3, k < n ? "#ffe27a" : "#3a4a66"),
+    ),
+  );
+}
 
 // ---- item icons (about 1.6 tiles, standing on the feet at their bottom) --------------------------------------
 add(

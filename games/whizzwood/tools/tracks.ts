@@ -482,9 +482,9 @@ export const TRACKS: Record<string, Json> = {
         risk: "narrow",
         width: 10,
         points: [
-          caves.at(v[4]! + 40, -26, -3),
-          caves.at(v[4]! + 78, -28, -3),
-          caves.at(v[4]! + 108, -22, -2),
+          caves.at(v[4]! + 40, -15, -3),
+          caves.at(v[4]! + 72, -22, -3),
+          caves.at(v[4]! + 102, -15, -2),
         ] as Pt[],
         sections: [{ from: 10, to: 100, surface: "glow", edge: "wall" }],
       },

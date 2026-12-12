@@ -748,8 +748,7 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
     ];
     names.forEach(([key, v], i) => {
       text(c, key, 60, 440 + i * 36, 26, "l", undefined, "#cfe0f2");
-      for (let k = 0; k < 5; k++)
-        c.hud.push({ look: k < v ? "pip-on" : "pip-off", x: 300 + k * 32, y: 430 + i * 36 });
+      c.hud.push({ look: `bar-${clamp(Math.round(v), 0, 5)}`, x: 380, y: 430 + i * 36 });
     });
   }
 
@@ -1550,7 +1549,13 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
         const ahead = (b.data.from - v.s + r.track.length) % r.track.length;
         const take = b.data.kind === "secret" ? (pilotRoute & 2) !== 0 : (pilotRoute & 1) !== 0;
         const w = road.width[Math.floor(v.s / road.h) % road.n]!;
-        if (ahead < 45) aim = take ? (b.data.entry === "right" ? 1 : -1) * (w / 2 - 2.2) : 0;
+        // a split opens gently, so the pilot commits to its side sooner and holds it a little past
+        // the fork, until the kart is on the branch road
+        const lead = b.data.kind === "split" ? 90 : 45;
+        const hold = b.data.kind === "split" ? 50 : 0;
+        const past = (v.s - b.data.from + r.track.length) % r.track.length;
+        if (ahead < lead || past < hold)
+          aim = take ? (b.data.entry === "right" ? 1 : -1) * (w / 2 - 2.2) : 0;
       }
       let cap: number | undefined;
       let avoid = 0;
