@@ -204,6 +204,11 @@ try {
     `window.forge.game.open(${JSON.stringify(aplay.data?.playId)})`,
   );
   console.log("  adult play", aplay.ok, aopened);
+  await waitFor(
+    "the adult game page",
+    async () =>
+      (await inPage<unknown>("forge-game://", "typeof window.__forge !== 'undefined'")) === true,
+  );
   const levels = await inPage<unknown>(
     "forge-game://",
     "window.__forge ? window.__forge.test('levels', []) : null",

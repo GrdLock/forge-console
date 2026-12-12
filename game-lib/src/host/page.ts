@@ -104,7 +104,8 @@ export function createGameHost(options: GameHostOptions): GameHost {
   let running = true;
   let paused = false;
   let ready = false;
-  let lastFrameAt = clock.now();
+  /** When the oldest message still unanswered by a frame was sent; null when none is owed. */
+  let owedSince: number | null = null;
   let nextTestId = 1;
   let stats = { mean: 0, max: 0 };
   const pending = new Map<number, { resolve(v: unknown): void; reject(e: Error): void }>();
@@ -124,11 +125,15 @@ export function createGameHost(options: GameHostOptions): GameHost {
   };
 
   const watchdog = clock.setInterval(() => {
+    // Judge the worker, not the page: only a message the worker was sent and never answered
+    // counts. A page that sends nothing (its frame loop is throttled or paused) never trips this.
     if (!running || !ready || paused || !options.visible()) {
-      lastFrameAt = clock.now();
+      owedSince = null;
       return;
     }
-    if (clock.now() - lastFrameAt > HOST_LIMITS.silenceMs) fail("This game stopped.");
+    if (owedSince !== null && clock.now() - owedSince > HOST_LIMITS.silenceMs) {
+      fail("This game stopped.");
+    }
   }, 100);
 
   worker.onerror = () => fail("This game stopped.");
@@ -139,7 +144,6 @@ export function createGameHost(options: GameHostOptions): GameHost {
     switch (msg.type) {
       case "ready":
         ready = true;
-        lastFrameAt = clock.now();
         api.ready();
         break;
       case "level": {
@@ -149,7 +153,7 @@ export function createGameHost(options: GameHostOptions): GameHost {
         break;
       }
       case "frame": {
-        lastFrameAt = clock.now();
+        owedSince = null;
         const checked = checkFrameScene(msg.scene, vocab);
         count(checked.faults.length);
         stats = msg.stepMs;
@@ -214,7 +218,9 @@ export function createGameHost(options: GameHostOptions): GameHost {
   let seq = 0;
   return {
     sendInput(pad) {
-      if (running) worker.postMessage({ type: "input", seq: ++seq, pad });
+      if (!running) return;
+      owedSince ??= clock.now();
+      worker.postMessage({ type: "input", seq: ++seq, pad });
     },
     pause() {
       paused = true;
@@ -222,7 +228,7 @@ export function createGameHost(options: GameHostOptions): GameHost {
     },
     resume() {
       paused = false;
-      lastFrameAt = clock.now();
+      owedSince = null;
       if (running) worker.postMessage({ type: "resume" });
     },
     test(call, args = []) {

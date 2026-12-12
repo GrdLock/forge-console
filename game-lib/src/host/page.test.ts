@@ -104,15 +104,29 @@ describe("the page host", () => {
     expect(s.frames[0]?.texts[0]?.text).toBe("Hello");
   });
 
-  it("32. no frame for 500 ms while visible ends the game with 'this game stopped'", async () => {
+  it("32. input sent and unanswered for 500 ms while visible ends the game with 'this game stopped'", async () => {
     const s = await setup();
     s.fromWorker({ type: "ready" });
+    s.host.sendInput(NO_BUTTONS);
     s.advance(HOST_LIMITS.silenceMs - 100);
     expect(s.host.running).toBe(true);
     s.advance(200);
     expect(s.host.running).toBe(false);
     expect(s.terminated()).toBe(1);
     expect(s.calls.at(-1)).toBe("exit:error:This game stopped.");
+  });
+
+  it("a page that sends no input (its frame loop is stalled) is never stopped", async () => {
+    const s = await setup();
+    s.fromWorker({ type: "ready" });
+    s.advance(2000);
+    s.advance(5000);
+    expect(s.host.running).toBe(true);
+    // It picks up again: answered input keeps the game alive.
+    s.host.sendInput(NO_BUTTONS);
+    s.fromWorker(s.goodFrame());
+    s.advance(2000);
+    expect(s.host.running).toBe(true);
   });
 
   it("does not time out while hidden or paused, or before the game is ready", async () => {
