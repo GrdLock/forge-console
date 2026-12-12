@@ -129,7 +129,7 @@ A map of `lookId -> look`:
 } } }
 ```
 
-Style keys are tile codes `0`-`8`: `1` solid, `2` one-way, `3` ice, `4` spikes, `5` water, `6` crumbling, `7` cloud, `8` fake wall (draws as solid). A missing code uses solid's style. `top` is a strip along any top edge (grass, snow, sand). Patterns: `none bricks dots crystals waves stripes clouds`.
+Style keys are tile codes `0`-`16`: `1` solid, `2` one-way, `3` ice, `4` spikes, `5` water, `6` crumbling, `7` cloud, `8` fake wall (draws as solid), `9` `10` slopes (`/` `\`), `11`-`16` switch blocks (red, blue, green; solid then ghost). A missing code uses solid's style; switch blocks are tinted by colour. `top` is a strip along any top edge (grass, snow, sand). Patterns: `none bricks dots crystals waves stripes clouds`.
 
 ### `backgrounds.json`: parallax scenery
 
@@ -141,11 +141,11 @@ Style keys are tile codes `0`-`8`: `1` solid, `2` one-way, `3` ice, `4` spikes, 
 ] } }
 ```
 
-Layer kinds: `hills mountains clouds trees waves stars crystals cloudbank rain snow sun lighthouse`. `factor` 0 stays still, 1 moves with the world; `y` is the base as a share of the screen height; up to 8 layers.
+Layer kinds: `hills mountains clouds trees waves stars crystals cloudbank rain snow sun lighthouse`, `haze` (a soft band of colour, for air between layers), `far-hills far-trees` (paler, smaller, for the distance) and `foreground` (a strip along the bottom of the screen in front of the play, `shape` `grass reeds icicles cloudfront leaves`, `factor` 1 to 1.5, partly see-through). `factor` 0 stays still, 1 moves with the world; `yFactor` is how much a layer follows a tall level up and down (default 0.35); `y` is the base as a share of the screen height; up to 12 layers. Three to five layers, far to near and paler with distance, read best: depth without noise behind the play.
 
 ### `tuning.json`: how it feels
 
-Any of these (all optional, partial): `gravity maxFall walkSpeed runSpeed accel friction airControl jumpHeight coyote jumpBuffer jumpCut flutterFall flutterTime iceAccel iceFriction maxHearts helperHearts helperEnemySlow invulnSeconds stompBounce springBounce cloudBounce enemySpeed`. Defaults are tuned for a friendly game (3 hearts, jump height 3.4 tiles, a flutter jump). Change little.
+Any of these (all optional, partial): `gravity maxFall walkSpeed runSpeed accel friction airControl jumpHeight coyote jumpBuffer jumpCut flutterFall flutterTime iceAccel iceFriction maxHearts helperHearts helperEnemySlow invulnSeconds stompBounce springBounce cloudBounce enemySpeed zoom`. `zoom` (1 to 1.6, default 1.25) is how close the camera sits in a level: at 1.25 the view is 25.6 × 14.4 tiles, so the player reads clearly on a 5 inch screen. Defaults are tuned for a friendly game (3 hearts, jump height 3.4 tiles, a flutter jump). Change little.
 
 ### Levels (`platformer.level`)
 
@@ -158,7 +158,7 @@ One file per level; the **file name (without `.json`) is the level id**.
   "background": "sunny",
   "music": "happy-tune",
   "dark": false,
-  "rows": [ "…ASCII, one string per row, all the same length (4 to 100 rows, up to 200 wide)…" ],
+  "rows": [ "…ASCII, one string per row, all the same length (4 to 120 rows, up to 400 wide, 20000 tiles in all)…" ],
   "signs": { "1": "sign.1-1.jump" },
   "deco": { "j": "bush" },
   "movers": [{ "x": 40, "y": 10, "w": 3, "dx": 6, "dy": 0, "speed": 2, "look": "mover" }],
@@ -168,7 +168,9 @@ One file per level; the **file name (without `.json`) is the level id**.
 }
 ```
 
-**The view is 32 × 18 tiles; one character is one tile; row 0 is the top (y down).** Characters:
+Instead of `rows`, a level can give `layout`: `{ "width", "height", "pieces": [{ "name", "x", "y", "rows" }] }`, small ASCII rectangles placed on an empty grid, later ones on top (a space leaves what is under it, `.` clears it). Name the pieces after the level's sections (`"start"`, `"switch-hall"`, `"boss-arena"`): it is how a person or the AI finds the part of a level to change.
+
+**The view is 32 × 18 tiles at zoom 1 (25.6 × 14.4 at the default 1.25); one character is one tile; row 0 is the top (y down). A level is at most 400 wide, 120 tall and 20000 tiles in all** (the build refuses a bigger one: the page could not draw it). Characters:
 
 | char | meaning | char | meaning |
 | --- | --- | --- | --- |
@@ -183,13 +185,66 @@ One file per level; the **file name (without `.json`) is the level id**.
 | `e` | walker | `h` | hopper (jumps) |
 | `b` | flyer | `t` | shell walker (stomp, then kick) |
 | `r` | roller | `s` | spiny (can't be stomped) |
+| `/` `\` | slopes (walk up and down) | `[` `]` | red switch blocks, solid and ghost at the start |
+| `(` `)` | blue switch blocks | `{` `}` | green switch blocks |
 
 Any other character listed in `deco` is a passable decoration drawn with that look. Rules that keep a level winnable (the bot checks them):
 
 - every jump the player must make fits the tuning (up to about 3 tiles high, about 7 wide with running);
 - every lantern is reachable;
 - stand a spring or a ledge under anything placed high; never leave a pit with no way out;
-- put enemies on ground that exists and give flyers room.
+- put enemies on ground that exists and give flyers room;
+- water is held in by solid ground on both sides and below, and **its way out is at the surface**: the player can't swim up onto a ledge higher than the water;
+- a fake wall (`f`) is part of real rock (solid beside or above it), never a block on its own.
+
+#### Level parts
+
+Each is a list on the level (positions in tiles; a `y` is the row a thing stands on or is centred on):
+
+- **`movers`** `{ x, y, w, path, dx, dy, speed, r, start }`: `line` back and forth by `dx`/`dy` (default), `loop` round a circle of radius `r` from angle `start` (a turning wheel), `fall` drops a moment after you land, `ride` waits for you and then travels once (a lift).
+- **`switches`** `{ x, y, color, mode, seconds }`: land on one to flip that colour's blocks; `toggle` each hit, `timed` for `seconds` and back (show `ui.timer` counting down). **`beats`** `[{ color, seconds }]`: a colour that flips by itself.
+- **`hazards`**: `spinner` (`balls`, `speed` turns a second, `double`), `swing` (`len`, `arc`, `speed`), `saw` (moves by `dx`/`dy`), `crusher` (`w`, `drop`), `geyser` (`h`, `on`, `off`, `offset`). Their looks: `hazard-pivot hazard-chain hazard-ball hazard-saw hazard-crusher hazard-geyser hazard-jet`.
+- **`formations`** `{ kind, x, y, count, gap, pattern }`: a group of enemies as one idea (`row`, `wave`, `circle`, `hop`).
+- **`wind`** `{ x, y, w, h, force }`: a zone that pushes (minus is left).
+- **`doors`** `{ x, y, to: [x, y] }`: press Up to come out at `to` (look `door`). **`rooms`** `{ x, y, w, h, kind }`: the camera stays inside while you are in one (`challenge`, `secret`, `area`).
+- **`scroll`** `{ axis, from, to, speed, chase }`: the screen moves by itself, along `x` (columns, `to` more than `from` + 32) or `up` (rows, `to` less than `from` - 18; it keeps pace with a player who climbs faster). Left behind, the player goes back to the checkpoint. `chase` is the look drawn at the trailing edge (a snowball, rising mist).
+- **`boss`** `{ look, x, y, hearts, left, right, name }`.
+
+Their looks: `switch`, `door`, `mover` and the hazard looks above, plus any `look` a part names.
+
+### Level design: what makes a level good
+
+The bot proves a level can be won; the **depth report** says whether it is worth playing. Give each level a `challenge` (1 little kids to 5 hardest) and a `signature` (the one mechanic it is built around, from `springs slopes crumble water switches beat-blocks movers lifts wheels falling-platforms hazards formations wind ice clouds dark chase rise doors secrets boss`). The report measures the level as the pilot plays it and as the route map sees it; a level short of its band is a `flat` finding (it blocks a built-in game, and is a warning for an AI game):
+
+| challenge | pilot's time (s) | routes | checkpoints | height used (rows) | mechanics |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 25-70 | 1 | 1 | 6 | 2 |
+| 2 | 30-90 | 2 | 1 | 10 | 3 |
+| 3 | 35-110 | 2 | 2 | 14 | 4 |
+| 4 | 40-130 | 3 | 2 | 18 | 5 |
+| 5 | 45-150 | 3 | 3 | 20 | 6 |
+
+(A child takes about two to three times the pilot's time.) Build each level like this:
+
+1. **One idea, four beats.** Use the signature in at least four places, at least 6 tiles apart: first where it is safe (no pit or hazard next to it), then with a little danger, then combined with another mechanic, then a final test. A boss is the exception: its fight is the beats.
+2. **Routes.** From challenge 2 up, give a second way through most stretches: a high way on planks or clouds, a low way through a cave or water, with lanterns and dewdrops as the reason to take it. Ways split and meet again; they don't dead-end.
+3. **A set piece.** At least one moment built from the parts above: a chase or a rising climb, a timed switch race, a ride on a lift, a bridge of falling platforms, beat blocks, a challenge room behind a door, or a boss.
+4. **Rhythm.** Tension then rest: a checkpoint and a flat stretch after every hard part, dewdrops along the safe line, a sign before each new idea.
+5. **Use the height.** Climbs, drops and stacked ways, not only a flat floor. Put lanterns where they need a detour, never behind a blind jump.
+
+A stretch of a challenge 3 level, as layout pieces (the second way runs under the first, a sign before the idea, a checkpoint after):
+
+```json
+{ "name": "two-ways", "x": 40, "y": 14, "rows": [
+  "  3      ====     ====        K   ",
+  "########      S          #########",
+  "######## ######### ##### #########",
+  "########   *  *  *   L   #########",
+  "##################################"
+] }
+```
+
+Look at the result, too: `pnpm games:shots <game> [levels…]` takes 1280 × 720 screenshots where the pilot has got to (`--at 0.2,0.5,0.8`, shares of the way), into `.forge/shots/`.
 
 ### World map, shop, story
 
@@ -230,5 +285,5 @@ The platformer has a **helper mode** (more hearts, slower enemies) the player tu
 
 1. `pnpm games:build` is clean (shape, hashes, data schemas, static code check).
 2. Every key your data and look names exists in `text.json`.
-3. `pnpm games:test` passes: every level finishes, no scene faults.
+3. `pnpm games:test` passes: every level finishes, no scene faults, no `flat` findings (each level meets its challenge band).
 4. Title, description and every text are fine for a child.
