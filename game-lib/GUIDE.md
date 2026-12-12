@@ -27,7 +27,7 @@ games/<id>/
   "description": "game.description",
   "dimension": "2d",
   "family": "platformer",
-  "library": "1.0",
+  "library": "1.1",
   "entry": "src/main.ts",
   "modules": [{ "path": "src/main.ts" }],
   "data": {

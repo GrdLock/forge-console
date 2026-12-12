@@ -28,6 +28,13 @@ import {
 } from "./data.ts";
 import { type Pilot, createPilot } from "./pilot.ts";
 import { type Sim, createSim } from "./sim.ts";
+import { SWITCH_COLORS, type SwitchColor } from "./tiles.ts";
+
+const TIMER_COLORS: Readonly<Record<SwitchColor, string>> = {
+  red: "#ff8a7e",
+  blue: "#8ab8ff",
+  green: "#86e08f",
+};
 
 export interface PlatformerDefinition {
   readonly family: "platformer";
@@ -390,6 +397,16 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
         );
     }
     if (save.helper) c.hud.push({ look: "helper-icon", x: 1240, y: 690, scale: 0.8 });
+    // a timed switch's seconds left, in its colour, at the top of the screen
+    if (ctx.textKeys.has("ui.timer")) {
+      let row = 0;
+      for (const color of SWITCH_COLORS) {
+        const left = sim.state.timers[color];
+        if (left <= 0) continue;
+        text(c, "ui.timer", 640, 48 + row * 44, 34, "c", [Math.ceil(left)], TIMER_COLORS[color]);
+        row++;
+      }
+    }
   }
 
   function levelCanvas(c: Canvas): {

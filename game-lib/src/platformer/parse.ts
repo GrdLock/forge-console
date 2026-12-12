@@ -1,5 +1,6 @@
 /** Turns a level's ASCII rows into tile codes and a list of things to place. */
 import type { LevelData } from "./data.ts";
+import { levelRows } from "./layout.ts";
 import { TILE, TILE_CHARS } from "./tiles.ts";
 
 export const ENEMY_CHARS = {
@@ -77,8 +78,9 @@ function fillWaterUnderThings(
 
 /** The characters in `rows`: `#` solid, `=` one-way, `~` ice, `^` spikes, `w` water, `c` crumble, `o` cloud, `f` fake wall, `P` start, `G` goal, `*` dewdrop, `L` lantern, `K` checkpoint, `S` spring, `H` heart, `1`-`9` signs, `e h b t r s` enemies. */
 export function parseLevel(level: LevelData): ParsedLevel {
-  const height = level.rows.length;
-  const width = level.rows[0]!.length;
+  const rows = levelRows(level);
+  const height = rows.length;
+  const width = rows[0]!.length;
   const tiles = new Uint8Array(width * height);
   const enemies: EnemyPlacement[] = [];
   const pickups: PickupPlacement[] = [];
@@ -88,7 +90,7 @@ export function parseLevel(level: LevelData): ParsedLevel {
   let goal: Placement | null = null;
   let lanterns = 0;
   for (let y = 0; y < height; y++) {
-    const row = level.rows[y]!;
+    const row = rows[y]!;
     for (let x = 0; x < width; x++) {
       const ch = row[x]!;
       const code = TILE_CHARS[ch];
@@ -116,7 +118,7 @@ export function parseLevel(level: LevelData): ParsedLevel {
       }
     }
   }
-  fillWaterUnderThings(level.rows, tiles, width, height);
+  fillWaterUnderThings(rows, tiles, width, height);
   return {
     width,
     height,

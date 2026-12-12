@@ -13,7 +13,7 @@ export const PACKAGE_LIMITS = {
 } as const;
 
 /** The library version a package may be written for: the major must not be newer than ours. */
-export const LIBRARY_VERSION = { major: 1, minor: 0 } as const;
+export const LIBRARY_VERSION = { major: 1, minor: 1 } as const;
 
 export const BUNDLE_FORMAT = "forge-bundle/1";
 export const MANIFEST_FORMAT = "game/1";

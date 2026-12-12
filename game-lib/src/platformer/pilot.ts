@@ -6,7 +6,8 @@
  * simulated, not guessed.
  */
 import { NO_BUTTONS, type PadState } from "../core/input.ts";
-import { TILE } from "./tiles.ts";
+import { SWITCH_COLORS } from "./tiles.ts";
+import { type SwitchState, buildReach, cellAt, distances } from "./reach.ts";
 import type { Sim, SimState } from "./sim.ts";
 
 type Phase = readonly [PadState, number];
@@ -42,148 +43,39 @@ const MACROS: readonly Macro[] = [
     [P(R), 4],
   ),
   macro([P({ down: true, a: true }), 8], [P({}), 8]),
+  macro([P({ up: true }), 3], [P({}), 12]),
 ];
 
-const SOLIDISH = new Set<number>([TILE.SOLID, TILE.ICE, TILE.CRUMBLE, TILE.CLOUD, TILE.ONEWAY]);
+interface Field {
+  /** Rough seconds from a point (feet) to the target, Infinity if there is no way known. */
+  d(x: number, y: number): number;
+  /** The same, with a straight-line guess where the graph knows nothing. */
+  h(x: number, y: number): number;
+}
 
-/** Distances (rough seconds of walking) from every standing place to `target`. */
+/** Distances from every standing place to `target`, for one state of the switch blocks. */
 function distanceField(
   sim: Sim,
   target: { x: number; y: number },
-): { h(x: number, y: number): number } {
-  const { width: W, height: Hh, tiles } = sim.level;
-  const solid = (cx: number, cy: number): boolean => {
-    if (cx < 0 || cx >= W) return true;
-    if (cy < 0 || cy >= Hh) return false;
-    return (
-      tiles[cy * W + cx] === TILE.SOLID ||
-      tiles[cy * W + cx] === TILE.ICE ||
-      tiles[cy * W + cx] === TILE.CRUMBLE ||
-      tiles[cy * W + cx] === TILE.CLOUD
-    );
+  state: SwitchState,
+  merged: boolean,
+): Field {
+  const reach = buildReach(sim.level, sim.data, state, merged);
+  const seed = cellAt(reach, target.x, target.y);
+  const dist = seed >= 0 ? distances(reach, [seed], true) : null;
+  const W = reach.width;
+  const d = (x: number, y: number): number => {
+    if (!dist) return Infinity;
+    const c = cellAt(reach, x, y);
+    return c >= 0 ? dist[c]! + (Math.floor(c / W) - Math.floor(y - 0.02)) * 0.3 : Infinity;
   };
-  const code = (cx: number, cy: number): number =>
-    cx < 0 || cx >= W || cy < 0 || cy >= Hh ? 0 : tiles[cy * W + cx]!;
-  const plat = new Set<number>();
-  for (const m of sim.data.movers ?? []) {
-    for (let t = 0; t <= 8; t++) {
-      const f = t / 8;
-      const mx = m.x + m.dx * f;
-      const my = m.y + m.dy * f;
-      for (let x = Math.floor(mx); x <= Math.floor(mx + m.w - 0.01); x++)
-        plat.add(Math.floor(my) * W + x);
-    }
-  }
-  const floorAt = (cx: number, cy: number): boolean =>
-    SOLIDISH.has(code(cx, cy + 1)) ||
-    (code(cx, cy + 1) === TILE.FAKE && code(cx, cy) !== TILE.FAKE) ||
-    plat.has((cy + 1) * W + cx) ||
-    (cy + 1 >= Hh && false);
-  const airOk = (cx: number, cy: number): boolean =>
-    cx >= 0 && cx < W && cy >= 0 && cy < Hh && !solid(cx, cy) && code(cx, cy) !== TILE.SPIKE;
-  const stand = (cx: number, cy: number): boolean =>
-    airOk(cx, cy) && (floorAt(cx, cy) || code(cx, cy) === TILE.WATER);
-  const springs = new Set<number>();
-  for (const k of sim.level.pickups)
-    if (k.kind === "spring") springs.add(Math.floor(k.y - 0.01) * W + Math.floor(k.x));
-
-  const n = W * Hh;
-  const rev: number[][] = Array.from({ length: n }, () => []);
-  const cost: Map<number, number>[] = Array.from({ length: n }, () => new Map());
-  const edge = (a: number, b: number, c: number) => {
-    if (a === b) return;
-    const m = cost[b]!;
-    const prev = m.get(a);
-    if (prev === undefined) {
-      rev[b]!.push(a);
-      m.set(a, c);
-    } else if (c < prev) m.set(a, c);
-  };
-  const clear = (x0: number, y0: number, x1: number, y1: number, rise: number): boolean => {
-    const steps = 10;
-    for (let i = 1; i < steps; i++) {
-      const t = i / steps;
-      const x = x0 + (x1 - x0) * t;
-      const y = y0 + (y1 - y0) * t - rise * 4 * t * (1 - t);
-      if (solid(Math.floor(x), Math.floor(y))) return false;
-    }
-    return true;
-  };
-  for (let cy = 0; cy < Hh; cy++) {
-    for (let cx = 0; cx < W; cx++) {
-      if (!stand(cx, cy)) continue;
-      const a = cy * W + cx;
-      const inWater = code(cx, cy) === TILE.WATER;
-      for (const dx of [-1, 1]) {
-        const nx = cx + dx;
-        if (stand(nx, cy)) edge(a, cy * W + nx, 1);
-        else if (airOk(nx, cy)) {
-          // walk off the edge and fall
-          let fy = cy;
-          while (fy < Hh + 2 && airOk(nx, fy) && !stand(nx, fy)) fy++;
-          if (stand(nx, fy)) edge(a, fy * W + nx, 1.5 + (fy - cy) * 0.4);
-          else if (fy >= Hh) edge(a, a, 0);
-        }
-      }
-      if (inWater) {
-        for (const [dx, dy] of [
-          [0, -1],
-          [0, 1],
-        ] as const)
-          if (stand(cx + dx, cy + dy) || airOk(cx + dx, cy + dy)) {
-            const t = stand(cx + dx, cy + dy) ? (cy + dy) * W + cx + dx : -1;
-            if (t >= 0) edge(a, t, 1);
-          }
-      }
-      // jumps
-      const spring = springs.has(a);
-      const maxUp = spring ? 12 : 3;
-      const maxDx = spring ? 6 : 7;
-      for (let ty = cy - maxUp; ty <= cy + 8; ty++) {
-        for (let tx = cx - maxDx; tx <= cx + maxDx; tx++) {
-          if ((tx === cx && ty === cy) || !stand(tx, ty)) continue;
-          const rise = spring ? Math.max(0, cy - ty) + 1.5 : Math.max(2.5, cy - ty + 1.2);
-          if (!clear(cx + 0.5, cy + 0.5, tx + 0.5, ty + 0.5, Math.min(rise, spring ? 13 : 3.6)))
-            continue;
-          edge(a, ty * W + tx, 2 + Math.abs(tx - cx) * 0.4 + Math.max(0, cy - ty) * 0.5);
-        }
-      }
-    }
-  }
-  const dist = new Float64Array(n).fill(Infinity);
-  const ty = Math.floor(target.y - 0.01);
-  const tx = Math.floor(target.x);
-  let seed = -1;
-  for (let y = ty; y < Math.min(Hh, ty + 30) && seed < 0; y++) if (stand(tx, y)) seed = y * W + tx;
-  if (seed >= 0) {
-    // a simple Dijkstra over the reverse edges
-    const heap: [number, number][] = [[0, seed]];
-    dist[seed] = 0;
-    while (heap.length) {
-      let bi = 0;
-      for (let i = 1; i < heap.length; i++) if (heap[i]![0] < heap[bi]![0]) bi = i;
-      const [d, u] = heap.splice(bi, 1)[0]!;
-      if (d > dist[u]!) continue;
-      for (const v of rev[u]!) {
-        const nd = d + cost[u]!.get(v)!;
-        if (nd < dist[v]!) {
-          dist[v] = nd;
-          heap.push([nd, v]);
-        }
-      }
-    }
-  }
   return {
+    d,
     h(x, y) {
-      const cx = Math.floor(x);
-      const cy0 = Math.floor(y - 0.02);
-      for (let cy = cy0; cy < Math.min(Hh, cy0 + 30); cy++) {
-        const d = dist[cy * W + cx];
-        if (cx >= 0 && cx < W && d !== undefined && Number.isFinite(d) && stand(cx, cy))
-          return d + (cy - cy0) * 0.3;
-      }
-      // not above any standing place we know of: fall back to straight distance
-      return 40 + Math.abs(x - target.x) * 0.5 + Math.abs(y - target.y) * 0.5;
+      const v = d(x, y);
+      if (Number.isFinite(v)) return v;
+      // not above any standing place we know of: a straight-line guess, worse than any known way
+      return 60 + Math.abs(x - target.x) * 1.3 + Math.abs(y - target.y);
     },
   };
 }
@@ -212,23 +104,55 @@ export function createPilot(
 ): Pilot {
   const targetOf = options.target ?? (() => sim.target());
   const budget = options.nodes ?? 150;
-  let field = distanceField(sim, targetOf());
-  let fieldKey = `${Math.round(targetOf().x)},${Math.round(targetOf().y)}`;
+  const fields = new Map<string, Field>();
+  const fieldFor = (t: { x: number; y: number }, state: SwitchState, merged: boolean): Field => {
+    const k = `${Math.round(t.x)},${Math.round(t.y)},${state.red ? 1 : 0}${state.blue ? 1 : 0}${state.green ? 1 : 0},${merged ? 1 : 0}`;
+    let f = fields.get(k);
+    if (!f) {
+      if (fields.size > 24) fields.clear();
+      f = distanceField(sim, t, state, merged);
+      fields.set(k, f);
+    }
+    return f;
+  };
   const queue: Phase[] = [];
   let left = 0;
   let current: PadState = NO_BUTTONS;
 
   const key = (s: SimState): string =>
-    `${Math.round(s.p.x * 3)},${Math.round(s.p.y * 3)},${s.p.grounded ? 1 : 0},${Math.round(s.p.vx / 3)},${Math.round(s.p.vy / 8)},${s.p.fainted > 0 ? 1 : 0}`;
+    `${Math.round(s.p.x * 3)},${Math.round(s.p.y * 3)},${s.p.grounded ? 1 : 0},${Math.round(s.p.vx / 3)},${Math.round(s.p.vy / 8)},${s.p.fainted > 0 ? 1 : 0},${s.on.red ? 1 : 0}${s.on.blue ? 1 : 0}${s.on.green ? 1 : 0}`;
+
+  /**
+   * Where to head and by which field: the target if there is a way to it with the blocks as
+   * they are; else a switch that opens one; else the hopeful view where every switch block can
+   * be both stood on and passed (beat blocks flip by themselves).
+   */
+  const choose = (): { t: { x: number; y: number }; field: Field } => {
+    const t = targetOf();
+    const st = sim.state;
+    const now = fieldFor(t, st.on, false);
+    if (Number.isFinite(now.d(st.p.x, st.p.y)) || st.switches.length === 0 || sim.data.boss)
+      return { t, field: Number.isFinite(now.d(st.p.x, st.p.y)) ? now : fieldFor(t, st.on, true) };
+    let best: { t: { x: number; y: number }; field: Field; cost: number } | null = null;
+    for (const w of st.switches) {
+      if (w.cool > 0) continue;
+      const flipped = { ...st.on, [w.color]: !st.on[w.color] };
+      // from the switch, would the target be reachable once it's flipped?
+      if (!Number.isFinite(fieldFor(t, flipped, false).d(w.x, w.y))) continue;
+      const toSwitch = fieldFor({ x: w.x, y: w.y - 1 }, st.on, false);
+      const cost = toSwitch.d(st.p.x, st.p.y);
+      if (Number.isFinite(cost) && (!best || cost < best.cost))
+        best = { t: { x: w.x, y: w.y - 1 }, field: toSwitch, cost };
+    }
+    return best ?? { t, field: fieldFor(t, st.on, true) };
+  };
+  void SWITCH_COLORS;
 
   const plan = (): Macro[] => {
-    const t = targetOf();
-    const tk = `${Math.round(t.x)},${Math.round(t.y)}`;
+    const goal = choose();
+    const t = goal.t;
+    const field = goal.field;
     const boss = sim.data.boss !== undefined;
-    if (tk !== fieldKey && !boss) {
-      field = distanceField(sim, t);
-      fieldKey = tk;
-    }
     const hOf = (s: SimState): number => {
       if (boss) return Math.abs(s.p.x - t.x) * 0.4 + Math.abs(s.p.y - t.y) * 0.3;
       if (options.until) {

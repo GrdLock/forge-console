@@ -30,6 +30,7 @@ export const TEXT: Record<string, string> = {
   "ui.owned": "Yours",
   "ui.equipped": "Wearing it",
   "ui.back": "Press {btn:back} to go back",
+  "ui.timer": "{0}",
 
   "world.1": "Mossy Meadows",
   "world.2": "Coral Coast",

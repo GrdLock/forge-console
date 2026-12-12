@@ -4,6 +4,10 @@
  */
 import { z } from "zod";
 import { levelTileProblems } from "./level-check.ts";
+import { SWITCH_COLORS } from "./tiles.ts";
+import { levelRows, layoutSchema, row } from "./layout.ts";
+
+export { levelRows, layoutSchema, type Layout } from "./layout.ts";
 
 const textKey = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/);
 const id = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,39}$/);
@@ -107,6 +111,8 @@ export const tuningSchema = z
     springBounce: n(8, 40),
     cloudBounce: n(8, 40),
     enemySpeed: n(0.2, 3),
+    slopeSpeed: n(4, 30),
+    slopeAccel: n(0, 60),
   })
   .partial()
   .strict();
@@ -137,9 +143,103 @@ export const DEFAULT_TUNING: Tuning = {
   springBounce: 23,
   cloudBounce: 21,
   enemySpeed: 1,
+  slopeSpeed: 13,
+  slopeAccel: 16,
 };
 
 // ---- levels -------------------------------------------------------------------------------
+
+/** The mechanics a level can be built around (its `signature`), as the depth report names them. */
+export const MECHANICS = [
+  "springs",
+  "slopes",
+  "crumble",
+  "water",
+  "switches",
+  "beat-blocks",
+  "movers",
+  "lifts",
+  "wheels",
+  "falling-platforms",
+  "hazards",
+  "formations",
+  "wind",
+  "ice",
+  "clouds",
+  "dark",
+  "chase",
+  "rise",
+  "doors",
+  "secrets",
+  "boss",
+] as const;
+export type Mechanic = (typeof MECHANICS)[number];
+
+const switchColor = z.enum(SWITCH_COLORS);
+
+const at = { x: n(0, 600), y: n(0, 120) };
+const hazardSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.literal("spinner"),
+      ...at,
+      /** Balls on the arm (the first sits on the pivot). */
+      balls: z.number().int().min(2).max(8),
+      /** Turns a second, minus for the other way. */
+      speed: n(-1.5, 1.5),
+      start: n(0, 360).optional(),
+      /** Two arms opposite each other. */
+      double: z.boolean().optional(),
+      look: id.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("swing"),
+      ...at,
+      len: n(1, 8),
+      /** Degrees either side of straight down. */
+      arc: n(10, 80),
+      /** Swings a second. */
+      speed: n(0.1, 1.5),
+      look: id.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("saw"),
+      ...at,
+      dx: n(-60, 60),
+      dy: n(-60, 60),
+      speed: n(0.2, 8),
+      look: id.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("crusher"),
+      ...at,
+      w: z.number().int().min(1).max(4),
+      /** How far it drops, in tiles. */
+      drop: n(2, 12),
+      look: id.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("geyser"),
+      ...at,
+      /** Jet height in tiles. */
+      h: n(1, 10),
+      on: n(0.5, 6),
+      off: n(0.5, 6),
+      /** Seconds into its cycle at the start, so jets in a row can take turns. */
+      offset: n(0, 12).optional(),
+      look: id.optional(),
+    })
+    .strict(),
+]);
+export type HazardData = z.infer<typeof hazardSchema>;
 
 export const levelSchema = z
   .object({
@@ -149,10 +249,13 @@ export const levelSchema = z
     music: id.nullable().optional(),
     dark: z.boolean().optional(),
     /** The map, one string per row, all the same length. Characters: see platformer/parse.ts. */
-    rows: z
-      .array(z.string().regex(/^[ -~]{1,200}$/))
-      .min(4)
-      .max(100),
+    rows: z.array(row).min(4).max(120).optional(),
+    /** Or the map as pieces placed on an empty grid (one of `rows` and `layout`). */
+    layout: layoutSchema.optional(),
+    /** How hard and long the level is meant to be, 1 (little kids) to 5 (hardest); the depth check holds it to that. */
+    challenge: z.number().int().min(1).max(5).optional(),
+    /** The one mechanic the level is built around. */
+    signature: z.enum(MECHANICS).optional(),
     /** Signs "1" to "9": the text key each shows. */
     signs: z.record(z.string().regex(/^[1-9]$/), textKey).optional(),
     /** Decoration characters: the look each draws (behind the player, passable). */
@@ -161,35 +264,114 @@ export const levelSchema = z
       .array(
         z
           .object({
-            x: n(0, 200),
-            y: n(0, 100),
+            x: n(0, 600),
+            y: n(0, 120),
             w: n(1, 12),
-            dx: n(-60, 60),
-            dy: n(-60, 60),
-            speed: n(0.2, 8),
+            /** `line` back and forth (the default), `loop` round a circle, `fall` drops when stood on, `ride` waits for you then travels once. */
+            path: z.enum(["line", "loop", "fall", "ride"]).optional(),
+            dx: n(-60, 60).optional(),
+            dy: n(-60, 60).optional(),
+            /** Tiles a second. */
+            speed: n(0.2, 8).optional(),
+            /** For `loop`: the radius, and where on the circle it starts (degrees). */
+            r: n(1, 10).optional(),
+            start: n(0, 360).optional(),
             look: id.optional(),
           })
           .strict(),
       )
-      .max(40)
+      .max(60)
       .optional(),
     wind: z
       .array(
         z
-          .object({ x: n(0, 200), y: n(0, 100), w: n(1, 200), h: n(1, 100), force: n(-40, 40) })
+          .object({ x: n(0, 600), y: n(0, 120), w: n(1, 600), h: n(1, 120), force: n(-40, 40) })
           .strict(),
       )
       .max(10)
       .optional(),
+    /** Switches that flip a colour of switch blocks (`[` `]` red, `(` `)` blue, `{` `}` green). */
+    switches: z
+      .array(
+        z
+          .object({
+            ...at,
+            color: switchColor,
+            /** `toggle` flips each hit, `timed` flips for `seconds` and then back. */
+            mode: z.enum(["toggle", "timed"]),
+            seconds: n(1, 30).optional(),
+          })
+          .strict(),
+      )
+      .max(20)
+      .optional(),
+    /** Colours that flip by themselves every `seconds` (beat blocks), no switch needed. */
+    beats: z
+      .array(z.object({ color: switchColor, seconds: n(0.5, 8) }).strict())
+      .max(3)
+      .optional(),
+    hazards: z.array(hazardSchema).max(60).optional(),
+    /** Groups of enemies placed as one idea. */
+    formations: z
+      .array(
+        z
+          .object({
+            kind: z.enum(["walker", "hopper", "flyer", "shell", "roller", "spiny"]),
+            ...at,
+            count: z.number().int().min(2).max(8),
+            /** Tiles between them (`row`, `wave`, `hop`), or the radius (`circle`). */
+            gap: n(0.8, 6),
+            pattern: z.enum(["row", "wave", "circle", "hop"]),
+          })
+          .strict(),
+      )
+      .max(30)
+      .optional(),
+    /** Doors: press Up in one to come out at `to` (a tile, like a character's place). */
+    doors: z
+      .array(z.object({ ...at, to: z.tuple([n(0, 600), n(0, 120)]), look: id.optional() }).strict())
+      .max(20)
+      .optional(),
+    /** Rooms: the camera stays inside one while the player is in it. */
+    rooms: z
+      .array(
+        z
+          .object({
+            ...at,
+            w: n(4, 600),
+            h: n(4, 120),
+            kind: z.enum(["challenge", "secret", "area"]),
+          })
+          .strict(),
+      )
+      .max(20)
+      .optional(),
+    /** Stretches where the screen moves by itself: along `x` (from and to are columns) or `up` (rows, from below to above). */
+    scroll: z
+      .array(
+        z
+          .object({
+            axis: z.enum(["x", "up"]),
+            from: n(0, 600),
+            to: n(0, 600),
+            /** Tiles a second. */
+            speed: n(0.5, 8),
+            /** Something drawn chasing at the trailing edge (a rolling snowball, rising water). */
+            chase: id.optional(),
+          })
+          .strict(),
+      )
+      .max(6)
+      .optional(),
     boss: z
       .object({
         look: id,
-        x: n(0, 200),
-        y: n(0, 100),
+        x: n(0, 600),
+        y: n(0, 120),
         hearts: z.number().int().min(1).max(6),
         /** Left and right edges of the boss's patrol, in tiles. */
-        left: n(0, 200),
-        right: n(0, 200),
+        left: n(0, 600),
+        right: n(0, 600),
         name: textKey,
       })
       .strict()
@@ -199,19 +381,38 @@ export const levelSchema = z
   })
   .strict()
   .superRefine((level, ctx) => {
-    const w = level.rows[0]!.length;
-    level.rows.forEach((row, i) => {
-      if (row.length !== w)
-        ctx.addIssue({ code: "custom", message: `row ${i} is not ${w} wide`, path: ["rows", i] });
-    });
-    const text = level.rows.join("");
-    if (!text.includes("P"))
-      ctx.addIssue({ code: "custom", message: "no player start (P)", path: ["rows"] });
+    if (!!level.rows === !!level.layout) {
+      ctx.addIssue({ code: "custom", message: "give either rows or layout", path: ["rows"] });
+      return;
+    }
+    const rows = levelRows(level);
+    const w = rows[0]!.length;
+    if (level.rows)
+      rows.forEach((r, i) => {
+        if (r.length !== w)
+          ctx.addIssue({ code: "custom", message: `row ${i} is not ${w} wide`, path: ["rows", i] });
+      });
+    const text = rows.join("");
+    if ((text.match(/P/g) ?? []).length !== 1)
+      ctx.addIssue({
+        code: "custom",
+        message: "needs exactly one player start (P)",
+        path: ["rows"],
+      });
     if (!text.includes("G") && !level.boss) {
       ctx.addIssue({ code: "custom", message: "no goal (G)", path: ["rows"] });
     }
-    if (level.rows.every((r) => r.length === w)) {
-      for (const message of levelTileProblems(level))
+    if (level.scroll)
+      level.scroll.forEach((s, i) => {
+        if (s.axis === "x" ? s.to <= s.from + 32 : s.to >= s.from - 18)
+          ctx.addIssue({
+            code: "custom",
+            message: `scroll ${i} must cover more than a screen (x: to > from + 32, up: to < from - 18)`,
+            path: ["scroll", i],
+          });
+      });
+    if (rows.every((r) => r.length === w)) {
+      for (const message of levelTileProblems({ ...level, rows }))
         ctx.addIssue({ code: "custom", message, path: ["rows"] });
     }
   });
