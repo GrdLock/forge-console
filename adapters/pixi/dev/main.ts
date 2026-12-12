@@ -60,8 +60,9 @@ const page = await runPackagePage({
       localStorage.setItem(saveKey, JSON.stringify(data));
     },
     exit(reason, message) {
-      stopped =
-        reason === "error" ? (message ?? "stopped") : "The game ended. Reload to play again.";
+      // leaving from the game's title screen goes back to the list of games
+      if (reason === "quit") location.search = "";
+      else stopped = message ?? "stopped";
     },
   },
 });

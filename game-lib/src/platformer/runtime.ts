@@ -152,6 +152,8 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
   let lastFrame: FrameScene | null = null;
   let seedCounter = ctx.seed;
   let padNow: PadState = NO_BUTTONS;
+  /** The game asked to end (B on the title screen). */
+  let leave = false;
 
   const totalLanterns = (): number =>
     Object.values(save.lv).reduce((n, v) => n + bitCount(lanternBits(v)), 0);
@@ -293,6 +295,10 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
       ...(alpha !== undefined ? { alpha } : {}),
     };
     c.texts.push(t);
+  };
+  /** A small line naming buttons (`{btn:b}` in its text); left out if the game has no such key. */
+  const hint = (c: Canvas, key: string, x: number, y: number, anchor: "l" | "c" | "r" = "c") => {
+    if (ctx.textKeys.has(key)) text(c, key, x, y, 24, anchor, undefined, "#e6eef8", 0.9);
   };
   /** A world-space rectangle sprite from the screen's pixel box (the camera sits at 0,0). */
   const box = (
@@ -445,6 +451,7 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
     }
     if (screenT < 3 && screen === "level")
       text(c, s.data.title, 640, 170, 54, "c", undefined, "#ffffff", Math.min(1, 3 - screenT));
+    if (screenT < 5 && screen === "level" && !sign) hint(c, "ui.menu-hint", 1240, 690, "r");
     const light = s.data.dark ? s.light() : undefined;
     const done = s.state.outcome === "won" ? Math.min(1, s.state.wonT / 1.2) : 0;
     return {
@@ -514,6 +521,7 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
         }
       }
     }
+    hint(c, "ui.map-hint", 1240, 40, "r");
     const cur = nodeById.get(nodeId)!;
     playerLook(c, "mapplayer", cur.x, cur.y - 0.4 + Math.sin(tick / 12) * 0.08, "idle", 0.9, false);
     c.hud.push({ look: "lantern", x: 40, y: 40 });
@@ -597,6 +605,16 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
           z: 6,
         });
     });
+    const backY = 190 + items.length * 58;
+    if (cursor === items.length) box(c, 400, backY, 560, 52, "panel-hi", 0.9);
+    text(
+      c,
+      ctx.textKeys.has("ui.back-item") ? "ui.back-item" : "ui.back",
+      140,
+      backY + 10,
+      30,
+      "l",
+    );
     playerLook(c, "stallplayer", 27, 16.5, "idle", 2.4);
     text(c, "ui.back", 640, 650, 26, "c", undefined, "#ccddee");
   }
@@ -641,6 +659,11 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
     const d = selectDir();
     switch (screen) {
       case "title":
+        if (pad.pressed("b")) {
+          sound("swoosh");
+          leave = true;
+          break;
+        }
         if (pad.pressed("a") || pad.pressed("start")) {
           sound("ding");
           if (def.intro && !save.seen.includes(def.intro)) playStory(def.intro, () => go("map"));
@@ -648,7 +671,7 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
         }
         break;
       case "story":
-        if (pad.pressed("start")) {
+        if (pad.pressed("start") || pad.pressed("b")) {
           storyNext();
         } else if (pad.pressed("a")) {
           sound("pop");
@@ -697,6 +720,9 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
         if (pad.pressed("start")) {
           pausedFrom = "map";
           go("pause", false);
+        } else if (pad.pressed("b")) {
+          sound("swoosh");
+          go("title");
         }
         break;
       }
@@ -715,7 +741,7 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
         break;
       }
       case "done":
-        if (pad.pressed("a") || pad.pressed("start")) {
+        if (pad.pressed("a") || pad.pressed("start") || pad.pressed("b")) {
           sound("ding");
           const node = nodeById.get(nodeId);
           const finale = worldMap.finale && node?.id === worldMap.finale && !save.end;
@@ -732,13 +758,15 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
         break;
       case "stall": {
         const items = SPECIAL_ITEMS();
+        // the list ends with "Back", so A leaves too
         if (d.dy) {
-          cursor = (cursor + d.dy + items.length) % Math.max(1, items.length);
+          cursor = (cursor + d.dy + items.length + 1) % (items.length + 1);
           sound("pop");
         }
-        if (pad.pressed("b")) {
+        if (pad.pressed("b") || (pad.pressed("a") && cursor === items.length)) {
           sound("swoosh");
           go("map");
+          break;
         }
         if (pad.pressed("a") && items[cursor]) {
           const it = items[cursor]!;
@@ -834,6 +862,7 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
     } else if (screen === "title") {
       playerLook(c, "titleplayer", 16, 13, "happy", 3.2);
       text(c, "game.title", 640, 190, 88, "c");
+      hint(c, "ui.leave", 640, 680);
       text(
         c,
         "ui.start",
@@ -862,6 +891,7 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
         });
         box(c, 640, 600, 1100, 150, "panel", 0.92);
         text(c, p.text, 640, 590, 34, "c");
+        hint(c, "ui.skip", 80, 680, "l");
         text(
           c,
           "ui.continue",
@@ -882,6 +912,7 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
     if (screen === "pause") {
       overlay = { ...overlay, dim: 0.6 };
       menu(c, pauseItems(), "ui.paused");
+      text(c, "ui.back", 640, 650, 26, "c", undefined, "#ccddee");
     }
     const frame: FrameScene = {
       type: "frame",
@@ -973,6 +1004,7 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
         y: s ? Math.round(s.p.y * 10) / 10 : 0,
         bossHearts: s?.boss?.hp ?? 0,
         helper: save.helper,
+        screen,
       };
     },
     scene() {
@@ -1000,7 +1032,8 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
       const frame = buildFrame();
       lastFrame = { ...frame, tileEdits: tileEdits() };
       scenes.push(lastFrame);
-      const out: { scenes: typeof scenes; save?: unknown } = { scenes };
+      const out: { scenes: typeof scenes; save?: unknown; exit?: boolean } = { scenes };
+      if (leave) out.exit = true;
       if (saveDirty) {
         saveDirty = false;
         out.save = save;

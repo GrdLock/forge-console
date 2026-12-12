@@ -24,7 +24,7 @@ import {
 } from "@forge/adapter-babylon";
 import { createEngine, createScene, havokWasmUrl } from "@forge/adapter-babylon/browser";
 import { runPackagePage } from "@forge/adapter-pixi";
-import type { Bundle } from "@forge/game-lib";
+import { type Bundle, KEYBOARD_KEYS, isHintButton } from "@forge/game-lib";
 
 interface GameApi {
   ready(): void;
@@ -54,27 +54,27 @@ function fail(message: string): void {
   api.exit("error", message);
 }
 
-// Device buttons to the keys the adapter's browser input already understands.
-const KEY_FOR: Record<string, string> = {
-  up: "ArrowUp",
-  down: "ArrowDown",
-  left: "ArrowLeft",
-  right: "ArrowRight",
-  a: "Space",
-  b: "KeyJ",
-  x: "KeyK",
-  y: "KeyL",
-  l: "KeyQ",
-  r: "KeyE",
-  start: "Enter",
-};
+// Device buttons to the keys the adapter's browser input already understands (the library's
+// keyboard table), sent as synthetic key presses so hints name the device's buttons.
+const keyFor = (button: string): string | undefined =>
+  isHintButton(button) && button !== "select" && button !== "back"
+    ? KEYBOARD_KEYS[button][0]
+    : undefined;
 api.onDeviceInput((e) => {
   if (e.type !== "button" || !e.button) return;
   if (e.button === "select" && e.pressed) return api.exit("quit");
-  const code = KEY_FOR[e.button];
+  const code = keyFor(e.button);
   if (code) window.dispatchEvent(new KeyboardEvent(e.pressed ? "keydown" : "keyup", { code }));
 });
-addEventListener("keydown", (e) => e.code === "Escape" && api.exit("quit"));
+/**
+ * Leaving: Select always leaves (Right Shift on a keyboard), on every screen, so nobody is ever
+ * trapped in a game. Esc leaves a recipe game; in a game package Esc is the B button (back),
+ * and the game's own title screen leaves with it.
+ */
+let packagePlay = false;
+addEventListener("keydown", (e) => {
+  if (e.code === "ShiftRight" || (e.code === "Escape" && !packagePlay)) api.exit("quit");
+});
 // A gamepad's Select button also leaves the game.
 let selectHeld = false;
 setInterval(() => {
@@ -85,6 +85,7 @@ setInterval(() => {
 }, 100);
 
 async function runPackage(bundle: Bundle): Promise<void> {
+  packagePlay = true;
   canvas.style.display = "none";
   const saved: unknown = await (await fetch("/saved.json")).json();
   const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });

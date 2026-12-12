@@ -7,6 +7,7 @@ import { type Bundle, type Manifest, TEXT_KEY, manifestSchema } from "./schema.t
 import { DATA_SCHEMAS } from "./data-schemas.ts";
 import { canonicalJson, sha256Hex, utf8Bytes } from "./hash.ts";
 import { BUNDLE_FORMAT, LIBRARY_VERSION, PACKAGE_LIMITS } from "./limits.ts";
+import { textButtonProblems } from "../text/table.ts";
 
 export type PackageCheck =
   | { readonly ok: true; readonly bundle: Bundle; readonly warnings: readonly string[] }
@@ -95,6 +96,7 @@ export async function checkPackage(raw: unknown): Promise<PackageCheck> {
   if (bytesOf(JSON.stringify(text)) > PACKAGE_LIMITS.textBytes) err("text.json is too big");
   for (const k of textKeys)
     if (!TEXT_KEY.test(k)) err(`text key "${k.slice(0, 20)}" is not a valid key`);
+  for (const problem of textButtonProblems(text as Record<string, string>)) err(problem);
   if (bytesOf(code) > PACKAGE_LIMITS.codeBytes) err("game.js is too big");
   const sourceBytes = (Object.values(sources) as string[]).reduce(
     (n: number, s) => n + bytesOf(s),

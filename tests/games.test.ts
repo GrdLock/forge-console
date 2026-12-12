@@ -5,7 +5,15 @@
  */
 import { resolve } from "node:path";
 import {
+  BUTTON_TOKEN,
   type Bundle,
+  type GameInstance,
+  type HintButton,
+  KEYBOARD_KEYS,
+  NO_BUTTONS,
+  type PadState,
+  type StepOutput,
+  isHintButton,
   type GameUnderTest,
   type RuntimeContext,
   checkFrameScene,
@@ -117,4 +125,133 @@ describe("Lumi and the Lost Lanterns", () => {
       }
     }, 600000);
   }
+});
+
+describe("Lumi's screens", () => {
+  const press = (inst: GameInstance, button: keyof PadState): StepOutput => {
+    const out = inst.step({ ...NO_BUTTONS, [button]: true });
+    inst.step(NO_BUTTONS);
+    return out;
+  };
+  const wait = (inst: GameInstance, n = 30) => {
+    for (let i = 0; i < n; i++) inst.step(NO_BUTTONS);
+  };
+  const screen = (inst: GameInstance) => inst.test.facts().screen;
+  const start = async (save: unknown) => {
+    const bundle = await lumi();
+    const inst = createPlatformerRuntime({ ...ctxFor(bundle, false), save });
+    // every hint on every frame names a real button, and every menu screen shows one
+    const hinted = new Map<string, boolean>();
+    const step = inst.step.bind(inst);
+    const checked: GameInstance = {
+      test: inst.test,
+      step(p) {
+        const out = step(p);
+        const s = String(inst.test.facts().screen);
+        for (const scene of out.scenes) {
+          if (scene.type !== "frame") continue;
+          for (const t of scene.texts) {
+            const template = bundle.text[t.key] ?? "";
+            for (const m of template.matchAll(BUTTON_TOKEN)) {
+              expect(isHintButton(m[1]), `${t.key}: {btn:${m[1]}}`).toBe(true);
+              expect(KEYBOARD_KEYS[m[1] as HintButton].length).toBeGreaterThan(0);
+              hinted.set(s, true);
+            }
+          }
+        }
+        return out;
+      },
+    };
+    return { inst: checked, hinted, bundle };
+  };
+
+  it("leaves the game from the title with B (Esc on a keyboard)", async () => {
+    const { inst } = await start(null);
+    wait(inst, 30);
+    expect(screen(inst)).toBe("title");
+    expect(press(inst, "b").exit).toBe(true);
+  });
+
+  it("every screen can be left, and each shows a button hint", async () => {
+    const { inst, hinted } = await start(null);
+    wait(inst);
+    expect(press(inst, "a").exit).toBeFalsy();
+    wait(inst);
+    expect(screen(inst)).toBe("story");
+    press(inst, "b");
+    wait(inst);
+    expect(screen(inst)).toBe("map");
+    press(inst, "b");
+    wait(inst);
+    expect(screen(inst)).toBe("title");
+    press(inst, "a");
+    wait(inst);
+    expect(screen(inst)).toBe("map");
+    press(inst, "start");
+    wait(inst);
+    expect(screen(inst)).toBe("pause");
+    press(inst, "b");
+    wait(inst);
+    expect(screen(inst)).toBe("map");
+    // a level: Start pauses, B goes back to it, the menu's last item goes to the map
+    press(inst, "a");
+    wait(inst, 60);
+    expect(screen(inst)).toBe("level");
+    press(inst, "start");
+    wait(inst);
+    expect(screen(inst)).toBe("pause");
+    press(inst, "b");
+    wait(inst);
+    expect(screen(inst)).toBe("level");
+    press(inst, "start");
+    wait(inst);
+    press(inst, "down");
+    press(inst, "down");
+    press(inst, "a");
+    wait(inst);
+    expect(screen(inst)).toBe("map");
+    for (const s of ["title", "story", "map", "pause", "level"])
+      expect(hinted.get(s), `a hint on ${s}`).toBe(true);
+  }, 60000);
+
+  it("the stall leaves with B and with its Back item", async () => {
+    const save = { v: 1, lv: { "1-1": 8, "1-2": 8, "1-3": 8 }, node: "stall", seen: ["intro"] };
+    const { inst, hinted } = await start(save);
+    wait(inst);
+    press(inst, "a");
+    wait(inst);
+    expect(screen(inst)).toBe("map");
+    press(inst, "a");
+    wait(inst);
+    expect(screen(inst)).toBe("stall");
+    press(inst, "b");
+    wait(inst);
+    expect(screen(inst)).toBe("map");
+    press(inst, "a");
+    wait(inst);
+    expect(screen(inst)).toBe("stall");
+    press(inst, "up"); // the cursor wraps to the last item: Back
+    press(inst, "a");
+    wait(inst);
+    expect(screen(inst)).toBe("map");
+    expect(hinted.get("stall")).toBe(true);
+  }, 60000);
+
+  it("the results screen goes back to the map", async () => {
+    const save = { v: 1, lv: {}, node: "n11", seen: ["intro"] };
+    const { inst, hinted } = await start(save);
+    wait(inst);
+    press(inst, "a");
+    wait(inst);
+    press(inst, "a");
+    wait(inst, 10);
+    expect(screen(inst)).toBe("level");
+    for (let i = 0; i < 60 * 200 && screen(inst) === "level"; i++) inst.step(inst.test.pilot());
+    expect(screen(inst)).toBe("done");
+    wait(inst);
+    press(inst, "b");
+    wait(inst);
+    expect(screen(inst)).toBe("map");
+    expect(hinted.get("done")).toBe(true);
+  }, 120000);
 });

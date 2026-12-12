@@ -6,6 +6,7 @@
  * show the player an unscreened word or picture.
  */
 import { isFiniteNumber } from "../core/math.ts";
+import { isHintButton } from "../core/buttons.ts";
 import { STATES } from "../looks/schema.ts";
 import { type TextTable, isTextKey } from "../text/table.ts";
 import {
@@ -123,7 +124,10 @@ export function checkFrameScene(raw: unknown, vocab: SceneVocabulary): Checked<F
   });
 
   const argOk = (a: unknown): boolean =>
-    isRecord(a) ? isTextKey(vocab.text, a.key) : num(a, -1e9, 1e9);
+    isRecord(a)
+      ? Object.keys(a).length === 1 &&
+        ("button" in a ? isHintButton(a.button) : isTextKey(vocab.text, a.key))
+      : num(a, -1e9, 1e9);
   const texts = capped<SceneText>("texts", raw.texts).filter((t) => {
     const ok =
       isRecord(t) &&

@@ -13,6 +13,7 @@ export * from "./package/load.ts";
 export * from "./package/schema.ts";
 export * from "./audio/library.ts";
 export * from "./core/input.ts";
+export * from "./core/buttons.ts";
 export * from "./core/runtime.ts";
 export * from "./bot/interface.ts";
 export * from "./bot/play.ts";

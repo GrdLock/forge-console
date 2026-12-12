@@ -10,6 +10,7 @@ import { PACKAGE_LIMITS } from "../package/limits.ts";
 import { type SceneVocabulary, checkFrameScene, checkLevelScene } from "../scene/check.ts";
 import type { LevelScene, RenderFrame } from "../scene/protocol.ts";
 import { formatText } from "../text/table.ts";
+import type { InputKind } from "../core/buttons.ts";
 import { type AssistSettings, type StartMessage, parseWorkerMessage } from "./messages.ts";
 
 export interface WorkerPort {
@@ -57,6 +58,8 @@ export interface GameHostOptions {
   readonly assist?: AssistSettings;
   /** Called once per second or so with the worker's step timing, for the dev overlay. */
   readonly onStats?: (stats: HostStats) => void;
+  /** The input the player is using now, so hints name the right key or button. */
+  readonly inputKind?: () => InputKind;
 }
 
 export interface HostStats {
@@ -162,7 +165,7 @@ export function createGameHost(options: GameHostOptions): GameHost {
             ...checked.scene,
             texts: checked.scene.texts.map((t) => ({
               ...t,
-              text: formatText(vocab.text, t.key, t.args),
+              text: formatText(vocab.text, t.key, t.args, options.inputKind?.() ?? "gamepad"),
             })),
           });
           options.onStats?.({ faults, stepMs: stats });

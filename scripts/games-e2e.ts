@@ -5,7 +5,7 @@
  *   - a built-in 2D game is not listed or playable in kid mode until an adult approves it,
  *   - once approved it plays in its own sandboxed renderer (and the page can't eval or connect),
  *   - kid mode has no test hook, adult mode does,
- *   - Esc (the Select button) leaves it, and
+ *   - Esc goes back inside it and Select (Right Shift) leaves it, and
  *   - the daily time limit stops package play.
  *
  * Not part of `pnpm check` (it opens a window and takes about two minutes). Screenshots land in
@@ -186,12 +186,22 @@ try {
   check("kid: no test hook in the game page", page.testHook === false, page);
   check("kid: the game shows no error", page.error === "none", page);
 
-  // --- Esc (Select) leaves it ----------------------------------------------------------------------
+  // --- Esc is "back" inside a package game; Select (Right Shift) always leaves ---------------------
+  await pageFor("forge-game://")
+    ?.keyboard.press("Space")
+    .catch(() => undefined);
+  await sleep(1500);
   await pageFor("forge-game://")
     ?.keyboard.press("Escape")
     .catch(() => undefined);
+  await sleep(1500);
+  check("kid: Esc goes back in the game and doesn't close it", await hasPage("forge-game://"));
+  await shot("kid-lumi-after-esc");
+  await pageFor("forge-game://")
+    ?.keyboard.press("ShiftRight")
+    .catch(() => undefined);
   check(
-    "kid: Esc leaves the game",
+    "kid: Select (Right Shift) leaves the game from any screen",
     await waitFor("the game to close", async () => !(await hasPage("forge-game://")), 10000),
   );
   await ipc({ type: "play.stop", playId });

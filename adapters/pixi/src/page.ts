@@ -71,6 +71,7 @@ export async function runPackagePage(options: PackagePageOptions): Promise<Packa
     seed: options.seed ?? Math.floor(Math.random() * 1e9),
     saved: options.saved,
     assist: { invulnerable: options.assist === true },
+    inputKind: () => pads.kind,
     onStats: (s) => {
       info.faults = s.faults;
       info.stepMs = s.stepMs;
