@@ -6,7 +6,7 @@
  * simulated, not guessed.
  */
 import { NO_BUTTONS, type PadState } from "../core/input.ts";
-import { TILE } from "./data.ts";
+import { TILE } from "./tiles.ts";
 import type { Sim, SimState } from "./sim.ts";
 
 type Phase = readonly [PadState, number];
@@ -75,7 +75,10 @@ function distanceField(
     }
   }
   const floorAt = (cx: number, cy: number): boolean =>
-    SOLIDISH.has(code(cx, cy + 1)) || plat.has((cy + 1) * W + cx) || (cy + 1 >= Hh && false);
+    SOLIDISH.has(code(cx, cy + 1)) ||
+    (code(cx, cy + 1) === TILE.FAKE && code(cx, cy) !== TILE.FAKE) ||
+    plat.has((cy + 1) * W + cx) ||
+    (cy + 1 >= Hh && false);
   const airOk = (cx: number, cy: number): boolean =>
     cx >= 0 && cx < W && cy >= 0 && cy < Hh && !solid(cx, cy) && code(cx, cy) !== TILE.SPIKE;
   const stand = (cx: number, cy: number): boolean =>

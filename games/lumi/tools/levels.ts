@@ -77,19 +77,10 @@ export function V(n: number, ...up: string[]): Chunk {
   c.movers.push({ x: Math.floor(n / 2) - 1, y: GROUND - 1, w: 3, dx: 0, dy: -6, speed: 2.2 });
   return c;
 }
-/** A lagoon: water filling the space above the ground, `depth` rows deep. */
+/** A lagoon: a pool sunk into the ground, up to 3 rows deep, with solid ground under it. */
 export function lagoon(n: number, depth: number, ...up: string[]): Chunk {
   const body = ch(rep("#", n), ...up);
-  for (let d = 1; d <= depth; d++) {
-    const r = GROUND - d;
-    body.rows[r] = rep("w", n);
-  }
-  // keep anything the caller put in the water
-  up.forEach((line, i) => {
-    const r = GROUND - 1 - i;
-    for (let x = 0; x < Math.min(n, line.length); x++)
-      if (line[x] !== " ") body.rows[r] = set(body.rows[r]!, x, line[x]!);
-  });
+  for (let d = 0; d < Math.min(3, depth); d++) body.rows[GROUND + d] = rep("w", n);
   return body;
 }
 
@@ -102,7 +93,7 @@ export function gadget(kind: Gadget): Chunk {
     case "tower":
       return F(15, "", "  ===", "", "      ===", "", "          ===", "           L");
     case "secret":
-      return F(11, "9 ffLfff", "  ffffff", "  ffffff");
+      return F(11, "9 ffLff#", "  fffff#", "  ######");
     case "gap":
       return ch("##.......##", "", "    ===", "     L");
   }
@@ -162,7 +153,7 @@ export function assemble(def: LevelDef) {
   const base = def.chunks.map((c) => ({ ...c, rows: c.rows.map((r) => r.replaceAll("L", " ")) }));
   const extra = (def.lanterns ?? []).map(gadget);
   const chunks: Chunk[] = [];
-  const solid = (c: string | undefined) => c === "#" || c === "~" || c === "o";
+  const solid = (c: string | undefined) => c === "#" || c === "~" || c === "o" || c === "w";
   const ends = (c: Chunk) => solid(c.rows[GROUND]!.at(-1)) || c.rows[GROUND]!.at(-1) === "c";
   const starts = (c: Chunk) => solid(c.rows[GROUND]![0]);
   const queue = [...extra];
@@ -199,6 +190,12 @@ export function assemble(def: LevelDef) {
   const ground = decoChars.filter((d) => !["A", "R", "I"].includes(d));
   const sky = decoChars.filter((d) => ["A", "R", "I"].includes(d));
   const out = rows.map((r) => r.split(""));
+  // a pool's edge beside a gap gets a bank of ground, so the water is held in
+  for (let r = GROUND; r < ROWS; r++)
+    for (let col = 0; col < width; col++)
+      if (out[r]![col] === "w")
+        for (const n of [col - 1, col + 1])
+          if (out[r]![n] === " ") for (let k = r; k < ROWS; k++) out[k]![n] = "#";
   if (ground.length) {
     for (let col = 3; col < width - 3; col++) {
       if (out[GROUND]![col] !== "#" && out[GROUND]![col] !== "~") continue;
@@ -281,7 +278,7 @@ export const LEVELS: LevelDef[] = [
       F(9, "2 *    h", "", "", "", "    L"),
       F(10, "  e e  e", "", "  ===", "", "    ***"),
       G(4, "  ", "  ***"),
-      F(8, " 3   ", "", "", "ffffff"),
+      F(8, " 3   ", "", "", "======"),
       F(14, "   b", "  *", "", "", "       b", "", "", "", ""),
       F(6, "  *", " ==="),
       F(10, "  h   h", "", "", "", "  *   L"),

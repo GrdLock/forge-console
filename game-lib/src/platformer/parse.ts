@@ -1,5 +1,6 @@
 /** Turns a level's ASCII rows into tile codes and a list of things to place. */
-import { type LevelData, TILE } from "./data.ts";
+import type { LevelData } from "./data.ts";
+import { TILE, TILE_CHARS } from "./tiles.ts";
 
 export const ENEMY_CHARS = {
   e: "walker",
@@ -43,16 +44,36 @@ export interface ParsedLevel {
   readonly lanternCount: number;
 }
 
-const TILE_CHARS: Record<string, number> = {
-  "#": TILE.SOLID,
-  "=": TILE.ONEWAY,
-  "~": TILE.ICE,
-  "^": TILE.SPIKE,
-  w: TILE.WATER,
-  c: TILE.CRUMBLE,
-  o: TILE.CLOUD,
-  f: TILE.FAKE,
-};
+/**
+ * A pickup, enemy, sign or decoration drawn inside water stands in water: its tile becomes water
+ * when the nearest tiles to its left and right in the row are water, or the tile above is. So a
+ * pool with dewdrops in it has no holes.
+ */
+function fillWaterUnderThings(
+  rows: readonly string[],
+  tiles: Uint8Array,
+  width: number,
+  height: number,
+): void {
+  for (let y = 0; y < height; y++) {
+    const row = rows[y]!;
+    for (let x = 0; x < width; x++) {
+      const ch = row[x]!;
+      if (ch === " " || TILE_CHARS[ch] !== undefined) continue;
+      const above = y > 0 && tiles[(y - 1) * width + x] === TILE.WATER;
+      const near = (dir: number): boolean => {
+        for (let k = x + dir; k >= 0 && k < width; k += dir) {
+          const c = row[k]!;
+          if (c === " ") return false;
+          const code = TILE_CHARS[c];
+          if (code !== undefined) return code === TILE.WATER;
+        }
+        return false;
+      };
+      if (above || (near(-1) && near(1))) tiles[y * width + x] = TILE.WATER;
+    }
+  }
+}
 
 /** The characters in `rows`: `#` solid, `=` one-way, `~` ice, `^` spikes, `w` water, `c` crumble, `o` cloud, `f` fake wall, `P` start, `G` goal, `*` dewdrop, `L` lantern, `K` checkpoint, `S` spring, `H` heart, `1`-`9` signs, `e h b t r s` enemies. */
 export function parseLevel(level: LevelData): ParsedLevel {
@@ -95,6 +116,7 @@ export function parseLevel(level: LevelData): ParsedLevel {
       }
     }
   }
+  fillWaterUnderThings(level.rows, tiles, width, height);
   return {
     width,
     height,

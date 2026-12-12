@@ -200,6 +200,42 @@ export class TileLayer {
         .lineTo(px + 24, py + 22)
         .stroke({ color: st.edge, width: 2.5 });
     }
+    if (code === FAKE) {
+      // a secret wall reads as a secret: fine light cracks and a glint, so it never looks broken
+      const s = this.styles["8"];
+      const crack = s?.accent ?? "#ffffff";
+      const r = hash(x, y, 7);
+      g.moveTo(px + 6 + r * 8, py + 6)
+        .lineTo(px + 18, py + 17 + r * 6)
+        .lineTo(px + 13, py + 30)
+        .lineTo(px + 20, py + K - 4)
+        .stroke({ color: crack, width: 1.6, alpha: 0.55 });
+      g.moveTo(px + 18, py + 17 + r * 6)
+        .lineTo(px + 31, py + 22)
+        .stroke({ color: crack, width: 1.4, alpha: 0.45 });
+      if (r < 0.5) {
+        const sx = px + 26 + r * 10;
+        const sy = py + 9 + r * 8;
+        g.poly([
+          sx,
+          sy - 5,
+          sx + 1.6,
+          sy - 1.6,
+          sx + 5,
+          sy,
+          sx + 1.6,
+          sy + 1.6,
+          sx,
+          sy + 5,
+          sx - 1.6,
+          sy + 1.6,
+          sx - 5,
+          sy,
+          sx - 1.6,
+          sy - 1.6,
+        ]).fill({ color: "#ffffff", alpha: 0.7 });
+      }
+    }
     if (code === ICE) {
       g.rect(px + 6, py + 4, 16, 3).fill({ color: "#ffffff", alpha: 0.7 });
       g.rect(px + 26, py + 10, 6, 3).fill({ color: "#ffffff", alpha: 0.55 });

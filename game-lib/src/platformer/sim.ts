@@ -7,12 +7,12 @@ import { STEP, clamp } from "../core/math.ts";
 import type { PadState } from "../core/input.ts";
 import type { LookState } from "../looks/schema.ts";
 import type { EffectName, SceneEffect, SceneSprite } from "../scene/protocol.ts";
-import { type LevelData, type Tuning, TILE } from "./data.ts";
+import type { LevelData, Tuning } from "./data.ts";
+import { TILE, isBlocking } from "./tiles.ts";
 import { type EnemyKind, type ParsedLevel, parseLevel } from "./parse.ts";
 
 export const HW = 0.34;
 export const BODY_H = 0.92;
-const SOLID_CODES = new Set<number>([TILE.SOLID, TILE.ICE, TILE.CRUMBLE, TILE.CLOUD]);
 
 interface Enemy {
   id: number;
@@ -335,7 +335,10 @@ export function createSim(data: LevelData, options: SimOptions): Sim {
     const over = s.dyn[i];
     return over !== undefined ? over : level.tiles[i]!;
   };
-  const solidTile = (code: number) => SOLID_CODES.has(code);
+  const solidTile = isBlocking;
+  /** A top you land on from above but pass through otherwise: one-way planks and secret walls. */
+  const topOnly = (c: number, tx: number, ty: number): boolean =>
+    c === TILE.ONEWAY || (c === TILE.FAKE && tileAt(tx, ty - 1) !== TILE.FAKE);
 
   /** Moves a body with its velocity, stopping on tiles. Returns what it touched. */
   function moveBody(
@@ -379,7 +382,7 @@ export function createSim(data: LevelData, options: SimOptions): Sim {
       const ty = Math.floor(b.y);
       for (let tx = l; tx <= r; tx++) {
         const c = tileAt(tx, ty);
-        const one = allowOneWay && c === TILE.ONEWAY && prevY <= ty + 0.001;
+        const one = allowOneWay && topOnly(c, tx, ty) && prevY <= ty + 0.001;
         if (solidTile(c) || one) {
           b.y = ty;
           b.vy = 0;
@@ -531,7 +534,7 @@ export function createSim(data: LevelData, options: SimOptions): Sim {
     if (aPressed) p.buffer = T.jumpBuffer;
     else p.buffer = Math.max(0, p.buffer - STEP);
     p.coyote = p.grounded ? T.coyote : Math.max(0, p.coyote - STEP);
-    if (pad.down && aPressed && p.grounded && below === TILE.ONEWAY) {
+    if (pad.down && aPressed && p.grounded && (below === TILE.ONEWAY || below === TILE.FAKE)) {
       p.dropT = 0.25;
       p.buffer = 0;
     }
@@ -622,7 +625,10 @@ export function createSim(data: LevelData, options: SimOptions): Sim {
         const idx = Math.floor(p.y + 0.1) * W + Math.floor(p.x);
         if (!s.crumble.some((c) => c.idx === idx)) s.crumble.push({ idx, t: 0.5, state: 1 });
       }
-      if (p.ride < 0 && (under === TILE.SOLID || under === TILE.ICE || under === TILE.ONEWAY)) {
+      if (
+        p.ride < 0 &&
+        (under === TILE.SOLID || under === TILE.ICE || under === TILE.ONEWAY || under === TILE.FAKE)
+      ) {
         p.safeT += STEP;
         if (p.safeT > 0.4) {
           p.safeX = p.x;

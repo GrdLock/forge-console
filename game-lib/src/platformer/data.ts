@@ -3,24 +3,13 @@
  * these schemas in its manifest (`platformer.level`, `platformer.world-map`, ...).
  */
 import { z } from "zod";
+import { levelTileProblems } from "./level-check.ts";
 
 const textKey = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/);
 const id = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,39}$/);
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
-/** Tile codes in a level's tile grid and in a theme's styles. */
-export const TILE = {
-  EMPTY: 0,
-  SOLID: 1,
-  ONEWAY: 2,
-  ICE: 3,
-  SPIKE: 4,
-  WATER: 5,
-  CRUMBLE: 6,
-  CLOUD: 7,
-  FAKE: 8,
-} as const;
-export type TileCode = (typeof TILE)[keyof typeof TILE];
+export { TILE, type TileCode } from "./tiles.ts";
 
 // ---- tiles.json: themes -------------------------------------------------------------------
 
@@ -41,7 +30,7 @@ export type TileStyle = z.infer<typeof tileStyleSchema>;
 const themeSchema = z
   .object({
     /** Style by tile code ("1" solid, "2" one-way, ...). A missing code uses solid's style. */
-    styles: z.record(z.string().regex(/^[0-8]$/), tileStyleSchema),
+    styles: z.record(z.string().regex(/^(?:[0-9]|1[0-6])$/), tileStyleSchema),
   })
   .strict();
 export const tilesFileSchema = z.record(id, themeSchema);
@@ -220,6 +209,10 @@ export const levelSchema = z
       ctx.addIssue({ code: "custom", message: "no player start (P)", path: ["rows"] });
     if (!text.includes("G") && !level.boss) {
       ctx.addIssue({ code: "custom", message: "no goal (G)", path: ["rows"] });
+    }
+    if (level.rows.every((r) => r.length === w)) {
+      for (const message of levelTileProblems(level))
+        ctx.addIssue({ code: "custom", message, path: ["rows"] });
     }
   });
 export type LevelData = z.infer<typeof levelSchema>;
