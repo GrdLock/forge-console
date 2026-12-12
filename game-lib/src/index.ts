@@ -21,3 +21,4 @@ export { createPlatformerRuntime } from "./platformer/runtime.ts";
 export { createPilot } from "./platformer/pilot.ts";
 export { createSim } from "./platformer/sim.ts";
 export * from "./api.ts";
+export * from "./package/save.ts";
