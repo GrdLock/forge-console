@@ -195,7 +195,8 @@ Any other character listed in `deco` is a passable decoration drawn with that lo
 - stand a spring or a ledge under anything placed high; never leave a pit with no way out;
 - put enemies on ground that exists and give flyers room;
 - water is held in by solid ground on both sides and below, and **its way out is at the surface**: the player can't swim up onto a ledge higher than the water;
-- a fake wall (`f`) is part of real rock (solid beside or above it), never a block on its own.
+- a fake wall (`f`) is part of real rock (solid beside or above it), never a block on its own, and its pocket is walked or swum into **from the side** (you stand on its top: you can't drop into it from above);
+- a lantern may hang in the air to be jumped for, but over ground you can stand on within a jump of it, not over a hole (the player would fall through the hole instead).
 
 #### Level parts
 
