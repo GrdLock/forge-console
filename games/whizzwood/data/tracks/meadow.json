@@ -142,13 +142,13 @@
   "scatter": [
     {
       "set": "trees",
-      "density": 9,
+      "density": 18,
       "seed": 1,
       "near": [7, 70]
     },
     {
       "set": "flowers",
-      "density": 14,
+      "density": 22,
       "seed": 2,
       "near": [6, 30]
     },

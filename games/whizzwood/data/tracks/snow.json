@@ -203,7 +203,7 @@
   "scatter": [
     {
       "set": "trees",
-      "density": 9,
+      "density": 14,
       "seed": 16,
       "near": [7, 70]
     },

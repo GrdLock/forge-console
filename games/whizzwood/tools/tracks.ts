@@ -332,8 +332,8 @@ export const TRACKS: Record<string, Json> = {
     ],
     sections: [sect(m[3]!, m[3]! + 40, { edge: "kerb" })],
     scatter: [
-      scatter("trees", 9, 1),
-      scatter("flowers", 14, 2, { near: [6, 30] }),
+      scatter("trees", 18, 1),
+      scatter("flowers", 22, 2, { near: [6, 30] }),
       scatter("rocks", 2, 3, { near: [10, 60] }),
     ],
     scenery: [
@@ -367,7 +367,7 @@ export const TRACKS: Record<string, Json> = {
       sect(f[10]! + 10, f[10]! + 46, { surface: "mud" }),
     ],
     scatter: [
-      scatter("trees", 6, 4),
+      scatter("trees", 12, 4),
       scatter("hay", 10, 5, { near: [7, 40] }),
       scatter("rocks", 2, 6),
     ],
@@ -397,7 +397,7 @@ export const TRACKS: Record<string, Json> = {
       sign(h[5]! - 14, "right"),
     ],
     sections: [sect(h[4]! + 66, h[4]! + 76, { gap: true, edge: "none" })],
-    scatter: [scatter("trees", 10, 7), scatter("rocks", 4, 8, { near: [8, 80] })],
+    scatter: [scatter("trees", 18, 7), scatter("rocks", 4, 8, { near: [8, 80] })],
   }),
 
   beach: base(beach, {
@@ -530,7 +530,7 @@ export const TRACKS: Record<string, Json> = {
       { from: Math.round(k[4]! + 10), to: Math.round(k[4]! + 90), force: 7 },
       { from: Math.round(k[6]! + 5), to: Math.round(k[6]! + 105), force: -8 },
     ],
-    scatter: [scatter("rocks", 6, 14), scatter("trees", 5, 15, { near: [10, 70] })],
+    scatter: [scatter("rocks", 6, 14), scatter("trees", 10, 15, { near: [10, 70] })],
     scenery: [placed(cliffs, "lighthouse", k[4]! + 60, 70, 0, 2.2)],
   }),
 
@@ -566,7 +566,7 @@ export const TRACKS: Record<string, Json> = {
       sect(n[8]! + 8, n[8]! + 72, { surface: "ice", edge: "none" }),
     ],
     scatter: [
-      scatter("trees", 9, 16),
+      scatter("trees", 14, 16),
       scatter("folk", 1.2, 17, { near: [10, 40] }),
       scatter("rocks", 3, 18),
     ],
@@ -664,6 +664,6 @@ export const TRACKS: Record<string, Json> = {
       sect(u[6]! + 62, u[6]! + 70, { gap: true, edge: "none" }),
     ],
     wind: [{ from: Math.round(u[10]! + 8), to: Math.round(u[10]! + 64), force: 7 }],
-    scatter: [scatter("pillars", 4, 21), scatter("trees", 5, 22), scatter("rocks", 2, 23)],
+    scatter: [scatter("pillars", 4, 21), scatter("trees", 9, 22), scatter("rocks", 2, 23)],
   }),
 };

@@ -263,7 +263,7 @@
     },
     {
       "set": "trees",
-      "density": 5,
+      "density": 10,
       "seed": 15,
       "near": [10, 70]
     }
