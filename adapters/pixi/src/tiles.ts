@@ -4,22 +4,38 @@
  * sprites, so swimming looks like swimming.
  */
 import { Container, Graphics } from "pixi.js";
-import type { TileStyle } from "@forge/game-lib";
+import { TILE, type TileStyle } from "@forge/game-lib";
 import { TILE_PX } from "./looks.ts";
 
 const K = TILE_PX;
 const CHUNK = 16;
 
-/** Tile codes (the library's TILE table). */
-const EMPTY = 0;
-const SOLID = 1;
-const ONEWAY = 2;
-const ICE = 3;
-const SPIKE = 4;
-const WATER = 5;
-const CRUMBLE = 6;
-const CLOUD = 7;
-const FAKE = 8;
+const {
+  EMPTY,
+  SOLID,
+  ONEWAY,
+  ICE,
+  SPIKE,
+  WATER,
+  CRUMBLE,
+  CLOUD,
+  FAKE,
+  SLOPE_R,
+  SLOPE_L,
+  RED_ON,
+  RED_OFF,
+  BLUE_ON,
+  BLUE_OFF,
+  GREEN_ON,
+  GREEN_OFF,
+} = TILE;
+
+/** Switch block colours when a theme gives none: red, blue and green, also told apart by shape. */
+const SWITCH_FILL: Readonly<Record<number, string>> = {
+  [RED_ON]: "#e0524a",
+  [BLUE_ON]: "#4a86e0",
+  [GREEN_ON]: "#46b85f",
+};
 
 const FALLBACK: TileStyle = { fill: "#9a6b43", edge: "#5e3d22" };
 
@@ -67,7 +83,14 @@ export class TileLayer {
   }
 
   private joins(code: number): boolean {
-    return code === SOLID || code === ICE || code === CRUMBLE || code === FAKE;
+    return (
+      code === SOLID ||
+      code === ICE ||
+      code === CRUMBLE ||
+      code === FAKE ||
+      code === SLOPE_R ||
+      code === SLOPE_L
+    );
   }
 
   private style(code: number): TileStyle {
@@ -130,6 +153,20 @@ export class TileLayer {
             break;
           case CLOUD:
             this.drawCloud(g, x, y);
+            break;
+          case SLOPE_R:
+          case SLOPE_L:
+            this.drawSlope(g, x, y, code);
+            break;
+          case RED_ON:
+          case BLUE_ON:
+          case GREEN_ON:
+            this.drawSwitchBlock(g, x, y, code, true);
+            break;
+          case RED_OFF:
+          case BLUE_OFF:
+          case GREEN_OFF:
+            this.drawSwitchBlock(g, x, y, code - 1, false);
             break;
         }
       }
@@ -267,6 +304,77 @@ export class TileLayer {
         g.rect(px, py, K, line).fill(st.edge);
         g.rect(px, py + line, K, 3).fill({ color: "#ffffff", alpha: 0.22 });
       }
+    }
+  }
+
+  /** A 45 degree slope in the ground's colours, with the grass or edge along its face. */
+  private drawSlope(g: Graphics, x: number, y: number, code: number): void {
+    const st = this.styles[String(code)] ?? this.style(SOLID);
+    const px = x * K;
+    const py = y * K;
+    const rising = code === SLOPE_R;
+    const low = rising ? px : px + K;
+    const high = rising ? px + K : px;
+    g.poly([low, py + K, high, py, high, py + K]).fill(st.fill);
+    const accent = st.accent ?? st.edge;
+    const r = hash(x, y, 1);
+    g.circle(rising ? px + 26 + r * 6 : px + 14 - r * 6, py + 30 - r * 4, 2.2).fill({
+      color: accent,
+      alpha: 0.6,
+    });
+    if (!this.joins(this.at(x, y + 1))) g.rect(px, py + K - 3, K, 3).fill(st.edge);
+    // the walking face: a thick strip of the top colour (grass, snow) or the edge
+    const face = st.top ?? st.edge;
+    const n = 7;
+    const nx = rising ? -n : n;
+    g.poly([
+      low,
+      py + K,
+      high,
+      py,
+      high + nx * 0.7,
+      py + n * 0.7,
+      low + nx * 0.7,
+      py + K + n * 0.7,
+    ]).fill(face);
+    g.moveTo(low, py + K)
+      .lineTo(high, py)
+      .stroke({ color: "#ffffff", width: 2, alpha: 0.25 });
+  }
+
+  /**
+   * A switch block: solid, it is a bright block with its colour's mark; switched off, only a
+   * dashed outline shows where it will be. Red is a circle, blue a square, green a triangle, so
+   * the colours are told apart without colour too.
+   */
+  private drawSwitchBlock(g: Graphics, x: number, y: number, on: number, solid: boolean): void {
+    const st = this.styles[String(solid ? on : on + 1)] ?? this.styles[String(on)];
+    const fill = st?.fill ?? SWITCH_FILL[on] ?? "#cccccc";
+    const edge = st?.edge ?? "#2b2b3a";
+    const px = x * K;
+    const py = y * K;
+    const cx = px + K / 2;
+    const cy = py + K / 2;
+    const mark = (gr: Graphics): Graphics => {
+      if (on === RED_ON) return gr.circle(cx, cy, 8);
+      if (on === BLUE_ON) return gr.rect(cx - 7, cy - 7, 14, 14);
+      return gr.poly([cx, cy - 9, cx + 9, cy + 7, cx - 9, cy + 7]);
+    };
+    if (solid) {
+      g.roundRect(px + 1, py + 1, K - 2, K - 2, 5)
+        .fill(fill)
+        .stroke({ color: edge, width: 3 });
+      g.rect(px + 4, py + 4, K - 8, 4).fill({ color: "#ffffff", alpha: 0.35 });
+      mark(g).fill({ color: "#ffffff", alpha: 0.85 });
+    } else {
+      const d = 6;
+      for (let k = 0; k < K; k += d * 2) {
+        g.rect(px + k + 2, py + 2, d, 2.5).fill({ color: fill, alpha: 0.8 });
+        g.rect(px + k + 2, py + K - 4.5, d, 2.5).fill({ color: fill, alpha: 0.8 });
+        g.rect(px + 2, py + k + 2, 2.5, d).fill({ color: fill, alpha: 0.8 });
+        g.rect(px + K - 4.5, py + k + 2, 2.5, d).fill({ color: fill, alpha: 0.8 });
+      }
+      mark(g).stroke({ color: fill, width: 2, alpha: 0.6 });
     }
   }
 
