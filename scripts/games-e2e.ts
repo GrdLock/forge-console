@@ -1,0 +1,248 @@
+/**
+ * `pnpm games:e2e`: the kid-mode end-to-end run (session 11, test 56). It starts the real
+ * simulator (Electron) with Playwright and checks, through the launcher's own bridge, that
+ *
+ *   - a built-in 2D game is not listed or playable in kid mode until an adult approves it,
+ *   - once approved it plays in its own sandboxed renderer (and the page can't eval or connect),
+ *   - kid mode has no test hook, adult mode does,
+ *   - Esc (the Select button) leaves it, and
+ *   - the daily time limit stops package play.
+ *
+ * Not part of `pnpm check` (it opens a window and takes about two minutes). Screenshots land in
+ * `.forge/e2e/`.
+ */
+import { execFileSync, spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { type Browser, type Page, chromium } from "playwright";
+
+const root = resolve(import.meta.dirname, "..");
+const sim = join(root, "simulator");
+const out = join(root, ".forge", "e2e");
+mkdirSync(out, { recursive: true });
+
+// The simulator's preloads, then the app itself.
+execFileSync("node", [join(sim, "scripts", "run.ts")], {
+  env: { ...process.env, FORGE_BUILD_ONLY: "1" },
+  stdio: "inherit",
+});
+const dataDir = mkdtempSync(join(tmpdir(), "forge-e2e-"));
+const exe = createRequire(join(sim, "package.json"))("electron") as string;
+// Electron is started as it is by `pnpm simulator`, and Playwright attaches over the debugging
+// port: every web contents (the launcher, the game view) shows up as a page.
+const PORT = 9333;
+const child = spawn(exe, [`--remote-debugging-port=${PORT}`, join(sim, "electron", "main.ts")], {
+  env: { ...process.env, FORGE_ROOT: root, FORGE_SIM_DATA: dataDir, FORGE_FAKE_AI: "1" },
+  stdio: "ignore",
+});
+let browser: Browser | undefined;
+for (let i = 0; i < 60 && !browser; i++) {
+  browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`).catch(() => undefined);
+  if (!browser) await new Promise((r) => setTimeout(r, 1000));
+}
+if (!browser) throw new Error("could not attach to the simulator");
+const app = { close: async () => void child.kill() };
+
+for (const ctx of browser.contexts())
+  ctx.on("page", (p) => {
+    p.on(
+      "console",
+      (m) => m.type() !== "debug" && console.log("  [page]", m.type(), m.text().slice(0, 300)),
+    );
+    p.on("pageerror", (e) => console.log("  [pageerror]", e.message.slice(0, 300)));
+  });
+
+const results: { name: string; ok: boolean; detail?: string }[] = [];
+const check = (name: string, ok: boolean, detail?: unknown) => {
+  results.push({ name, ok, ...(ok ? {} : { detail: JSON.stringify(detail) }) });
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : `  ${JSON.stringify(detail)}`}`);
+};
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const pageFor = (match: string): Page | undefined =>
+  browser!
+    .contexts()
+    .flatMap((c) => c.pages())
+    .find((p) => p.url().includes(match));
+/** Runs `code` in the page whose URL contains `match`. */
+const inPage = async <T>(match: string, code: string): Promise<T> => {
+  const page = pageFor(match);
+  if (!page) return { __missing: true } as never;
+  return (await page.evaluate(code)) as T;
+};
+const hasPage = async (match: string) => pageFor(match) !== undefined;
+async function waitFor(what: string, test: () => Promise<boolean>, ms = 30000): Promise<boolean> {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    if (await test().catch(() => false)) return true;
+    await sleep(300);
+  }
+  console.log(`  (timed out waiting for ${what})`);
+  return false;
+}
+
+type Res = { ok: boolean; code?: string; data?: Record<string, unknown> };
+const ipc = (request: object) =>
+  inPage<Res>("/shell/ui/", `window.forge.ipc(${JSON.stringify(request)})`);
+
+async function shot(name: string) {
+  await pageFor("forge-game://")?.screenshot({ path: join(out, `${name}.png`) });
+}
+
+try {
+  await waitFor("the launcher", () => hasPage("/shell/ui/"));
+  await waitFor("the shell", async () => (await ipc({ type: "state" })).ok === true);
+
+  // --- adult sets a PIN; the built-in game is listed as a read-only package -------------------
+  check("a PIN can be set", (await ipc({ type: "pin.set", pin: "1234" })).ok);
+  const adultList = (await ipc({ type: "games.list" })).data?.games as
+    { id: string; kind: string; builtin: boolean }[] | undefined;
+  const lumi = adultList?.find((g) => g.id === "builtin-lumi");
+  check(
+    "adult: Lumi is listed as a built-in package",
+    lumi?.kind === "package" && lumi.builtin,
+    adultList,
+  );
+
+  // --- kid mode: not listed, not playable until approved -----------------------------------------
+  check("kid mode can be entered", (await ipc({ type: "mode.enterKid" })).ok);
+  const kidList = (await ipc({ type: "games.list" })).data?.games as { id: string }[];
+  check(
+    "kid: Lumi is not listed before approval",
+    !kidList.some((g) => g.id === "builtin-lumi"),
+    kidList,
+  );
+  const denied = await ipc({ type: "game.play", id: "builtin-lumi" });
+  check(
+    "kid: game.play is 'not found' before approval",
+    !denied.ok && denied.code === "not-found",
+    denied,
+  );
+
+  // --- the adult approves it ---------------------------------------------------------------------
+  check("adult mode with the PIN", (await ipc({ type: "mode.enterAdult", pin: "1234" })).ok);
+  check(
+    "adult approves Lumi",
+    (await ipc({ type: "approvals.set", kind: "games", id: "builtin-lumi", approved: true })).ok,
+  );
+  check("kid mode again", (await ipc({ type: "mode.enterKid" })).ok);
+  const kidList2 = (await ipc({ type: "games.list" })).data?.games as { id: string }[];
+  check(
+    "kid: Lumi is listed once approved",
+    kidList2.some((g) => g.id === "builtin-lumi"),
+    kidList2,
+  );
+
+  // --- play it ---------------------------------------------------------------------------------
+  const play = await ipc({ type: "game.play", id: "builtin-lumi" });
+  check("kid: game.play gives a package play", play.ok && play.data?.kind === "package", play);
+  const playId = play.data?.playId as string;
+  const opened = await inPage<boolean>(
+    "/shell/ui/",
+    `window.forge.game.open(${JSON.stringify(playId)})`,
+  );
+  check("kid: the game window opens", opened === true, opened);
+  const drawn = await waitFor("the game to draw", async () =>
+    inPage<boolean>("forge-game://", "document.querySelectorAll('#stage canvas').length > 0"),
+  );
+  check("kid: the game page has a canvas", drawn);
+  await sleep(2500);
+  await shot("kid-lumi-title");
+  const page = await inPage<Record<string, unknown>>(
+    "forge-game://",
+    `(async () => {
+      // DevTools may run code the page's policy would refuse, so test the policy as a page meets
+      // it: an inline handler must not run.
+      window.__ran = false;
+      const violation = new Promise((r) =>
+        document.addEventListener("securitypolicyviolation", () => r(true), { once: true }),
+      );
+      const img = document.createElement("img");
+      img.setAttribute("onerror", "window.__ran = true");
+      img.src = "x:";
+      document.body.append(img);
+      const evalBlocked =
+        (await Promise.race([violation, new Promise((r) => setTimeout(() => r(false), 1500))])) ===
+          true && window.__ran === false;
+      let fetchBlocked = false;
+      try { await fetch("https://example.com/"); } catch { fetchBlocked = true; }
+      const head = await fetch("/");
+      return {
+        csp: head.headers.get("content-security-policy"),
+        evalBlocked, fetchBlocked,
+        testHook: typeof window.__forge !== "undefined" || typeof window.forgeGameTest !== "undefined",
+        error: getComputedStyle(document.querySelector("#errors")).display,
+      };
+    })()`,
+  );
+  check(
+    "kid: the game page enforces its CSP (an inline script is blocked)",
+    page.evalBlocked === true,
+    page,
+  );
+  check("kid: the game page can't make a request", page.fetchBlocked === true, page);
+  check("kid: no test hook in the game page", page.testHook === false, page);
+  check("kid: the game shows no error", page.error === "none", page);
+
+  // --- Esc (Select) leaves it ----------------------------------------------------------------------
+  await pageFor("forge-game://")
+    ?.keyboard.press("Escape")
+    .catch(() => undefined);
+  check(
+    "kid: Esc leaves the game",
+    await waitFor("the game to close", async () => !(await hasPage("forge-game://")), 10000),
+  );
+  await ipc({ type: "play.stop", playId });
+
+  // --- adult mode gets the test hook, so the bot can drive the page --------------------------------
+  check("back to adult mode", (await ipc({ type: "mode.enterAdult", pin: "1234" })).ok);
+  const aplay = await ipc({ type: "game.play", id: "builtin-lumi" });
+  const aopened = await inPage(
+    "/shell/ui/",
+    `window.forge.game.open(${JSON.stringify(aplay.data?.playId)})`,
+  );
+  console.log("  adult play", aplay.ok, aopened);
+  const levels = await inPage<unknown>(
+    "forge-game://",
+    "window.__forge ? window.__forge.test('levels', []) : null",
+  );
+  check(
+    "adult: the test hook is present and answers",
+    Array.isArray(levels) && levels.length === 13,
+    levels,
+  );
+  await shot("adult-lumi");
+  await ipc({ type: "play.stop", playId: aplay.data?.playId });
+  await inPage("/shell/ui/", "window.forge.game.close()");
+
+  // --- the time limit stops package play ----------------------------------------------------------
+  const used = ((await ipc({ type: "state" })).data?.time as { usedMinutes: number }).usedMinutes;
+  const limit = Math.ceil(used) + 3;
+  check(
+    `kid limit set to ${limit} (used ${used})`,
+    (await ipc({ type: "settings.set", kidDailyMinutes: limit })).ok,
+  );
+  check("kid mode for the limit run", (await ipc({ type: "mode.enterKid" })).ok);
+  const lp = await ipc({ type: "game.play", id: "builtin-lumi" });
+  check("kid: plays while time remains", lp.ok, lp);
+  const lpId = lp.data?.playId as string;
+  let stopped = false;
+  for (let i = 0; i < 24 && !stopped; i++) {
+    await sleep(10_000);
+    const r = await ipc({ type: "play.check", playId: lpId });
+    stopped = r.ok && r.data?.allowed === false;
+  }
+  check("kid: play.check stops package play at the limit", stopped);
+  const again = await ipc({ type: "game.play", id: "builtin-lumi" });
+  check("kid: no new play after the limit", !again.ok && again.code === "time-limit", again);
+} finally {
+  await app.close().catch(() => undefined);
+  rmSync(dataDir, { recursive: true, force: true });
+}
+
+const failed = results.filter((r) => !r.ok);
+writeFileSync(join(out, "result.json"), JSON.stringify(results, null, 2));
+console.log(`\n${results.length - failed.length} of ${results.length} checks passed.`);
+process.exit(failed.length ? 1 : 0);

@@ -39,6 +39,9 @@ await build({
   },
 });
 
+// `FORGE_BUILD_ONLY=1` builds the preloads and stops (the end-to-end run starts Electron itself).
+if (process.env.FORGE_BUILD_ONLY === "1") process.exit(0);
+
 const electron = createRequire(join(sim, "package.json"))("electron") as string;
 const child = spawn(electron, [join(sim, "electron", "main.ts"), ...process.argv.slice(2)], {
   stdio: "inherit",
