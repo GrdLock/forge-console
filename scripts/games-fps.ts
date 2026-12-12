@@ -47,6 +47,18 @@ interface Row {
 }
 const rows: Row[] = [];
 
+// A fresh dev server optimises its dependencies on the first load and reloads the page; load it
+// once, and let that settle, so the measured runs are not interrupted.
+{
+  const warm = await browser.newPage();
+  await warm.goto(`${URL}/?game=${game}&test=1&seed=1`).catch(() => undefined);
+  await warm
+    .waitForFunction(() => "__forge" in globalThis, null, { timeout: 90000, polling: 250 })
+    .catch(() => undefined);
+  await warm.waitForTimeout(8000);
+  await warm.close();
+}
+
 function stats(deltas: number[]): Omit<Row, "level" | "throttle" | "stepMax"> {
   const sorted = [...deltas].sort((a, b) => a - b);
   const at = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]!;
