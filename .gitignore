@@ -12,6 +12,7 @@
 node_modules/
 dist/
 build/
+!game-lib/src/build/
 out/
 coverage/
 *.tsbuildinfo
