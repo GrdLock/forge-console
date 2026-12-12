@@ -3,9 +3,9 @@
  * Findings block a game from being saved (unwinnable, softlock, unsafe start, crash).
  */
 import { NO_BUTTONS } from "../core/input.ts";
-import type { GameUnderTest } from "./interface.ts";
+import type { GameUnderTest, LevelDepth } from "./interface.ts";
 
-export type FindingKind = "crash" | "unsafe-start" | "unwinnable" | "softlock";
+export type FindingKind = "crash" | "unsafe-start" | "unwinnable" | "softlock" | "flat";
 export interface Finding {
   readonly kind: FindingKind;
   readonly level: string;
@@ -84,4 +84,33 @@ export function playLevel(
     }
   })();
   return { level, won: false, seconds, hurt, findings };
+}
+
+export interface DepthResult extends PlayResult {
+  readonly depth: LevelDepth | null;
+}
+
+/**
+ * Plays a level with the assist (the route check) and adds its depth: a level below what it
+ * claims is a `flat` finding. Built-in games must have none; for AI games it is a warning.
+ */
+export function playWithDepth(
+  game: GameUnderTest,
+  level: string,
+  options: PlayOptions = {},
+): DepthResult {
+  const result = playLevel(game, level, { ...options, assist: true });
+  const depth = ((): LevelDepth | null => {
+    try {
+      return game.depth?.() ?? null;
+    } catch {
+      return null;
+    }
+  })();
+  const flat: Finding[] = (depth?.problems ?? []).map((detail) => ({
+    kind: "flat",
+    level,
+    detail,
+  }));
+  return { ...result, findings: [...result.findings, ...flat], depth };
 }

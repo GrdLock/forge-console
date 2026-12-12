@@ -23,6 +23,14 @@ export interface StartOptions {
   readonly assist?: { readonly invulnerable?: boolean };
 }
 
+/** How much a level has in it, for the depth report (each game family names its own measures). */
+export interface LevelDepth {
+  /** Named measures for the report's table. */
+  readonly measures: Readonly<Record<string, number | string | boolean | readonly string[]>>;
+  /** Where the level falls short of what it claims (its challenge band); each is a `flat` finding. */
+  readonly problems: readonly string[];
+}
+
 export interface GameUnderTest {
   levels(): string[];
   start(level: string, options: StartOptions): void;
@@ -35,4 +43,6 @@ export interface GameUnderTest {
   facts(): Record<string, number | string | boolean>;
   /** What would be drawn now. */
   scene(): Scene;
+  /** The depth of the level last started, with what the run so far measured; null when unknown. */
+  depth?(): LevelDepth | null;
 }

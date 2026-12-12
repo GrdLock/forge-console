@@ -28,7 +28,7 @@
     "games:build": "node scripts/games-build.ts",
     "games:e2e": "node scripts/games-e2e.ts",
     "games:fps": "node scripts/games-fps.ts",
-    "games:test": "vitest run tests/games.test.ts",
+    "games:test": "vitest run tests/games.test.ts --silent=false",
     "os:setup": "node scripts/os.ts setup",
     "os:build": "node scripts/os.ts build",
     "os:run": "node scripts/os.ts run",

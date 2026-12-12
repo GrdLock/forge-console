@@ -4,7 +4,7 @@
  * test interface live here; the level itself is `sim.ts`. A game supplies data, a few looks
  * and a tiny `defineGame` module (see GUIDE.md).
  */
-import type { GameStatus, GameUnderTest, StartOptions } from "../bot/interface.ts";
+import type { GameStatus, GameUnderTest, LevelDepth, StartOptions } from "../bot/interface.ts";
 import { type PadState, NO_BUTTONS, createPadReader } from "../core/input.ts";
 import type { GameInstance, RuntimeContext, RuntimeFactory, StepOutput } from "../core/runtime.ts";
 import type {
@@ -26,7 +26,9 @@ import {
   type WorldMap,
   tuningSchema,
 } from "./data.ts";
+import { depthProblems, platformerDepth } from "./depth.ts";
 import { type Pilot, createPilot } from "./pilot.ts";
+import { type Reach, buildReach, cellAt, distances } from "./reach.ts";
 import { type Sim, createSim } from "./sim.ts";
 import { SWITCH_COLORS, type SwitchColor } from "./tiles.ts";
 
@@ -147,6 +149,11 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
   let botSeed = ctx.seed;
   let botAssist = ctx.assist.invulnerable;
   let pilot: Pilot | null = null;
+  /** What the bot's run of the level measured, for the depth report. */
+  let botRun = { checkpointTimes: [] as number[], topY: Infinity, bottomY: -Infinity };
+  /** Distances to the goal, for the bot's progress (so a climb counts as much as a run). */
+  let progressField: { dist: Float64Array; reach: Reach; start: number } | null = null;
+  let lastProgress = 0;
   let pendingLevelScene: LevelScene | null = null;
   let sounds: string[] = [];
   let effects: SceneEffect[] = [];
@@ -228,6 +235,9 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
     });
     lastDyn = {};
     pilot = null;
+    botRun = { checkpointTimes: [], topY: Infinity, bottomY: -Infinity };
+    progressField = null;
+    lastProgress = 0;
     const s = sim.level;
     pendingLevelScene = {
       type: "level",
@@ -987,14 +997,25 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
         const out = sim.drain();
         sounds = out.sounds;
         effects = out.effects;
+        const st = sim.state;
+        if (out.events.includes("checkpoint")) botRun.checkpointTimes.push(st.time);
+        if (st.p.grounded) {
+          botRun.topY = Math.min(botRun.topY, st.p.y);
+          botRun.bottomY = Math.max(botRun.bottomY, st.p.y);
+        }
       }
     },
     status(): GameStatus {
       const s = sim;
       if (!s) return { outcome: "playing", level: levelId, time: 0, progress: 0, hurt: 0 };
-      const progress = s.state.boss
-        ? 1 - s.state.boss.hp / s.state.boss.maxHp
-        : Math.max(0, Math.min(1, s.state.p.x / s.level.width));
+      const b = s.state.boss;
+      const way = wayProgress(s);
+      // a boss level: getting there is the first half, the fight the second
+      const progress = b
+        ? b.hp < b.maxHp || b.mode !== "enter"
+          ? 0.5 + 0.5 * (1 - b.hp / b.maxHp)
+          : 0.5 * way
+        : way;
       return {
         outcome: s.state.outcome === "won" ? "won" : "playing",
         level: levelId,
@@ -1027,7 +1048,42 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
     scene() {
       return lastFrame ?? buildFrame();
     },
+    depth(): LevelDepth | null {
+      if (!sim) return null;
+      const st = sim.state;
+      const r = platformerDepth(sim.level, sim.data, {
+        won: st.outcome === "won",
+        seconds: st.time,
+        checkpointTimes: botRun.checkpointTimes,
+        met: st.met,
+        topY: Number.isFinite(botRun.topY) ? botRun.topY : 0,
+        bottomY: Number.isFinite(botRun.bottomY) ? botRun.bottomY : 0,
+      });
+      return {
+        measures: { ...r, challenge: r.challenge ?? 0, signature: r.signature ?? "" },
+        problems: depthProblems(r),
+      };
+    },
   };
+
+  /** 0 at the start to 1 at the goal, by the level's reach graph; holds still where it's unknown. */
+  function wayProgress(s: Sim): number {
+    if (!progressField) {
+      const reach = buildReach(s.level, s.data, undefined, true);
+      const g = s.level.goal ?? (s.data.boss ? { x: s.data.boss.x, y: s.data.boss.y } : null);
+      const goal = g ? cellAt(reach, g.x, g.y) : -1;
+      const dist = goal >= 0 ? distances(reach, [goal], true) : new Float64Array(0);
+      const at = cellAt(reach, s.level.start.x, s.level.start.y);
+      progressField = { dist, reach, start: at >= 0 ? (dist[at] ?? Infinity) : Infinity };
+    }
+    const f = progressField;
+    if (!Number.isFinite(f.start) || f.start <= 0)
+      return Math.max(0, Math.min(1, s.state.p.x / s.level.width));
+    const c = cellAt(f.reach, s.state.p.x, s.state.p.y);
+    const d = c >= 0 ? f.dist[c]! : Infinity;
+    if (Number.isFinite(d)) lastProgress = Math.max(0, Math.min(1, 1 - d / f.start));
+    return lastProgress;
+  }
 
   return {
     test,

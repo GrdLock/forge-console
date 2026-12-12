@@ -24,11 +24,12 @@ import {
   createPlatformerRuntime,
   createSim,
   definePlatformer,
-  playLevel,
+  type LevelDepth,
+  playWithDepth,
 } from "@forge/game-lib";
 import { vocabularyFor } from "@forge/game-lib/host";
 import { buildBundle } from "@forge/game-lib/build";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { readGameFolder } from "../scripts/game-folder.ts";
 
 async function lumi(): Promise<Bundle> {
@@ -54,7 +55,33 @@ function ctxFor(bundle: Bundle, assist: boolean): RuntimeContext {
 const gameFor = (bundle: Bundle, assist: boolean): GameUnderTest =>
   createPlatformerRuntime(ctxFor(bundle, assist)).test;
 
+/** Each level's depth measures, printed as one table when the level runs are done. */
+const depthTable = new Map<string, LevelDepth["measures"]>();
+const list = (v: unknown) => (Array.isArray(v) ? v.join(" ") : String(v));
+
 describe("Lumi and the Lost Lanterns", () => {
+  afterAll(() => {
+    if (!depthTable.size) return;
+    const rows = [...depthTable].map(([id, m]) => ({
+      level: id,
+      challenge: m.challenge,
+      signature: m.signature,
+      size: `${String(m.width)}x${String(m.height)}`,
+      seconds: Math.round(Number(m.seconds)),
+      routes: m.routes,
+      vertical: m.vertical,
+      mechanics: (m.mechanics as readonly string[]).length,
+      met: list(m.met),
+      "signature uses": m.signatureUses,
+      checkpoints: m.checkpoints,
+      "longest stretch": Math.round(Number(m.longestStretch)),
+      secrets: m.secrets,
+      "soft falls": `${Math.round(Number(m.softFalls) * 100)}%`,
+      "set pieces": list(m.setPieces),
+    }));
+    console.table(rows);
+  });
+
   it("builds and has 13 levels", async () => {
     const bundle = await lumi();
     expect(gameFor(bundle, true).levels()).toHaveLength(13);
@@ -82,13 +109,15 @@ describe("Lumi and the Lost Lanterns", () => {
       const vocab = vocabularyFor(bundle);
       let faults = 0;
       let frames = 0;
-      const result = playLevel(game, id, {
+      const result = playWithDepth(game, id, {
         onFrame: (g) => {
           if (frames++ % 20) return;
           const scene = g.scene();
           if (scene.type === "frame") faults += checkFrameScene(scene, vocab).faults.length;
         },
       });
+      if (result.depth) depthTable.set(id, result.depth.measures);
+      // a built-in level must meet its challenge band: a `flat` finding fails it here
       expect(result.findings, JSON.stringify(result)).toEqual([]);
       expect(result.won).toBe(true);
       expect(faults).toBe(0);
