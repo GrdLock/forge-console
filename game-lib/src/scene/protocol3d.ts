@@ -79,9 +79,9 @@ export interface Object3D {
   readonly x: number;
   readonly y: number;
   readonly z: number;
-  readonly yaw: number;
-  readonly pitch?: number;
-  readonly roll?: number;
+  /** Where the object faces and which way is up (unit vectors), so a loop can turn it upside down. */
+  readonly f: readonly [number, number, number];
+  readonly u: readonly [number, number, number];
   readonly scale?: number;
   readonly state?: ObjectState;
   readonly tint?: string;

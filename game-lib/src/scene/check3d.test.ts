@@ -53,7 +53,8 @@ const obj = (over: Record<string, unknown> = {}) => ({
   x: 1,
   y: 2,
   z: 3,
-  yaw: 0.5,
+  f: [0, 0, 1],
+  u: [0, 1, 0],
   ...over,
 });
 const frame = (over: Record<string, unknown> = {}) => ({

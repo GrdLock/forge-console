@@ -4,6 +4,7 @@
  * game writes is the few lines that say which kind of game it is and what extra rules it has.
  */
 import type { PlatformerDefinition } from "./platformer/runtime.ts";
+import type { RacingDefinition } from "./racing/runtime.ts";
 
 export const version = "1.0";
 
@@ -22,6 +23,22 @@ export function definePlatformer(options: PlatformerOptions): PlatformerDefiniti
   const def: PlatformerDefinition = {
     family: "platformer",
     player: String(options.player),
+    ...(options.intro !== undefined ? { intro: String(options.intro) } : {}),
+    ...(options.ending !== undefined ? { ending: String(options.ending) } : {}),
+  };
+  return Object.freeze(def);
+}
+
+export interface RacingOptions {
+  /** Names of story sequences (in `story.json`) played at the first start and after the last cup. */
+  readonly intro?: string;
+  readonly ending?: string;
+}
+
+/** Declares a 3D racing game made of the package's tracks, racers, karts, cups and items. */
+export function defineRacing(options: RacingOptions = {}): RacingDefinition {
+  const def: RacingDefinition = {
+    family: "racing",
     ...(options.intro !== undefined ? { intro: String(options.intro) } : {}),
     ...(options.ending !== undefined ? { ending: String(options.ending) } : {}),
   };

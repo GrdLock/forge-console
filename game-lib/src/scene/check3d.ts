@@ -198,9 +198,8 @@ export function checkFrameScene3d(raw: unknown, vocab: SceneVocabulary): Checked
         num(o.x, -W, W) &&
         num(o.y, -W, W) &&
         num(o.z, -W, W) &&
-        num(o.yaw, -50, 50) &&
-        opt(o.pitch, (v) => num(v, -50, 50)) &&
-        opt(o.roll, (v) => num(v, -50, 50)) &&
+        numbers(o.f, 3, -1.01, 1.01) &&
+        numbers(o.u, 3, -1.01, 1.01) &&
         opt(o.scale, (v) => num(v, 0.01, 100)) &&
         opt(o.state, (v) => (OBJECT_STATES as readonly unknown[]).includes(v)) &&
         opt(o.tint, isHex) &&

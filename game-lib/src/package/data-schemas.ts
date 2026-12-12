@@ -7,6 +7,15 @@ import { looksFileSchema } from "../looks/schema.ts";
 import { modelsFileSchema } from "../models/schema.ts";
 import { environmentsFileSchema } from "../world3d/schema.ts";
 import {
+  cupsFileSchema,
+  itemsSchema,
+  kartsFileSchema,
+  racersFileSchema,
+  racingStorySchema,
+  trackSchema,
+  tuningSchema as racingTuningSchema,
+} from "../racing/data.ts";
+import {
   backgroundsFileSchema,
   levelSchema,
   shopSchema,
@@ -27,4 +36,11 @@ export const DATA_SCHEMAS: Record<string, ZodType> = {
   "platformer.world-map": worldMapSchema,
   "platformer.shop": shopSchema,
   "platformer.story": storySchema,
+  "racing.track": trackSchema,
+  "racing.racers": racersFileSchema,
+  "racing.karts": kartsFileSchema,
+  "racing.cups": cupsFileSchema,
+  "racing.items": itemsSchema,
+  "racing.tuning": racingTuningSchema,
+  "racing.story": racingStorySchema,
 };
