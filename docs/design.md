@@ -258,7 +258,9 @@ More detail: [claude-workflow.md](claude-workflow.md).
 
 ## Open decisions
 
-None right now. All decisions are logged in [decisions.md](decisions.md).
+- **AI build profiles:** how Forge chooses models, art and Blender use for each game from the models a household has, the time they will wait and a monthly budget. See [game-quality-plan.md](game-quality-plan.md#open-decision-ai-build-profiles). To settle in session 14's plan.
+
+Settled decisions are logged in [decisions.md](decisions.md).
 
 ## Checklist
 

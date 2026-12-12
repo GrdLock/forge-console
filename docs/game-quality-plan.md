@@ -112,6 +112,40 @@ One session per row, in order. When a session is done and checked, its ⬜ becom
 
 Still for the dev board (Phase 1 in [design.md](design.md)): Waydroid and Android stores, the small AI model on the NPU, the talk button on the device, and flashing the device over USB.
 
+## Open decision: AI build profiles
+
+Open since 2026-12-11. Settle it in session 14's plan (AI service 2), using the cost-per-game numbers from session 16 once they exist.
+
+**The question:** how Forge chooses which AI capabilities build a game, given which AI models the household has, how long they will wait for a game, and the most they want to spend on AI each month.
+
+**The idea on the table: build profiles.** The adult sets them once in Settings, behind the PIN. Kid mode inherits them and can never raise them.
+
+| Setting | Example options |
+| --- | --- |
+| Providers | Found from the keys and sign-ins entered, and whether the PC helper (session 19) is reachable |
+| Time per game | Quick (about 1 to 2 minutes), Standard (about 5), Deep (15 or more, built in the background while the first level is played) |
+| Monthly budget | A dollar cap ($5, $20, $50 or custom), with a cap per game worked out from it |
+| Visual quality | Library only, generated 2D art, generated 3D (cloud), Blender on the home PC |
+
+From what a profile allows, Forge picks the pipeline for each request:
+
+- which model does each step: the cheapest that passes for questions, plan and building, and a stronger one only after a failed check or for a fully custom game
+- how much art is generated, and how much comes from the library or the shared cache
+- whether the PC helper's Blender worker is used
+- how many playtest-and-fix loops are allowed
+- what happens at the cap: a warning at 80%, and at 100% a fall back to offline models and cached art, never a hard stop
+
+**Blender on the home PC (part of this decision).** If the PC helper can reach Blender, a model writes Blender Python, renders previews, checks them against the plan and exports game-ready glTF (low poly, baked textures, simpler versions for distance) into the shared asset cache. It is strong for vehicles, buildings, props, tracks and environments. Characters work better from an image-to-3D model first, then Blender clean-up and auto-rigging. Which model drives Blender is part of the decision: OpenAI's GPT-6.x Astra is known for Blender work and costs less per agent task on some published benchmarks, and Claude Fable and Opus can follow the same render-and-fix loop. Choose by running each through the quality benchmark on the same requests, not from demos.
+
+**Whatever is chosen:**
+
+- spending never goes over the adult's monthly cap, and usage is shown in Settings
+- kid mode can never change providers, budgets or time limits
+- every profile makes a playable game; better profiles add depth, art and polish, not basic function
+- the benchmark records quality, time and cost per profile, so the defaults come from data
+
+**Still to settle:** the default profile for a new device; how to estimate a game's cost before building, so the plan screen can show it; whether kids see cost and time at all, or only the adult; and how a Claude plan's usage limits map onto a dollar budget.
+
 ## Brand
 
 The logo is `assets/brand/forge-logo.png` (2016 × 780): an orange controller-shaped "F" mark beside a white FORGE wordmark whose O holds an orange play triangle. Its background is a dark, partly transparent haze with no fully transparent pixels, so it only looks right on a dark background.
