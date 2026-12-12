@@ -3,33 +3,20 @@
  * (headed) Chromium at 1280x720, normally and with the CPU slowed 4x, and checks the 60 fps
  * budget: p95 frame time at most 16.7 ms and at most 1% of frames over 20 ms.
  *
- * Needs Playwright's Chromium (`npx playwright install chromium`). Starts the 2D dev page if it
- * isn't already running and stops it again if it started it. Not part of `pnpm check`.
+ * Needs Playwright's Chromium (`npx playwright install chromium`). Starts the 2D dev page on a
+ * port of its own (`FORGE_2D_PORT`, default 5186) and stops it after. Not part of `pnpm check`.
  */
-import { type ChildProcess, spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { open2dPage } from "./page-2d.ts";
 
 const args = process.argv.slice(2);
 const game = args[0] && !args[0].startsWith("--") ? args[0] : "lumi";
 const seconds = Number(args[args.indexOf("--seconds") + 1] || 20);
 const LEVELS = ["1-1", "2-2", "3-2", "4-3"];
-const URL = "http://localhost:5176";
-
-async function up(): Promise<boolean> {
-  try {
-    return (await fetch(URL)).ok;
-  } catch {
-    return false;
-  }
-}
-
-let server: ChildProcess | undefined;
-if (!(await up())) {
-  server = spawn("pnpm", ["play:2d"], { stdio: "ignore", shell: true });
-  for (let i = 0; i < 60 && !(await up()); i++) await new Promise((r) => setTimeout(r, 1000));
-  if (!(await up())) throw new Error("the 2D page did not start");
-}
+// a page of its own, so the measurement is of today's code even if an old `pnpm play:2d` is up
+const page2d = await open2dPage();
+const URL = page2d.url;
 
 const browser = await chromium.launch({
   headless: false,
@@ -112,7 +99,7 @@ for (const throttle of [1, 4]) {
   }
 }
 await browser.close();
-server?.kill();
+page2d.close();
 
 const header = "level   cpu   frames    fps    p50    p95    p99  >20ms%  stepMax";
 console.log(`\n${game} at 1280x720, ${seconds}s per level\n${header}`);
