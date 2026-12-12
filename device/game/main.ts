@@ -1,7 +1,8 @@
 /**
  * The game renderer's page: loads this game, checks it, and runs it at the device's 1280x720: a
- * recipe on the Babylon adapter, a game package in a worker with the PixiJS adapter (the shell
- * serves /package.json only for a package play and /recipe.json only for a recipe play). It has no network and no files; the shell serves everything
+ * recipe on the Babylon adapter, a 2D game package in a worker with the PixiJS adapter, a 3D one
+ * with the Babylon scene renderer (the shell serves /package.json only for a package play and
+ * /recipe.json only for a recipe play). It has no network and no files; the shell serves everything
  * from forge-game://game/. Buttons from the on-screen controls arrive as synthetic key presses,
  * so the adapter's one input path handles them all.
  */
@@ -23,7 +24,6 @@ import {
   loadModelLibrary,
 } from "@forge/adapter-babylon";
 import { createEngine, createScene, havokWasmUrl } from "@forge/adapter-babylon/browser";
-import { runPackagePage } from "@forge/adapter-pixi";
 import { type Bundle, KEYBOARD_KEYS, isHintButton } from "@forge/game-lib";
 
 interface GameApi {
@@ -86,7 +86,12 @@ async function runPackage(bundle: Bundle): Promise<void> {
   canvas.style.display = "none";
   const saved: unknown = await (await fetch("/saved.json")).json();
   const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
-  const page = await runPackagePage({
+  // the manifest's dimension picks the adapter; each is loaded only when a game needs it
+  const run =
+    bundle.manifest.dimension === "3d"
+      ? (await import("@forge/adapter-babylon/browser")).runPackagePage3d
+      : (await import("@forge/adapter-pixi")).runPackagePage;
+  const page = await run({
     stage,
     bundle,
     libraryUrl: LIBRARY,
