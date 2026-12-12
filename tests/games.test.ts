@@ -201,7 +201,7 @@ describe("Lumi's screens", () => {
     return { inst: checked, hinted, bundle };
   };
 
-  it("leaves the game from the title with B (Esc on a keyboard)", async () => {
+  it("leaves the game from the title with B (J on a keyboard)", async () => {
     const { inst } = await start(null);
     wait(inst, 30);
     expect(screen(inst)).toBe("title");

@@ -1,9 +1,9 @@
 /**
  * The device pad from a keyboard and a gamepad, by position (A is the south button). The device
  * app feeds its on-screen and hardware buttons in as synthetic key presses, so this is the one
- * input path for a 2D game page. Keys come from the library's table (`KEYBOARD_KEYS`): Esc and
- * Backspace are B, so they go back. It also knows which input the player used last, so hints can
- * name the right key or button.
+ * input path for a 2D game page. Keys come from the library's table (`KEYBOARD_KEYS`), the same
+ * as the simulator's. It also knows which input the player used last, so hints can name the
+ * right key or button.
  */
 import { BUTTONS, type InputKind, KEYBOARD_KEYS, NO_BUTTONS, type PadState } from "@forge/game-lib";
 
@@ -15,7 +15,7 @@ export interface PadReader {
   onGesture(fn: () => void): void;
 }
 
-const GAME_KEYS = new Set([...BUTTONS.flatMap((b) => KEYBOARD_KEYS[b]), ...KEYBOARD_KEYS.back]);
+const GAME_KEYS = new Set(BUTTONS.flatMap((b) => KEYBOARD_KEYS[b]));
 
 export function createPadReader(target: Window = window): PadReader {
   const keys = new Set<string>();
@@ -39,8 +39,7 @@ export function createPadReader(target: Window = window): PadReader {
     },
     read() {
       const k = (button: (typeof BUTTONS)[number]) =>
-        KEYBOARD_KEYS[button].some((c) => keys.has(c)) ||
-        (button === "b" && KEYBOARD_KEYS.back.some((c) => keys.has(c)));
+        KEYBOARD_KEYS[button].some((c) => keys.has(c));
       const gp = navigator.getGamepads?.().find((p) => p);
       const b = (i: number) => gp?.buttons[i]?.pressed ?? false;
       const ax = gp?.axes[0] ?? 0;

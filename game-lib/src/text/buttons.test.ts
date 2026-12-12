@@ -12,7 +12,7 @@ const TABLE = {
 
 describe("button names in hints", () => {
   it("name the key on a keyboard and the button on a pad or the device", () => {
-    expect(formatText(TABLE, "back", [], "keyboard")).toBe("Press Esc to go back");
+    expect(formatText(TABLE, "back", [], "keyboard")).toBe("Press J to go back");
     expect(formatText(TABLE, "back", [], "gamepad")).toBe("Press B to go back");
     expect(formatText(TABLE, "back", [], "device")).toBe("Press B to go back");
     expect(formatText(TABLE, "run", [], "keyboard")).toBe("Hold J to run");
@@ -23,15 +23,18 @@ describe("button names in hints", () => {
   it("every button has a name on every input, and at least one key on a keyboard", () => {
     for (const kind of INPUT_KINDS)
       for (const b of HINT_BUTTONS) expect(BUTTON_NAMES[kind][b], `${kind} ${b}`).toBeTruthy();
-    for (const b of HINT_BUTTONS) expect(KEYBOARD_KEYS[b].length, b).toBeGreaterThan(0);
-    // a key is one button only (Back's keys press B, which is the point)
+    for (const b of BUTTONS) expect(KEYBOARD_KEYS[b].length, b).toBeGreaterThan(0);
+    expect(KEYBOARD_KEYS.select.length).toBeGreaterThan(0);
+    // a key is one button only
     const seen = new Map<string, string>();
     for (const b of HINT_BUTTONS)
       for (const k of KEYBOARD_KEYS[b]) {
         expect(seen.get(k), k).toBeUndefined();
         seen.set(k, b);
       }
-    expect(KEYBOARD_KEYS.back).toEqual(["Escape", "Backspace"]);
+    // Back is the B button: no keys of its own, and named as B is
+    expect(KEYBOARD_KEYS.back).toEqual([]);
+    for (const kind of INPUT_KINDS) expect(BUTTON_NAMES[kind].back).toBe(BUTTON_NAMES[kind].b);
     expect(BUTTONS).not.toContain("back");
   });
 

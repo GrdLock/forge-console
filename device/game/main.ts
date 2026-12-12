@@ -68,12 +68,10 @@ api.onDeviceInput((e) => {
 });
 /**
  * Leaving: Select always leaves (Right Shift on a keyboard), on every screen, so nobody is ever
- * trapped in a game. Esc leaves a recipe game; in a game package Esc is the B button (back),
- * and the game's own title screen leaves with it.
+ * trapped in a game, and a game's own title screen leaves with B. On a PC, Esc leaves any game.
  */
-let packagePlay = false;
 addEventListener("keydown", (e) => {
-  if (e.code === "ShiftRight" || (e.code === "Escape" && !packagePlay)) api.exit("quit");
+  if (e.code === "ShiftRight" || e.code === "Escape") api.exit("quit");
 });
 // A gamepad's Select button also leaves the game.
 let selectHeld = false;
@@ -85,7 +83,6 @@ setInterval(() => {
 }, 100);
 
 async function runPackage(bundle: Bundle): Promise<void> {
-  packagePlay = true;
   canvas.style.display = "none";
   const saved: unknown = await (await fetch("/saved.json")).json();
   const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });

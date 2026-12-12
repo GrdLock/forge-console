@@ -1,6 +1,6 @@
 /**
  * What each device button is called on the input the player is using, so a hint can say "Press
- * Esc" on a keyboard and "Press B" on a pad. A game never names a button in its text: it passes
+ * J" on a keyboard (testing on a PC) and "Press B" on a pad or the device. A game never names a button in its text: it passes
  * `{ button: "b" }` as a text argument and the page fills in the name (docs/plans/session-11b.md).
  * The keyboard keys here are the one table the 2D page reads keys from.
  */
@@ -8,9 +8,8 @@ import { BUTTONS } from "./input.ts";
 
 /**
  * The pad's buttons, plus Select (the page, not the game, uses it to leave a game) and Back:
- * the B button used to go back, which a keyboard also has on Esc and Backspace. Hints say
- * `{btn:back}` for "go back" and `{btn:b}` for B's other jobs (run), so a keyboard player reads
- * "Esc" for one and "J" for the other.
+ * the B button in its job of going back. Hints say `{btn:back}` for "go back" and `{btn:b}` for
+ * B's other jobs (run); both name the B button.
  */
 export const HINT_BUTTONS = [...BUTTONS, "select", "back"] as const;
 export type HintButton = (typeof HINT_BUTTONS)[number];
@@ -20,7 +19,11 @@ export const isHintButton = (v: unknown): v is HintButton =>
 export const INPUT_KINDS = ["keyboard", "gamepad", "device"] as const;
 export type InputKind = (typeof INPUT_KINDS)[number];
 
-/** Keyboard keys (`KeyboardEvent.code`) for each button on a 2D game page. Back's keys press B too. */
+/**
+ * Keyboard keys (`KeyboardEvent.code`) for each button on a 2D game page, the same as the
+ * simulator's (a test checks). The keyboard is for testing on a PC. Back is B, so it has no keys
+ * of its own.
+ */
 export const KEYBOARD_KEYS: Readonly<Record<HintButton, readonly string[]>> = {
   up: ["ArrowUp", "KeyW"],
   down: ["ArrowDown", "KeyS"],
@@ -34,7 +37,7 @@ export const KEYBOARD_KEYS: Readonly<Record<HintButton, readonly string[]>> = {
   r: ["KeyE"],
   start: ["Enter"],
   select: ["ShiftRight"],
-  back: ["Escape", "Backspace"],
+  back: [],
 };
 
 const PAD_NAMES: Readonly<Record<HintButton, string>> = {
@@ -68,7 +71,7 @@ export const BUTTON_NAMES: Readonly<Record<InputKind, Readonly<Record<HintButton
     r: "E",
     start: "Enter",
     select: "Right Shift",
-    back: "Esc",
+    back: "J",
   },
   gamepad: PAD_NAMES,
   device: PAD_NAMES,

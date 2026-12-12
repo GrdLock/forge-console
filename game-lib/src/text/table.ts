@@ -8,7 +8,7 @@ import { BUTTON_NAMES, type HintButton, type InputKind, isHintButton } from "../
 
 /**
  * A number, another key whose text is put in (a name, say), or a button: the page puts in what
- * the button is called on the input in use ("Esc" on a keyboard, "B" on a pad).
+ * the button is called on the input in use ("J" on a keyboard, "B" on a pad).
  */
 export type TextArg = number | { readonly key: string } | { readonly button: HintButton };
 
@@ -20,7 +20,7 @@ export const BUTTON_TOKEN = /\{btn:([a-z]+)\}/g;
 
 /**
  * Fills `{0}` with a number, a key's text or a button's name, `{0:time}` with seconds as m:ss,
- * `{0:s}` as "s" if not 1, and `{btn:b}` with what that button is called on `input` ("Esc" on a
+ * `{0:s}` as "s" if not 1, and `{btn:b}` with what that button is called on `input` ("J" on a
  * keyboard, "B" on a pad; a pad's names when not given).
  */
 export function formatText(
@@ -55,7 +55,7 @@ const LITERAL_BUTTON =
 
 /**
  * Hints must name buttons through `{btn:…}`, never by a fixed name ("Press B" is wrong on a
- * keyboard, where B is Esc), and every `{btn:…}` must be a real button. The package check runs
+ * keyboard, where B is J), and every `{btn:…}` must be a real button. The package check runs
  * this over `text.json`.
  */
 export function textButtonProblems(table: TextTable): string[] {
