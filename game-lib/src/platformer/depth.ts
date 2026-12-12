@@ -9,7 +9,10 @@ import type { ParsedLevel } from "./parse.ts";
 import { buildReach, cellAt, distances, type Reach } from "./reach.ts";
 import { TILE, isBlocking, isSlope } from "./tiles.ts";
 
-/** What one challenge level asks for (docs/plans/session-11b.md, "Challenge"). */
+/**
+ * What one challenge level asks for. The times are the pilot's, with the assist: it runs about
+ * 9 tiles a second and never hesitates, so a child takes roughly three times as long.
+ */
 export interface ChallengeBand {
   readonly seconds: readonly [number, number];
   readonly routes: number;
@@ -19,11 +22,11 @@ export interface ChallengeBand {
 }
 
 export const CHALLENGE_BANDS: Readonly<Record<1 | 2 | 3 | 4 | 5, ChallengeBand>> = {
-  1: { seconds: [40, 90], routes: 1, checkpoints: 1, vertical: 6, mechanics: 2 },
-  2: { seconds: [60, 120], routes: 2, checkpoints: 1, vertical: 10, mechanics: 3 },
-  3: { seconds: [90, 160], routes: 2, checkpoints: 2, vertical: 14, mechanics: 4 },
-  4: { seconds: [120, 200], routes: 3, checkpoints: 2, vertical: 18, mechanics: 5 },
-  5: { seconds: [150, 260], routes: 3, checkpoints: 3, vertical: 20, mechanics: 6 },
+  1: { seconds: [25, 70], routes: 1, checkpoints: 1, vertical: 6, mechanics: 2 },
+  2: { seconds: [30, 90], routes: 2, checkpoints: 1, vertical: 10, mechanics: 3 },
+  3: { seconds: [35, 110], routes: 2, checkpoints: 2, vertical: 14, mechanics: 4 },
+  4: { seconds: [40, 130], routes: 3, checkpoints: 2, vertical: 18, mechanics: 5 },
+  5: { seconds: [45, 150], routes: 3, checkpoints: 3, vertical: 20, mechanics: 6 },
 };
 
 /** What the pilot's run measured; the runtime collects it while the bot plays. */

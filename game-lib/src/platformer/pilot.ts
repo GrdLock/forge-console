@@ -6,7 +6,7 @@
  * simulated, not guessed.
  */
 import { NO_BUTTONS, type PadState } from "../core/input.ts";
-import { SWITCH_COLORS } from "./tiles.ts";
+import { SWITCH_COLORS, type SwitchColor } from "./tiles.ts";
 import { type SwitchState, buildReach, cellAt, distances } from "./reach.ts";
 import type { Sim, SimState } from "./sim.ts";
 
@@ -109,7 +109,7 @@ export function createPilot(
     const k = `${Math.round(t.x)},${Math.round(t.y)},${state.red ? 1 : 0}${state.blue ? 1 : 0}${state.green ? 1 : 0},${merged ? 1 : 0}`;
     let f = fields.get(k);
     if (!f) {
-      if (fields.size > 24) fields.clear();
+      if (fields.size > 64) fields.clear();
       f = distanceField(sim, t, state, merged);
       fields.set(k, f);
     }
@@ -127,24 +127,51 @@ export function createPilot(
    * they are; else a switch that opens one; else the hopeful view where every switch block can
    * be both stood on and passed (beat blocks flip by themselves).
    */
-  const choose = (): { t: { x: number; y: number }; field: Field } => {
+  const choose = (): { t: { x: number; y: number }; field: Field; press?: SwitchColor } => {
     const t = targetOf();
     const st = sim.state;
     const now = fieldFor(t, st.on, false);
     if (Number.isFinite(now.d(st.p.x, st.p.y)) || st.switches.length === 0 || sim.data.boss)
       return { t, field: Number.isFinite(now.d(st.p.x, st.p.y)) ? now : fieldFor(t, st.on, true) };
-    let best: { t: { x: number; y: number }; field: Field; cost: number } | null = null;
-    for (const w of st.switches) {
-      if (w.cool > 0) continue;
-      const flipped = { ...st.on, [w.color]: !st.on[w.color] };
-      // from the switch, would the target be reachable once it's flipped?
-      if (!Number.isFinite(fieldFor(t, flipped, false).d(w.x, w.y))) continue;
-      const toSwitch = fieldFor({ x: w.x, y: w.y - 1 }, st.on, false);
-      const cost = toSwitch.d(st.p.x, st.p.y);
-      if (Number.isFinite(cost) && (!best || cost < best.cost))
-        best = { t: { x: w.x, y: w.y - 1 }, field: toSwitch, cost };
+    // a small search over the switch blocks' states (8 at most): which switch to press first so
+    // that, maybe after more switches, the target can be reached
+    interface Step {
+      readonly on: SwitchState;
+      readonly x: number;
+      readonly y: number;
+      readonly first: (typeof st.switches)[number] | null;
     }
-    return best ?? { t, field: fieldFor(t, st.on, true) };
+    const keyOf = (on: SwitchState, i: number) =>
+      `${on.red ? 1 : 0}${on.blue ? 1 : 0}${on.green ? 1 : 0}:${i}`;
+    const seen = new Set<string>([keyOf(st.on, -1)]);
+    const queue: Step[] = [{ on: st.on, x: st.p.x, y: st.p.y, first: null }];
+    for (let q = 0; q < queue.length && q < 40; q++) {
+      const n = queue[q]!;
+      const next: { step: Step; cost: number }[] = [];
+      st.switches.forEach((w, i) => {
+        if (!n.first && w.cool > 0) return;
+        const cost = fieldFor({ x: w.x, y: w.y - 1 }, n.on, false).d(n.x, n.y);
+        if (!Number.isFinite(cost)) return;
+        const on = { ...n.on, [w.color]: !n.on[w.color] };
+        const k = keyOf(on, i);
+        if (seen.has(k)) return;
+        seen.add(k);
+        next.push({ step: { on, x: w.x, y: w.y, first: n.first ?? w }, cost });
+      });
+      next.sort((a, b) => a.cost - b.cost);
+      for (const { step } of next) {
+        if (Number.isFinite(fieldFor(t, step.on, false).d(step.x, step.y))) {
+          const w = step.first!;
+          return {
+            t: { x: w.x, y: w.y - 1 },
+            field: fieldFor({ x: w.x, y: w.y - 1 }, st.on, false),
+            press: w.color,
+          };
+        }
+        queue.push(step);
+      }
+    }
+    return { t, field: fieldFor(t, st.on, true) };
   };
   void SWITCH_COLORS;
 
@@ -153,8 +180,12 @@ export function createPilot(
     const t = goal.t;
     const field = goal.field;
     const boss = sim.data.boss !== undefined;
+    // heading for a switch: being beside it isn't enough, it counts once its colour has flipped
+    const press = goal.press;
+    const pressedFrom = press ? sim.state.on[press] : false;
     const hOf = (s: SimState): number => {
       if (boss) return Math.abs(s.p.x - t.x) * 0.4 + Math.abs(s.p.y - t.y) * 0.3;
+      if (press) return s.on[press] !== pressedFrom ? 0 : field.h(s.p.x, s.p.y) + 1;
       if (options.until) {
         return (
           field.h(s.p.x, s.p.y) * 0.5 +
@@ -197,7 +228,10 @@ export function createPilot(
           }
         }
         const snap = sim.snapshot();
-        const won = snap.outcome === "won" || (options.until?.(snap) ?? false);
+        const won =
+          snap.outcome === "won" ||
+          (press !== undefined && snap.on[press] !== pressedFrom) ||
+          (options.until?.(snap) ?? false);
         const g = node.g + frames / 60 + (snap.hurt - hurt0) * 4 + (snap.p.fainted > 0 ? 5 : 0);
         const k = key(snap);
         const prev = seen.get(k);

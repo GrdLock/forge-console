@@ -153,6 +153,12 @@ export function buildReach(
       if (inWater) {
         for (const dy of [-1, 1]) if (stand(cx, cy + dy)) edge(a, (cy + dy) * W + cx, 1);
       }
+      // a crumbling floor gives way: wait on it and fall to whatever is below
+      if (code(cx, cy + 1) === TILE.CRUMBLE) {
+        let fy = cy + 2;
+        while (fy < H && !stand(cx, fy) && (airOk(cx, fy) || code(cx, fy) === TILE.CRUMBLE)) fy++;
+        if (stand(cx, fy)) edge(a, fy * W + cx, 2.5 + (fy - cy) * 0.3);
+      }
       // jumps
       const spring = springs.has(a);
       const maxUp = spring ? 12 : 3;
@@ -161,9 +167,12 @@ export function buildReach(
         const maxDx = spring ? 6 : ty >= cy - 1 ? 9 : 7;
         for (let tx = cx - maxDx; tx <= cx + maxDx; tx++) {
           if ((tx === cx && ty === cy) || !landing(tx, ty)) continue;
-          const rise = spring ? Math.max(0, cy - ty) + 1.5 : Math.max(2.5, cy - ty + 1.2);
-          if (!clear(cx + 0.5, cy + 0.5, tx + 0.5, ty + 0.5, Math.min(rise, spring ? 13 : 3.6)))
-            continue;
+          // the arc's height over the middle of the line between the two places: a spring
+          // always throws you about 6 tiles up, a jump goes as high as it has to
+          const rise = spring
+            ? Math.max(1, 6 - (cy - ty) / 2)
+            : Math.min(3.6, Math.max(2.5, cy - ty + 1.2));
+          if (!clear(cx + 0.5, cy + 0.5, tx + 0.5, ty + 0.5, rise)) continue;
           edge(a, ty * W + tx, 2 + Math.abs(tx - cx) * 0.4 + Math.max(0, cy - ty) * 0.5);
         }
       }

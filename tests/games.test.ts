@@ -126,7 +126,7 @@ describe("Lumi and the Lost Lanterns", () => {
   }
 
   for (const id of ids) {
-    it(`every lantern in ${id} can be collected, one after another`, async () => {
+    it(`every lantern in ${id} can be collected in one run`, async () => {
       const bundle = await lumi();
       const data = bundle.data[`data/levels/${id}.json`] as LevelData;
       const sim = createSim(data, {
@@ -140,18 +140,25 @@ describe("Lumi and the Lost Lanterns", () => {
         .filter((p) => p.kind === "lantern")
         .sort((a, b) => a.x - b.x);
       expect(lanterns.length).toBeGreaterThanOrEqual(id === "4-3" ? 0 : 3);
-      for (const l of lanterns) {
-        const pilot = createPilot(sim, {
-          target: () => ({ x: l.x, y: l.y }),
-          until: (st) => ((st.lanterns >> l.index) & 1) === 1,
+      // in any order (a high route's lantern, then drop to the low one and go back for it):
+      // left to right where that works, else another order
+      const collect = (left: typeof lanterns): boolean => {
+        if (!left.length) return true;
+        const from = sim.snapshot();
+        return left.some((l, i) => {
+          sim.restore(from);
+          const pilot = createPilot(sim, {
+            target: () => ({ x: l.x, y: l.y }),
+            until: (st) => ((st.lanterns >> l.index) & 1) === 1,
+          });
+          for (let f = 0; f < 60 * 90 && ((sim.state.lanterns >> l.index) & 1) === 0; f++)
+            sim.step(pilot.pad());
+          return (
+            ((sim.state.lanterns >> l.index) & 1) === 1 && collect(left.filter((_, j) => j !== i))
+          );
         });
-        let frames = 0;
-        while (((sim.state.lanterns >> l.index) & 1) === 0 && frames < 60 * 90) {
-          sim.step(pilot.pad());
-          frames++;
-        }
-        expect((sim.state.lanterns >> l.index) & 1, `lantern ${l.index} at ${l.x},${l.y}`).toBe(1);
-      }
+      };
+      expect(collect(lanterns), "no order collects every lantern").toBe(true);
     }, 600000);
   }
 });

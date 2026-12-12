@@ -1748,8 +1748,9 @@ export function createSim(data: LevelData, options: SimOptions): Sim {
         out.push({
           id: `hz${i}`,
           look: d.look ?? "hazard-saw",
+          // a saw turns round its middle, so its look is drawn round (0, 0), not on its feet
           x: c.x,
-          y: c.y + c.r,
+          y: c.y,
           rot: (s.time * 9) % (Math.PI * 2),
           z: 1,
         });
