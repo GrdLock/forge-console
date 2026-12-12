@@ -46,7 +46,7 @@ One reference game per game family, built by hand with Claude Code inside this r
 - Art: CC0 packs (as `assets/library/`) or procedural, until the image pipeline exists; it swaps in later.
 - Done when: playable start to finish in the simulator, the bot can finish every level, it holds 60 fps in 2D (30 in 3D) on the PC at 1280×720, and the owner's daughter has playtested it.
 
-First families, in order: **2D platformer** (the most common request; proves 2D and the library), **racing** (fixes the dog race properly: rivals, a championship, themed tracks, upgrades), **top-down adventure** (quests, dialogue, inventory). Horror later, studying Dead Hours. Then shooter, puzzle and others.
+First families, in order: **2D platformer** (the most common request; proves 2D and the library), **racing** (fixes the dog race properly: rivals, a championship, themed tracks, upgrades), **top-down adventure** (quests, dialogue, inventory), then two more before the AI learns to make games (session 14): a **2D top-down shooter** (13b) and a **mystery-horror game** (13c), studying Dead Hours. Puzzle and others later.
 
 ## How to test
 
@@ -59,7 +59,7 @@ Not in the OS image. The VMs draw in software and add nothing here.
 
 ## Session order
 
-One session per row, in order. When a session is done and checked, its ⬜ becomes ✅ and its box in the checklist below is ticked. Reference games 11 to 13 also wait for a playtest by the owner's daughter before the next session starts. Plans for plan-mode sessions are kept in `docs/plans/session-NN.md`.
+One session per row, in order. When a session is done and checked, its ⬜ becomes ✅ and its box in the checklist below is ticked. Reference games (11 to 13c) also wait for a playtest by the owner's daughter before the next session starts. Plans for plan-mode sessions are kept in `docs/plans/session-NN.md`.
 
 | Done | Session | Work | Model |
 | --- | --- | --- | --- |
@@ -67,6 +67,8 @@ One session per row, in order. When a session is done and checked, its ⬜ becom
 | ✅ | 11 | 2D runtime (PixiJS, the game worker with SES), library core (`game-lib/`) and reference game 1: 2D platformer. The safety layers come with their kid-mode tests (see [plans/session-10.md](plans/session-10.md)) | Opus to plan, then Sonnet to build |
 | ⬜ | 12 | Reference game 2: racing in 3D (decided in 10), with the Babylon scene renderer; starts from the dog-race spike's tracks, rivals and laps. Fallback: top-down on PixiJS first | Opus to plan, then Sonnet to build |
 | ⬜ | 13 | Reference game 3: top-down adventure in 2D | Opus to plan, then Sonnet to build |
+| ⬜ | 13b | Reference game 4: 2D vertical-scrolling shooter in the style of the classic arcade shooters (study *1942* and its kind for ideas only: waves and formations, power-ups, bombs or a roll to dodge, bosses, scoring and chains, stages with their own look). Library systems: scrolling stages, wave and formation scripts, bullet patterns, power-up levels, score and high scores. Original planes or craft, names and story | Opus to plan, then Sonnet to build |
+| ⬜ | 13c | Reference game 5: a mystery-horror game in the style of night-survival horror (study Five Nights at Freddy's for ideas only, and Dead Hours in `D:\Games\NewHorrorGame`, which may be ported in spirit). Library systems from Dead Hours: a night director with schedules and timelines, stealth and hearing, lights and power, doors and cameras, AI brains with wake rules, puzzles with solution tables. Original characters and story. Scary content is declared in the manifest's `content` levels; until session 18's per-child settings it is an adult game that kid mode sees only once approved, and there is a gentler setting (fewer or no jump scares) | Opus, high, to plan, then Sonnet to build |
 | ⬜ | 14 | AI service 2: design, questions, plan, build as code plus data (game packages, `game/1`), static code check and text screening, playtest loop with the bot test interface and a vision check, progress events | Opus, plan mode |
 | ⬜ | 15 | Asset pipeline: style sheet, sprites, tiles, backgrounds, cache, draw your own character | Opus to plan, then Sonnet to build |
 | ⬜ | 16 | Quality benchmark tier and cost per game | Sonnet |
@@ -86,6 +88,10 @@ One session per row, in order. When a session is done and checked, its ⬜ becom
 - [ ] 12. Reference game 2: racing
   - [ ] Playtested by the owner's daughter
 - [ ] 13. Reference game 3: top-down adventure
+  - [ ] Playtested by the owner's daughter
+- [ ] 13b. Reference game 4: 2D top-down shooter
+  - [ ] Playtested by the owner's daughter
+- [ ] 13c. Reference game 5: mystery-horror
   - [ ] Playtested by the owner's daughter
 - [ ] 14. AI service 2
 - [ ] 15. Asset pipeline
