@@ -1,5 +1,7 @@
 # Game recipe format (version 2)
 
+> **Newer games are game packages, not recipes.** From session 11 the AI makes a game as data plus a few lines of code on the Forge game library; see [`game-lib/GUIDE.md`](../game-lib/GUIDE.md). Recipes still play (the Babylon recipe runtime is unchanged) and are described below.
+
 A **recipe** is a short JSON file that describes a whole game: which kit parts it uses and how they're tuned, the level layout, and "when X happens, do Y" rules. The AI writes recipes; it never writes engine code. The game kit (`game-kit/`) validates and runs them, and an engine adapter (`adapters/babylon/`) draws them. Written in Phase 0, session 2 (2026-12-10); format 2 (variables, conditions, levels, menus, save data and scripts) added in session 7b (2026-12-11). Format 2 only adds fields: every version 1 recipe is a valid version 2 recipe, and plays exactly the same.
 
 - Source of truth: the core sections in `game-kit/src/recipe/schema.ts`, plus each kit part's own definition (see [Adding a part](#adding-a-part))

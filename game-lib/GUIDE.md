@@ -1,0 +1,234 @@
+# The Forge game library: a guide for making games
+
+This guide is for the AI that writes game packages (and for anyone reading one). A game is **data plus a few lines of code** on top of this library. The library holds the systems; you choose and tune them. Everything here is checked: if a rule below is broken the package is refused before it is stored or played.
+
+Status: library version `1.0`. The first family is the **2D platformer** (reference game: `games/lumi/`, *Lumi and the Lost Lanterns*). Racing (3D) and the top-down adventure come in sessions 12 and 13; this guide grows with each.
+
+## A package is a folder
+
+```
+games/<id>/
+  forge-game.json        the manifest (below)
+  text.json              every word a player can see, by key
+  data/*.json            levels, looks, tiles, backgrounds, tuning, map, shop, story
+  src/main.ts            the few lines of code
+  assets/                optional pictures and sounds (base64 in the bundle)
+```
+
+`node scripts/games-build.ts games/<id>` (or `pnpm games:build`) checks it and writes a **bundle** (`.forge/games-built/<id>.forge.json`): one JSON value with the manifest, text, data, sources, the compiled `game.js` and the assets. The shell stores and plays bundles.
+
+### The manifest (`forge-game.json`)
+
+```json
+{
+  "format": "game/1",
+  "id": "lumi",
+  "title": "game.title",
+  "description": "game.description",
+  "dimension": "2d",
+  "family": "platformer",
+  "library": "1.0",
+  "entry": "src/main.ts",
+  "modules": [{ "path": "src/main.ts" }],
+  "data": {
+    "data/looks.json": { "schema": "looks" },
+    "data/tiles.json": { "schema": "tiles" },
+    "data/levels/1-1.json": { "schema": "platformer.level" }
+  },
+  "assets": {},
+  "save": { "maxBytes": 4096 },
+  "content": { "scary": 0, "violence": 0 }
+}
+```
+
+- `title` and `description` are **text keys**; `text.json` must have them as `game.title` and `game.description` (and the manifest's values must equal them).
+- Every file in `modules` and `data` gets its sha256 added by the build. Don't write hashes by hand.
+- `madeIn` is never yours: the shell sets it.
+- Data schemas you can name: `looks`, `tiles`, `backgrounds`, `platformer.level`, `platformer.tuning`, `platformer.world-map`, `platformer.shop`, `platformer.story`.
+- Limits (over a limit is refused, not trimmed): code 200 KB, one data file 256 KB, `text.json` 64 KB and 2,000 keys, assets 20 MB, the bundle 32 MB.
+
+### `text.json`: words only live here
+
+A flat object of `key: string`. Keys look like `level.1-1.title`, `ui.start`. **No code or data file ever holds a sentence**: they hold keys. In kid mode the shell runs the strict filter over every string in `text.json` (and the title and description) before play, so write what a child may read. The player's name for the game is `game.title`; keep names in `text.json` only so they can be renamed.
+
+Text with a number in it takes arguments: `"ui.lanterns": "Lanterns {0} of {1}"`, and the game passes numbers (never strings) as the arguments.
+
+## The code (`src/main.ts`)
+
+A platformer's code is one line:
+
+```ts
+import { definePlatformer } from "forge:lib";
+
+export default definePlatformer({ player: "lumi", intro: "intro", ending: "ending" });
+```
+
+- `player`: the look id of the player (in `looks.json`).
+- `intro` / `ending`: names of story sequences (in `story.json`); optional.
+
+What the code may do is checked by a static scan (kid mode and adult mode alike):
+
+- imports only from `"forge:lib"`, `"forge:lib/<system>"` and relative paths that stay inside the package;
+- none of these anywhere (as a name, a property or a string): `eval`, `Function`, `globalThis`, `self`, `window`, `document`, `constructor`, `prototype`, `__proto__`, `postMessage`, `importScripts`, `fetch`, `XMLHttpRequest`, `WebSocket`, `Reflect`, `Proxy`, `with`, `debugger`;
+- no template literals, no regular-expression literals, no `import()`;
+- **every string literal must be a text key from `text.json` or a short id** matching `^[a-z0-9._:-]{1,40}$`. So you can't build sentences in code.
+
+The code runs in a worker under SES with a fixed 60 Hz step, deterministic for a seed (no clock, no `Math.random`: the library gives a seeded random). A step over 8 ms 30 times in a row, or once over 250 ms, stops the game.
+
+## What may reach the screen (the scene boundary)
+
+The game's worker sends scenes; the page checks every one. Anything not allowed is dropped and counted as a fault; over 600 faults ends the play ("This game stopped.").
+
+- **Text**: only by key from `text.json`, with number or key arguments. Size 6 to 160 px.
+- **Looks**: only ids in `looks.json`. **Themes** only in `tiles.json`, **backgrounds** only in `backgrounds.json`.
+- **Sounds and music**: only the package's own assets or the built-in library:
+  - sounds: `boing ding fall gate-open go hurt jump lap-bell lose pickup pop sparkle swoosh win`
+  - music: `forest-walk happy-tune surf-rock`
+- Numbers are finite and bounded; per-frame caps (1000 sprites, 64 texts, 32 effects, 16 sounds, 16 HUD icons).
+- Effects: `dust sparkle pop confetti splash flash puff rain snow drip`.
+- Colours are `#rrggbb` (or `$tint` inside a look).
+
+## Data
+
+### Strings in data files
+
+Data can't reach the screen, but strings in it are still limited to ids, names and colours: `^[A-Za-z0-9$#][A-Za-z0-9._:$#-]{0,63}$`, no spaces or punctuation. (Level `rows` are exempt; the level schema checks them.)
+
+### `looks.json`: vector art as data
+
+A map of `lookId -> look`:
+
+```json
+{
+  "heart": {
+    "size": [0.4, 0.8],
+    "shadow": false,
+    "float": 0.05,
+    "parts": [
+      { "shapes": [
+        { "t": "circle", "x": -0.15, "y": -0.5, "r": 0.18, "fill": "#ff5e7e", "stroke": { "color": "#7a1f3a", "width": 0.05 } },
+        { "t": "eye", "x": 0.1, "y": -0.6, "r": 0.1 }
+      ], "pivot": [0, -0.4], "anim": { "idle": { "sy": [0.05, 4] }, "run": { "rot": [0.2, 12] } }, "z": 0 }
+    ]
+  }
+}
+```
+
+- Origin is the feet (bottom centre); **y is up as negative** inside a look; units are tiles. `size` is half-width and height.
+- Shapes: `ellipse`, `circle`, `rect` (optional `r` corner radius), `poly` (`pts` flat list), `line` (`pts`, `color`, `width`), `eye` (blinks and looks the way the sprite faces).
+- `fill` / `stroke` are `#rrggbb` or `$tint`; `tint` on the look is the default tint.
+- States: `idle run jump fall hurt hit attack special sleep happy`. A part's `anim` per state is a wiggle: `rot`, `x`, `y`, `sx`, `sy` each `[amplitude, frequency]`, plus `hold` (a fixed rotation).
+- Up to 16 parts of 24 shapes each. Use a few good shapes with outlines and a highlight rather than many: it looks better and draws faster.
+
+### `tiles.json`: themes
+
+```json
+{ "meadow": { "styles": {
+  "1": { "fill": "#8a5a36", "edge": "#4a2e18", "top": "#5fd35f", "pattern": "dots", "accent": "#6d4526" },
+  "2": { "fill": "#c8955a", "edge": "#6d4526" }
+} } }
+```
+
+Style keys are tile codes `0`-`8`: `1` solid, `2` one-way, `3` ice, `4` spikes, `5` water, `6` crumbling, `7` cloud, `8` fake wall (draws as solid). A missing code uses solid's style. `top` is a strip along any top edge (grass, snow, sand). Patterns: `none bricks dots crystals waves stripes clouds`.
+
+### `backgrounds.json`: parallax scenery
+
+```json
+{ "sunny": { "sky": ["#7fd0ff", "#e6f8ff"], "layers": [
+  { "kind": "sun", "color": "#fff3a8", "factor": 0, "y": 0.18 },
+  { "kind": "clouds", "color": "#ffffff", "factor": 0.1, "y": 0.2, "seed": 3, "alpha": 0.95 },
+  { "kind": "hills", "color": "#9fe39a", "factor": 0.3, "y": 0.9, "seed": 1 }
+] } }
+```
+
+Layer kinds: `hills mountains clouds trees waves stars crystals cloudbank rain snow sun lighthouse`. `factor` 0 stays still, 1 moves with the world; `y` is the base as a share of the screen height; up to 8 layers.
+
+### `tuning.json`: how it feels
+
+Any of these (all optional, partial): `gravity maxFall walkSpeed runSpeed accel friction airControl jumpHeight coyote jumpBuffer jumpCut flutterFall flutterTime iceAccel iceFriction maxHearts helperHearts helperEnemySlow invulnSeconds stompBounce springBounce cloudBounce enemySpeed`. Defaults are tuned for a friendly game (3 hearts, jump height 3.4 tiles, a flutter jump). Change little.
+
+### Levels (`platformer.level`)
+
+One file per level; the **file name (without `.json`) is the level id**.
+
+```json
+{
+  "title": "level.1-1.title",
+  "theme": "meadow",
+  "background": "sunny",
+  "music": "happy-tune",
+  "dark": false,
+  "rows": [ "…ASCII, one string per row, all the same length (4 to 100 rows, up to 200 wide)…" ],
+  "signs": { "1": "sign.1-1.jump" },
+  "deco": { "j": "bush" },
+  "movers": [{ "x": 40, "y": 10, "w": 3, "dx": 6, "dy": 0, "speed": 2, "look": "mover" }],
+  "wind": [{ "x": 30, "y": 2, "w": 20, "h": 10, "force": 8 }],
+  "boss": { "look": "grumblecloud", "x": 40, "y": 8, "hearts": 3, "left": 30, "right": 50, "name": "boss.name" },
+  "hint": "hint.1-1"
+}
+```
+
+**The view is 32 × 18 tiles; one character is one tile; row 0 is the top (y down).** Characters:
+
+| char | meaning | char | meaning |
+| --- | --- | --- | --- |
+| `#` | solid | `P` | player start (exactly one) |
+| `=` | one-way platform (jump up through, stand on, drop through with Down) | `G` | goal flag (needed unless there is a boss) |
+| `~` | ice | `*` | dewdrop (the currency) |
+| `^` | spikes | `L` | star lantern (3 per level is the usual) |
+| `w` | water (swim) | `K` | checkpoint |
+| `c` | crumbling floor | `S` | spring |
+| `o` | cloud (bounces) | `H` | heart pickup |
+| `f` | fake wall (passable, hides things) | `1`-`9` | signs (text from `signs`) |
+| `e` | walker | `h` | hopper (jumps) |
+| `b` | flyer | `t` | shell walker (stomp, then kick) |
+| `r` | roller | `s` | spiny (can't be stomped) |
+
+Any other character listed in `deco` is a passable decoration drawn with that look. Rules that keep a level winnable (the bot checks them):
+
+- every jump the player must make fits the tuning (up to about 3 tiles high, about 7 wide with running);
+- every lantern is reachable;
+- stand a spring or a ledge under anything placed high; never leave a pit with no way out;
+- put enemies on ground that exists and give flyers room.
+
+### World map, shop, story
+
+- **`platformer.world-map`**: `background`, `theme`, `music`, `start` (node id), `nodes` (`id`, `x`, `y` on the 32 × 18 map, `kind` `level|stall|bonus`, `level` (a level id), `name` (key), `world` 1-8, `requires` node ids, `requiresStars`), `edges` (`[a, b]` pairs), `finale` (a node id: finishing it is the ending).
+- **`platformer.shop`**: `keeper` (a look), `items` (`id`, `kind` `color|hat`, `look` for hats, `color` for colours, `price`, `name` key, `needs` a flag).
+- **`platformer.story`**: `sequences` of panels `{ look, text (key), background }`, named for `intro` / `ending`.
+
+### Text keys the platformer needs
+
+The runtime shows these, so `text.json` must have them:
+
+`ui.start ui.continue ui.paused ui.resume ui.helper-on ui.helper-off ui.quit-map ui.back-title ui.complete ui.lanterns ui.lanterns-total ui.new-lanterns ui.coins ui.locked ui.needs-lanterns ui.stall-title ui.price ui.owned ui.equipped ui.back`
+
+plus every key your data names (titles, signs, shop items, story panels, hints, boss name).
+
+### Looks the platformer draws itself
+
+The runtime uses these look ids, so `looks.json` should have them (a missing one draws nothing): your player's id, `enemy-walker enemy-hopper enemy-flyer enemy-shell enemy-shell-hide enemy-roller enemy-spiny`, `drop wave coin lantern lantern-dim heart heart-empty heart-pickup boss-heart checkpoint checkpoint-on spring goal sign mover helper-icon path-dot path-dot-dim node-level node-done node-locked node-stall node-bonus star-on star-off panel panel-hi swatch`, the shop keeper, any hats, and your boss. The placeholder look `$player` is swapped for the player's look and tint by the runtime.
+
+## Saves
+
+At most 4 KB of JSON: numbers, booleans and short ids (`^[a-z0-9._:-]{1,40}$`), keys short ids, nested at most 3 levels. Kept per game and per mode. A save that breaks any rule is a fresh start, never a partial one. The platformer keeps its own (levels done, lanterns, dewdrops spent, owned cosmetics, helper mode, map node).
+
+## How a game is tested (the bot)
+
+Every game exposes the same test interface: `levels`, `start(level, { seed, assist })`, `step(pad)`, `status`, `pilot`, `facts`, `scene`. `playLevel(game, level, { seed, assist })` (from `@forge/game-lib`) runs a level headless and reports `crash`, `unsafe-start`, `unwinnable` or `softlock`. The platformer's pilot searches button macros against the real simulation, steered by a distance field, so it plays the game the player plays. **A finding blocks the package.** Run it yourself:
+
+```
+pnpm games:build          # checks and builds every game under games/
+pnpm games:test           # the bot plays every level of every built game
+```
+
+## Helper mode and the difficulty assist
+
+The platformer has a **helper mode** (more hearts, slower enemies) the player turns on in the pause menu. The bot's `assist: { invulnerable: true }` is separate: it makes the pilot unhurtable so level reachability can be proved.
+
+## Checklist before you hand a package over
+
+1. `pnpm games:build` is clean (shape, hashes, data schemas, static code check).
+2. Every key your data and look names exists in `text.json`.
+3. `pnpm games:test` passes: every level finishes, no scene faults.
+4. Title, description and every text are fine for a child.

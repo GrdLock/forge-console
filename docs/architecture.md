@@ -64,9 +64,9 @@ How a game renderer is locked down (built in sessions 3 and 5):
 | `adapters/babylon/` | `@forge/adapter-babylon` | Game renderer | `@forge/game-kit`, `@babylonjs/*` | Any other `@forge/*` |
 | `ai-service/` | `@forge/ai-service` | Node, in its own process (an Electron `utilityProcess` on a PC, a systemd service on the device) | `@forge/game-kit`, `@forge/platform` types, provider SDKs, Node | `@forge/shell`, adapters, `@forge/emulator`, engines |
 | `platform/` | `@forge/platform` | Everywhere (types and small helpers) | Nothing heavy | Engines, simulator |
-| `shell/` | `@forge/shell` | Electron main and launcher renderer | `@forge/platform`, `@forge/game-kit`, `@forge/ai-service` (types and client), `@forge/emulator` | Engines, `@forge/simulator` |
+| `shell/` | `@forge/shell` | Electron main and launcher renderer | `@forge/platform`, `@forge/game-kit`, `@forge/game-lib` (package check and save rule), `@forge/ai-service` (types and client), `@forge/emulator` | Engines, `@forge/simulator` |
 | `simulator/` | `@forge/simulator` | Electron on a PC | `@forge/platform`, `@forge/shell` | Engines |
-| `device/` | `@forge/device` | Electron on the handheld (and in the OS image's VMs); `helper/` holds the guard and AI service entry points, which run as plain Node | `@forge/platform`, `@forge/shell`, `@forge/game-kit`, `@forge/ai-service`, `@forge/emulator`, `@forge/adapter-babylon` (game page only) | Engines directly, `@forge/simulator`, `@forge/benchmark`, provider SDKs |
+| `device/` | `@forge/device` | Electron on the handheld (and in the OS image's VMs); `helper/` holds the guard and AI service entry points, which run as plain Node | `@forge/platform`, `@forge/shell`, `@forge/game-kit`, `@forge/ai-service`, `@forge/emulator`, `@forge/adapter-babylon`, `@forge/adapter-pixi`, `@forge/game-lib` (game page only) | Engines directly, `@forge/simulator`, `@forge/benchmark`, provider SDKs |
 | `emulator/` | `@forge/emulator` | Shell main | `@forge/platform` | Engines, simulator |
 | `benchmark/` | `@forge/benchmark` | Node (PC only) | Anything it needs to drive the full loop | Engines directly |
 | `game-lib/` (session 11) | `@forge/game-lib` | Game worker, bot, ai-service | Nothing from Forge; plain TypeScript only | Engines, Node built-ins, the DOM, any other `@forge/*` |
@@ -179,6 +179,16 @@ flowchart LR
 - The page checks every scene: text only by key from the screened `text.json`, looks and sounds only from the manifest or the built-in library. Anything else is dropped and counted.
 - The worker has no DOM, no game API, no network, storage, clock or `Math.random`; the library gives a seeded random and the game clock.
 - A worker that misses its step budget 30 frames in a row is stopped, and the shell shows "this game stopped".
+
+### Game packages in the shell and at the door (session 11)
+
+- `game.play` answers `kind: "recipe"` with `recipe`, or `kind: "package"` with the checked `package` bundle. The play registry (`shell/src/host/plays.ts`) keeps whichever it is; the game door serves `forge-game://game/package.json` only for a package play and `/recipe.json` only for a recipe play (the other is 404).
+- The shell library stores a version as a recipe or `{ kind: "package", bundle }`. Both are checked when saved and when loaded (`checkPackage`); one that fails is left out of every list. `madeIn` is the store's, never the bundle's. Nothing a kid-mode request can do stores a package.
+- **Built-in games** (`games/<id>/`) are built into the app (`device/dist/app/games/` when packaged, built from source at start-up in the simulator) and passed to the shell as `builtinGames`. They are adult games with the id `builtin-<id>`, read-only (no refine, undo or delete), and reach kid mode only through the `games` approval list.
+- **Package saves** (`saves/<gameId>` in the store of the mode played in) follow `cleanPackageSave` (at most 4 KB; numbers, booleans and short ids; three levels); anything else is a fresh start. Recipe saves keep the 32-number rule.
+- **CSP, package plays only:** the game page and everything but the worker script carry `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'` (no eval); the worker script (`/assets/worker-<hash>.js`, `/device/game/worker.ts` in dev) carries `script-src 'self' 'unsafe-eval'; connect-src 'none'`, because SES evaluates the game's code in a compartment. Recipe plays are unchanged.
+- **Test hook:** `testHookAllowed({ packaged, release, mode })` (`shell/src/host/test-hook.ts`) is true only for an unpackaged, non-release build in adult mode. Shell main picks `game-test-preload` only then; the page opens the bot interface only if `window.forgeGameTest` exists. `pnpm device:build --release` leaves the preload file out, and `os/scripts/build.sh --variant release` removes it again.
+- The 2D game page: `device/game/main.ts` fetches `/package.json`; a package runs through `@forge/adapter-pixi` (`runPackagePage`: worker, page host, renderer, pad) and a recipe through the Babylon adapter as before.
 
 ## Simulator vs device
 
