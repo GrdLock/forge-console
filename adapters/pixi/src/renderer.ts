@@ -85,7 +85,7 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
   const textLayer = new Container();
   const shade = new Graphics();
   let tiles: TileLayer | null = null;
-  app.stage.addChild(backdrop.root, world, dark, hudLayer, shade);
+  app.stage.addChild(backdrop.root, world, backdrop.front, dark, hudLayer, shade);
   hudLayer.addChild(hudIcons, textLayer);
   world.addChild(spriteLayer, effects.root, worldText);
 
@@ -124,8 +124,10 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
     backdrop.set(backgrounds[scene.background]);
     audio.music(scene.music);
     darkLevel = scene.dark;
+    levelHeight = scene.height;
   }
   let darkLevel = false;
+  let levelHeight = 18;
 
   // ---- text ----------------------------------------------------------------------------------
   interface TextSlot {
@@ -291,7 +293,13 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
       -frame.camera.x * TILE_PX * zoom + jx,
       -frame.camera.y * TILE_PX * zoom + jy,
     );
-    backdrop.update(frame.camera.x, frame.camera.y, seconds);
+    backdrop.update(
+      frame.camera.x,
+      frame.camera.y,
+      seconds,
+      zoom,
+      Math.max(0, levelHeight - 18 / zoom),
+    );
     if (tiles) {
       for (const e of frame.tileEdits) tiles.setTile(e.x, e.y, e.code);
       tiles.update(frame.camera.x, frame.camera.y, seconds);

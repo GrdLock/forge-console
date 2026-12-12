@@ -160,7 +160,121 @@ function drawLayer(g: Graphics, layer: Layer): void {
       g.poly([x - 26, base - 255, x, base - 290, x + 26, base - 255]).fill("#e04c4c");
       break;
     }
+    case "haze": {
+      // a soft band: thin strips fading in towards its middle and out again
+      const a = layer.alpha ?? 0.35;
+      const half = 110;
+      for (let k = -half; k < half; k += 10) {
+        const f = 1 - Math.abs(k + 5) / half;
+        g.rect(0, base + k, PERIOD, 10).fill({ color, alpha: a * f * f });
+      }
+      g.rect(0, base + half, PERIOD, H).fill({ color, alpha: (layer.alpha ?? 0.35) * 0.08 });
+      break;
+    }
+    case "far-hills": {
+      const a = 18 + r() * 14;
+      g.moveTo(0, H);
+      for (let x = 0; x <= PERIOD; x += 32) {
+        const y =
+          base -
+          40 -
+          a * Math.sin((x / PERIOD) * Math.PI * 6 + r() * 0.2) -
+          10 * Math.sin(x * 0.011);
+        g.lineTo(x, y);
+      }
+      g.lineTo(PERIOD, H)
+        .closePath()
+        .fill({ color, alpha: layer.alpha ?? 1 });
+      break;
+    }
+    case "far-trees": {
+      // small pines on a low ridge
+      const alpha = layer.alpha ?? 1;
+      for (let x = 10; x < PERIOD; x += 26 + r() * 34) {
+        const h = 40 + r() * 46;
+        const w = h * 0.42;
+        g.poly([x - w / 2, base, x, base - h, x + w / 2, base]).fill({ color, alpha });
+        g.poly([
+          x - w * 0.38,
+          base - h * 0.35,
+          x,
+          base - h * 1.08,
+          x + w * 0.38,
+          base - h * 0.35,
+        ]).fill({
+          color,
+          alpha,
+        });
+      }
+      g.rect(0, base - 1, PERIOD, H).fill({ color, alpha });
+      break;
+    }
+    case "foreground":
+      drawForeground(g, layer, r);
+      break;
     default:
+      break;
+  }
+}
+
+/**
+ * Something close to the camera along the bottom of the screen (never higher than 110 pixels),
+ * partly see-through, so it gives depth without hiding anything the player needs.
+ */
+function drawForeground(g: Graphics, layer: Layer, r: () => number): void {
+  const color = layer.color;
+  const alpha = layer.alpha ?? 0.55;
+  const light = lighten(color, 0.25);
+  switch (layer.shape ?? "grass") {
+    case "grass":
+      for (let x = 0; x < PERIOD; x += 7 + r() * 9) {
+        const h = 26 + r() * 54;
+        const lean = (r() - 0.5) * 26;
+        g.poly([x - 5, H, x + lean, H - h, x + 5, H]).fill({
+          color: r() < 0.3 ? light : color,
+          alpha,
+        });
+      }
+      break;
+    case "reeds":
+      for (let x = 0; x < PERIOD; x += 16 + r() * 30) {
+        const h = 60 + r() * 50;
+        const lean = (r() - 0.5) * 14;
+        g.moveTo(x, H)
+          .lineTo(x + lean, H - h)
+          .stroke({ color, width: 4, alpha });
+        if (r() < 0.6) g.ellipse(x + lean, H - h, 5, 14).fill({ color: light, alpha });
+      }
+      break;
+    case "icicles":
+      for (let x = 0; x < PERIOD; x += 18 + r() * 40) {
+        const h = 30 + r() * 70;
+        const w = 12 + r() * 14;
+        g.poly([x - w / 2, H, x, H - h, x + w / 2, H]).fill({ color, alpha });
+        g.poly([x - w / 6, H - h * 0.2, x, H - h, x + w / 10, H - h * 0.25]).fill({
+          color: "#ffffff",
+          alpha: alpha * 0.8,
+        });
+      }
+      break;
+    case "cloudfront":
+      for (let x = -40; x < PERIOD + 40; x += 60 + r() * 50) {
+        const rr = 40 + r() * 34;
+        g.circle(x, H + rr * 0.35, rr).fill({ color, alpha });
+        g.circle(x - rr * 0.3, H + rr * 0.1, rr * 0.4).fill({ color: light, alpha: alpha * 0.7 });
+      }
+      break;
+    case "leaves":
+      for (let x = 0; x < PERIOD; x += 50 + r() * 80) {
+        const s = 0.7 + r() * 0.6;
+        for (const [dx, dy, rx, ry] of [
+          [-30, 10, 34, 22],
+          [0, -14, 38, 28],
+          [32, 6, 34, 24],
+        ] as const)
+          g.ellipse(x + dx * s, H - 30 * s + dy * s, rx * s, ry * s).fill({ color, alpha });
+        g.ellipse(x - 6 * s, H - 48 * s, 14 * s, 9 * s).fill({ color: light, alpha });
+      }
       break;
   }
 }
@@ -173,6 +287,8 @@ interface LayerView {
 
 export class Backdrop {
   readonly root = new Container();
+  /** Foreground layers: the renderer puts this in front of the play area. */
+  readonly front = new Container();
   private readonly sky = new Graphics();
   private readonly layers: LayerView[] = [];
   private readonly overlay = new Graphics();
@@ -185,6 +301,7 @@ export class Backdrop {
 
   set(def: BackgroundsFile[string] | undefined): void {
     for (const l of this.layers) l.node.destroy({ children: true });
+    this.front.removeChildren();
     this.layers.length = 0;
     this.overlay.clear();
     this.overlayKind = null;
@@ -241,22 +358,29 @@ export class Backdrop {
         node.addChild(c);
       }
       copies[1]!.x = PERIOD;
-      this.root.addChild(node);
+      if (layer.kind === "foreground") this.front.addChild(node);
+      else this.root.addChild(node);
       this.layers.push({ def: layer, node, copies });
     }
     this.root.addChild(this.overlay);
   }
 
-  update(camXTiles: number, camYTiles: number, t: number): void {
+  /**
+   * `camBottom` is the camera's y at the bottom of the level: layers sit where they were drawn
+   * there, and sink as the camera climbs (by `yFactor` of their speed).
+   */
+  update(camXTiles: number, camYTiles: number, t: number, zoom = 1, camBottom = camYTiles): void {
+    const px = 40 * zoom;
     for (const l of this.layers) {
       const f = l.def.factor;
       if (l.copies.length === 0) continue;
       const drift = (l.def.speed ?? 0) * t * 12;
-      const x = -(camXTiles * 40 * f + drift);
+      const x = -(camXTiles * px * f + drift);
       const wrapped = ((x % PERIOD) + PERIOD) % PERIOD;
       l.node.x = wrapped - PERIOD;
+      const yf = l.def.yFactor ?? (l.def.kind === "foreground" ? 1 : 0.35);
       l.node.y =
-        -camYTiles * 40 * f * 0.35 +
+        Math.max(0, camBottom - camYTiles) * px * f * yf +
         (l.def.kind === "waves" ? Math.sin(t * 1.3 + (l.def.seed ?? 0)) * 5 : 0);
       l.copies[0]!.x = 0;
       l.copies[1]!.x = PERIOD;

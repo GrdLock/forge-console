@@ -178,58 +178,100 @@ export const TILES = {
 };
 
 export const BACKGROUNDS = {
+  // far to near: sky things, a pale far layer, a band of haze, the middle layers, and a light
+  // see-through strip of foreground along the bottom of the screen
   meadow: {
     sky: ["#8fd8ff", "#e6f8ff"],
     layers: [
       { kind: "sun", color: "#fff3a8", factor: 0, y: 0.18, alpha: 0.9 },
-      { kind: "clouds", color: "#ffffff", factor: 0.1, y: 0.25, seed: 3, speed: 0.4, alpha: 0.9 },
-      { kind: "hills", color: "#a6e29a", factor: 0.2, y: 0.82, seed: 1 },
-      { kind: "hills", color: "#7fcf7a", factor: 0.35, y: 0.92, seed: 2 },
+      { kind: "clouds", color: "#ffffff", factor: 0.08, y: 0.25, seed: 3, speed: 0.4, alpha: 0.9 },
+      { kind: "far-hills", color: "#cdeec4", factor: 0.1, y: 0.74, seed: 6 },
+      { kind: "haze", color: "#ffffff", factor: 0.1, y: 0.76, alpha: 0.3 },
+      { kind: "hills", color: "#a6e29a", factor: 0.2, y: 0.84, seed: 1 },
+      { kind: "far-trees", color: "#76c473", factor: 0.3, y: 0.88, seed: 7 },
+      { kind: "hills", color: "#7fcf7a", factor: 0.4, y: 0.95, seed: 2 },
       { kind: "trees", color: "#4fa855", factor: 0.55, y: 1.0, seed: 4 },
+      { kind: "foreground", shape: "grass", color: "#3d8f45", factor: 1.25, alpha: 0.5, seed: 1 },
     ],
   },
   coast: {
     sky: ["#7fd0ff", "#fff0c8"],
     layers: [
       { kind: "sun", color: "#fff3a8", factor: 0, y: 0.22 },
-      { kind: "clouds", color: "#ffffff", factor: 0.1, y: 0.2, seed: 5, speed: 0.6, alpha: 0.9 },
+      { kind: "clouds", color: "#ffffff", factor: 0.08, y: 0.2, seed: 5, speed: 0.6, alpha: 0.9 },
+      { kind: "far-hills", color: "#b9dcea", factor: 0.08, y: 0.8, seed: 3 },
+      { kind: "haze", color: "#ffffff", factor: 0.1, y: 0.82, alpha: 0.28 },
       { kind: "lighthouse", color: "#ffffff", factor: 0.18, y: 0.88 },
       { kind: "waves", color: "#4fb6e8", factor: 0.3, y: 0.88, seed: 1, speed: 1 },
       { kind: "waves", color: "#2f9bd6", factor: 0.5, y: 0.96, seed: 2, speed: -1.4 },
+      { kind: "foreground", shape: "reeds", color: "#3f8a6a", factor: 1.25, alpha: 0.45, seed: 2 },
     ],
   },
   frosty: {
     sky: ["#9fb7e8", "#e8f1ff"],
     layers: [
       { kind: "stars", color: "#ffffff", factor: 0.02, y: 0.3, alpha: 0.5 },
-      { kind: "mountains", color: "#c3d3f0", factor: 0.15, y: 0.85, seed: 1 },
-      { kind: "mountains", color: "#a3b9de", factor: 0.3, y: 0.95, seed: 2 },
+      { kind: "mountains", color: "#dce6f6", factor: 0.08, y: 0.78, seed: 4 },
+      { kind: "haze", color: "#ffffff", factor: 0.1, y: 0.8, alpha: 0.32 },
+      { kind: "mountains", color: "#c3d3f0", factor: 0.15, y: 0.86, seed: 1 },
+      { kind: "mountains", color: "#a3b9de", factor: 0.3, y: 0.96, seed: 2 },
+      { kind: "far-trees", color: "#7f98c4", factor: 0.42, y: 0.99, seed: 5 },
       { kind: "snow", color: "#ffffff", factor: 0.6, y: 1.0, seed: 3, speed: 3 },
+      {
+        kind: "foreground",
+        shape: "cloudfront",
+        color: "#f4f8ff",
+        factor: 1.3,
+        alpha: 0.55,
+        seed: 3,
+      },
     ],
   },
   sky: {
     sky: ["#7a9dff", "#ffd9f0"],
     layers: [
       { kind: "sun", color: "#fff3a8", factor: 0, y: 0.2 },
-      { kind: "clouds", color: "#ffffff", factor: 0.12, y: 0.3, seed: 7, speed: 0.8 },
+      { kind: "clouds", color: "#ffffff", factor: 0.1, y: 0.3, seed: 7, speed: 0.8 },
+      { kind: "haze", color: "#fff0fa", factor: 0.12, y: 0.72, alpha: 0.3 },
       { kind: "cloudbank", color: "#ffffff", factor: 0.25, y: 0.95, seed: 1, alpha: 0.9 },
       { kind: "clouds", color: "#fff0fa", factor: 0.45, y: 0.6, seed: 9, speed: 1.4, alpha: 0.9 },
+      {
+        kind: "foreground",
+        shape: "cloudfront",
+        color: "#ffffff",
+        factor: 1.3,
+        alpha: 0.5,
+        seed: 4,
+      },
     ],
   },
   storm: {
     sky: ["#4a5578", "#9aa6c6"],
     layers: [
       { kind: "clouds", color: "#6e7b94", factor: 0.1, y: 0.25, seed: 4, speed: 1.2 },
+      { kind: "cloudbank", color: "#5f6a87", factor: 0.12, y: 0.8, seed: 5 },
+      { kind: "haze", color: "#9aa6c6", factor: 0.14, y: 0.84, alpha: 0.3 },
       { kind: "cloudbank", color: "#808ca8", factor: 0.25, y: 0.95, seed: 2 },
       { kind: "rain", color: "#bfd8ff", factor: 0.7, y: 1.0, seed: 6, speed: 14, alpha: 0.7 },
+      {
+        kind: "foreground",
+        shape: "cloudfront",
+        color: "#6e7b94",
+        factor: 1.3,
+        alpha: 0.5,
+        seed: 5,
+      },
     ],
   },
   night: {
     sky: ["#1b1740", "#4b3d8f"],
     layers: [
       { kind: "stars", color: "#fff6c0", factor: 0.03, y: 0.4, seed: 2 },
+      { kind: "far-hills", color: "#2d2560", factor: 0.08, y: 0.82, seed: 8 },
+      { kind: "haze", color: "#7a65c8", factor: 0.1, y: 0.86, alpha: 0.22 },
       { kind: "crystals", color: "#5a45a8", factor: 0.25, y: 0.95, seed: 3 },
       { kind: "crystals", color: "#7a65c8", factor: 0.45, y: 1.0, seed: 5 },
+      { kind: "foreground", shape: "leaves", color: "#1f1a4a", factor: 1.25, alpha: 0.55, seed: 6 },
     ],
   },
   map: {
