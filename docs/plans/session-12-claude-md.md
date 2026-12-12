@@ -1,0 +1,21 @@
+# Session 12: edits for `.claude/CLAUDE.md`
+
+Session 12 does not edit `.claude/CLAUDE.md` (the file is the coordinating session's to change). These are the exact edits, by hand or from that session.
+
+## 1. Decisions so far, the "Game runtime 2" bullet
+
+At the end of that bullet, after "Lumi's 13 levels rebuilt", add:
+
+```
+. Session 12 (done): racing is a library family (`game-lib/src/racing/`: road frame with shortcut, split and secret branches, four vehicle kinds, rivals on a racing line, items, hazards, cups, garage, helpers, menus, bot and depth report) on a 3D scene boundary (`level3d`, `frame3d`, checked by `scene/check3d.ts`); `adapters/babylon/src/scene3d/` draws it (no Havok: a package's physics is the library's own) and `runPackagePage3d` is the 3D page; the device game page picks the adapter by the manifest's `dimension`. The second reference game is *Whizzwood Rally* (`games/whizzwood/`, `builtin-whizzwood`: nine tracks in three cups, eight racers and a secret rival), generated from `tools/`. The 3D frame-time gate is p95 at most 33.3 ms (60 fps the goal)
+```
+
+## 2. Repo map
+
+Replace the `adapters/babylon/` line's parenthesis "(future: a 3D scene renderer for game packages in session 12, `adapters/three/`, `adapters/godot/`)" with "(and, from session 12, `src/scene3d/`: the 3D scene renderer for game packages; future: `adapters/three/`, `adapters/godot/`)".
+
+Replace the `games/` line's "(session 11: `lumi/`, a 2D platformer)" with "(`lumi/`, a 2D platformer, and `whizzwood/`, a 3D kart racer)".
+
+## 3. Commands, "Game packages"
+
+`pnpm games:fps [game]` and `pnpm games:shots [game] [levels…]` pick the 2D or the 3D dev page by the game's dimension (the 3D page is on port 5187, `FORGE_3D_PORT`; the PixiJS one on 5186). The 3D page: `pnpm play:3d`, then `http://localhost:5173/?game=whizzwood` (`&assist=1`, `&test=1`, `&debug=1`, `&seed=N`).
