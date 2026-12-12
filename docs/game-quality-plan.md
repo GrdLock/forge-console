@@ -75,16 +75,17 @@ One session per row, in order. When a session is done and checked, its ⬜ becom
 | ⬜ | 13 | Reference game 3: top-down adventure in 2D | Opus to plan, then Sonnet to build |
 | ⬜ | 13b | Reference game 4: 2D vertical-scrolling shooter in the style of the classic arcade shooters (study *1942* and its kind for ideas only: waves and formations, power-ups, bombs or a roll to dodge, bosses, scoring and chains, stages with their own look). Library systems: scrolling stages, wave and formation scripts, bullet patterns, power-up levels, score and high scores. Original planes or craft, names and story. Meets the level-depth rules: stage variety, a signature and set pieces per stage | Opus to plan, then Sonnet to build |
 | ⬜ | 13c | Reference game 5: a mystery-horror game in the style of night-survival horror (study Five Nights at Freddy's for ideas only, and Dead Hours in `D:\Games\NewHorrorGame`, which may be ported in spirit). Library systems from Dead Hours: a night director with schedules and timelines, stealth and hearing, lights and power, doors and cameras, AI brains with wake rules, puzzles with solution tables. Original characters and story. Scary content is declared in the manifest's `content` levels; until session 18's per-child settings it is an adult game that kid mode sees only once approved, and there is a gentler setting (fewer or no jump scares). Meets the level-depth rules: each night adds something new | Opus, high, to plan, then Sonnet to build |
-| ⬜ | 14 | AI service 2: design, questions, plan, build as code plus data (game packages, `game/1`), static code check and text screening, playtest loop with the bot test interface and a vision check, progress events; examples, not templates: each game designed from its request, reference games shown only as excerpts by system, and a variety check so no game is a copy of a reference game or of another made game (see Reference games) | Opus, plan mode |
+| ⬜ | 14 | AI service 2: design, questions, plan, build as code plus data (game packages, `game/1`), static code check and text screening, playtest loop with the bot test interface and a vision check, progress events; examples, not templates: each game designed from its request, reference games shown only as excerpts by system, and a variety check so no game is a copy of a reference game or of another made game (see Reference games). A build is a background job, so it carries on while the player plays something else (see Building in the background) | Opus, plan mode |
 | ⬜ | 15 | Asset pipeline: style sheet, sprites, tiles, backgrounds, cache, draw your own character | Opus to plan, then Sonnet to build |
 | ⬜ | 16 | Quality benchmark tier and cost per game; pairs of similar requests that must give clearly different games, scored by the variety check | Sonnet |
-| ⬜ | 17 | Launcher: new home screen, guided creation, questions and plan, progress screen, and the new logo (see Brand below) | Sonnet |
+| ⬜ | 17 | Launcher: new home screen, guided creation, questions and plan, progress screen, playing another game while one builds (see Building in the background), and the new logo (see Brand below) | Sonnet |
 | ⬜ | 18 | Kid mode content settings per child | Sonnet, plan mode |
 | ⬜ | 19 | Offline AI on a home PC: a small Forge PC helper (installs Ollama and a model, shows up on the home network), a pairing screen on the device, and the fallback order cloud, then home PC, then on-device. The helper is a proper app, branded and themed to match the handheld (the new logo, the launcher's colours, type and style). It reads the PC's specs (GPU and its memory, RAM, CPU, disk space) and recommends the best local model and size to download for that machine, explaining why, with the choice left to the user. Done when games are made end to end from the simulator through the helper's local model, with no cloud AI: several benchmark requests from the game families, played and checked, with quality, time and failures recorded in `docs/benchmark.md` | Opus, plan mode |
 | ⬜ | 20 | Getting games and ROMs onto the device: import from microSD, and from the PC helper over Wi-Fi (its screens in the same branded design as session 19's). The device fetches from the helper; nothing on the device accepts connections (see os-image.md). Imports land unapproved for kid mode | Sonnet, plan mode |
 | ⬜ | 21 | Updates screen: check, download, verify the signature, install to the other slot, restart. Never during play; the adult chooses when | Sonnet |
 | ⬜ | 22 | Recovery mode and factory reset in the OS image, tested in the VMs (see [install-and-recovery.md](install-and-recovery.md)) | Opus, high, plan mode |
 | ⬜ | 23 | Claude sign-in in the device app (works in the x86-64 VM: the AI service has the network). The talk button waits for the dev board, which has a mic | Sonnet |
+| ⬜ | 24 | Forge Studio in the PC helper: make a much larger custom game on the PC with the strongest models available, refine it by hand and with the AI, check it fits the handheld, then send it to the console (see Forge Studio) | Opus, plan mode |
 
 ### Checklist
 
@@ -111,8 +112,29 @@ One session per row, in order. When a session is done and checked, its ⬜ becom
 - [ ] 21. Updates screen
 - [ ] 22. Recovery mode and factory reset
 - [ ] 23. Claude sign-in in the device app
+- [ ] 24. Forge Studio in the PC helper
 
 Still for the dev board (Phase 1 in [design.md](design.md)): Waydroid and Android stores, the small AI model on the NPU, the talk button on the device, and flashing the device over USB.
+
+## Building in the background
+
+Added 2026-12-12. How long a game takes to build is not known yet (sessions 14 and 16 will measure it). If it is more than a minute or two, waiting on the progress screen is the wrong experience, so a build is a background job:
+
+- The player can leave the progress screen and play any game on the device, a retro game too, while the new one builds. A small badge in the launcher shows the build's stage, and a notice says when the game is ready to play. "Play the first level now" still applies when the build makes levels in order.
+- This fits what is there: the AI service already runs in its own process, so it keeps working while a game plays. With cloud or home-PC models a build uses almost nothing on the device; with the on-device model it slows down or pauses while a demanding game runs.
+- One build at a time per mode, others wait in a queue. A build started in kid mode stays a kid-mode build and goes through the kid filters and checks, whatever is played meanwhile.
+- To decide in session 14's plan: whether build time counts toward a child's daily time limit, and what happens to a build when the device sleeps or the battery runs low.
+
+## Forge Studio: big custom games on the PC
+
+Added 2026-12-12. Making games on the console will keep getting better, but a handheld, a short wait and a talk button will always limit how big and detailed a game can get. Forge Studio is a part of the PC helper (session 19) for someone who wants to go further:
+
+1. **Make it on the PC.** Start from a request, a guided outline or an existing game from the console, and build it with the strongest models the household has (cloud, or the PC's local model), with no time limit, under the same monthly budget (see the open decision below). Blender is used when it is set up.
+2. **Refine it yourself.** Keep talking to the AI about it, and also change things directly: levels in a level view, text, art, sounds and tuning numbers. The game stays an ordinary game package (`game/1`), so nothing made here needs a special path on the console.
+3. **Check it fits the handheld.** A preview window at 1280 × 720 runs the same runtime as the console, with the handheld speed check (CPU throttled), the bot and the depth report, and a meter for the package's size and memory against the device's limits. A game that does not fit can't be sent until it does.
+4. **Send it to the console.** Through session 20's transfer: the console fetches it from the helper. On the console it is checked like every package on every load, lands unapproved for kid mode, and declares its content levels for the per-child settings (session 18). It can still be refined by voice on the console afterwards.
+
+Session 24 builds it, after sessions 19 and 20 (the helper and the transfer) and 14 and 15 (the AI build and the asset pipeline it reuses).
 
 ## Open decision: AI build profiles
 
