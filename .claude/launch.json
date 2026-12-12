@@ -18,6 +18,12 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["spike:dog-race"],
       "port": 5175
+    },
+    {
+      "name": "play-2d",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["play:2d"],
+      "port": 5176
     }
   ]
 }
