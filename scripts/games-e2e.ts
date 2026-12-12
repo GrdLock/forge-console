@@ -2,7 +2,7 @@
  * `pnpm games:e2e`: the kid-mode end-to-end run (session 11, test 56). It starts the real
  * simulator (Electron) with Playwright and checks, through the launcher's own bridge, that
  *
- *   - a built-in 2D game is not listed or playable in kid mode until an adult approves it,
+ *   - a built-in game (2D, and the 3D racer) is not listed or playable in kid mode until an adult approves it,
  *   - once approved it plays in its own sandboxed renderer (and the page can't eval or connect),
  *   - kid mode has no test hook, adult mode does,
  *   - B (J) goes back inside it and Select (Right Shift) leaves it from any screen, and
@@ -230,6 +230,104 @@ try {
   );
   await shot("adult-lumi");
   await ipc({ type: "play.stop", playId: aplay.data?.playId });
+  await inPage("/shell/ui/", "window.forge.game.close()");
+
+  // --- the 3D racer: the same wall, in its own sandboxed renderer -------------------------------------
+  await ipc({ type: "mode.enterAdult", pin: "1234" });
+  const adultList3 = (await ipc({ type: "games.list" })).data?.games as
+    { id: string; kind: string; builtin: boolean }[] | undefined;
+  const wood = adultList3?.find((g) => g.id === "builtin-whizzwood");
+  check(
+    "adult: Whizzwood Rally is listed as a built-in package",
+    wood?.kind === "package" && wood.builtin,
+    adultList3,
+  );
+  check("kid mode for the racer", (await ipc({ type: "mode.enterKid" })).ok);
+  const kidList3 = (await ipc({ type: "games.list" })).data?.games as { id: string }[];
+  check(
+    "kid: Whizzwood is not listed before approval",
+    !kidList3.some((g) => g.id === "builtin-whizzwood"),
+    kidList3,
+  );
+  const denied3 = await ipc({ type: "game.play", id: "builtin-whizzwood" });
+  check(
+    "kid: playing Whizzwood is 'not found' before approval",
+    !denied3.ok && denied3.code === "not-found",
+    denied3,
+  );
+  await ipc({ type: "mode.enterAdult", pin: "1234" });
+  check(
+    "adult approves Whizzwood",
+    (await ipc({ type: "approvals.set", kind: "games", id: "builtin-whizzwood", approved: true }))
+      .ok,
+  );
+  await ipc({ type: "mode.enterKid" });
+  const wplay = await ipc({ type: "game.play", id: "builtin-whizzwood" });
+  check("kid: Whizzwood plays once approved", wplay.ok && wplay.data?.kind === "package", wplay);
+  const wId = wplay.data?.playId as string;
+  await inPage("/shell/ui/", `window.forge.game.open(${JSON.stringify(wId)})`);
+  const wdrawn = await waitFor(
+    "the racer to draw",
+    async () =>
+      inPage<boolean>("forge-game://", "document.querySelectorAll('#stage canvas').length > 0"),
+    60000,
+  );
+  check("kid: the racer page has its canvases", wdrawn);
+  await sleep(4000);
+  await shot("kid-whizzwood-title");
+  const wpage = await inPage<Record<string, unknown>>(
+    "forge-game://",
+    `({
+      testHook: typeof window.__forge !== "undefined" || typeof window.forgeGameTest !== "undefined",
+      error: getComputedStyle(document.querySelector("#errors")).display,
+      webgl: !!document.querySelector("#stage canvas") && !!(document.querySelector("#stage canvas").getContext("webgl2") || document.querySelector("#stage canvas").getContext("webgl")),
+    })`,
+  );
+  check("kid: no test hook in the racer page", wpage.testHook === false, wpage);
+  check("kid: the racer shows no error", wpage.error === "none", wpage);
+  // title -> the intro story -> home; B goes back, and B on the title leaves
+  const game3 = () => pageFor("forge-game://");
+  await game3()?.keyboard.press("Space");
+  await sleep(1200);
+  await game3()?.keyboard.press("Space");
+  await sleep(1200);
+  await game3()?.keyboard.press("Space");
+  await sleep(1500);
+  await shot("kid-whizzwood-home");
+  await game3()?.keyboard.press("KeyJ");
+  await sleep(1200);
+  check("kid: B backs out of a racer menu without closing it", await hasPage("forge-game://"));
+  await game3()
+    ?.keyboard.press("ShiftRight")
+    .catch(() => undefined);
+  check(
+    "kid: Select (Right Shift) leaves the racer from any screen",
+    await waitFor("the racer to close", async () => !(await hasPage("forge-game://")), 10000),
+  );
+  await ipc({ type: "play.stop", playId: wId });
+  check(
+    "adult mode for the racer's test hook",
+    (await ipc({ type: "mode.enterAdult", pin: "1234" })).ok,
+  );
+  const wa = await ipc({ type: "game.play", id: "builtin-whizzwood" });
+  await inPage("/shell/ui/", `window.forge.game.open(${JSON.stringify(wa.data?.playId)})`);
+  await waitFor(
+    "the adult racer page",
+    async () =>
+      (await inPage<unknown>("forge-game://", "typeof window.__forge !== 'undefined'")) === true,
+    60000,
+  );
+  const wlevels = await inPage<unknown>(
+    "forge-game://",
+    "window.__forge ? window.__forge.test('levels', []) : null",
+  );
+  check(
+    "adult: the racer's test hook answers with its 27 levels",
+    Array.isArray(wlevels) && wlevels.length === 27,
+    wlevels,
+  );
+  await shot("adult-whizzwood");
+  await ipc({ type: "play.stop", playId: wa.data?.playId });
   await inPage("/shell/ui/", "window.forge.game.close()");
 
   // --- the time limit stops package play ----------------------------------------------------------
