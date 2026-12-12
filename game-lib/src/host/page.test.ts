@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NO_BUTTONS } from "../core/input.ts";
-import { tinyBundle } from "../testing-bundle.ts";
+import { tinyBundle, tinyFolder } from "../testing-bundle.ts";
 import { type GameApi, type WorkerPort, HOST_LIMITS, createGameHost } from "./page.ts";
 
 async function setup(over: { testBridge?: boolean } = {}) {
@@ -219,5 +219,109 @@ describe("the page host", () => {
     expect(s.calls.at(-1)).toBe("exit:quit:");
     s.host.sendInput(NO_BUTTONS);
     expect(s.sent.filter((m) => m.type === "input")).toHaveLength(1);
+  });
+});
+
+describe("the page host with a 3D game", () => {
+  const model = {
+    size: [1, 1, 1],
+    parts: [{ s: "box", c: "#ff0000" }],
+  };
+  const env = {
+    sky: ["#88ccff", "#ffffff"],
+    sun: { dir: [0.4, -1, 0.3], color: "#fff4d6" },
+    ambient: "#8899aa",
+    fog: { color: "#cfe6ff", near: 150, far: 700 },
+    ground: { color: "#66aa55" },
+  };
+  async function setup3d() {
+    const bundle = await tinyBundle({
+      manifest: {
+        ...tinyFolder().manifest,
+        dimension: "3d",
+        family: "racing",
+        data: {
+          "data/looks.json": { schema: "looks" },
+          "data/models.json": { schema: "models" },
+          "data/environments.json": { schema: "environments" },
+        },
+      },
+      data: {
+        ...tinyFolder().data,
+        "data/models.json": { kart: model },
+        "data/environments.json": { meadow: env },
+      },
+    });
+    const worker: WorkerPort = {
+      postMessage: () => undefined,
+      terminate: () => undefined,
+      onmessage: null,
+      onerror: null,
+    };
+    const shown: { level: unknown[]; frame: unknown[] } = { level: [], frame: [] };
+    const host = createGameHost({
+      worker,
+      bundle,
+      renderer: {
+        showLevel: (s: unknown) => shown.level.push(s),
+        showFrame: (f: unknown) => shown.frame.push(f),
+      },
+      api: { ready: () => undefined, save: () => undefined, exit: () => undefined },
+      clock: { now: () => 0, setInterval: () => 1, clearInterval: () => undefined },
+      visible: () => true,
+      testBridge: false,
+      seed: 1,
+      saved: null,
+    });
+    const send = (scene: unknown) =>
+      worker.onmessage?.({ data: { type: "frame", seq: 1, stepMs: { mean: 0, max: 0 }, scene } });
+    return { host, shown, send };
+  }
+  const frame3d = (model: string, over: Record<string, unknown> = {}) => ({
+    type: "frame3d",
+    tick: 1,
+    camera: { x: 0, y: 5, z: -10, tx: 0, ty: 0, tz: 0, fov: 70, roll: 0, shake: 0 },
+    objects: [{ id: "p", model, x: 0, y: 0, z: 0, f: [0, 0, 1], u: [0, 1, 0] }],
+    effects: [],
+    markers: [],
+    engine: { pitch: 1, volume: 0.5 },
+    texts: [],
+    hud: [],
+    sounds: [],
+    overlay: { fade: 0, dim: 0 },
+    minimap: false,
+    ...over,
+  });
+
+  it("passes a 3D frame that uses the package's models and the built-in ones", async () => {
+    const s = await setup3d();
+    s.send(frame3d("kart"));
+    s.send(frame3d("lib:kart"));
+    expect(s.shown.frame).toHaveLength(2);
+    expect(s.host.faults).toBe(0);
+  });
+
+  it("drops a model that is in neither the package nor the library, and counts it", async () => {
+    const s = await setup3d();
+    s.send(frame3d("lib:made-up"));
+    s.send(frame3d("not-mine"));
+    expect(s.host.faults).toBeGreaterThanOrEqual(2);
+    for (const f of s.shown.frame) expect((f as { objects: unknown[] }).objects).toEqual([]);
+  });
+
+  it("a scene of the other dimension is a fault whichever game sends it", async () => {
+    const s = await setup3d();
+    s.send({ type: "frame", tick: 1, sprites: [], texts: [], hud: [], effects: [], sounds: [] });
+    expect(s.shown.frame).toEqual([]);
+    expect(s.host.faults).toBe(1);
+    const flat = await setup();
+    flat.fromWorker({
+      type: "frame",
+      seq: 1,
+      stepMs: { mean: 0, max: 0 },
+      scene: frame3d("kart"),
+    });
+    expect(flat.frames).toEqual([]);
+    expect(flat.host.faults).toBe(1);
   });
 });

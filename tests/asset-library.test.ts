@@ -5,6 +5,7 @@
  */
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { BUILTIN_MODELS, BUILTIN_MUSIC, BUILTIN_SOUNDS } from "../game-lib/src/index.ts";
 import { ASSET_CATALOG, SAMPLES, TEMPLATES, libraryRefs } from "../game-kit/src/index.ts";
 import { describe, expect, it } from "vitest";
 
@@ -88,6 +89,15 @@ describe("asset library", () => {
         expect(clips, `${asset.name}: ${kit} → ${clip}`).toContain(clip);
       }
     }
+  });
+
+  it("agrees with the game library's lists of built-in models, sounds and music", () => {
+    // a 3D game names a built-in model `lib:<name>`; the scene check refuses names not listed
+    expect(BUILTIN_MODELS.map((m) => m.slice(4)).sort()).toEqual(
+      Object.keys(manifest.models).sort(),
+    );
+    expect([...BUILTIN_SOUNDS].sort()).toEqual(Object.keys(manifest.sounds).sort());
+    expect([...BUILTIN_MUSIC].sort()).toEqual(Object.keys(manifest.music).sort());
   });
 
   it("stays small enough to keep in git without LFS", () => {
