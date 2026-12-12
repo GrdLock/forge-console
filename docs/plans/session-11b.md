@@ -153,16 +153,16 @@ Small commits, `pnpm check` green after each.
 
 ## Reference-game rules added to `docs/game-quality-plan.md`
 
-For sessions 12 and 13 and every later reference game:
+For sessions 12, 13, 13b and 13c and every later reference game (the 11b row goes in above 12, and the 13b and 13c rows and checkboxes stay as they are):
 
 - Levels (tracks, areas) are built from the library's level parts; any new part goes in the library with a guide entry, never only in the game.
 - Each level has one signature idea, taught somewhere safe, tested, twisted, and followed by a breather.
 - More than one way through from the second level on; the harder way pays (a lantern, a shortcut, a faster time).
-- At least one set piece per world, and a finale that uses what was learned.
+- At least one set piece per world, and a finale that uses what was learned. For the shooter that means stages with their own look, enemy mix and mid-stage set piece; for the horror game, each night adds something new (a threat, a rule, a place) rather than only being faster.
 - A visible challenge curve (the game family's `challenge` dial), easy for little kids at the start and a real test at the end, with the assist mode still finishing everything.
 - Secrets read as secrets (a hint is always visible); nothing looks broken.
 - Every screen has an obvious way back, and every hint names the input in use.
-- The bot's depth report shows the variety per level (racing: track length, corners, shortcuts, rival spread; adventure: areas, routes, puzzles, secrets), and it is in the final report.
+- The bot's depth report shows the variety per level (racing: track length, corners, shortcuts, rival spread; adventure: areas, routes, puzzles, secrets; shooter: stage length, wave and formation kinds, bullet patterns, set pieces and bosses per stage; horror: what each night adds, how its director timeline rises, puzzles and endings), and it is in the final report.
 
 ## Not this session
 
