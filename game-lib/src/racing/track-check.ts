@@ -27,13 +27,23 @@ export interface TrackReport {
 }
 
 function roadStats(road: Road): { grade: number; bank: number; climb: number; sharp: number } {
+  // the frame eases back to level over 12 m after a sticky stretch: no banking limit there
+  const nearSticky = new Array<boolean>(road.n).fill(false);
+  const reach = Math.ceil(14 / road.h);
+  for (let i = 0; i < road.n; i++) {
+    if ((road.flags[i]! & FLAG.sticky) === 0) continue;
+    for (let d = -reach; d <= reach; d++) {
+      const j = road.closed ? (((i + d) % road.n) + road.n) % road.n : i + d;
+      if (j >= 0 && j < road.n) nearSticky[j] = true;
+    }
+  }
   let grade = 0;
   let bank = 0;
   let climb = 0;
   let sharp = 0;
   for (let i = 0; i < road.n; i++) {
-    const sticky = (road.flags[i]! & FLAG.sticky) !== 0;
-    grade = Math.max(grade, Math.abs(road.fwd[i]![1]));
+    const sticky = nearSticky[i]!;
+    if (!sticky) grade = Math.max(grade, Math.abs(road.fwd[i]![1]));
     if (!sticky)
       bank = Math.max(bank, (Math.acos(Math.min(1, Math.max(-1, road.up[i]![1]))) * 180) / Math.PI);
     sharp = Math.max(sharp, Math.abs(road.curv[i]!));

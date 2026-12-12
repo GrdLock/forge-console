@@ -4,6 +4,7 @@
  * save, the helper settings and the bot's test interface live here; the race itself is
  * `race.ts`. A game supplies data and a one-line `defineRacing` module (see GUIDE.md).
  */
+import { DATA_SCHEMAS } from "../package/data-schemas.ts";
 import type { GameStatus, GameUnderTest, LevelDepth, StartOptions } from "../bot/interface.ts";
 import { type PadState, NO_BUTTONS, createPadReader } from "../core/input.ts";
 import { clamp } from "../core/math.ts";
@@ -115,7 +116,10 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
   let story: RacingStory = { sequences: {} };
   const envs: Record<string, Environment> = {};
   for (const [path, schema] of Object.entries(ctx.schemas)) {
-    const data = ctx.data[path];
+    // the data was checked when the package was built; parsing again fills in the defaults
+    const checked = DATA_SCHEMAS[schema]?.safeParse(ctx.data[path]);
+    const data = checked ? (checked.success ? checked.data : null) : ctx.data[path];
+    if (data === null) throw new Error(`${path} does not match ${schema}`);
     if (schema === "racing.track") tracks.set(stem(path), data as TrackData);
     else if (schema === "racing.racers")
       racers = { ...racers, ...(data as Record<string, RacerData>) };

@@ -1,0 +1,669 @@
+/**
+ * The nine tracks of Whizzwood Rally, written with the turtle in `course.ts`: bends and straights,
+ * a height profile, then what is on the road (pads, ramps, hazards, surfaces) by distance.
+ */
+import { type Course, L, S, T, course } from "./course.ts";
+
+type Json = Record<string, unknown>;
+type Pt = [number, number, number];
+
+const sign = (s: number, side: "left" | "right", model = "sign-bend"): Json => ({
+  kind: "sign",
+  s: Math.round(s),
+  side,
+  model,
+});
+const pad = (s: number, lat = 0): Json => ({ kind: "boost", s: Math.round(s), lat });
+const items = (s: number, count = 3): Json => ({ kind: "items", s: Math.round(s), count });
+const acorns = (from: number, to: number, lat = 0, step = 7): Json => ({
+  kind: "acorns",
+  from: Math.round(from),
+  to: Math.round(to),
+  lat,
+  step,
+});
+const ramp = (s: number, lift = 9, w = 10, lat = 0): Json => ({
+  kind: "ramp",
+  s: Math.round(s),
+  lift,
+  w,
+  lat,
+});
+const sect = (from: number, to: number, over: Json): Json => ({
+  from: Math.round(from),
+  to: Math.round(to),
+  ...over,
+});
+const scatter = (set: string, density: number, seed: number, over: Json = {}): Json => ({
+  set,
+  density,
+  seed,
+  near: [7, 70],
+  ...over,
+});
+const placed = (c: Course, model: string, s: number, lat: number, yaw = 0, scale = 1): Json => {
+  const p = c.at(s, lat);
+  return { model, at: [p[0], p[1]], y: p[2], yaw, scale };
+};
+
+const base = (c: Course, over: Json): Json => ({
+  points: c.points,
+  banks: c.banks,
+  ...over,
+});
+
+// ---- 1. Meadow Loop: boost pads, a first easy lap --------------------------------------------------------
+const meadow = course({
+  segs: [
+    S(110, true),
+    T(90, 55),
+    S(70, true),
+    T(-40, 60),
+    S(50),
+    T(130, 50),
+    S(90),
+    T(90, 55),
+    S(60),
+    T(90, 50),
+  ],
+  heights: [
+    [0.0, 0],
+    [0.27, 3],
+    [0.566, -2],
+    [0.809, 2],
+  ],
+});
+const m = meadow.starts;
+
+// ---- 2. Mudpuddle Farm: drifting ---------------------------------------------------------------------------------
+const farm = course({
+  segs: [
+    S(110, true),
+    T(90, 30),
+    S(60, true),
+    T(90, 28),
+    S(70),
+    T(-90, 28),
+    S(50),
+    T(90, 30),
+    S(100),
+    T(90, 30),
+    S(80),
+    T(-90, 28),
+    T(90, 30),
+    S(50),
+    T(90, 30),
+  ],
+  heights: [
+    [0.0, 0],
+    [0.306, 2],
+    [0.611, -1],
+  ],
+});
+const f = farm.starts;
+
+// ---- 3. Pinecone Hills: hills and jumps -------------------------------------------------------------------------
+const hills = course({
+  segs: [
+    S(120, true),
+    T(60, 70),
+    S(80),
+    T(-30, 80),
+    S(100),
+    T(120, 60),
+    S(110, true),
+    T(90, 60),
+    S(60),
+    T(60, 60),
+    S(50),
+    T(60, 50),
+  ],
+  heights: [
+    [0.0, 0],
+    [0.159, 2],
+    [0.295, 16],
+    [0.386, 27],
+    [0.511, 27],
+    [0.602, 14],
+    [0.726, 3],
+    [0.84, -1],
+  ],
+});
+const h = hills.starts;
+
+// ---- 4. Shell Beach: surfaces ---------------------------------------------------------------------------------------
+const beach = course({
+  segs: [
+    S(140, true),
+    T(70, 70),
+    S(100, true),
+    T(-50, 80),
+    S(90),
+    T(130, 55),
+    S(90),
+    T(90, 55),
+    S(80),
+    T(60, 60),
+    S(60),
+    T(60, 55),
+  ],
+  heights: [
+    [0.0, 0],
+    [0.323, 4],
+    [0.646, -2],
+  ],
+});
+const b = beach.starts;
+
+// ---- 5. Coral Caves: splits ----------------------------------------------------------------------------------------------
+const caves = course({
+  segs: [
+    S(120, true),
+    T(90, 60),
+    S(70, true),
+    T(90, 55),
+    S(130),
+    T(-90, 50),
+    S(80),
+    T(90, 45),
+    S(70),
+    T(90, 50),
+    S(70),
+    T(90, 50),
+    S(50),
+    T(25, 70),
+    T(-25, 70),
+    S(50),
+  ],
+  heights: [
+    [0.0, 0],
+    [0.22, -3],
+    [0.496, 2],
+    [0.771, 0],
+  ],
+});
+const v = caves.starts;
+
+// ---- 6. Lighthouse Cliffs: banked bends and wind ------------------------------------------------------------------
+const cliffs = course({
+  segs: [
+    S(130, true),
+    T(100, 70, 16),
+    S(60, true),
+    T(-70, 60, 14),
+    S(80),
+    T(150, 60, 18),
+    S(110),
+    T(100, 55, 18),
+    S(60),
+    T(-40, 60, 12),
+    S(60),
+    T(120, 50, 18),
+    S(50),
+    T(25, 70),
+    T(-25, 70),
+    S(50),
+  ],
+  heights: [
+    [0.0, 0],
+    [0.206, 8],
+    [0.449, 18],
+    [0.654, 10],
+    [0.841, 3],
+  ],
+});
+const k = cliffs.starts;
+
+// ---- 7. Snowdrift Pass: ice -------------------------------------------------------------------------------------------------
+const snow = course({
+  segs: [
+    S(110, true),
+    T(80, 55, 16),
+    S(80, true),
+    T(70, 50, 16),
+    S(90),
+    T(-40, 60),
+    S(30),
+    T(40, 60),
+    S(40),
+    T(80, 50, 16),
+    S(80),
+    T(70, 55, 16),
+    S(60),
+    T(60, 55),
+    S(50),
+    T(25, 70),
+    T(-25, 70),
+    S(50),
+  ],
+  heights: [
+    [0, 22],
+    [0.26, 6],
+    [0.52, -8],
+    [0.72, -6],
+    [0.92, 14],
+  ],
+});
+const n = snow.starts;
+
+// ---- 8. Clocktower Town: timed hazards ----------------------------------------------------------------------------
+const town = course({
+  segs: [
+    S(130, true),
+    T(90, 30),
+    S(120, true),
+    T(90, 30),
+    S(150),
+    T(90, 30),
+    S(60),
+    T(-90, 30),
+    S(90),
+    T(90, 30),
+    S(70),
+    T(90, 30),
+    S(40),
+    T(25, 70),
+    T(-25, 70),
+    S(40),
+  ],
+  heights: [
+    [0, 0],
+    [0.3, 7],
+    [0.55, 13],
+    [0.8, 5],
+  ],
+});
+const w = town.starts;
+
+// ---- 9. Starlight Summit: everything ---------------------------------------------------------------------------------
+const summit = course({
+  segs: [
+    S(100, true),
+    T(80, 60, 16),
+    S(80, true),
+    L(22, 20),
+    S(60),
+    T(70, 55, 16),
+    S(110),
+    T(70, 55, 16),
+    S(110),
+    T(70, 55, 16),
+    S(70),
+    T(70, 60, 16),
+    S(50),
+    T(25, 70),
+    T(-25, 70),
+    S(50),
+    T(-25, 70),
+    T(25, 70),
+    S(50),
+  ],
+  heights: [
+    [0, 0],
+    [0.3, 10],
+    [0.6, 22],
+    [0.85, 12],
+    [0.95, 2],
+  ],
+});
+const u = summit.starts;
+
+export const TRACKS: Record<string, Json> = {
+  meadow: base(meadow, {
+    title: "track.meadow",
+    challenge: 1,
+    signature: "boost-pads",
+    laps: 3,
+    environment: "meadow",
+    music: "happy-tune",
+    parts: [
+      pad(m[0]! + 60),
+      pad(m[2]! + 35),
+      pad(m[6]! + 40),
+      pad(m[8]! + 22),
+      items(m[0]! + 90),
+      items(m[4]! + 12),
+      items(m[6]! + 8),
+      acorns(m[2]! + 10, m[2]! + 60),
+      acorns(m[8]! + 4, m[8]! + 54),
+      sign(m[1]! - 12, "right"),
+      sign(m[5]! - 12, "right"),
+      sign(m[7]! - 12, "right"),
+    ],
+    sections: [sect(m[3]!, m[3]! + 40, { edge: "kerb" })],
+    scatter: [
+      scatter("trees", 9, 1),
+      scatter("flowers", 14, 2, { near: [6, 30] }),
+      scatter("rocks", 2, 3, { near: [10, 60] }),
+    ],
+    scenery: [
+      placed(meadow, "windmill", m[5]! + 40, 90, 0, 2.2),
+      placed(meadow, "house-small", m[2]! + 30, 60, 90, 1.6),
+    ],
+  }),
+
+  farm: base(farm, {
+    title: "track.farm",
+    challenge: 2,
+    signature: "drifting",
+    laps: 3,
+    environment: "farm",
+    music: "happy-tune",
+    parts: [
+      items(f[0]! + 70),
+      items(f[8]! + 20),
+      pad(f[4]! + 25),
+      pad(f[8]! + 55),
+      acorns(f[2]! + 10, f[2]! + 50),
+      acorns(f[6]! + 8, f[6]! + 44),
+      sign(f[1]! - 14, "right"),
+      sign(f[3]! - 14, "right"),
+      sign(f[5]! - 14, "left"),
+      sign(f[7]! - 14, "right"),
+    ],
+    sections: [
+      sect(0, farm.length - 1, { surface: "dirt", edge: "fence" }),
+      sect(f[4]! + 12, f[4]! + 44, { surface: "mud" }),
+      sect(f[10]! + 10, f[10]! + 46, { surface: "mud" }),
+    ],
+    scatter: [
+      scatter("trees", 6, 4),
+      scatter("hay", 10, 5, { near: [7, 40] }),
+      scatter("rocks", 2, 6),
+    ],
+    scenery: [
+      placed(farm, "barn", f[2]! + 30, 50, 90, 2),
+      placed(farm, "barn", f[10]! + 40, -50, 270, 2),
+    ],
+  }),
+
+  hills: base(hills, {
+    title: "track.hills",
+    challenge: 2,
+    signature: "jumps",
+    laps: 3,
+    environment: "hills",
+    music: "forest-walk",
+    parts: [
+      items(h[0]! + 60),
+      items(h[6]! + 30),
+      pad(h[0]! + 90),
+      pad(h[8]! + 20),
+      ramp(h[4]! + 64, 14, 11),
+      ramp(h[10]! + 30, 7, 10),
+      acorns(h[4]! + 62, h[4]! + 98, 0, 6),
+      acorns(h[2]! + 12, h[2]! + 70),
+      sign(h[1]! - 14, "right"),
+      sign(h[5]! - 14, "right"),
+    ],
+    sections: [sect(h[4]! + 66, h[4]! + 76, { gap: true, edge: "none" })],
+    scatter: [scatter("trees", 10, 7), scatter("rocks", 4, 8, { near: [8, 80] })],
+  }),
+
+  beach: base(beach, {
+    title: "track.beach",
+    challenge: 3,
+    signature: "surfaces",
+    laps: 3,
+    environment: "beach",
+    music: "surf-rock",
+    parts: [
+      items(b[0]! + 70),
+      items(b[6]! + 30),
+      pad(b[2]! + 40),
+      pad(b[4]! + 40),
+      pad(b[8]! + 30),
+      acorns(b[2]! + 10, b[2]! + 70),
+      acorns(b[6]! + 10, b[6]! + 70, -3),
+      sign(b[1]! - 14, "right"),
+      sign(b[5]! - 14, "right"),
+      sign(b[7]! - 14, "right"),
+    ],
+    sections: [
+      sect(b[2]! + 5, b[2]! + 95, { surface: "boardwalk", edge: "rail" }),
+      sect(b[4]! + 10, b[4]! + 80, {
+        surface: "sand",
+        edge: "none",
+        verge: 10,
+        vergeSurface: "sand",
+      }),
+      sect(b[8]! + 4, b[8]! + 76, {
+        surface: "sand",
+        edge: "none",
+        verge: 10,
+        vergeSurface: "sand",
+      }),
+      sect(b[6]! + 10, b[6]! + 50, { surface: "shallow-water", edge: "none" }),
+    ],
+    changes: [
+      {
+        lap: 2,
+        surface: {
+          from: Math.round(b[0]! + 20),
+          to: Math.round(b[0]! + 130),
+          surface: "shallow-water",
+        },
+        note: "note.tide",
+      },
+    ],
+    scatter: [
+      scatter("palms", 8, 9),
+      scatter("shells", 10, 10, { near: [6, 30] }),
+      scatter("rocks", 2, 11),
+    ],
+  }),
+
+  caves: base(caves, {
+    title: "track.caves",
+    challenge: 3,
+    signature: "splits",
+    laps: 3,
+    environment: "caves",
+    music: "forest-walk",
+    parts: [
+      items(v[0]! + 70),
+      items(v[4]! + 10),
+      pad(v[2]! + 30),
+      pad(v[8]! + 28),
+      pad(v[10]! + 30),
+      acorns(v[2]! + 10, v[2]! + 60),
+      acorns(v[4]! + 20, v[4]! + 110, 0, 8),
+      acorns(v[6]! + 8, v[6]! + 70),
+      sign(v[1]! - 14, "right"),
+      sign(v[5]! - 14, "left"),
+    ],
+    branches: [
+      {
+        id: "pool",
+        kind: "split",
+        from: Math.round(v[4]! + 8),
+        to: Math.round(v[4]! + 124),
+        entry: "left",
+        risk: "narrow",
+        width: 10,
+        points: [
+          caves.at(v[4]! + 40, -26, -3),
+          caves.at(v[4]! + 78, -28, -3),
+          caves.at(v[4]! + 108, -22, -2),
+        ] as Pt[],
+        sections: [{ from: 10, to: 100, surface: "glow", edge: "wall" }],
+      },
+    ],
+    sections: [
+      sect(v[0]! + 40, v[0]! + 120, { tunnel: true, edge: "wall" }),
+      sect(v[3]!, v[3]! + 70, { tunnel: true, edge: "wall" }),
+      sect(v[6]!, v[6]! + 90, { tunnel: true, edge: "wall" }),
+      sect(v[2]! + 10, v[2]! + 55, { surface: "glow" }),
+      sect(v[10]! + 8, v[10]! + 56, { surface: "shallow-water" }),
+    ],
+    scatter: [scatter("crystals", 10, 12, { near: [6, 40] }), scatter("coral", 6, 13)],
+  }),
+
+  cliffs: base(cliffs, {
+    title: "track.cliffs",
+    challenge: 4,
+    signature: "wind",
+    laps: 3,
+    environment: "cliffs",
+    music: "surf-rock",
+    parts: [
+      items(k[0]! + 80),
+      items(k[6]! + 40),
+      pad(k[2]! + 28),
+      pad(k[4]! + 35),
+      pad(k[10]! + 25),
+      acorns(k[4]! + 8, k[4]! + 70),
+      acorns(k[6]! + 10, k[6]! + 100, 3),
+      sign(k[1]! - 14, "right"),
+      sign(k[3]! - 14, "left"),
+      sign(k[5]! - 14, "right"),
+      sign(k[7]! - 14, "right"),
+      sign(k[9]! - 14, "left"),
+    ],
+    sections: [
+      sect(0, cliffs.length - 1, { edge: "rail" }),
+      sect(k[5]!, k[5]! + 140, { edgeR: "cliff", edgeL: "rail" }),
+      sect(k[7]!, k[7]! + 90, { edgeR: "cliff", edgeL: "rail" }),
+      sect(k[11]!, k[11]! + 90, { edgeR: "cliff", edgeL: "rail" }),
+    ],
+    wind: [
+      { from: Math.round(k[4]! + 10), to: Math.round(k[4]! + 90), force: 7 },
+      { from: Math.round(k[6]! + 5), to: Math.round(k[6]! + 105), force: -8 },
+    ],
+    scatter: [scatter("rocks", 6, 14), scatter("trees", 5, 15, { near: [10, 70] })],
+    scenery: [placed(cliffs, "lighthouse", k[4]! + 60, 70, 0, 2.2)],
+  }),
+
+  snow: base(snow, {
+    title: "track.snow",
+    challenge: 4,
+    signature: "ice",
+    laps: 3,
+    environment: "snow",
+    music: "forest-walk",
+    parts: [
+      items(n[0]! + 70),
+      items(n[6]! + 40),
+      pad(n[2]! + 25),
+      pad(n[4]! + 35),
+      pad(n[8]! + 30),
+      acorns(n[2]! + 8, n[2]! + 52),
+      acorns(n[4]! + 10, n[4]! + 72, 3),
+      sign(n[1]! - 14, "right"),
+      sign(n[3]! - 14, "left"),
+      sign(n[5]! - 14, "right"),
+      sign(n[7]! - 14, "right"),
+    ],
+    sections: [
+      sect(n[0]! + 20, n[0]! + 120, { surface: "ice", edge: "none" }),
+      sect(n[4]! + 6, n[4]! + 76, { surface: "ice", edge: "none" }),
+      sect(n[6]! + 6, n[6]! + 86, {
+        surface: "snow",
+        edge: "none",
+        verge: 9,
+        vergeSurface: "snow",
+      }),
+      sect(n[8]! + 8, n[8]! + 72, { surface: "ice", edge: "none" }),
+    ],
+    scatter: [
+      scatter("trees", 9, 16),
+      scatter("folk", 1.2, 17, { near: [10, 40] }),
+      scatter("rocks", 3, 18),
+    ],
+  }),
+
+  town: base(town, {
+    title: "track.town",
+    challenge: 4,
+    signature: "timed-hazards",
+    laps: 3,
+    environment: "town",
+    music: "happy-tune",
+    parts: [
+      items(w[0]! + 60),
+      items(w[4]! + 30),
+      pad(w[2]! + 22),
+      pad(w[6]! + 20),
+      pad(w[10]! + 30),
+      acorns(w[2]! + 40, w[2]! + 70),
+      acorns(w[4]! + 8, w[4]! + 45),
+      acorns(w[10]! + 10, w[10]! + 60),
+      sign(w[1]! - 14, "right"),
+      sign(w[3]! - 14, "right"),
+      sign(w[5]! - 14, "left"),
+      sign(w[7]! - 14, "right"),
+      sign(w[9]! - 14, "right"),
+    ],
+    hazards: [
+      {
+        kind: "gate",
+        s: Math.round(w[0]! + 95),
+        period: 6,
+        phase: 0,
+        active: 2.5,
+        model: "gate-bar",
+      },
+      {
+        kind: "roller",
+        s: Math.round(w[2]! + 80),
+        to: Math.round(w[2]! + 80),
+        lat: -6,
+        period: 5,
+        phase: 0.3,
+        active: 3,
+        model: "barrel",
+      },
+      {
+        kind: "drawbridge",
+        s: Math.round(w[4]! + 70),
+        to: Math.round(w[4]! + 86),
+        period: 10,
+        phase: 0,
+        active: 4,
+        model: "drawbridge",
+      },
+    ],
+    sections: [
+      sect(0, town.length - 1, { edge: "wall" }),
+      sect(w[4]! + 64, w[4]! + 92, { bridge: true, edge: "rail" }),
+    ],
+    scatter: [scatter("houses", 8, 19, { near: [8, 44] }), scatter("trees", 6, 20)],
+    scenery: [placed(town, "clock-tower", w[6]! + 45, 40, 0, 1.6)],
+  }),
+
+  summit: base(summit, {
+    title: "track.summit",
+    challenge: 5,
+    signature: "remix",
+    laps: 3,
+    environment: "summit",
+    music: "surf-rock",
+    parts: [
+      items(u[0]! + 70),
+      items(u[6]! + 30),
+      pad(u[2]! + 30),
+      pad(u[4]! + 20),
+      pad(u[8]! + 40),
+      pad(u[10]! + 30),
+      ramp(u[6]! + 58, 14, 11),
+      acorns(u[4]! + 12, u[4]! + 52),
+      acorns(u[8]! + 10, u[8]! + 60, 3),
+      sign(u[1]! - 14, "right"),
+      sign(u[5]! - 14, "left"),
+      sign(u[7]! - 14, "right"),
+      sign(u[9]! - 14, "right"),
+    ],
+    sections: [
+      sect(u[3]! - 6, u[3]! + 22 * Math.PI * 2 + 6, {
+        sticky: true,
+        edge: "wall",
+        surface: "glow",
+      }),
+      sect(u[6]!, u[6]! + 90, { surface: "ice", edge: "none" }),
+      sect(u[8]! + 10, u[8]! + 70, { surface: "snow", edge: "none" }),
+      sect(u[6]! + 62, u[6]! + 70, { gap: true, edge: "none" }),
+    ],
+    wind: [{ from: Math.round(u[10]! + 8), to: Math.round(u[10]! + 64), force: 7 }],
+    scatter: [scatter("pillars", 4, 21), scatter("trees", 5, 22), scatter("rocks", 2, 23)],
+  }),
+};

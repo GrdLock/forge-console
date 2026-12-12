@@ -1,0 +1,38 @@
+{
+  "odds": [
+    {
+      "fromPlace": 1,
+      "weights": {
+        "berry": 5,
+        "bubble": 3,
+        "puddle": 1
+      }
+    },
+    {
+      "fromPlace": 3,
+      "weights": {
+        "berry": 4,
+        "bunch": 2,
+        "bubble": 2,
+        "puff": 2,
+        "puddle": 2
+      }
+    },
+    {
+      "fromPlace": 6,
+      "weights": {
+        "bunch": 3,
+        "tailwind": 4,
+        "puff": 3,
+        "berry": 2
+      }
+    }
+  ],
+  "respawn": 8,
+  "models": {
+    "puddle": "puddle",
+    "puff": "puff"
+  },
+  "box": "item-box",
+  "acorn": "acorn"
+}

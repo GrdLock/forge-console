@@ -1,0 +1,51 @@
+{
+  "cups": {
+    "acorn": {
+      "name": "cup.acorn",
+      "tracks": ["meadow", "farm", "hills"],
+      "look": "cup-acorn",
+      "after": "after-acorn"
+    },
+    "splash": {
+      "name": "cup.splash",
+      "tracks": ["beach", "caves", "cliffs"],
+      "look": "cup-splash",
+      "after": "after-splash"
+    },
+    "frost": {
+      "name": "cup.frost",
+      "tracks": ["snow", "town", "summit"],
+      "rival": "comet",
+      "look": "cup-frost",
+      "after": "after-frost"
+    }
+  },
+  "order": ["acorn", "splash", "frost"],
+  "points": [10, 8, 6, 5, 4, 3, 2, 1],
+  "classes": [
+    {
+      "id": "breeze",
+      "name": "class.breeze",
+      "speed": 0.86,
+      "skill": [0.5, 0.75],
+      "catchUp": 0.06,
+      "mistakes": true
+    },
+    {
+      "id": "zoom",
+      "name": "class.zoom",
+      "speed": 1,
+      "skill": [0.62, 0.88],
+      "catchUp": 0.05,
+      "mistakes": true
+    },
+    {
+      "id": "blaze",
+      "name": "class.blaze",
+      "speed": 1.1,
+      "skill": [0.78, 1],
+      "catchUp": 0.03,
+      "mistakes": false
+    }
+  ]
+}

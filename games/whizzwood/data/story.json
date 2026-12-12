@@ -1,0 +1,62 @@
+{
+  "sequences": {
+    "intro": [
+      {
+        "look": "face-oak",
+        "text": "story.intro.1"
+      },
+      {
+        "look": "face-oak",
+        "text": "story.intro.2"
+      },
+      {
+        "look": "face-dog",
+        "text": "story.intro.3"
+      }
+    ],
+    "after-acorn": [
+      {
+        "look": "face-oak",
+        "text": "story.acorn.1"
+      },
+      {
+        "look": "face-rabbit",
+        "text": "story.acorn.2"
+      }
+    ],
+    "after-splash": [
+      {
+        "look": "face-oak",
+        "text": "story.splash.1"
+      },
+      {
+        "look": "face-fox",
+        "text": "story.splash.2"
+      }
+    ],
+    "after-frost": [
+      {
+        "look": "face-comet",
+        "text": "story.frost.1"
+      },
+      {
+        "look": "face-oak",
+        "text": "story.frost.2"
+      }
+    ],
+    "ending": [
+      {
+        "look": "face-oak",
+        "text": "story.end.1"
+      },
+      {
+        "look": "face-comet",
+        "text": "story.end.2"
+      },
+      {
+        "look": "face-dog",
+        "text": "story.end.3"
+      }
+    ]
+  }
+}

@@ -1,0 +1,203 @@
+{
+  "body.sprout": {
+    "name": "part.sprout",
+    "kind": "body",
+    "model": "kart-sprout",
+    "owned": true
+  },
+  "body.acorn": {
+    "name": "part.acorn",
+    "kind": "body",
+    "model": "kart-acorn",
+    "bonus": {
+      "accel": 1,
+      "speed": -1
+    },
+    "weight": -1,
+    "price": 60
+  },
+  "body.berry": {
+    "name": "part.berry",
+    "kind": "body",
+    "model": "kart-berry",
+    "bonus": {
+      "handling": 1
+    },
+    "price": 90
+  },
+  "body.teapot": {
+    "name": "part.teapot",
+    "kind": "body",
+    "model": "kart-teapot",
+    "bonus": {
+      "speed": 1,
+      "handling": -1
+    },
+    "weight": 1,
+    "price": 140
+  },
+  "body.log": {
+    "name": "part.log",
+    "kind": "body",
+    "model": "kart-log",
+    "bonus": {
+      "offroad": 2,
+      "speed": -1
+    },
+    "weight": 1,
+    "price": 110
+  },
+  "body.comet": {
+    "name": "part.comet",
+    "kind": "body",
+    "model": "kart-comet",
+    "bonus": {
+      "speed": 1,
+      "drift": 1
+    },
+    "reward": "frost"
+  },
+  "wheels.std": {
+    "name": "part.wstd",
+    "kind": "wheels",
+    "model": "wheels-std",
+    "owned": true
+  },
+  "wheels.chunky": {
+    "name": "part.wchunky",
+    "kind": "wheels",
+    "model": "wheels-chunky",
+    "bonus": {
+      "offroad": 2,
+      "handling": -1
+    },
+    "price": 70
+  },
+  "wheels.slim": {
+    "name": "part.wslim",
+    "kind": "wheels",
+    "model": "wheels-slim",
+    "bonus": {
+      "speed": 1,
+      "offroad": -1
+    },
+    "price": 80
+  },
+  "wheels.spiky": {
+    "name": "part.wspiky",
+    "kind": "wheels",
+    "model": "wheels-spiky",
+    "bonus": {
+      "drift": 1,
+      "accel": 1,
+      "speed": -1
+    },
+    "price": 100
+  },
+  "wheels.glow": {
+    "name": "part.wglow",
+    "kind": "wheels",
+    "model": "wheels-glow",
+    "bonus": {
+      "drift": 1,
+      "handling": 1
+    },
+    "reward": "splash"
+  },
+  "paint.red": {
+    "name": "part.red",
+    "kind": "paint",
+    "color": "#ff4f4f",
+    "owned": true
+  },
+  "paint.blue": {
+    "name": "part.blue",
+    "kind": "paint",
+    "color": "#3f8fff",
+    "owned": true
+  },
+  "paint.green": {
+    "name": "part.green",
+    "kind": "paint",
+    "color": "#4cc24c",
+    "owned": true
+  },
+  "paint.yellow": {
+    "name": "part.yellow",
+    "kind": "paint",
+    "color": "#ffd84a",
+    "price": 20
+  },
+  "paint.pink": {
+    "name": "part.pink",
+    "kind": "paint",
+    "color": "#ff8fb8",
+    "price": 20
+  },
+  "paint.purple": {
+    "name": "part.purple",
+    "kind": "paint",
+    "color": "#a46bff",
+    "price": 30
+  },
+  "paint.orange": {
+    "name": "part.orange",
+    "kind": "paint",
+    "color": "#ff9a2a",
+    "price": 30
+  },
+  "paint.teal": {
+    "name": "part.teal",
+    "kind": "paint",
+    "color": "#2fd0c0",
+    "price": 40
+  },
+  "flag.none": {
+    "name": "part.fnone",
+    "kind": "flag",
+    "model": "flag-none",
+    "owned": true
+  },
+  "flag.red": {
+    "name": "part.fred",
+    "kind": "flag",
+    "model": "flag-red",
+    "owned": true
+  },
+  "flag.leaf": {
+    "name": "part.fleaf",
+    "kind": "flag",
+    "model": "flag-leaf",
+    "price": 15
+  },
+  "flag.star": {
+    "name": "part.fstar",
+    "kind": "flag",
+    "model": "flag-star",
+    "price": 25
+  },
+  "flag.wave": {
+    "name": "part.fwave",
+    "kind": "flag",
+    "model": "flag-wave",
+    "price": 25
+  },
+  "flag.acorn": {
+    "name": "part.facorn",
+    "kind": "flag",
+    "model": "flag-acorn",
+    "reward": "acorn"
+  },
+  "flag.flame": {
+    "name": "part.fflame",
+    "kind": "flag",
+    "model": "flag-flame",
+    "price": 45
+  },
+  "flag.snow": {
+    "name": "part.fsnow",
+    "kind": "flag",
+    "model": "flag-snow",
+    "price": 35
+  }
+}

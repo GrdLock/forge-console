@@ -1,0 +1,79 @@
+{
+  "format": "game/1",
+  "id": "whizzwood",
+  "title": "Whizzwood Rally",
+  "description": "Race the animals of Whizzwood through nine tracks in three cups. Drift round bends, grab boosts and fly off ramps.",
+  "dimension": "3d",
+  "family": "racing",
+  "library": "1.2",
+  "entry": "src/main.ts",
+  "modules": [
+    {
+      "path": "src/main.ts"
+    }
+  ],
+  "data": {
+    "data/models.json": {
+      "schema": "models"
+    },
+    "data/environments.json": {
+      "schema": "environments"
+    },
+    "data/looks.json": {
+      "schema": "looks"
+    },
+    "data/tracks/meadow.json": {
+      "schema": "racing.track"
+    },
+    "data/tracks/farm.json": {
+      "schema": "racing.track"
+    },
+    "data/tracks/hills.json": {
+      "schema": "racing.track"
+    },
+    "data/tracks/beach.json": {
+      "schema": "racing.track"
+    },
+    "data/tracks/caves.json": {
+      "schema": "racing.track"
+    },
+    "data/tracks/cliffs.json": {
+      "schema": "racing.track"
+    },
+    "data/tracks/snow.json": {
+      "schema": "racing.track"
+    },
+    "data/tracks/town.json": {
+      "schema": "racing.track"
+    },
+    "data/tracks/summit.json": {
+      "schema": "racing.track"
+    },
+    "data/racers.json": {
+      "schema": "racing.racers"
+    },
+    "data/karts.json": {
+      "schema": "racing.karts"
+    },
+    "data/cups.json": {
+      "schema": "racing.cups"
+    },
+    "data/items.json": {
+      "schema": "racing.items"
+    },
+    "data/tuning.json": {
+      "schema": "racing.tuning"
+    },
+    "data/story.json": {
+      "schema": "racing.story"
+    }
+  },
+  "assets": {},
+  "save": {
+    "maxBytes": 4096
+  },
+  "content": {
+    "scary": 0,
+    "violence": 0
+  }
+}
