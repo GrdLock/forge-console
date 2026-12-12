@@ -7,6 +7,7 @@
 import type { AiService, KeySource, Plan, ProviderChoice } from "@forge/ai-service";
 import type { RomCatalog, RomEntry } from "@forge/emulator";
 import { cleanSaveData } from "@forge/game-kit";
+import { cleanPackageSave } from "@forge/game-lib";
 import type { KeyValueStore, Platform } from "@forge/platform";
 import { MAX_KID_MINUTES } from "./adult-data.ts";
 import { ShellError, isRecord } from "./errors.ts";
@@ -54,6 +55,12 @@ export interface ShellOptions {
    * session in the OS image gets a read-only view of the approved adult games as "adult".
    */
   readonly stores?: Readonly<Record<Mode, KeyValueStore>>;
+  /**
+   * The games that ship with the device, as raw game bundles (the host reads them from disk).
+   * Each is checked, listed as an adult game `builtin-<id>`, and reaches kid mode only when an
+   * adult approves it.
+   */
+  readonly builtinGames?: readonly unknown[];
   /** The retro games (ROM files) on the device. Without one there are none to list or play. */
   readonly retro?: RomCatalog;
   /** PBKDF2 rounds for the PIN, for the default guard. Tests use a small number. */
@@ -137,11 +144,11 @@ const randomId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 16);
 const saveKey = (gameId: string) => `saves/${gameId}`;
 
 /** A game's save data in one store; damaged or missing data is a fresh start (null). */
-async function readSave(store: KeyValueStore, gameId: string) {
+async function readSave(store: KeyValueStore, gameId: string, kind: "recipe" | "package") {
   const raw = await store.get(saveKey(gameId));
   if (raw === undefined) return null;
   try {
-    return cleanSaveData(JSON.parse(raw));
+    return kind === "package" ? cleanPackageSave(JSON.parse(raw)) : cleanSaveData(JSON.parse(raw));
   } catch {
     return null;
   }
@@ -175,12 +182,16 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       secret: () => platform.secret(),
       pinIterations: options.pinIterations,
     }));
-  const library = createLibrary({ adult: adultStore, kid: kidStore }, clock);
+  const library = createLibrary(
+    { adult: adultStore, kid: kidStore },
+    clock,
+    options.builtinGames ?? [],
+  );
 
   const plans = new Map<string, { plan: Plan; mode: Mode }>();
   /** The one running play: a recipe game or a retro game. */
   let active:
-    | { kind: "game"; playId: string; gameId: string }
+    | { kind: "game"; playId: string; gameId: string; gameKind: "recipe" | "package" }
     | { kind: "retro"; playId: string; romId: string }
     | undefined;
 
@@ -211,8 +222,11 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     m === "adult" || g.madeIn === "kid" || approved.includes(g.id);
 
   function summary(m: Mode, g: Game, approved: readonly string[]): GameSummary {
-    const canRefine = m === "adult" || g.madeIn === "kid";
+    // Recipes only: refining packages comes with the AI service's package builder.
+    const canRefine = g.kind === "recipe" && !g.builtin && (m === "adult" || g.madeIn === "kid");
     return {
+      kind: g.kind,
+      builtin: g.builtin,
       id: g.id,
       title: g.title,
       madeIn: g.madeIn,
@@ -305,11 +319,13 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       await requireTime(m);
       await stopPlay();
       const playId = randomId();
-      active = { kind: "game", playId, gameId: game.id };
+      active = { kind: "game", playId, gameId: game.id, gameKind: game.kind };
       if (m === "kid") await guard.time.tick();
       await record(m, { kind: "played", text: game.title, gameId: game.id, ok: true });
-      const saved = await readSave(m === "kid" ? kidStore : adultStore, game.id);
-      return { playId, recipe: game.recipe, title: game.title, saved };
+      const saved = await readSave(m === "kid" ? kidStore : adultStore, game.id, game.kind);
+      return game.kind === "package"
+        ? { playId, kind: "package", recipe: null, package: game.bundle, title: game.title, saved }
+        : { playId, kind: "recipe", recipe: game.recipe, package: null, title: game.title, saved };
     },
 
     async "retro.list"(m) {
@@ -393,6 +409,8 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       const id = gameId(req);
       const request = text(req, "request", 500);
       const { game } = await ownGame(m, id);
+      if (game.kind !== "recipe" || game.builtin)
+        throw new ShellError("forbidden", "This game can't be changed this way.");
       await requireTime(m);
       await record(m, { kind: "request", text: request, gameId: id, ok: true });
       const out = await aiCall(m, request, async () =>
@@ -540,7 +558,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         // Mode changes stop the play, so the active play is always the current mode's.
         if (!active || active.kind !== "game") return false;
         if (typeof playId !== "string" || playId !== active.playId) return false;
-        const clean = cleanSaveData(data);
+        const clean = active.gameKind === "package" ? cleanPackageSave(data) : cleanSaveData(data);
         if (!clean) return false;
         const store = guard.mode() === "kid" ? kidStore : adultStore;
         await store.set(saveKey(active.gameId), JSON.stringify(clean));

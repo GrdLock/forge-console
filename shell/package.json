@@ -16,6 +16,7 @@
     "@forge/ai-service": "workspace:*",
     "@forge/emulator": "workspace:*",
     "@forge/game-kit": "workspace:*",
+    "@forge/game-lib": "workspace:*",
     "@forge/platform": "workspace:*"
   },
   "devDependencies": {

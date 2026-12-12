@@ -26,6 +26,10 @@ export interface GameSummary {
   readonly canRefine: boolean;
   readonly canUndo: boolean;
   readonly updatedAt: number;
+  /** A recipe game (game-kit) or a game package (game-lib). */
+  readonly kind: "recipe" | "package";
+  /** Ships with the device. Can't be refined, undone or deleted. */
+  readonly builtin: boolean;
 }
 
 /** A retro game (a ROM file an adult put on the device). The file's path never reaches the launcher. */
@@ -99,10 +103,14 @@ export interface Protocol {
     { id: string },
     {
       playId: string;
+      kind: "recipe" | "package";
+      /** The recipe for a recipe game, otherwise null. */
       recipe: unknown;
+      /** The checked bundle for a package game, otherwise null. */
+      package: unknown;
       title: string;
-      /** What the game saved last time in this mode (format 2 games), or null. */
-      saved: Readonly<Record<string, number>> | null;
+      /** What the game saved last time in this mode: named numbers (recipes) or a package save. */
+      saved: Readonly<Record<string, unknown>> | null;
     },
   ];
   /** Retro games this mode may see: all of them for an adult, only approved ones for a kid. */

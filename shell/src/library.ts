@@ -5,11 +5,12 @@
  */
 import type { Clock, KeyValueStore } from "@forge/platform";
 import { type Recipe, validateRecipe } from "@forge/game-kit";
+import { type Bundle, checkPackage } from "@forge/game-lib";
 import { ShellError, isRecord, parseJson } from "./errors.ts";
 import { isGameId } from "./game-id.ts";
 import type { Mode } from "./protocol.ts";
 
-export interface Game {
+interface GameBase {
   readonly id: string;
   readonly title: string;
   readonly madeIn: Mode;
@@ -18,8 +19,16 @@ export interface Game {
   /** Index of the current version. */
   readonly head: number;
   readonly versions: number;
-  readonly recipe: Recipe;
+  /** Ships with the device: read-only, an adult game, reaches kid mode only when approved. */
+  readonly builtin: boolean;
 }
+/** A recipe game (game-kit) or a game package (game-lib). */
+export type Game =
+  | (GameBase & { readonly kind: "recipe"; readonly recipe: Recipe })
+  | (GameBase & { readonly kind: "package"; readonly bundle: Bundle });
+
+export const BUILTIN_PREFIX = "builtin-";
+export const isBuiltinId = (id: string) => id.startsWith(BUILTIN_PREFIX);
 
 interface Stored {
   id: string;
@@ -32,6 +41,9 @@ interface Stored {
 }
 
 const PREFIX = "games/";
+/** A stored package version is `{ kind: "package", bundle }`; anything else is a recipe. */
+const isPackageVersion = (v: unknown): v is { kind: "package"; bundle: unknown } =>
+  isRecord(v) && v.kind === "package";
 export { isGameId };
 
 const slug = (title: string) =>
@@ -42,10 +54,12 @@ const slug = (title: string) =>
     .slice(0, 30);
 
 export interface Library {
-  /** Every game in both stores that still validates. Callers filter by mode. */
+  /** Every game in both stores that still validates, and the built-ins. Callers filter by mode. */
   all(): Promise<Game[]>;
   get(id: string): Promise<Game | undefined>;
   create(madeIn: Mode, title: string, recipe: Recipe): Promise<Game>;
+  /** Stores a checked package. Only the host or the AI service's build may call this. */
+  createPackage(madeIn: Mode, bundle: unknown): Promise<Game>;
   addVersion(id: string, recipe: Recipe): Promise<Game>;
   undo(id: string): Promise<Game>;
   remove(id: string): Promise<void>;
@@ -54,8 +68,34 @@ export interface Library {
 export function createLibrary(
   stores: Readonly<Record<Mode, KeyValueStore>>,
   clock: Clock,
+  /** The games that ship with the device, as raw bundles; each is checked before it is listed. */
+  builtinBundles: readonly unknown[] = [],
 ): Library {
   const modes: Mode[] = ["adult", "kid"];
+
+  let builtins: Promise<Game[]> | undefined;
+  const loadBuiltins = (): Promise<Game[]> =>
+    (builtins ??= (async () => {
+      const out: Game[] = [];
+      for (const raw of builtinBundles) {
+        const checked = await checkPackage(raw);
+        if (!checked.ok) continue;
+        const b = checked.bundle;
+        out.push({
+          kind: "package",
+          id: BUILTIN_PREFIX + b.manifest.id,
+          title: b.text[b.manifest.title] ?? b.manifest.id,
+          madeIn: "adult",
+          createdAt: 0,
+          updatedAt: 0,
+          head: 0,
+          versions: 1,
+          builtin: true,
+          bundle: { ...b, manifest: { ...b.manifest, madeIn: "adult" } },
+        });
+      }
+      return out;
+    })());
 
   function parse(raw: unknown): Stored | undefined {
     if (!isRecord(raw)) return undefined;
@@ -68,10 +108,8 @@ export function createLibrary(
     return { id, title, madeIn, createdAt, updatedAt, head, versions };
   }
 
-  function toGame(s: Stored): Game | undefined {
-    const checked = validateRecipe(s.versions[s.head]);
-    if (!checked.ok) return undefined;
-    return {
+  async function toGame(s: Stored): Promise<Game | undefined> {
+    const base = {
       id: s.id,
       title: s.title,
       madeIn: s.madeIn,
@@ -79,8 +117,23 @@ export function createLibrary(
       updatedAt: s.updatedAt,
       head: s.head,
       versions: s.versions.length,
-      recipe: checked.recipe,
+      builtin: false,
     };
+    const version = s.versions[s.head];
+    if (isPackageVersion(version)) {
+      // Checked on every load, and `madeIn` is the store's, never the bundle's.
+      const checked = await checkPackage(version.bundle);
+      if (!checked.ok) return undefined;
+      const b = checked.bundle;
+      return {
+        ...base,
+        kind: "package",
+        bundle: { ...b, manifest: { ...b.manifest, madeIn: s.madeIn } },
+      };
+    }
+    const checked = validateRecipe(version);
+    if (!checked.ok) return undefined;
+    return { ...base, kind: "recipe", recipe: checked.recipe };
   }
 
   async function find(id: string): Promise<{ stored: Stored; store: KeyValueStore } | undefined> {
@@ -96,8 +149,11 @@ export function createLibrary(
   const write = (store: KeyValueStore, s: Stored) => store.set(PREFIX + s.id, JSON.stringify(s));
 
   function must(g: Game | undefined): Game {
-    if (!g) throw new ShellError("invalid", "That game's recipe is not valid.");
+    if (!g) throw new ShellError("invalid", "That game is not valid.");
     return g;
+  }
+  function notBuiltin(id: string): void {
+    if (isBuiltinId(id)) throw new ShellError("forbidden", "A built-in game can't be changed.");
   }
 
   return {
@@ -107,15 +163,35 @@ export function createLibrary(
         for (const key of await stores[m].keys(PREFIX)) {
           const stored = parse(parseJson(await stores[m].get(key)));
           if (!stored || stored.madeIn !== m) continue;
-          const game = toGame(stored);
+          const game = await toGame(stored);
           if (game) out.push(game);
         }
       }
-      return out.sort((a, b) => b.updatedAt - a.updatedAt);
+      out.sort((a, b) => b.updatedAt - a.updatedAt);
+      return [...out, ...(await loadBuiltins())];
     },
     async get(id) {
+      if (isBuiltinId(id)) return (await loadBuiltins()).find((g) => g.id === id);
       const found = await find(id);
       return found ? toGame(found.stored) : undefined;
+    },
+    async createPackage(madeIn, bundle) {
+      const checked = await checkPackage(bundle);
+      if (!checked.ok) throw new ShellError("invalid", "That game package is not valid.");
+      const title = checked.bundle.text[checked.bundle.manifest.title] ?? "Game";
+      const id = `${slug(title) || "game"}-${crypto.randomUUID().slice(0, 8)}`;
+      const now = clock.now();
+      const stored: Stored = {
+        id,
+        title: title.slice(0, 60),
+        madeIn,
+        createdAt: now,
+        updatedAt: now,
+        head: 0,
+        versions: [{ kind: "package", bundle: checked.bundle }],
+      };
+      await write(stores[madeIn], stored);
+      return must(await toGame(stored));
     },
     async create(madeIn, title, recipe) {
       const checked = validateRecipe(recipe);
@@ -132,14 +208,17 @@ export function createLibrary(
         versions: [checked.recipe],
       };
       await write(stores[madeIn], stored);
-      return must(toGame(stored));
+      return must(await toGame(stored));
     },
     async addVersion(id, recipe) {
+      notBuiltin(id);
       const checked = validateRecipe(recipe);
       if (!checked.ok) throw new ShellError("invalid", "That recipe is not valid.");
       const found = await find(id);
       if (!found) throw new ShellError("not-found", "No such game.");
       const { stored, store } = found;
+      if (isPackageVersion(stored.versions[stored.head]))
+        throw new ShellError("forbidden", "A game package can't be refined with a recipe.");
       const next: Stored = {
         ...stored,
         versions: [...stored.versions.slice(0, stored.head + 1), checked.recipe],
@@ -147,18 +226,20 @@ export function createLibrary(
         head: stored.head + 1,
       };
       await write(store, next);
-      return must(toGame(next));
+      return must(await toGame(next));
     },
     async undo(id) {
+      notBuiltin(id);
       const found = await find(id);
       if (!found) throw new ShellError("not-found", "No such game.");
       const { stored, store } = found;
       if (stored.head === 0) throw new ShellError("invalid", "Nothing to undo.");
       const next: Stored = { ...stored, head: stored.head - 1, updatedAt: clock.now() };
       await write(store, next);
-      return must(toGame(next));
+      return must(await toGame(next));
     },
     async remove(id) {
+      notBuiltin(id);
       const found = await find(id);
       if (!found) throw new ShellError("not-found", "No such game.");
       await found.store.delete(PREFIX + id);
