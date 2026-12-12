@@ -803,8 +803,9 @@ function crystalCaverns(): LevelOut {
   for (const x of [30, 64, 72]) c.carve(k0 + x, 26, 3, 1);
   c.fill(k0 + 44, 33, 4, 6, "#");
   c.text(k0 + 34, 36, "*  *  *");
-  c.text(k0 + 52, 38, "9");
-  c.block(k0 + 53, 39, ["ffff", "ffLf", "ffff"]);
+  // a secret in the pillar between the pools: swim into it from the side
+  c.text(k0 + 41, 38, "9");
+  c.block(k0 + 44, 35, ["ffff", "fLff", "ffff"]);
   c.text(k0 + 79, 25, "K");
   // beat 3, the set piece: the dark hall where the blocks flip with the music over a long drop
   c.begin("beat-hall").flat(4);
@@ -825,8 +826,11 @@ function crystalCaverns(): LevelOut {
   c.text(t0 + 8, 20, "(((");
   c.text(t0 + 12, 17, "]]]");
   c.text(t0 + 16, 14, ")))");
-  c.text(t0 + 20, 11, "[[[[[[[[");
+  c.text(t0 + 20, 11, "========");
   c.text(t0 + 22, 10, "*L*");
+  // small planks to rest on halfway, so each step is one jump on the beat, not two at once
+  c.text(t0 + 10, 17, "==");
+  c.text(t0 + 14, 14, "==");
   c.text(t0 + 14, 25, "e");
   // spike pits bridged by beat blocks, red then blue in turn
   c.begin("crystal-steps").flat(6);
@@ -937,6 +941,7 @@ function cloudHop(): LevelOut {
   // lanterns: one up each way
   c.text(7, 49, "L");
   c.text(33, 54, "L");
+  c.text(55, 24, "===");
   c.text(56, 23, "L");
   c.text(10, 80, "* * *");
   c.text(44, 70, "* * *");
@@ -1010,6 +1015,8 @@ function stormFront(): LevelOut {
   c.text(k0 + 4, 36, "     *  *       e       *  *        e      9");
   c.add("formations", 24, -4, { kind: "flyer", count: 4, gap: 2, pattern: "wave" });
   c.add("formations", 62, -4, { kind: "flyer", count: 4, gap: 2, pattern: "wave" });
+  // a secret in the floor, walked into from a dip beside it
+  c.carve(k0 + 46, 37, 3, 2);
   c.block(k0 + 49, 37, ["ffff", "fLff"]);
   c.fill(k0 + n - 4, 34, 4, 3, "#");
   c.text(k0 + n - 3, 33, "S");
@@ -1028,7 +1035,7 @@ function stormFront(): LevelOut {
   c.fill(s0, 38, 60, 1, "o");
   c.text(s0 + 30, 37, "*");
   c.flat(8);
-  c.begin("cloud-climb").flat(10).above(4, 1, "S").above(7, 6, "======").above(8, 7, "* *");
+  c.begin("cloud-climb").flat(10).above(4, 1, "S").above(7, 6, "======").above(8, 7, "*L*");
   c.begin("checkpoint-2").flat(10).above(4, 1, "K");
   // beat 4, a last test: the wind against you over gaps, with a saw on the way
   c.begin("headwind").flat(4).gap(4).flat(5).gap(4).flat(5).gap(5).flat(10);
@@ -1174,10 +1181,11 @@ function nightGarden(): LevelOut {
       speed: 1.6,
       start: i * 72,
     });
-  c.text(b0 + 46, 14, "L");
   c.add("switches", 18, 1, { color: "green", mode: "timed", seconds: 5 });
   c.text(b0 + 24, 24, "}}}}}}}}}}}}");
   c.carve(b0 + 24, 25, 12, 7);
+  // the low way's lantern, under the green bridge
+  c.text(b0 + 34, 31, "L");
   c.text(b0 + 38, 24, "####");
   c.text(b0 + 25, 21, "* * * * * *");
   for (let i = 0; i < 4; i++) c.text(b0 + 8 + i * 16, 31, "cccccc");
