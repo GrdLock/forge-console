@@ -604,6 +604,274 @@ function lighthouseClimb(): LevelOut {
   });
 }
 
+// ======== World 3: Frosty Peaks ===============================================================
+
+const FROSTY = { ground: ["N", "Z", "N", "X"], sky: ["A"] };
+
+/** A pit `n` wide with spikes at the bottom, `depth` rows down. */
+function spikePit(c: Course, n: number, depth = 2): void {
+  for (let i = 0; i < n; i++) c.column(c.x + i, c.gy + depth, "^");
+  c.skip(n);
+}
+
+/** 3-1 Icy Slopes. Challenge 3, ice: a ridge over an ice cave, and a sled run down the mountain. */
+function icySlopes(): LevelOut {
+  const c = new Course(40, 22);
+  c.begin("start").flat(14).above(2, 1, "P").above(8, 1, "1").above(11, 1, "*");
+  // beat 1, safe: a long patch of ice on flat ground, nothing to slide into
+  c.begin("first-ice").flat(4).flat(16, "~").flat(4).above(7, 3, "* * * *");
+  c.begin("hill").slopeUp(3).flat(6).slopeDown(3).flat(4).above(5, 1, "e");
+  // beat 2: icy ledges over gaps; stop before you slide off
+  c.begin("ice-hops")
+    .flat(5, "~")
+    .gap(3)
+    .flat(6, "~")
+    .gap(3)
+    .flat(5, "~")
+    .gap(4)
+    .flat(8)
+    .above(6, 3, "*")
+    .above(15, 3, "*")
+    .above(24, 3, "*");
+  c.begin("checkpoint").flat(10).above(4, 1, "K").above(7, 1, "N");
+  // two ways: along the ridge (walkers, a high ledge with a lantern) or down into the ice cave
+  c.begin("up-to-ridge").slopeUp(6).flat(3);
+  c.begin("ridge-and-cave");
+  const k0 = c.x;
+  const n = 74;
+  c.rock(k0, n, c.gy);
+  for (let i = 0; i < n; i++) if (i % 18 < 9) c.set(k0 + i, c.gy, "~");
+  c.carve(k0 + 2, 20, n - 2, 12);
+  c.carve(k0 + 8, 16, 2, 4);
+  c.carve(k0 + 42, 16, 3, 4);
+  c.carve(k0 + 64, 16, 3, 4);
+  c.text(k0 + 13, 15, "e        S       e          * * *        e");
+  c.text(k0 + 19, 11, "========");
+  c.text(k0 + 20, 10, "* L *");
+  c.text(k0 + 50, 15, "s");
+  // the cave: ice floor, crystals, a pretend wall hiding the third lantern
+  for (let i = 2; i < n; i++) if (i % 14 < 8) c.set(k0 + i, 32, "~");
+  c.text(k0 + 3, 31, "9   X   *  *  *      e        X     *  *     t      X");
+  c.block(k0 - 2, 29, ["ffff", "fLff", "ffff"]);
+  c.skip(n, 32);
+  c.begin("cave-mouth").flat(10).above(5, 1, "K");
+  // the climb back up to the top of the sled run: springs up three cliffs
+  c.begin("spring-climb").flat(7).cliff(-5).flat(7).cliff(-5).flat(7).cliff(-5).flat(8);
+  c.above(3, 1, "S").above(10, 1, "S").above(17, 1, "S").above(22, 3, "* *");
+  // beat 3, the set piece: the sled run, a long icy run downhill over gaps
+  c.begin("sled-run")
+    .flat(2, "~")
+    .slopeDown(5)
+    .flat(3, "~")
+    .gap(4)
+    .flat(3, "~")
+    .slopeDown(4)
+    .flat(2, "~")
+    .gap(5)
+    .flat(4, "~")
+    .slopeDown(3)
+    .flat(3, "~")
+    .gap(4)
+    .flat(12, "~")
+    .above(8, 6, "* * *")
+    .above(22, 5, "* * *")
+    .above(35, 4, "* * *")
+    .above(47, 1, "e");
+  // beat 4, a last test: small icy ledges over spikes
+  c.begin("spike-ice").flat(3, "~");
+  spikePit(c, 3);
+  c.flat(3, "~");
+  spikePit(c, 3);
+  c.flat(2, "~");
+  spikePit(c, 4);
+  c.flat(3, "~");
+  spikePit(c, 3);
+  c.flat(6).above(4, 4, "*").above(10, 4, "L").above(15, 4, "*");
+  c.begin("frozen-pond").flat(4).flat(22, "~").flat(4).above(8, 1, "e").above(17, 1, "t");
+  c.above(11, 3, "* * *");
+  c.begin("snowman-hill").slopeUp(4).flat(6).slopeDown(4).flat(4).above(7, 1, "Z");
+  c.begin("goal").flat(22).above(4, 1, "Z").above(9, 1, "e").above(16, 1, "G");
+  return finish(c, {
+    id: "3-1",
+    theme: "frosty",
+    background: "frosty",
+    music: "forest-walk",
+    challenge: 3,
+    signature: "ice",
+    signs: ["ice"],
+    deco: { ...FROSTY, seed: 31 },
+  });
+}
+
+/** 3-2 Snowball Chase. Challenge 3, a chase: a giant snowball rolls after you down the mountain. */
+function snowballChase(): LevelOut {
+  const c = new Course(40, 22);
+  c.begin("start").flat(22).above(2, 1, "P").above(9, 1, "1").above(14, 1, "Z").above(17, 1, "* *");
+  // beat 1: the snowball starts on flat ground with nothing in the way
+  const chase1 = c.x;
+  c.begin("chase-flat").flat(26).above(10, 2, "* * * *").above(20, 1, "e");
+  // beat 2: two ways while it rolls: over the trees on planks, or through the drifts below
+  c.begin("trees-and-drifts").flat(60);
+  c.above(2, 1, "S").above(5, 5, "==========").above(19, 5, "==========").above(33, 5, "========");
+  c.above(45, 5, "==========").above(7, 6, "* * *").above(37, 6, "L").above(48, 6, "* *");
+  c.above(12, 1, "e").above(26, 1, "h").above(40, 1, "e").above(52, 1, "e");
+  c.text(c.col(16), c.gy, "cccc");
+  c.text(c.col(30), c.gy, "cccc");
+  c.begin("drift-gaps")
+    .flat(5)
+    .gap(3)
+    .flat(6)
+    .gap(3)
+    .flat(5)
+    .gap(4)
+    .flat(6)
+    .above(4, 3, "*")
+    .above(13, 3, "*");
+  c.above(21, 4, "L");
+  const end1 = c.x;
+  c.part("scroll", { axis: "x", from: chase1, to: end1, speed: 4.5, chase: "snowball" });
+  // a breather between the two runs
+  c.begin("pine-hollow").flat(16).above(4, 1, "K").above(8, 1, "N").above(12, 1, "H");
+  // beat 3, a twist: down the mountain, the snowball faster, over crumbling bridges
+  const chase2 = c.x;
+  c.begin("chase-downhill").flat(6).slopeDown(6).flat(6).gap(3).flat(4);
+  for (let i = 0; i < 6; i++) c.set(c.x + i, c.gy, "c");
+  c.skip(6).flat(4).slopeDown(5).flat(8).above(8, 1, "e").above(30, 4, "* * *");
+  c.begin("ice-shelf")
+    .flat(14, "~")
+    .gap(4)
+    .flat(10, "~")
+    .gap(4)
+    .flat(8)
+    .above(16, 3, "*")
+    .above(30, 3, "*");
+  // beat 4, a last test: up and over, high path or low, with the snowball right behind
+  c.begin("last-dash").flat(40);
+  c.above(3, 1, "S").above(6, 5, "========").above(18, 5, "=======").above(29, 5, "========");
+  c.above(9, 6, "* *").above(21, 6, "* *").above(32, 6, "* *");
+  c.above(10, 1, "h").above(22, 1, "e").above(33, 1, "s");
+  c.begin("chase-end").flat(6);
+  c.part("scroll", { axis: "x", from: chase2, to: c.x, speed: 5, chase: "snowball" });
+  // the lodge: calm, a checkpoint, a heart, and a pretend wall with the last lantern
+  c.begin("lodge").flat(30).above(3, 1, "K").above(8, 1, "M").above(12, 1, "H").above(16, 1, "M");
+  c.above(20, 1, "9 ffLff#").above(20, 2, "  fffff#").above(20, 3, "  ######");
+  c.begin("goal").flat(16).above(4, 1, "Z").above(10, 1, "G");
+  return finish(c, {
+    id: "3-2",
+    theme: "frosty",
+    background: "frosty",
+    music: "forest-walk",
+    challenge: 3,
+    signature: "chase",
+    signs: ["chase"],
+    deco: { ...FROSTY, ground: ["N", "N", "Z"], seed: 32 },
+  });
+}
+
+/** 3-3 Crystal Caverns. Challenge 4, beat blocks in the dark: galleries, a hall and flooded rooms. */
+function crystalCaverns(): LevelOut {
+  const H = 50;
+  const c = new Course(H, 26);
+  // a cave: rock over everything, carved out as we go
+  c.begin("start").flat(16).above(2, 1, "P").above(7, 1, "1").above(11, 1, "X");
+  c.begin("first-beats").flat(26).above(3, 1, "2");
+  // beat 1, safe: beat blocks as steps up to dewdrops, on flat ground
+  c.above(9, 2, "[[").above(13, 4, "]]").above(17, 2, "[[").above(13, 5, "* *");
+  c.begin("beat-bridge").flat(6);
+  // beat 2: a bridge of beat blocks over a pit, red and see-through in turn
+  c.text(c.x, c.gy, "[[[]]][[[]]][[[");
+  c.gap(15).flat(8).above(24, 1, "K").above(9, 3, "* * *");
+  // three ways: the upper galleries (beat blocks), the middle hall (walkers), the flooded rooms
+  c.begin("three-ways");
+  const k0 = c.x;
+  const n = 90;
+  c.flat(n);
+  c.rock(k0, n, 14);
+  c.carve(k0, 15, n, 11);
+  // the galleries: planks and beat blocks, reached by a spring
+  c.text(k0 + 2, 25, "S");
+  c.text(k0 + 4, 20, "======   [[[   ]]]   ======   ]]]   [[[   =======    ]]]]   =======");
+  c.text(k0 + 6, 19, "* *        L                      * *                     * *");
+  // the middle hall
+  c.text(k0 + 8, 25, "e        h        e     *  *  *       t        e          s");
+  // the flooded rooms below, through holes in the floor; out at the far end up a bank and a
+  // step (Lumi can't leap out of water onto anything higher than its surface)
+  c.carve(k0 + 26, 27, 50, 12);
+  c.fill(k0 + 26, 31, 44, 8, "w");
+  c.fill(k0 + 70, 31, 6, 8, "#");
+  c.fill(k0 + 73, 28, 3, 3, "#");
+  for (const x of [30, 64, 72]) c.carve(k0 + x, 26, 3, 1);
+  c.fill(k0 + 44, 33, 4, 6, "#");
+  c.text(k0 + 34, 36, "*  *  *");
+  c.text(k0 + 52, 38, "9");
+  c.block(k0 + 53, 39, ["ffff", "ffLf", "ffff"]);
+  c.text(k0 + 79, 25, "K");
+  // beat 3, the set piece: the dark hall where the blocks flip with the music over a long drop
+  c.begin("beat-hall").flat(4);
+  const h0 = c.x;
+  // a cold pool under the blocks: fall in and swim to the far side (slow, never a pit)
+  c.rock(h0, 46, 27);
+  c.fill(h0, 27, 42, 8, "w");
+  c.text(h0, 26, "[[[   ]]]   [[[   ]]]   [[[   ]]]   [[[   ]]]");
+  c.text(h0 + 1, 23, "*     *     *     *     *     *     *     *");
+  c.text(h0 + 4, 31, "*     *     *     *     *     *     *");
+  c.skip(46, 26);
+  c.begin("hall-end").flat(10).above(5, 1, "K");
+  // beat 4, a last test: two colours at once, up a shaft of blocks
+  c.begin("two-colour-climb");
+  const t0 = c.x;
+  c.flat(30);
+  c.text(t0 + 4, 23, "[[[");
+  c.text(t0 + 8, 20, "(((");
+  c.text(t0 + 12, 17, "]]]");
+  c.text(t0 + 16, 14, ")))");
+  c.text(t0 + 20, 11, "[[[[[[[[");
+  c.text(t0 + 22, 10, "*L*");
+  c.text(t0 + 14, 25, "e");
+  // spike pits bridged by beat blocks, red then blue in turn
+  c.begin("crystal-steps").flat(6);
+  for (let i = 0; i < 4; i++) {
+    c.flat(3);
+    const x = c.x;
+    spikePit(c, 4);
+    c.text(x, c.gy, i % 2 ? "((((" : "[[[[");
+    c.text(x + 1, c.gy - 3, "**");
+  }
+  c.flat(8).above(4, 1, "K");
+  // a dark tunnel: a line of walkers, crystals, a heart
+  c.begin("dark-tunnel").flat(58).above(6, 1, "X").above(20, 1, "H").above(30, 1, "X");
+  c.add("formations", 12, 1, { kind: "walker", count: 4, gap: 2.5, pattern: "row" });
+  c.above(34, 3, "* * * *").above(40, 1, "h").above(50, 1, "e");
+  c.begin("goal").flat(20).above(5, 1, "X").above(13, 1, "G");
+  // a roof over all of it
+  const W = c.x;
+  for (let x = 0; x < W; x++) {
+    let top = 0;
+    while (top < H && c.at(x, top) === " ") top++;
+    for (let y = 0; y < Math.min(top, 8); y++) c.set(x, y, "#");
+  }
+  return finish(
+    c,
+    {
+      id: "3-3",
+      theme: "frosty",
+      background: "frosty",
+      music: "forest-walk",
+      challenge: 4,
+      signature: "beat-blocks",
+      signs: ["dark", "beat"],
+      dark: true,
+      deco: { ground: ["X", "X", "N"], sky: [], seed: 33 },
+    },
+    {
+      beats: [
+        { color: "red", seconds: 1.5 },
+        { color: "blue", seconds: 2 },
+      ],
+    },
+  );
+}
+
 export const WORLDS: LevelOut[] = [
   meadowMorning(),
   rollingHills(),
@@ -611,4 +879,7 @@ export const WORLDS: LevelOut[] = [
   tidepoolBay(),
   shellCliffs(),
   lighthouseClimb(),
+  icySlopes(),
+  snowballChase(),
+  crystalCaverns(),
 ];
