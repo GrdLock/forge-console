@@ -361,6 +361,21 @@ describe("formations, wind, doors, rooms and scrolling", () => {
     expect(sim.state.scrolled).toEqual([0]);
   });
 
+  it("a rising scroll keeps a player who climbs ahead of it on the screen", () => {
+    const rows = Array.from({ length: 60 }, () => "#          #");
+    rows[30] = "############";
+    rows[58] = "# P      G #";
+    rows[59] = "############";
+    const sim = make(rows, { scroll: [{ axis: "up", from: 58, to: 0, speed: 0.5 }] });
+    run(sim, 10);
+    // up past a slow scroll in one go (as a spring or a wheel can take you)
+    sim.state.p.y = 30;
+    sim.state.p.vy = 0;
+    run(sim, 60);
+    expect(sim.state.scroll).not.toBeNull();
+    expect(sim.state.p.y - BODY_H).toBeGreaterThanOrEqual(sim.camera().y);
+  });
+
   it("pinned against a wall by the scrolling edge, the player goes back to the checkpoint", () => {
     const rows = ROWS.map((r) => r);
     rows[4] = "  P             #                                                    G  ";

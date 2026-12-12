@@ -127,4 +127,6 @@ export const SCENE_CAPS = {
   hud: 16,
   tileEdits: 256,
   levelTiles: 200 * 100,
+  /** The widest (or tallest) level. */
+  levelSide: 400,
 } as const;

@@ -1,8 +1,10 @@
 /**
- * Rules a level's tiles must keep so nothing looks broken: water sits in a basin and never
- * stands in the air, and a secret wall is part of a real wall, never a block on its own.
- * The level schema runs these, so a package with such a level is refused.
+ * Rules a level's tiles must keep so nothing looks broken: the map fits in one level scene,
+ * water sits in a basin and never stands in the air, and a secret wall is part of a real wall,
+ * never a block on its own. The level schema runs these, so a package with such a level is
+ * refused.
  */
+import { SCENE_CAPS } from "../scene/protocol.ts";
 import type { LevelData } from "./data.ts";
 import { parseLevel } from "./parse.ts";
 import { TILE, holdsWater, isBlocking, isSlope } from "./tiles.ts";
@@ -11,6 +13,12 @@ export function levelTileProblems(level: LevelData): string[] {
   const { width: W, height: H, tiles } = parseLevel(level);
   const at = (x: number, y: number): number => tiles[y * W + x]!;
   const problems: string[] = [];
+
+  // the map goes to the page in one level scene, which holds at most this many tiles
+  if (W > SCENE_CAPS.levelSide || H > SCENE_CAPS.levelSide || W * H > SCENE_CAPS.levelTiles)
+    problems.push(
+      `the map is ${W} x ${H} (${W * H} tiles): a level is at most ${SCENE_CAPS.levelSide} wide and ${SCENE_CAPS.levelTiles} tiles in all`,
+    );
 
   // water: its left, right and lower neighbours hold it (or are the level's edge)
   const leaks: string[] = [];

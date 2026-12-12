@@ -64,6 +64,9 @@ function distanceField(
   const seed = cellAt(reach, target.x, target.y);
   const dist = seed >= 0 ? distances(reach, [seed], true) : null;
   const W = reach.width;
+  // the guess for a place off the map must be worse than the longest known way, however long
+  let far = 0;
+  if (dist) for (const v of dist) if (Number.isFinite(v) && v > far) far = v;
   const d = (x: number, y: number): number => {
     if (!dist) return Infinity;
     const c = cellAt(reach, x, y);
@@ -75,7 +78,7 @@ function distanceField(
       const v = d(x, y);
       if (Number.isFinite(v)) return v;
       // not above any standing place we know of: a straight-line guess, worse than any known way
-      return 60 + Math.abs(x - target.x) * 1.3 + Math.abs(y - target.y);
+      return far + 60 + Math.abs(x - target.x) * 1.3 + Math.abs(y - target.y);
     },
   };
 }
@@ -183,8 +186,12 @@ export function createPilot(
     // heading for a switch: being beside it isn't enough, it counts once its colour has flipped
     const press = goal.press;
     const pressedFrom = press ? sim.state.on[press] : false;
+    // a boss: by the map until close (there may be a climb to its arena), then straight at it
+    const toBoss = boss ? field.d(sim.state.p.x, sim.state.p.y) : 0;
+    const nearBoss = !Number.isFinite(toBoss) || toBoss < 8;
     const hOf = (s: SimState): number => {
-      if (boss) return Math.abs(s.p.x - t.x) * 0.4 + Math.abs(s.p.y - t.y) * 0.3;
+      if (boss && nearBoss) return Math.abs(s.p.x - t.x) * 0.4 + Math.abs(s.p.y - t.y) * 0.3;
+      if (boss) return field.h(s.p.x, s.p.y);
       if (press) return s.on[press] !== pressedFrom ? 0 : field.h(s.p.x, s.p.y) + 1;
       if (options.until) {
         return (

@@ -341,9 +341,11 @@ export function depthProblems(r: DepthReport): string[] {
   }
   if (r.signature) {
     if (!r.mechanics.includes(r.signature)) out.push(`signature ${r.signature} is not used`);
-    else if (r.signatureUses < 4)
+    // (a boss is one place by nature: its fight is the four beats, hit after hit)
+    else if (r.signatureUses < 4 && r.signature !== "boss")
       out.push(`signature ${r.signature} is used in ${r.signatureUses} place(s), wants 4`);
-    if (!r.signatureSafe) out.push(`signature ${r.signature} is first met next to a pit or hazard`);
+    if (!r.signatureSafe && r.signature !== "boss")
+      out.push(`signature ${r.signature} is first met next to a pit or hazard`);
   }
   return out;
 }

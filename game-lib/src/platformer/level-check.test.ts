@@ -34,6 +34,33 @@ describe("water", () => {
   });
 });
 
+describe("size", () => {
+  it("is refused when the map is too big for one level scene", () => {
+    const wide = level([
+      "P" + " ".repeat(399) + "G",
+      "#".repeat(401),
+      "#".repeat(401),
+      "#".repeat(401),
+    ]);
+    expect(levelTileProblems(wide).join()).toMatch(/at most 400 wide/);
+    expect(levelSchema.safeParse(wide).success).toBe(false);
+    const row = (c: string) => c.repeat(300);
+    const big = level([
+      ...Array.from({ length: 70 }, () => row(" ")),
+      "P" + " ".repeat(298) + "G",
+      row("#"),
+    ]);
+    expect(levelTileProblems(big).join()).toMatch(/21600 tiles/);
+    const fits = level([
+      "P" + " ".repeat(398) + "G",
+      "#".repeat(400),
+      "#".repeat(400),
+      "#".repeat(400),
+    ]);
+    expect(levelTileProblems(fits)).toEqual([]);
+  });
+});
+
 describe("secret walls", () => {
   it("can't stand on their own", () => {
     const alone = level(["          ", "    fff   ", "P   fLf  G", "##########"]);

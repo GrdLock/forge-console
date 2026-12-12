@@ -49,7 +49,8 @@ export function checkLevelScene(raw: unknown, vocab: SceneVocabulary): Checked<L
   if (!isRecord(raw) || raw.type !== "level") return { scene: null, faults: ["not a level scene"] };
   const { width, height, tiles, theme, background, music, dark } = raw;
   const faults: string[] = [];
-  const dimOk = (v: unknown) => isFiniteNumber(v) && Number.isInteger(v) && v >= 1 && v <= 400;
+  const dimOk = (v: unknown) =>
+    isFiniteNumber(v) && Number.isInteger(v) && v >= 1 && v <= SCENE_CAPS.levelSide;
   if (!dimOk(width) || !dimOk(height)) return { scene: null, faults: ["bad level size"] };
   const w = width as number;
   const h = height as number;

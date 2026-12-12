@@ -959,7 +959,9 @@ export function createSim(data: LevelData, options: SimOptions): Sim {
       p.x = Math.min(p.x, s.scroll.s + VW - 0.4);
       if (s.scroll.s >= sc.to - VW) endScroll();
     } else {
-      s.scroll.s = Math.max(sc.to, s.scroll.s - speed * STEP);
+      // rises at its own pace, and faster with a player who climbs ahead, who stays on screen
+      const lead = p.y - 1 - VH * 0.28;
+      s.scroll.s = Math.max(sc.to, Math.min(s.scroll.s - speed * STEP, lead));
       if (p.y - BODY_H > s.scroll.s + VH + 0.3) return tooSlow();
       if (s.scroll.s <= sc.to) endScroll();
     }
