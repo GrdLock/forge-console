@@ -54,14 +54,20 @@
     },
     {
       "kind": "roller",
-      "to": [18, 14],
+      "to": [
+        18,
+        14
+      ],
       "period": 5,
       "x": 1,
       "y": 14
     },
     {
       "kind": "roller",
-      "to": [1, 18],
+      "to": [
+        1,
+        18
+      ],
       "period": 6,
       "phase": 2,
       "x": 18,
@@ -194,7 +200,9 @@
           "y": 13
         }
       ],
-      "opens": ["g-posts"],
+      "opens": [
+        "g-posts"
+      ],
       "give": [
         {
           "berries": 20
@@ -239,7 +247,9 @@
     },
     {
       "kind": "plate",
-      "opens": ["g-ridge"],
+      "opens": [
+        "g-ridge"
+      ],
       "heavy": true,
       "x": 15,
       "y": 8
@@ -375,9 +385,14 @@
     },
     {
       "kind": "switch",
-      "opens": ["g-cabin"],
+      "opens": [
+        "g-cabin"
+      ],
       "seconds": 14,
-      "race": [76, 27],
+      "race": [
+        76,
+        27
+      ],
       "x": 63,
       "y": 30
     },
@@ -457,12 +472,27 @@
     {
       "kind": "sequence",
       "bells": [
-        [64, 13],
-        [69, 19],
-        [73, 14]
+        [
+          64,
+          13
+        ],
+        [
+          69,
+          19
+        ],
+        [
+          73,
+          14
+        ]
       ],
-      "order": [1, 0, 2],
-      "opens": ["g-hut"],
+      "order": [
+        1,
+        0,
+        2
+      ],
+      "opens": [
+        "g-hut"
+      ],
       "x": 64,
       "y": 13
     },
@@ -561,8 +591,16 @@
     }
   ],
   "entries": {
-    "west": [2, 16, "e"],
-    "from-edge": [77, 5, "w"]
+    "west": [
+      2,
+      16,
+      "e"
+    ],
+    "from-edge": [
+      77,
+      5,
+      "w"
+    ]
   },
   "exits": [
     {
@@ -570,14 +608,20 @@
       "y": 16,
       "w": 1,
       "h": 1,
-      "to": ["kelpglass", "from-pines"]
+      "to": [
+        "kelpglass",
+        "from-pines"
+      ]
     },
     {
       "x": 79,
       "y": 5,
       "w": 1,
       "h": 1,
-      "to": ["edge", "in"],
+      "to": [
+        "edge",
+        "in"
+      ],
       "when": {
         "has": "fan"
       }
@@ -591,14 +635,28 @@
     "start": {
       "area": "highwhistle",
       "entry": "west",
-      "items": ["roll", "can", "pods", "burr"],
-      "flags": ["willow-found", "met-hollis", "mill-done", "shore-done"]
+      "items": [
+        "roll",
+        "can",
+        "pods",
+        "burr"
+      ],
+      "flags": [
+        "willow-found",
+        "met-hollis",
+        "mill-done",
+        "shore-done"
+      ]
     },
     "goal": {
       "has": "fan"
     },
     "done": {
-      "bosses": ["grumblebud", "chalkjaw", "brinewhisker"],
+      "bosses": [
+        "grumblebud",
+        "chalkjaw",
+        "brinewhisker"
+      ],
       "visited": [
         "thimblewick",
         "burrow",

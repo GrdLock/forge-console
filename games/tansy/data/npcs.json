@@ -41,7 +41,10 @@
     "talk": [
       {
         "if": {
-          "quest": ["kite", "done"]
+          "quest": [
+            "kite",
+            "done"
+          ]
         },
         "start": "pim-done"
       },
@@ -71,7 +74,10 @@
       },
       {
         "if": {
-          "count": ["ducklings", 3]
+          "count": [
+            "ducklings",
+            3
+          ]
         },
         "start": "quack-done"
       },

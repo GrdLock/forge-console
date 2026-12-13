@@ -86,7 +86,7 @@ export const SALTREED: AreaSpec = {
   title: "area.saltreed",
   kind: "overworld",
   theme: "shore",
-  music: "amb-shore",
+  music: "amb-sea",
   floor: "sand",
   grid: [
     ["dune", "cove", "rocks", ""],

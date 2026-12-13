@@ -47,7 +47,11 @@
     }
   ],
   "entries": {
-    "in": [10, 7, "n"]
+    "in": [
+      10,
+      7,
+      "n"
+    ]
   },
   "exits": [
     {
@@ -55,7 +59,10 @@
       "y": 9,
       "w": 2,
       "h": 1,
-      "to": ["mossmere", "mill-out"]
+      "to": [
+        "mossmere",
+        "mill-out"
+      ]
     }
   ]
 }

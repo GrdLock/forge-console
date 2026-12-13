@@ -36,8 +36,12 @@ const throttle = args.includes("--throttle") ? flag("throttle", 6) : 1;
 const fpsCap = flag("fps", 5);
 /** Waits and holds are longer on a slow page: the game runs slower than real time there. */
 const slow = throttle > 1 ? 3 : 1;
-const dimension = (readGameFolder(resolve("games", game)).manifest as { dimension: string })
-  .dimension;
+const manifest = readGameFolder(resolve("games", game)).manifest as {
+  dimension: string;
+  family?: string;
+};
+const dimension = manifest.dimension;
+const family = manifest.family;
 const out = resolve(".forge", "walk");
 mkdirSync(out, { recursive: true });
 
@@ -85,9 +89,12 @@ async function open(tag: string): Promise<Page> {
   }
   page.on("pageerror", (e) => problems.push(`${tag}: page error: ${e.message.slice(0, 200)}`));
   page.on("console", (m) => {
+    if (process.env.WALK_DEBUG) console.log("console:", m.text().slice(0, 300));
     if (m.text().startsWith("game stopped:")) problems.push(`${tag}: ${m.text().slice(0, 600)}`);
   });
-  await page.goto(`${pageServer.url}/?game=${game}&test=1&seed=1`);
+  await page.goto(
+    `${pageServer.url}/?game=${game}&test=1&seed=1${process.env.WALK_DEBUG ? "&debug=1" : ""}`,
+  );
   await page.waitForFunction(() => "__forge" in globalThis, null, { timeout: 90000 });
   await page.bringToFront();
   await page.waitForTimeout(1500 * slow);
@@ -309,6 +316,56 @@ async function walkPlatformer(): Promise<void> {
   }
 }
 
+/** The adventure walk: title, story (skipped and read), play, a pause, the items, the helper, out. */
+async function walkAdventure(): Promise<void> {
+  for (const way of ["skip", "read"]) {
+    const t = `story ${way}`;
+    const page = await open(t);
+    await expectScreen(page, t, "title");
+    await shot(page, `title-${way}`);
+    await press(page, t, "Space");
+    if ((await state(page)).screen === "story") {
+      await shot(page, `story-${way}`);
+      if (way === "skip") await press(page, t, "KeyJ", 350, 0);
+      else await until(page, t, "Space", "play", 14);
+    }
+    await expectScreen(page, t, "play");
+    if (way === "read") {
+      await page.waitForTimeout(1500);
+      await shot(page, "play");
+      await hold(page, t, ["ArrowRight"], 1800);
+      await hold(page, t, ["ArrowDown"], 1200);
+      await press(page, t, "KeyJ", 600); // a roll
+      await press(page, t, "Space", 400); // a swing
+      await press(page, t, "KeyQ", 200); // the next tool
+      await press(page, t, "KeyK", 400); // the tool
+      await hold(page, t, ["ArrowLeft"], 1200);
+      await shot(page, "play-2");
+      await press(page, t, "Enter", 500);
+      await expectScreen(page, t, "pause");
+      await shot(page, "pause");
+      await press(page, t, "ArrowDown"); // the items
+      await press(page, t, "Space");
+      await expectScreen(page, t, "items");
+      await shot(page, "items");
+      for (const k of ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"])
+        await press(page, t, k, 150);
+      await press(page, t, "KeyJ");
+      await expectScreen(page, t, "pause");
+      await press(page, t, "ArrowDown"); // the helper, on and off
+      await press(page, t, "Space");
+      await press(page, t, "Space");
+      await press(page, t, "KeyJ"); // B resumes
+      await expectScreen(page, t, "play");
+      await press(page, t, "Enter", 500);
+      for (let i = 0; i < 3; i++) await press(page, t, "ArrowDown", 200);
+      await press(page, t, "Space", 600); // back to the title
+      await expectScreen(page, t, "title");
+    }
+    await page.context().close();
+  }
+}
+
 const buildTimes: { name: string; workerMs: number; pageMs: number }[] = [];
 async function noteBuild(page: Page, name: string): Promise<void> {
   const last = await page.evaluate(() => {
@@ -375,6 +432,32 @@ async function walkRacerStarts(): Promise<void> {
   await page.context().close();
 }
 
+/** The throttled adventure walk: the title, the story, play, then every chapter start. */
+async function walkAdventureStarts(): Promise<void> {
+  const t = `slow ${throttle}x, ${fpsCap} fps`;
+  const page = await open(t);
+  await expectScreen(page, t, "title");
+  await press(page, t, "Space");
+  if ((await state(page)).screen === "story") await press(page, t, "KeyJ", 600, 0);
+  await expectScreen(page, t, "play");
+  await noteBuild(page, "first area");
+  await hold(page, t, ["ArrowRight"], 1500);
+  const levels = (await page.evaluate(async () => {
+    const f = (globalThis as never as { __forge: Forge }).__forge;
+    return (await f.test("levels")) as string[];
+  })) as string[];
+  for (const id of levels) {
+    await page.evaluate(async (l) => {
+      const f = (globalThis as never as { __forge: Forge }).__forge;
+      await f.test("start", [l, { seed: 1 }]);
+    }, id);
+    await page.waitForTimeout(1500 * slow);
+    await hold(page, id, ["ArrowRight"], 800);
+    await noteBuild(page, `chapter ${id}`);
+  }
+  await page.context().close();
+}
+
 /** The throttled platformer walk: the title, the map, a level with keys, then every level. */
 async function walkPlatformerStarts(): Promise<void> {
   const t = `slow ${throttle}x, ${fpsCap} fps`;
@@ -420,8 +503,10 @@ try {
   }
   if (throttle > 1) {
     if (dimension === "3d") await walkRacerStarts();
+    else if (family === "adventure") await walkAdventureStarts();
     else await walkPlatformerStarts();
-  } else if (dimension === "3d") await walkRacer();
+  } else if (family === "adventure") await walkAdventure();
+  else if (dimension === "3d") await walkRacer();
   else await walkPlatformer();
 } finally {
   await browser.close();

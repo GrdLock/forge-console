@@ -83,7 +83,9 @@
     },
     {
       "kind": "plate",
-      "opens": ["g-pods"],
+      "opens": [
+        "g-pods"
+      ],
       "heavy": true,
       "x": 49,
       "y": 7
@@ -177,14 +179,20 @@
     },
     {
       "kind": "roller",
-      "to": [38, 14],
+      "to": [
+        38,
+        14
+      ],
       "period": 6,
       "x": 21,
       "y": 14
     },
     {
       "kind": "roller",
-      "to": [21, 18],
+      "to": [
+        21,
+        18
+      ],
       "period": 7,
       "phase": 2,
       "x": 38,
@@ -192,7 +200,10 @@
     },
     {
       "kind": "roller",
-      "to": [35, 20],
+      "to": [
+        35,
+        20
+      ],
       "period": 5,
       "phase": 1,
       "x": 35,
@@ -273,8 +284,16 @@
     }
   ],
   "entries": {
-    "in": [3, 5, "e"],
-    "from-shore": [77, 16, "w"]
+    "in": [
+      3,
+      5,
+      "e"
+    ],
+    "from-shore": [
+      77,
+      16,
+      "w"
+    ]
   },
   "exits": [
     {
@@ -282,14 +301,20 @@
       "y": 5,
       "w": 1,
       "h": 1,
-      "to": ["mossmere", "quarry-out"]
+      "to": [
+        "mossmere",
+        "quarry-out"
+      ]
     },
     {
       "x": 79,
       "y": 16,
       "w": 1,
       "h": 1,
-      "to": ["saltreed", "west"],
+      "to": [
+        "saltreed",
+        "west"
+      ],
       "when": {
         "boss": "chalkjaw"
       }
@@ -303,15 +328,30 @@
     "start": {
       "area": "quarry",
       "entry": "in",
-      "items": ["roll", "can"],
-      "flags": ["willow-found", "met-hollis", "mill-done"]
+      "items": [
+        "roll",
+        "can"
+      ],
+      "flags": [
+        "willow-found",
+        "met-hollis",
+        "mill-done"
+      ]
     },
     "goal": {
       "boss": "chalkjaw"
     },
     "done": {
-      "bosses": ["grumblebud"],
-      "visited": ["thimblewick", "burrow", "hall", "mossmere", "mill-in"]
+      "bosses": [
+        "grumblebud"
+      ],
+      "visited": [
+        "thimblewick",
+        "burrow",
+        "hall",
+        "mossmere",
+        "mill-in"
+      ]
     }
   },
   "boss": {
@@ -338,7 +378,12 @@
     ],
     "x": 70,
     "y": 16,
-    "arena": [60, 11, 20, 11],
+    "arena": [
+      60,
+      11,
+      20,
+      11
+    ],
     "door": "bossdoor"
   }
 }

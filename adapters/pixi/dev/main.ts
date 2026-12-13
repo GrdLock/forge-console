@@ -4,7 +4,7 @@
  * interface (this dev page only; the device does that through its own test preload),
  * `&debug=1` names every scene fault in the console.
  */
-import { type Bundle, checkFrameScene } from "@forge/game-lib";
+import { type Bundle, checkFrameScene, checkLevelScene } from "@forge/game-lib";
 import { vocabularyFor } from "@forge/game-lib/host";
 import { runPackagePage } from "../src/index.ts";
 
@@ -76,6 +76,10 @@ if (params.get("debug") === "1") {
     if (m.type === "frame") {
       const c = checkFrameScene(m.scene, vocab);
       if (c.faults.length) console.warn("scene faults:", [...new Set(c.faults)].join("; "));
+    }
+    if (m.type === "level") {
+      const c = checkLevelScene(m.scene, vocab);
+      if (c.faults.length) console.warn("level faults:", [...new Set(c.faults)].join("; "));
     }
     inner?.call(worker, e);
   };
