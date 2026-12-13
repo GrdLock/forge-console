@@ -866,4 +866,57 @@ add(
   { shadow: 0 },
 );
 
+// ---- surfaces: what each model is made of (the renderer paints the texture; this only names it) --------
+// A model's `surface` is the default for its parts; a part can name its own. Colours stay the
+// model's: the texture only adds grain, so a kart is still the paint's colour.
+const SURFACES: Record<string, string> = {
+  "wheels-std": "metal",
+  "wheels-chunky": "metal",
+  "wheels-slim": "metal",
+  "wheels-spiky": "metal",
+  bush: "grass",
+  flower: "fabric",
+  mushroom: "fabric",
+  rock: "rock",
+  "rock-big": "rock",
+  stalagmite: "rock",
+  coral: "rock",
+  haybale: "grass",
+  "fence-post": "wood",
+  barn: "wood",
+  windmill: "wood",
+  lighthouse: "brick",
+  "house-small": "brick",
+  "house-tall": "brick",
+  "clock-tower": "brick",
+  "lamp-post": "metal",
+  "ice-spike": "snow",
+  snowman: "snow",
+  igloo: "snow",
+  barrel: "wood",
+  drawbridge: "wood",
+  acorn: "wood",
+  balloon: "fabric",
+  "beach-umbrella": "fabric",
+  "star-pillar": "rock",
+  puddle: "water",
+};
+const isModel = (id: string, prefix: string) => id.startsWith(prefix);
+for (const [id, model] of Object.entries(models)) {
+  const parts = model.parts as Json[];
+  if (isModel(id, "racer-"))
+    model.surface = "fabric"; // fur and cloth grain on the animals
+  else if (isModel(id, "kart-")) {
+    model.surface = "painted";
+    // the steel pipe and the dark underbody are metal; the body takes the paint's colour
+    for (const p of parts) if (p.c === STEEL || p.c === DARK) p.surface = "metal";
+  } else if (isModel(id, "tree-")) {
+    model.surface = "grass"; // leaves
+    for (const p of parts) if (p.s === "cylinder") p.surface = "wood"; // the trunk
+  } else if (SURFACES[id]) model.surface = SURFACES[id];
+  // roofs and spires are painted, whatever the walls are
+  if (["house-small", "house-tall", "barn", "clock-tower", "windmill", "lighthouse"].includes(id))
+    for (const p of parts) if (p.s === "wedge" || p.s === "cone") p.surface = "painted";
+}
+
 export const MODELS = models;

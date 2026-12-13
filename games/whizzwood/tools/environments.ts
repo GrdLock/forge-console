@@ -14,6 +14,7 @@ export const ENVIRONMENTS: Record<string, Json> = {
     kerb: ["#ff4f4f", "#ffffff"],
     fence: "#b8864e",
     hedge: "#3f9a4a",
+    look: { ground: "grass", glow: 0.8 },
     weather: "none",
     clouds: 14,
     scatter: {
@@ -39,6 +40,7 @@ export const ENVIRONMENTS: Record<string, Json> = {
     kerb: ["#e8c24a", "#ffffff"],
     fence: "#b8864e",
     hedge: "#5aa84a",
+    look: { ground: "grass", glow: 0.8 },
     weather: "leaves",
     clouds: 10,
     scatter: {
@@ -68,6 +70,7 @@ export const ENVIRONMENTS: Record<string, Json> = {
     kerb: ["#4a8aff", "#ffffff"],
     fence: "#b8864e",
     hedge: "#3f9a4a",
+    look: { ground: "grass", glow: 0.8 },
     weather: "none",
     clouds: 18,
     scatter: {
@@ -101,6 +104,7 @@ export const ENVIRONMENTS: Record<string, Json> = {
     },
     kerb: ["#ff9a2a", "#ffffff"],
     fence: "#f4ece0",
+    look: { ground: "sand", glow: 0.8 },
     weather: "none",
     clouds: 9,
     scatter: {
@@ -125,6 +129,7 @@ export const ENVIRONMENTS: Record<string, Json> = {
     surfaces: { road: "#58507a", sand: "#8a7ab0", "shallow-water": "#5ac8f0", glow: "#8affea" },
     kerb: ["#c88aff", "#ffffff"],
     wall: "#6a5a98",
+    look: { ground: "rock", lights: 3, glow: 1.3 },
     weather: "none",
     clouds: 0,
     scatter: {
@@ -146,6 +151,7 @@ export const ENVIRONMENTS: Record<string, Json> = {
     kerb: ["#ff4f4f", "#ffffff"],
     fence: "#f4f4f8",
     hedge: "#3f9a4a",
+    look: { ground: "grass", glow: 0.8 },
     weather: "none",
     clouds: 22,
     scatter: {
@@ -169,6 +175,7 @@ export const ENVIRONMENTS: Record<string, Json> = {
     surfaces: { road: "#7a8aa0", ice: "#bfe8ff", snow: "#f4fbff" },
     kerb: ["#3a6ad8", "#ffffff"],
     fence: "#c8d8e8",
+    look: { ground: "snow", lights: 1, glow: 1 },
     weather: "snow",
     clouds: 12,
     scatter: {
@@ -194,6 +201,7 @@ export const ENVIRONMENTS: Record<string, Json> = {
     wall: "#d8c8a8",
     fence: "#4a4a62",
     hedge: "#3f9a4a",
+    look: { ground: "grass", lights: 2, glow: 1 },
     weather: "none",
     clouds: 12,
     scatter: {
@@ -217,6 +225,7 @@ export const ENVIRONMENTS: Record<string, Json> = {
     surfaces: { road: "#5a5488", ice: "#bfe8ff", glow: "#8affea", snow: "#e8e8ff" },
     kerb: ["#ffe14a", "#ffffff"],
     wall: "#7a6ac8",
+    look: { ground: "rock", lights: 3, glow: 1.3 },
     weather: "stars",
     clouds: 6,
     scatter: {
