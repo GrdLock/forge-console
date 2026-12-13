@@ -40,7 +40,7 @@ const LEVELS =
     : is3d
       ? ["meadow", "beach", "caves", "town", "summit"]
       : adventure
-        ? ["thimblewick", "mossmere", "saltreed", "kelpglass", "highwhistle", "edge"]
+        ? ["thimblewick", "mossmere", "saltreed", "kelpglass", "highwhistle", "edge", "margin"]
         : ["1-1", "2-2", "3-2", "4-3"];
 // a page of its own, so the measurement is of today's code even if an old `pnpm play` is up
 const page2d = await (is3d ? open3dPage() : open2dPage());

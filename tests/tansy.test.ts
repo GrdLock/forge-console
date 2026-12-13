@@ -1,8 +1,10 @@
 /**
  * Tansy and the Windborne Map: the adventure package is checked as a whole (cross-references),
  * every chapter is finished by the pilot with the assist and meets its band, and the whole game
- * is finished from a fresh save.
+ * is finished from a fresh save, the game-wide curve holds, and a "collect everything" run per area
+ * picks up every chest, petal, corner, key and item in it.
  */
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   type Bundle,
@@ -55,12 +57,23 @@ describe("Tansy and the Windborne Map", () => {
     expect(problems).toEqual([]);
   });
 
+  it("plays only sounds it has (the scene check samples frames, so a one-frame sound could slip by)", async () => {
+    const vocab = vocabularyFor(await tansy()) as unknown as { sounds: ReadonlySet<string> };
+    const dir = resolve("game-lib/src/adventure");
+    const played = new Set<string>();
+    for (const f of readdirSync(dir).filter((n) => n.endsWith(".ts") && !n.endsWith(".test.ts")))
+      for (const m of readFileSync(resolve(dir, f), "utf8").matchAll(/sound\("([a-z0-9-]+)"\)/g))
+        played.add(m[1]!);
+    expect([...played].filter((id) => !vocab.sounds.has(id))).toEqual([]);
+  });
+
   it("has the chapters it declares", async () => {
     const levels = gameFor(await tansy(), true).levels();
     expect(levels.length).toBeGreaterThan(1);
   });
 
   const only = process.env.TANSY_ONLY?.split(",");
+  const measured = new Map<string, Record<string, unknown>>();
   const chapters = [
     "thimblewick",
     "burrow",
@@ -70,6 +83,7 @@ describe("Tansy and the Windborne Map", () => {
     "kelpglass",
     "highwhistle",
     "edge",
+    "margin",
     "game",
   ];
   for (const id of chapters) {
@@ -94,9 +108,60 @@ describe("Tansy and the Windborne Map", () => {
         },
       });
       console.log(id, JSON.stringify(result.depth?.measures ?? {}));
+      if (result.depth) measured.set(id, { ...result.depth.measures, seconds: result.seconds });
       expect(result.findings, JSON.stringify(result)).toEqual([]);
       expect(result.won).toBe(true);
       expect(faults).toBe(0);
+    }, 600000);
+  }
+
+  it("the curve holds: never easier, something new each chapter, four tools at the end", () => {
+    const order = chapters.filter((c) => c !== "game" && c !== "margin");
+    if (!order.every((c) => measured.has(c)) || !measured.has("game")) return;
+    const curve = order.map((id) => {
+      const m = measured.get(id)!;
+      return {
+        id,
+        challenge: m.challenge as number,
+        kinds: m.kinds as string[],
+        tools: m.tools as string[],
+      };
+    });
+    const problems = adventure.adventureCurve(curve, measured.get("game")!.seconds as number);
+    console.log(
+      "curve",
+      curve.map((c) => `${c.id} ${c.challenge}`).join(" > "),
+      "game",
+      Math.round(measured.get("game")!.seconds as number),
+      "s",
+    );
+    expect(problems).toEqual([]);
+  });
+
+  const areas = [
+    "thimblewick",
+    "hall",
+    "burrow",
+    "mossmere",
+    "mill-in",
+    "quarry",
+    "saltreed",
+    "kelpglass",
+    "highwhistle",
+    "edge",
+    "margin",
+  ];
+  const collectOnly = process.env.TANSY_COLLECT?.split(",");
+  for (const id of areas) {
+    if (only && !collectOnly) continue;
+    if (collectOnly && !collectOnly.includes(id)) continue;
+    it(`every chest, petal and corner in ${id} can be collected`, async () => {
+      const game = gameFor(await tansy(), true);
+      const result = playWithDepth(game, `collect:${id}`, { maxSeconds: 900, stuckSeconds: 90 });
+      const left = (result.depth?.measures as { left?: string[] } | undefined)?.left ?? [];
+      console.log(`collect ${id}`, Math.round(result.seconds), "s, left:", JSON.stringify(left));
+      expect(left).toEqual([]);
+      expect(result.won).toBe(true);
     }, 600000);
   }
 });

@@ -133,6 +133,11 @@ mkdirSync(".forge/shots", { recursive: true });
 try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await context.newPage();
+  page.on("console", (m) => {
+    if (m.type() === "error" || m.text().startsWith("game stopped"))
+      console.log("  [page]", m.text().slice(0, 400));
+  });
+  page.on("pageerror", (e) => console.log("  [pageerror]", e.message.slice(0, 400)));
   await page.goto(`${page2d.url}/?game=${game}&test=1&seed=1${tier ? `&tier=${tier}` : ""}`);
   await page.waitForFunction(() => "__forge" in globalThis, null, { timeout: 90000 });
   const levels = (await page.evaluate(() =>
