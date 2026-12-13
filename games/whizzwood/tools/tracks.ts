@@ -54,6 +54,15 @@ const placed = (c: Course, model: string, s: number, lat: number, yaw = 0, scale
   return { model, at: [p[0], p[1]], y: p[2], yaw, scale };
 };
 
+/** A lamp every `gap` metres on both sides of the road, standing at the road's own height, so its light lies on the road. */
+const lamps = (c: Course, model: string, gap: number, lat: number, scale = 1): Json[] => {
+  const out: Json[] = [];
+  for (let s = gap / 2, i = 0; s < c.length - gap / 2; s += gap, i++) {
+    out.push(placed(c, model, s, i % 2 ? lat : -lat, 0, scale));
+  }
+  return out;
+};
+
 const base = (c: Course, over: Json): Json => ({
   points: c.points,
   banks: c.banks,
@@ -522,6 +531,7 @@ export const TRACKS: Record<string, Json> = {
     challenge: 3,
     signature: "splits",
     laps: 3,
+    scenery: lamps(caves, "crystal", 36, 8, 1),
     environment: "caves",
     music: "forest-walk",
     parts: [
@@ -728,7 +738,10 @@ export const TRACKS: Record<string, Json> = {
         [24, 120, 22],
       ]),
     ],
-    scenery: [placed(town, "clock-tower", w[4]! + 10, 40, 0, 1.6)],
+    scenery: [
+      placed(town, "clock-tower", w[4]! + 10, 40, 0, 1.6),
+      ...lamps(town, "lamp-post", 36, 7.5),
+    ],
   }),
 
   summit: base(summit, {

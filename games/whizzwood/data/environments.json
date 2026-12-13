@@ -528,9 +528,9 @@
     "sun": {
       "dir": [0.5, -0.4, 0.4],
       "color": "#ffd8a8",
-      "intensity": 1
+      "intensity": 0.5
     },
-    "ambient": "#a898c8",
+    "ambient": "#4a4070",
     "fog": {
       "color": "#e0c8d8",
       "near": 120,
@@ -555,8 +555,10 @@
     "hedge": "#3f9a4a",
     "look": {
       "ground": "grass",
-      "lights": 2,
-      "glow": 1
+      "lights": 3,
+      "glow": 1.2,
+      "time": 0.97,
+      "exposure": 1.4
     },
     "weather": "none",
     "clouds": 12,

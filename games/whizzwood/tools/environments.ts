@@ -192,8 +192,8 @@ export const ENVIRONMENTS: Record<string, Json> = {
   }),
   town: env({
     sky: ["#7a6ad8", "#ffc8a0"],
-    sun: { dir: [0.5, -0.4, 0.4], color: "#ffd8a8", intensity: 1.0 },
-    ambient: "#a898c8",
+    sun: { dir: [0.5, -0.4, 0.4], color: "#ffd8a8", intensity: 0.5 },
+    ambient: "#4a4070",
     fog: { color: "#e0c8d8", near: 120, far: 620 },
     ground: { color: "#7ab868", color2: "#6aa85c", hills: { height: 10, scale: 300, seed: 23 } },
     surfaces: { road: "#605a70", dirt: "#a88a6a" },
@@ -201,7 +201,7 @@ export const ENVIRONMENTS: Record<string, Json> = {
     wall: "#d8c8a8",
     fence: "#4a4a62",
     hedge: "#3f9a4a",
-    look: { ground: "grass", lights: 2, glow: 1 },
+    look: { ground: "grass", lights: 3, glow: 1.2, time: 0.97, exposure: 1.4 },
     weather: "none",
     clouds: 12,
     scatter: {

@@ -281,6 +281,195 @@
       "y": 1.9,
       "yaw": 0,
       "scale": 1.6
+    },
+    {
+      "model": "lamp-post",
+      "at": [-7.5, 18],
+      "y": 0,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [7.5, 54],
+      "y": 0,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [-1.2, 93.2],
+      "y": 0,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [36.8, 93.8],
+      "y": 0,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [72.8, 108.8],
+      "y": 0,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [108.8, 93.8],
+      "y": 0,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [144.8, 108.8],
+      "y": 0,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [180.8, 93.8],
+      "y": 0,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [209.3, 114.8],
+      "y": 0.5,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [230.5, 143.2],
+      "y": 2.1,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [205, 167.4],
+      "y": 4.3,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [173.3, 185.1],
+      "y": 6.5,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [137.3, 170.1],
+      "y": 8.2,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [99.2, 170.6],
+      "y": 9,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [103.1, 131.9],
+      "y": 9,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [88.1, 95.9],
+      "y": 9,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [103.1, 59.9],
+      "y": 9,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [88.1, 23.9],
+      "y": 9,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [103.1, -12.1],
+      "y": 8.4,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [88.1, -48.1],
+      "y": 6.6,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [103.1, -84.1],
+      "y": 4.2,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [75.6, -108.5],
+      "y": 1.8,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [45.1, -128.5],
+      "y": 0.3,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [11.1, -112.7],
+      "y": 0,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [-19.1, -93.9],
+      "y": 0,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [-2.5, -59.7],
+      "y": 0,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "model": "lamp-post",
+      "at": [-7.7, -23],
+      "y": 0,
+      "yaw": 0,
+      "scale": 1
     }
   ]
 }
