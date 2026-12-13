@@ -175,6 +175,12 @@ export const scatterSchema = z
     side: z.enum(["both", "left", "right"]).default("both"),
     /** Instances per 100 metres of road. */
     density: z.number().min(0.1).max(80).default(8),
+    /**
+     * Keeps things this many metres off the sight lines across bends (the straight lines from a
+     * point of the road to the road 45 m on each side of it), so that scenery never hides the
+     * road ahead on the inside of a corner. 0 puts things anywhere.
+     */
+    clear: z.number().min(0).max(30).default(0),
     seed: z.number().int().min(0).max(9999).default(1),
   })
   .strict();

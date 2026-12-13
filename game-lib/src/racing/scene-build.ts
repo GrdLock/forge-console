@@ -58,6 +58,20 @@ function nearestY(roads: readonly Road[], x: number, z: number): { d: number; y:
   return { d: Math.sqrt(best), y };
 }
 
+/** Whether (x, z) is further than `r` metres from the chords a camera looks along near `s`. */
+function clearOfChords(road: Road, s: number, x: number, z: number, r: number): boolean {
+  for (const shift of [-30, 0, 30]) {
+    const a = frameAt(road, s + shift - 45).pos;
+    const b = frameAt(road, s + shift + 45).pos;
+    const dx = b[0] - a[0];
+    const dz = b[2] - a[2];
+    const len2 = dx * dx + dz * dz;
+    const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / len2));
+    if (Math.hypot(x - (a[0] + dx * t), z - (a[2] + dz * t)) < r) return false;
+  }
+  return true;
+}
+
 export function sceneryFor(
   data: TrackData,
   track: Track,
@@ -107,6 +121,7 @@ export function sceneryFor(
         const z = f.pos[2] + f.side[2] * sideSign * d;
         const near = nearestY(track.roads, x, z);
         if (near.d < f.width / 2 + 4) continue;
+        if (sc.clear > 0 && !clearOfChords(road, s, x, z, sc.clear)) continue;
         let pick = rng.next() * total;
         let entry = set[0]!;
         for (const e of set) {
