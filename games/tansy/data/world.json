@@ -3,9 +3,7 @@
     "area": "thimblewick",
     "entry": "home"
   },
-  "items": [
-    "roll"
-  ],
+  "items": ["roll"],
   "chapters": [
     "thimblewick",
     "burrow",

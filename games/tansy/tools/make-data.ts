@@ -3,6 +3,7 @@
  *
  *   node games/tansy/tools/make-data.ts
  */
+import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -84,3 +85,19 @@ writeFileSync(
   `import { defineAdventure } from "forge:lib";\n\n// Tansy and the Windborne Map is almost all data: areas, items, enemies and words live in data/ and text.json.\nexport default defineAdventure({ hero: "tansy", intro: "intro", ending: "ending" });\n`,
 );
 console.log(`wrote ${AREAS.length} areas, ${Object.keys(TEXT).length} words`);
+// the files are committed, and the repo's format check covers them: write them the way Prettier does
+execFileSync(
+  "npx",
+  [
+    "prettier",
+    "--write",
+    "games/tansy/data",
+    "games/tansy/text.json",
+    "games/tansy/forge-game.json",
+  ],
+  {
+    cwd: join(root, "../.."),
+    stdio: "ignore",
+    shell: true,
+  },
+);

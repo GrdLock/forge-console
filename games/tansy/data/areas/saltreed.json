@@ -87,9 +87,7 @@
     },
     {
       "kind": "plate",
-      "opens": [
-        "g-dune"
-      ],
+      "opens": ["g-dune"],
       "heavy": true,
       "x": 13,
       "y": 8
@@ -189,9 +187,7 @@
           "y": 8
         }
       ],
-      "opens": [
-        "g-pool"
-      ],
+      "opens": ["g-pool"],
       "give": [
         {
           "petal": true
@@ -213,20 +209,14 @@
     },
     {
       "kind": "roller",
-      "to": [
-        58,
-        3
-      ],
+      "to": [58, 3],
       "period": 5,
       "x": 41,
       "y": 3
     },
     {
       "kind": "roller",
-      "to": [
-        41,
-        7
-      ],
+      "to": [41, 7],
       "period": 6,
       "phase": 2,
       "x": 58,
@@ -352,16 +342,8 @@
     }
   ],
   "entries": {
-    "west": [
-      2,
-      16,
-      "e"
-    ],
-    "from-grotto": [
-      77,
-      16,
-      "w"
-    ]
+    "west": [2, 16, "e"],
+    "from-grotto": [77, 16, "w"]
   },
   "exits": [
     {
@@ -369,20 +351,14 @@
       "y": 16,
       "w": 1,
       "h": 1,
-      "to": [
-        "quarry",
-        "from-shore"
-      ]
+      "to": ["quarry", "from-shore"]
     },
     {
       "x": 79,
       "y": 16,
       "w": 1,
       "h": 1,
-      "to": [
-        "kelpglass",
-        "in"
-      ],
+      "to": ["kelpglass", "in"],
       "when": {
         "flag": "shore-done"
       }
@@ -400,33 +376,15 @@
     "start": {
       "area": "saltreed",
       "entry": "west",
-      "items": [
-        "roll",
-        "can",
-        "pods"
-      ],
-      "flags": [
-        "willow-found",
-        "met-hollis",
-        "mill-done"
-      ]
+      "items": ["roll", "can", "pods"],
+      "flags": ["willow-found", "met-hollis", "mill-done"]
     },
     "goal": {
       "flag": "shore-done"
     },
     "done": {
-      "bosses": [
-        "grumblebud",
-        "chalkjaw"
-      ],
-      "visited": [
-        "thimblewick",
-        "burrow",
-        "hall",
-        "mossmere",
-        "mill-in",
-        "quarry"
-      ]
+      "bosses": ["grumblebud", "chalkjaw"],
+      "visited": ["thimblewick", "burrow", "hall", "mossmere", "mill-in", "quarry"]
     }
   }
 }

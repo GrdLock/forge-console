@@ -76,9 +76,7 @@
     },
     {
       "kind": "pinwheel",
-      "opens": [
-        "g-gust"
-      ],
+      "opens": ["g-gust"],
       "x": 35,
       "y": 5
     },
@@ -221,9 +219,7 @@
     },
     {
       "kind": "pinwheel",
-      "opens": [
-        "g-yard"
-      ],
+      "opens": ["g-yard"],
       "x": 17,
       "y": 13
     },
@@ -284,9 +280,7 @@
     },
     {
       "kind": "pinwheel",
-      "opens": [
-        "g-combo1"
-      ],
+      "opens": ["g-combo1"],
       "x": 55,
       "y": 12
     },
@@ -498,11 +492,7 @@
     }
   ],
   "entries": {
-    "in": [
-      3,
-      5,
-      "e"
-    ]
+    "in": [3, 5, "e"]
   },
   "exits": [
     {
@@ -510,10 +500,7 @@
       "y": 5,
       "w": 1,
       "h": 1,
-      "to": [
-        "highwhistle",
-        "from-edge"
-      ]
+      "to": ["highwhistle", "from-edge"]
     }
   ],
   "chapter": {
@@ -524,30 +511,14 @@
     "start": {
       "area": "edge",
       "entry": "in",
-      "items": [
-        "roll",
-        "can",
-        "pods",
-        "burr",
-        "fan"
-      ],
-      "flags": [
-        "willow-found",
-        "met-hollis",
-        "mill-done",
-        "shore-done",
-        "kite"
-      ]
+      "items": ["roll", "can", "pods", "burr", "fan"],
+      "flags": ["willow-found", "met-hollis", "mill-done", "shore-done", "kite"]
     },
     "goal": {
       "flag": "ending"
     },
     "done": {
-      "bosses": [
-        "grumblebud",
-        "chalkjaw",
-        "brinewhisker"
-      ],
+      "bosses": ["grumblebud", "chalkjaw", "brinewhisker"],
       "visited": [
         "thimblewick",
         "burrow",
@@ -592,12 +563,7 @@
     ],
     "x": 70,
     "y": 27,
-    "arena": [
-      60,
-      22,
-      20,
-      11
-    ],
+    "arena": [60, 22, 20, 11],
     "door": "bossdoor"
   }
 }

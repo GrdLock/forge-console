@@ -42,11 +42,7 @@
     }
   ],
   "entries": {
-    "in": [
-      10,
-      7,
-      "n"
-    ]
+    "in": [10, 7, "n"]
   },
   "exits": [
     {
@@ -54,10 +50,7 @@
       "y": 9,
       "w": 2,
       "h": 1,
-      "to": [
-        "thimblewick",
-        "hall"
-      ]
+      "to": ["thimblewick", "hall"]
     }
   ]
 }

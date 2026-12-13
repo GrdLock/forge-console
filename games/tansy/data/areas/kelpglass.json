@@ -146,27 +146,12 @@
     {
       "kind": "sequence",
       "bells": [
-        [
-          64,
-          2
-        ],
-        [
-          68,
-          8
-        ],
-        [
-          72,
-          4
-        ]
+        [64, 2],
+        [68, 8],
+        [72, 4]
       ],
-      "order": [
-        0,
-        2,
-        1
-      ],
-      "opens": [
-        "g-moth"
-      ],
+      "order": [0, 2, 1],
+      "opens": ["g-moth"],
       "x": 64,
       "y": 2
     },
@@ -214,9 +199,7 @@
     },
     {
       "kind": "plate",
-      "opens": [
-        "g-hub"
-      ],
+      "opens": ["g-hub"],
       "heavy": true,
       "x": 32,
       "y": 16
@@ -320,9 +303,7 @@
           "y": 13
         }
       ],
-      "opens": [
-        "g-cellar"
-      ],
+      "opens": ["g-cellar"],
       "give": [
         {
           "berries": 30
@@ -404,16 +385,8 @@
     }
   ],
   "entries": {
-    "in": [
-      3,
-      5,
-      "e"
-    ],
-    "from-pines": [
-      77,
-      16,
-      "w"
-    ]
+    "in": [3, 5, "e"],
+    "from-pines": [77, 16, "w"]
   },
   "exits": [
     {
@@ -421,20 +394,14 @@
       "y": 5,
       "w": 1,
       "h": 1,
-      "to": [
-        "saltreed",
-        "from-grotto"
-      ]
+      "to": ["saltreed", "from-grotto"]
     },
     {
       "x": 79,
       "y": 16,
       "w": 1,
       "h": 1,
-      "to": [
-        "highwhistle",
-        "west"
-      ],
+      "to": ["highwhistle", "west"],
       "when": {
         "boss": "brinewhisker"
       }
@@ -448,36 +415,15 @@
     "start": {
       "area": "kelpglass",
       "entry": "in",
-      "items": [
-        "roll",
-        "can",
-        "pods",
-        "burr"
-      ],
-      "flags": [
-        "willow-found",
-        "met-hollis",
-        "mill-done",
-        "shore-done"
-      ]
+      "items": ["roll", "can", "pods", "burr"],
+      "flags": ["willow-found", "met-hollis", "mill-done", "shore-done"]
     },
     "goal": {
       "boss": "brinewhisker"
     },
     "done": {
-      "bosses": [
-        "grumblebud",
-        "chalkjaw"
-      ],
-      "visited": [
-        "thimblewick",
-        "burrow",
-        "hall",
-        "mossmere",
-        "mill-in",
-        "quarry",
-        "saltreed"
-      ]
+      "bosses": ["grumblebud", "chalkjaw"],
+      "visited": ["thimblewick", "burrow", "hall", "mossmere", "mill-in", "quarry", "saltreed"]
     }
   },
   "boss": {
@@ -504,12 +450,7 @@
     ],
     "x": 70,
     "y": 16,
-    "arena": [
-      60,
-      11,
-      20,
-      11
-    ],
+    "arena": [60, 11, 20, 11],
     "door": "bossdoor"
   }
 }

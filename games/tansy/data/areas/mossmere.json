@@ -146,22 +146,15 @@
     },
     {
       "kind": "switch",
-      "opens": [
-        "sluice"
-      ],
+      "opens": ["sluice"],
       "seconds": 16,
-      "race": [
-        71,
-        16
-      ],
+      "race": [71, 16],
       "x": 63,
       "y": 19
     },
     {
       "kind": "switch",
-      "opens": [
-        "sluice"
-      ],
+      "opens": ["sluice"],
       "seconds": 16,
       "x": 72,
       "y": 19
@@ -243,21 +236,9 @@
     }
   ],
   "entries": {
-    "west": [
-      2,
-      16,
-      "e"
-    ],
-    "mill-out": [
-      76,
-      15,
-      "s"
-    ],
-    "quarry-out": [
-      57,
-      5,
-      "w"
-    ]
+    "west": [2, 16, "e"],
+    "mill-out": [76, 15, "s"],
+    "quarry-out": [57, 5, "w"]
   },
   "exits": [
     {
@@ -265,30 +246,21 @@
       "y": 16,
       "w": 1,
       "h": 1,
-      "to": [
-        "thimblewick",
-        "east"
-      ]
+      "to": ["thimblewick", "east"]
     },
     {
       "x": 76,
       "y": 14,
       "w": 1,
       "h": 1,
-      "to": [
-        "mill-in",
-        "in"
-      ]
+      "to": ["mill-in", "in"]
     },
     {
       "x": 59,
       "y": 5,
       "w": 1,
       "h": 1,
-      "to": [
-        "quarry",
-        "in"
-      ],
+      "to": ["quarry", "in"],
       "when": {
         "flag": "mill-done"
       }
@@ -302,27 +274,15 @@
     "start": {
       "area": "mossmere",
       "entry": "west",
-      "items": [
-        "roll",
-        "can"
-      ],
-      "flags": [
-        "willow-found",
-        "met-hollis"
-      ]
+      "items": ["roll", "can"],
+      "flags": ["willow-found", "met-hollis"]
     },
     "goal": {
       "flag": "mill-done"
     },
     "done": {
-      "bosses": [
-        "grumblebud"
-      ],
-      "visited": [
-        "thimblewick",
-        "burrow",
-        "hall"
-      ]
+      "bosses": ["grumblebud"],
+      "visited": ["thimblewick", "burrow", "hall"]
     }
   }
 }

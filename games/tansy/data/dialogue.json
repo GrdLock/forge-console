@@ -187,10 +187,7 @@
             "set": "d1"
           },
           {
-            "add": [
-              "ducklings",
-              1
-            ]
+            "add": ["ducklings", 1]
           }
         ]
       }
@@ -207,10 +204,7 @@
             "set": "d2"
           },
           {
-            "add": [
-              "ducklings",
-              1
-            ]
+            "add": ["ducklings", 1]
           }
         ]
       }
@@ -227,10 +221,7 @@
             "set": "d3"
           },
           {
-            "add": [
-              "ducklings",
-              1
-            ]
+            "add": ["ducklings", 1]
           }
         ]
       }

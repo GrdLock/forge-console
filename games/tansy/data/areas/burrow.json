@@ -88,9 +88,7 @@
     },
     {
       "kind": "plate",
-      "opens": [
-        "g-cache"
-      ],
+      "opens": ["g-cache"],
       "heavy": true,
       "x": 46,
       "y": 8
@@ -319,11 +317,7 @@
     }
   ],
   "entries": {
-    "in": [
-      3,
-      5,
-      "e"
-    ]
+    "in": [3, 5, "e"]
   },
   "exits": [
     {
@@ -331,10 +325,7 @@
       "y": 5,
       "w": 1,
       "h": 1,
-      "to": [
-        "thimblewick",
-        "willow"
-      ]
+      "to": ["thimblewick", "willow"]
     }
   ],
   "chapter": {
@@ -345,18 +336,13 @@
     "start": {
       "area": "thimblewick",
       "entry": "willow",
-      "flags": [
-        "willow-found",
-        "met-hollis"
-      ]
+      "flags": ["willow-found", "met-hollis"]
     },
     "goal": {
       "boss": "grumblebud"
     },
     "done": {
-      "visited": [
-        "thimblewick"
-      ]
+      "visited": ["thimblewick"]
     }
   },
   "boss": {
@@ -380,12 +366,7 @@
     ],
     "x": 70,
     "y": 16,
-    "arena": [
-      60,
-      11,
-      20,
-      11
-    ],
+    "arena": [60, 11, 20, 11],
     "door": "bossdoor"
   }
 }

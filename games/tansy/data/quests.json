@@ -28,10 +28,7 @@
       {
         "text": "quest.ducklings.1",
         "done": {
-          "count": [
-            "ducklings",
-            3
-          ]
+          "count": ["ducklings", 3]
         }
       }
     ],
