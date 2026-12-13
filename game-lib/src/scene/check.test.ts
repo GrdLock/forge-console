@@ -163,4 +163,78 @@ describe("the scene boundary (safety layer 4)", () => {
     expect(r.scene?.dark).toBe(false);
     expect(r.faults).toEqual([]);
   });
+
+  describe("the top-down view, lights and typed text", () => {
+    const level = (over: Record<string, unknown> = {}) => ({
+      type: "level",
+      width: 2,
+      height: 1,
+      tiles: [0, 1],
+      theme: "meadow",
+      background: "sky",
+      music: null,
+      ...over,
+    });
+
+    it("a level without a view is a side view, unchanged", () => {
+      const r = checkLevelScene(level(), vocab);
+      expect(r.scene).not.toBeNull();
+      expect("view" in (r.scene ?? {})).toBe(false);
+    });
+
+    it("accepts a top view and refuses an unknown one", () => {
+      expect(checkLevelScene(level({ view: "top" }), vocab).scene?.view).toBe("top");
+      const bad = checkLevelScene(level({ view: "iso" }), vocab);
+      expect(bad.scene).toBeNull();
+      expect(bad.faults).toContain("unknown view");
+    });
+
+    it("refuses a tile code over the top-down maximum in a top view only", () => {
+      expect(checkLevelScene(level({ view: "top", tiles: [0, 64] }), vocab).scene).toBeNull();
+      expect(checkLevelScene(level({ tiles: [0, 64] }), vocab).scene).not.toBeNull();
+    });
+
+    it("drops and counts bad lights, and caps the list at 16", () => {
+      const lights = [
+        { x: 1, y: 1, r: 3, flicker: 0.5 },
+        { x: 1, y: 1, r: 99 },
+        { x: "a", y: 1, r: 2 },
+        ...Array.from({ length: 20 }, () => ({ x: 2, y: 2, r: 2 })),
+      ];
+      const r = checkFrameScene(frame({ overlay: { fade: 0, dim: 0.5, lights } }), vocab);
+      expect(r.scene?.overlay.lights).toHaveLength(14);
+      expect(r.faults.length).toBeGreaterThanOrEqual(3);
+    });
+
+    it("typed and wrapped text: integers in range, otherwise dropped", () => {
+      const ok = checkFrameScene(frame({ texts: [text({ chars: 5, wrap: 600 })] }), vocab);
+      expect(ok.scene?.texts[0]?.chars).toBe(5);
+      for (const over of [
+        { chars: 1.5 },
+        { chars: -1 },
+        { wrap: 10 },
+        { wrap: 5000 },
+        { wrap: "x" },
+      ]) {
+        const r = checkFrameScene(frame({ texts: [text(over)] }), vocab);
+        expect(r.scene?.texts).toEqual([]);
+        expect(r.faults).toHaveLength(1);
+      }
+    });
+
+    it("typing and wrapping only cut a text taken from the table", () => {
+      // a hostile line still has to name a key; the words always come from the screened table
+      const r = checkFrameScene(frame({ texts: [text({ key: "not a key", chars: 3 })] }), vocab);
+      expect(r.scene?.texts).toEqual([]);
+    });
+
+    it("accepts the new effects and refuses unknown ones", () => {
+      const e = (name: string) => ({ name, x: 1, y: 1 });
+      const r = checkFrameScene(
+        frame({ effects: [e("leaves"), e("ripple"), e("gust"), e("bomb")] }),
+        vocab,
+      );
+      expect(r.scene?.effects).toHaveLength(3);
+    });
+  });
 });

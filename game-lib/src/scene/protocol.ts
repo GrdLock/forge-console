@@ -21,6 +21,8 @@ export interface LevelScene {
   readonly music: string | null;
   /** A dark level: the page dims everything except a light around `overlay.light`. */
   readonly dark: boolean;
+  /** How the tiles are seen: from the side (the default; a platformer) or from above (an adventure). */
+  readonly view?: "side" | "top";
 }
 
 export interface SceneSprite {
@@ -53,6 +55,10 @@ export interface SceneText {
   readonly size: number;
   readonly color?: string;
   readonly alpha?: number;
+  /** Show only this many characters of the line (a line typing in). Cuts the text, adds nothing. */
+  readonly chars?: number;
+  /** Wrap the line at this width in pixels (at 1280x720). */
+  readonly wrap?: number;
 }
 
 export interface HudIcon {
@@ -74,6 +80,9 @@ export const EFFECT_NAMES = [
   "rain",
   "snow",
   "drip",
+  "leaves",
+  "ripple",
+  "gust",
 ] as const;
 export type EffectName = (typeof EFFECT_NAMES)[number];
 export interface SceneEffect {
@@ -103,6 +112,13 @@ export interface FrameScene {
     readonly dim: number;
     /** For dark levels: where the light is (world tiles) and how big. */
     readonly light?: { readonly x: number; readonly y: number; readonly r: number };
+    /** Several lights for a dark area (the hero, torches, glowing things), world tiles. */
+    readonly lights?: readonly {
+      readonly x: number;
+      readonly y: number;
+      readonly r: number;
+      readonly flicker?: number;
+    }[];
   };
 }
 
@@ -125,6 +141,7 @@ export const SCENE_CAPS = {
   effects: 32,
   sounds: 16,
   hud: 16,
+  lights: 16,
   tileEdits: 256,
   levelTiles: 200 * 100,
   /** The widest (or tallest) level. */

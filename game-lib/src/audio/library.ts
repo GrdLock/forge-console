@@ -1,22 +1,31 @@
 /** The built-in sounds and music (assets/library/): a game may name these without shipping any. */
 export const BUILTIN_SOUNDS = [
+  "blip",
   "boing",
+  "chime",
+  "creak",
   "ding",
+  "door",
   "fall",
   "gate-open",
   "go",
+  "hit",
   "hurt",
   "jump",
   "lap-bell",
   "lose",
   "pickup",
   "pop",
+  "roll",
   "sparkle",
+  "splash",
+  "swing",
   "swoosh",
+  "thud",
   "win",
 ] as const;
 
-export const BUILTIN_MUSIC = ["forest-walk", "happy-tune", "surf-rock"] as const;
+export const BUILTIN_MUSIC = ["amb-cave", "amb-sea", "amb-wind", "forest-walk", "happy-tune", "surf-rock"] as const;
 
 /** The built-in glTF models (assets/library/models/), named `lib:<name>` in a 3D scene. */
 export const BUILTIN_MODELS = [

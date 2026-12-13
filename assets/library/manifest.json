@@ -200,6 +200,51 @@
       "file": "sounds/lose.ogg",
       "volume": 0.7,
       "source": "kenney-digital-audio"
+    },
+    "swing": {
+      "file": "sounds/swing.wav",
+      "volume": 0.6,
+      "source": "forge-made"
+    },
+    "hit": {
+      "file": "sounds/hit.wav",
+      "volume": 0.6,
+      "source": "forge-made"
+    },
+    "blip": {
+      "file": "sounds/blip.wav",
+      "volume": 0.6,
+      "source": "forge-made"
+    },
+    "chime": {
+      "file": "sounds/chime.wav",
+      "volume": 0.6,
+      "source": "forge-made"
+    },
+    "door": {
+      "file": "sounds/door.wav",
+      "volume": 0.6,
+      "source": "forge-made"
+    },
+    "thud": {
+      "file": "sounds/thud.wav",
+      "volume": 0.6,
+      "source": "forge-made"
+    },
+    "splash": {
+      "file": "sounds/splash.wav",
+      "volume": 0.6,
+      "source": "forge-made"
+    },
+    "roll": {
+      "file": "sounds/roll.wav",
+      "volume": 0.6,
+      "source": "forge-made"
+    },
+    "creak": {
+      "file": "sounds/creak.wav",
+      "volume": 0.6,
+      "source": "forge-made"
     }
   },
   "music": {
@@ -214,6 +259,21 @@
     "forest-walk": {
       "file": "music/forest-walk.ogg",
       "source": "oga-calm-track"
+    },
+    "amb-cave": {
+      "file": "music/amb-cave.wav",
+      "volume": 0.5,
+      "source": "forge-made"
+    },
+    "amb-wind": {
+      "file": "music/amb-wind.wav",
+      "volume": 0.5,
+      "source": "forge-made"
+    },
+    "amb-sea": {
+      "file": "music/amb-sea.wav",
+      "volume": 0.5,
+      "source": "forge-made"
     }
   }
 }

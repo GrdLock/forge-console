@@ -38,6 +38,9 @@ export interface Checked<T> {
   readonly faults: readonly string[];
 }
 
+/** The highest tile code a top-down level may use (the adventure's tile table). */
+export const TOP_TILE_MAX = 63;
+
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const BOUND = 5000;
 
@@ -51,7 +54,7 @@ export const isHex = (v: unknown): boolean => typeof v === "string" && HEX.test(
 
 export function checkLevelScene(raw: unknown, vocab: SceneVocabulary): Checked<LevelScene> {
   if (!isRecord(raw) || raw.type !== "level") return { scene: null, faults: ["not a level scene"] };
-  const { width, height, tiles, theme, background, music, dark } = raw;
+  const { width, height, tiles, theme, background, music, dark, view } = raw;
   const faults: string[] = [];
   const dimOk = (v: unknown) =>
     isFiniteNumber(v) && Number.isInteger(v) && v >= 1 && v <= SCENE_CAPS.levelSide;
@@ -73,10 +76,15 @@ export function checkLevelScene(raw: unknown, vocab: SceneVocabulary): Checked<L
   if (music !== null && !(typeof music === "string" && vocab.music.has(music))) {
     faults.push("unknown music");
   }
+  if (view !== undefined && view !== "side" && view !== "top") faults.push("unknown view");
+  // a top view has its own, smaller set of tile codes
+  if (view === "top" && !(tiles as number[]).every((t) => t <= TOP_TILE_MAX))
+    faults.push("tile code over the top-down maximum");
   if (faults.length) return { scene: null, faults };
   return {
     scene: {
       type: "level",
+      ...(view === "top" ? { view: "top" as const } : {}),
       width: w,
       height: h,
       tiles: tiles as number[],
@@ -133,7 +141,9 @@ export function checkCommonParts(
       (TEXT_ANCHORS as readonly unknown[]).includes(t.anchor) &&
       num(t.size, 6, 160) &&
       opt(t.color, isHex) &&
-      opt(t.alpha, (v) => num(v, 0, 1));
+      opt(t.alpha, (v) => num(v, 0, 1)) &&
+      opt(t.chars, (v) => num(v, 0, 2000) && Number.isInteger(v)) &&
+      opt(t.wrap, (v) => num(v, 120, 1200) && Number.isInteger(v));
     if (!ok) fault("text that is not a known key with number or key arguments");
     return ok;
   });
@@ -160,6 +170,12 @@ export function checkCommonParts(
   const ov = isRecord(raw.overlay) ? raw.overlay : {};
   const light = ov.light;
   const lightOk = isRecord(light) && num(light.x) && num(light.y) && num(light.r, 0, 100);
+  const lights = cappedList<unknown>("lights", ov.lights, fault, SCENE_CAPS.lights).filter((l) => {
+    const ok =
+      isRecord(l) && num(l.x) && num(l.y) && num(l.r, 0, 20) && opt(l.flicker, (v) => num(v, 0, 1));
+    if (!ok) fault("bad light");
+    return ok;
+  }) as { x: number; y: number; r: number; flicker?: number }[];
   const overlay =
     num(ov.fade, 0, 1) && num(ov.dim, 0, 1)
       ? {
@@ -168,6 +184,7 @@ export function checkCommonParts(
           ...(lightOk
             ? { light: { x: light.x as number, y: light.y as number, r: light.r as number } }
             : {}),
+          ...(lights.length ? { lights } : {}),
         }
       : (fault("bad overlay"), { fade: 0, dim: 0 });
   return { texts, hud, sounds, overlay };
