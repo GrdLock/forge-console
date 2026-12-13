@@ -9,6 +9,14 @@
  * options, the countdown tour, a race, the pause menu (resume, restart, both helpers, quit) and
  * back out. Platformer (`lumi`): the title, the story, the map, a level, the pause menu and out.
  *
+ * `--throttle N [--fps F]` walks the starts instead, on a slow page: the CPU slowed N times (6 is a
+ * stand-in for the handheld) and the page's frame rate capped at F (default 5) frames a second.
+ * Racing: title, story skip, a cup start with the intro skipped, then every track's start from the
+ * time-trial list (a seeded save has the cups open), each driven for a moment, paused and quit.
+ * Platformer: title, story, the map, the first level with keys, then every level start through the
+ * test hook. Nothing may stop and no scene may fault; the time each level took to build (in the
+ * worker and on the page's main thread) is printed per track.
+ *
  * Needs Playwright's Chromium (a headed window, so the frame loop runs). Starts the dev page for
  * the game's dimension on a port of its own. Screenshots land in `.forge/walk/`.
  */
@@ -18,14 +26,28 @@ import { chromium, type Page } from "playwright";
 import { readGameFolder } from "./game-folder.ts";
 import { open2dPage, open3dPage } from "./page-2d.ts";
 
-const game = process.argv[2] ?? "whizzwood";
+const args = process.argv.slice(2);
+const game = args.find((a) => !a.startsWith("--") && !/^\d+$/.test(a)) ?? "whizzwood";
+const flag = (name: string, d: number): number => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? Number(args[i + 1]) || d : d;
+};
+const throttle = args.includes("--throttle") ? flag("throttle", 6) : 1;
+const fpsCap = flag("fps", 5);
+/** Waits and holds are longer on a slow page: the game runs slower than real time there. */
+const slow = throttle > 1 ? 3 : 1;
 const dimension = (readGameFolder(resolve("games", game)).manifest as { dimension: string })
   .dimension;
 const out = resolve(".forge", "walk");
 mkdirSync(out, { recursive: true });
 
 type Forge = {
-  host: { faults: number; running: boolean };
+  host: {
+    faults: number;
+    running: boolean;
+    stopReason: string | null;
+    levels: { workerMs: number; pageMs: number }[];
+  };
   info: { faults: number };
   test(call: string, args?: unknown[]): Promise<unknown>;
 };
@@ -38,14 +60,34 @@ const browser = await chromium.launch({
   args: ["--disable-background-timer-throttling", "--disable-renderer-backgrounding"],
 });
 
+let seedSave: string | null = null;
 async function open(tag: string): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  if (throttle > 1) {
+    // a page whose frames come few and far between, like a hidden pane or a busy handheld
+    await context.addInitScript((fps: number) => {
+      window.requestAnimationFrame = (cb) =>
+        window.setTimeout(() => cb(performance.now()), 1000 / fps);
+    }, fpsCap);
+  }
+  if (seedSave)
+    await context.addInitScript(
+      ([key, value]) => localStorage.setItem(key as string, value as string),
+      [`forge:save:${game}`, seedSave],
+    );
   const page = await context.newPage();
+  if (throttle > 1) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttle });
+  }
   page.on("pageerror", (e) => problems.push(`${tag}: page error: ${e.message.slice(0, 200)}`));
+  page.on("console", (m) => {
+    if (m.text().startsWith("game stopped:")) problems.push(`${tag}: ${m.text().slice(0, 600)}`);
+  });
   await page.goto(`${pageServer.url}/?game=${game}&test=1&seed=1`);
   await page.waitForFunction(() => "__forge" in globalThis, null, { timeout: 90000 });
   await page.bringToFront();
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(1500 * slow);
   return page;
 }
 
@@ -53,7 +95,12 @@ const state = (page: Page) =>
   page.evaluate(async () => {
     const f = (globalThis as never as { __forge: Forge }).__forge;
     const facts = (await f.test("facts")) as { screen?: string };
-    return { screen: facts.screen ?? "?", faults: f.host.faults, running: f.host.running };
+    return {
+      screen: facts.screen ?? "?",
+      faults: f.host.faults,
+      running: f.host.running,
+      why: f.host.stopReason,
+    };
   });
 
 /** Presses a key, waits a moment and checks nothing broke; returns the screen it ended on. */
@@ -65,11 +112,12 @@ async function press(
   delay = 70,
 ): Promise<string> {
   await page.keyboard.press(key, { delay });
-  await page.waitForTimeout(wait);
+  await page.waitForTimeout(wait * slow);
   const s = await state(page);
   steps++;
   if (s.faults > 0) problems.push(`${tag}: ${s.faults} scene faults after ${key} (on ${s.screen})`);
-  if (!s.running) problems.push(`${tag}: the game stopped after ${key} (on ${s.screen})`);
+  if (!s.running)
+    problems.push(`${tag}: the game stopped after ${key} (on ${s.screen}): ${s.why ?? "?"}`);
   return s.screen;
 }
 
@@ -95,12 +143,12 @@ async function shot(page: Page, name: string): Promise<void> {
 /** Holds a key for `ms` while the game keeps running, checking for faults after. */
 async function hold(page: Page, tag: string, keys: string[], ms: number): Promise<void> {
   for (const k of keys) await page.keyboard.down(k);
-  await page.waitForTimeout(ms);
+  await page.waitForTimeout(ms * slow);
   for (const k of keys) await page.keyboard.up(k);
   const s = await state(page);
   steps++;
   if (s.faults > 0) problems.push(`${tag}: ${s.faults} scene faults while driving`);
-  if (!s.running) problems.push(`${tag}: the game stopped while driving`);
+  if (!s.running) problems.push(`${tag}: the game stopped while driving: ${s.why ?? "?"}`);
 }
 
 async function walkRacer(): Promise<void> {
@@ -174,10 +222,10 @@ async function race(page: Page): Promise<void> {
   await press(page, t, "ArrowUp"); // the menus left the cursor on a locked cup
   await press(page, t, "Space");
   await expectScreen(page, t, ["tour", "race"]);
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(1200 * slow);
   await shot(page, "tour");
   await until(page, t, "Space", "race", 4); // A skips the tour
-  await page.waitForTimeout(3600); // the countdown
+  await page.waitForTimeout(3600 * slow); // the countdown
   await hold(page, t, ["Space", "ArrowRight"], 2500);
   await hold(page, t, ["Space", "ArrowLeft", "KeyQ"], 2500); // gas, steer and drift
   await press(page, t, "KeyK"); // an item, if there is one
@@ -258,8 +306,119 @@ async function walkPlatformer(): Promise<void> {
   }
 }
 
+const buildTimes: { name: string; workerMs: number; pageMs: number }[] = [];
+async function noteBuild(page: Page, name: string): Promise<void> {
+  const last = await page.evaluate(() => {
+    const f = (globalThis as never as { __forge: Forge }).__forge;
+    return f.host.levels.at(-1) ?? null;
+  });
+  if (last) buildTimes.push({ name, ...last });
+  else problems.push(`${name}: no level was built`);
+}
+
+/** The throttled racer walk: every start, on a slow CPU and a page with few frames a second. */
+async function walkRacerStarts(): Promise<void> {
+  seedSave = JSON.stringify({ v: 1, medal: { "acorn.0": 1, "splash.0": 1 } });
+  const ids = ["meadow", "farm", "hills", "beach", "caves", "cliffs", "snow", "town", "summit"];
+  const t = `slow ${throttle}x, ${fpsCap} fps`;
+  const page = await open(t);
+  await expectScreen(page, t, "title");
+  await press(page, t, "Space");
+  await expectScreen(page, t, "story");
+  await press(page, t, "KeyJ", 600, 0); // a quick tap skips the story
+  await expectScreen(page, t, "home");
+  const quit = async (tag: string) => {
+    await press(page, tag, "Enter", 600);
+    await expectScreen(page, tag, "pause");
+    for (let i = 0; i < 4; i++) await press(page, tag, "ArrowDown", 300);
+    await press(page, tag, "Space", 600);
+    await expectScreen(page, tag, "home");
+  };
+  const begin = async (tag: string, want: string | null) => {
+    // the intro (the fly-over) is skipped with a quick tap of B, the way the owner did it
+    await expectScreen(page, tag, ["tour", "race"]);
+    await press(page, tag, "KeyJ", 800, 0);
+    await until(page, tag, "Space", "race", 6);
+    if (want) {
+      const track = await page.evaluate(async () => {
+        const f = (globalThis as never as { __forge: Forge }).__forge;
+        return ((await f.test("facts")) as { track: string }).track;
+      });
+      if (track !== want) problems.push(`${tag}: started "${track}", wanted "${want}"`);
+    }
+    await page.waitForTimeout(4000 * slow); // the countdown
+    await hold(page, tag, ["Space", "ArrowRight"], 1500);
+    await shot(page, `slow-${tag.replace(/\W+/g, "-")}`);
+    await noteBuild(page, tag);
+    await quit(tag);
+  };
+  // the cup: home → cups → A
+  await press(page, t, "Space");
+  await expectScreen(page, t, "cups");
+  await press(page, t, "Space", 800);
+  await begin("cup acorn", "meadow");
+  // every track from the time-trial list, in the cups' order
+  let at = 0;
+  for (const [i, id] of ids.entries()) {
+    await press(page, id, "ArrowDown"); // home → the trial item
+    await press(page, id, "Space");
+    await expectScreen(page, id, "trial");
+    for (let k = 0; k < (i - at + ids.length) % ids.length; k++)
+      await press(page, id, "ArrowDown", 150);
+    at = i;
+    await press(page, id, "Space", 800);
+    await begin(`trial ${id}`, id);
+  }
+  await page.context().close();
+}
+
+/** The throttled platformer walk: the title, the map, a level with keys, then every level. */
+async function walkPlatformerStarts(): Promise<void> {
+  const t = `slow ${throttle}x, ${fpsCap} fps`;
+  const page = await open(t);
+  await expectScreen(page, t, "title");
+  await press(page, t, "Space");
+  if ((await state(page)).screen === "story") await until(page, t, "Space", "map", 20);
+  await expectScreen(page, t, "map");
+  await press(page, t, "Space", 1000); // the first level, with keys
+  await expectScreen(page, t, "level");
+  await noteBuild(page, "level (keys)");
+  await hold(page, t, ["ArrowRight"], 1500);
+  await press(page, t, "Enter", 600);
+  await expectScreen(page, t, "pause");
+  for (let i = 0; i < 4; i++) await press(page, t, "ArrowDown", 300);
+  await press(page, t, "Space", 800); // leave the level
+  // every level through the test hook (the map gates the rest behind play)
+  const levels = (await page.evaluate(async () => {
+    const f = (globalThis as never as { __forge: Forge }).__forge;
+    return (await f.test("levels")) as string[];
+  })) as string[];
+  for (const id of levels) {
+    await page.evaluate(async (l) => {
+      const f = (globalThis as never as { __forge: Forge }).__forge;
+      await f.test("start", [l, { seed: 1 }]);
+    }, id);
+    await page.waitForTimeout(1200 * slow);
+    await hold(page, id, ["ArrowRight"], 800);
+    await noteBuild(page, `level ${id}`);
+  }
+  await page.context().close();
+}
+
 try {
-  if (dimension === "3d") await walkRacer();
+  {
+    // a first load makes the dev server optimise its dependencies and reload; do that unseen
+    const warm = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const wp = await warm.newPage();
+    await wp.goto(`${pageServer.url}/?game=${game}&test=1&seed=1`);
+    await wp.waitForFunction(() => "__forge" in globalThis, null, { timeout: 90000 });
+    await wp.waitForTimeout(3000);
+    await warm.close();
+  }
+  if (throttle > 1) {
+    if (dimension === "3d") await walkRacerStarts();
+    else await walkPlatformerStarts();
+  } else if (dimension === "3d") await walkRacer();
   else await walkPlatformer();
 } finally {
   await browser.close();
@@ -267,6 +426,14 @@ try {
 }
 
 console.log(`${game}: ${steps} steps on the real page, screenshots in .forge/walk/`);
+if (buildTimes.length) {
+  console.log(`\nLevel build times at ${throttle}x CPU, ${fpsCap} fps page (ms):`);
+  console.log("  start".padEnd(24) + "worker step".padStart(12) + "page build".padStart(12));
+  for (const b of buildTimes)
+    console.log(
+      `  ${b.name.padEnd(22)}${String(b.workerMs).padStart(12)}${String(b.pageMs).padStart(12)}`,
+    );
+}
 if (problems.length) {
   console.log(`\n${problems.length} problem(s):\n  ${[...new Set(problems)].join("\n  ")}`);
   process.exit(1);
