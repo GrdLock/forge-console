@@ -1,0 +1,242 @@
+{
+  "harbour": {
+    "sky": ["#9ad8f8", "#d4f0ff"],
+    "layers": [
+      {
+        "kind": "cloud-shadows",
+        "color": "#0e3a5a",
+        "factor": 1.12,
+        "seed": 3,
+        "speed": 0.5,
+        "place": "low"
+      },
+      {
+        "kind": "high-clouds",
+        "color": "#ffffff",
+        "factor": 1.55,
+        "seed": 5,
+        "alpha": 0.55,
+        "speed": 0.6,
+        "place": "high"
+      }
+    ]
+  },
+  "canyon": {
+    "sky": ["#ffd8a8", "#ffeacc"],
+    "layers": [
+      {
+        "kind": "cloud-shadows",
+        "color": "#4a1a0e",
+        "factor": 1.1,
+        "seed": 8,
+        "speed": 0.4,
+        "place": "low"
+      },
+      {
+        "kind": "high-clouds",
+        "color": "#fff2e0",
+        "factor": 1.6,
+        "seed": 9,
+        "alpha": 0.35,
+        "speed": 0.5,
+        "place": "high"
+      }
+    ]
+  },
+  "marsh": {
+    "sky": ["#a8c8b8", "#d8e8d8"],
+    "layers": [
+      {
+        "kind": "mist",
+        "color": "#e8f4ea",
+        "factor": 1.08,
+        "seed": 11,
+        "speed": 0.25,
+        "place": "low"
+      },
+      {
+        "kind": "cloud-shadows",
+        "color": "#1a2a22",
+        "factor": 1.15,
+        "seed": 12,
+        "speed": 0.3,
+        "place": "low"
+      },
+      {
+        "kind": "mist",
+        "color": "#f4fbf4",
+        "factor": 1.4,
+        "seed": 13,
+        "alpha": 0.8,
+        "speed": 0.4,
+        "place": "high"
+      }
+    ]
+  },
+  "frost": {
+    "sky": ["#c8e4ff", "#f0f8ff"],
+    "layers": [
+      {
+        "kind": "cloud-shadows",
+        "color": "#2a4a7a",
+        "factor": 1.12,
+        "seed": 15,
+        "speed": 0.5,
+        "place": "low"
+      },
+      {
+        "kind": "high-clouds",
+        "color": "#f4faff",
+        "factor": 1.55,
+        "seed": 16,
+        "alpha": 0.6,
+        "speed": 0.7,
+        "place": "high"
+      }
+    ]
+  },
+  "gears": {
+    "sky": ["#e8b890", "#f4d8c0"],
+    "layers": [
+      {
+        "kind": "mist",
+        "color": "#ffe2c4",
+        "factor": 1.1,
+        "seed": 18,
+        "speed": 0.35,
+        "place": "low"
+      },
+      {
+        "kind": "high-clouds",
+        "color": "#c8b8a8",
+        "factor": 1.5,
+        "seed": 19,
+        "alpha": 0.45,
+        "speed": 0.5,
+        "place": "high"
+      }
+    ]
+  },
+  "tower": {
+    "sky": ["#ff9a7a", "#8a6ab8"],
+    "layers": [
+      {
+        "kind": "valley",
+        "color": "#7a8a6a",
+        "factor": 0.12,
+        "seed": 21,
+        "alpha": 0.6,
+        "place": "under"
+      },
+      {
+        "kind": "cloudbank",
+        "color": "#ffd8d0",
+        "factor": 0.3,
+        "seed": 22,
+        "alpha": 0.55,
+        "speed": 0.4,
+        "place": "under"
+      },
+      {
+        "kind": "clouds",
+        "color": "#ffe6e0",
+        "factor": 0.55,
+        "seed": 23,
+        "alpha": 0.85,
+        "speed": 0.9,
+        "place": "under"
+      },
+      {
+        "kind": "high-clouds",
+        "color": "#ffe0d0",
+        "factor": 1.6,
+        "seed": 24,
+        "alpha": 0.5,
+        "speed": 0.8,
+        "place": "high"
+      }
+    ]
+  },
+  "storm": {
+    "sky": ["#5a4a8a", "#2a2450"],
+    "layers": [
+      {
+        "kind": "cloudbank",
+        "color": "#6a5a9a",
+        "factor": 0.2,
+        "seed": 25,
+        "alpha": 0.7,
+        "speed": 0.6,
+        "place": "under"
+      },
+      {
+        "kind": "clouds",
+        "color": "#8a7ab8",
+        "factor": 0.5,
+        "seed": 26,
+        "alpha": 0.9,
+        "speed": 1.4,
+        "place": "under"
+      },
+      {
+        "kind": "high-clouds",
+        "color": "#b8a8e0",
+        "factor": 1.6,
+        "seed": 27,
+        "alpha": 0.45,
+        "speed": 1.2,
+        "place": "high"
+      }
+    ]
+  },
+  "starlight": {
+    "sky": ["#0a1030", "#1a2a5a"],
+    "layers": [
+      {
+        "kind": "sea-far",
+        "color": "#0e2a4a",
+        "factor": 0.18,
+        "seed": 28,
+        "place": "under"
+      },
+      {
+        "kind": "stars",
+        "color": "#ffffff",
+        "factor": 0.06,
+        "seed": 29,
+        "place": "under"
+      },
+      {
+        "kind": "high-clouds",
+        "color": "#8a9ad8",
+        "factor": 1.5,
+        "seed": 30,
+        "alpha": 0.3,
+        "speed": 0.5,
+        "place": "high"
+      }
+    ]
+  },
+  "title": {
+    "sky": ["#9ad8f8", "#d4f0ff"],
+    "layers": [
+      {
+        "kind": "cloud-shadows",
+        "color": "#0e3a5a",
+        "factor": 1.12,
+        "seed": 3,
+        "speed": 0.5,
+        "place": "low"
+      },
+      {
+        "kind": "high-clouds",
+        "color": "#ffffff",
+        "factor": 1.55,
+        "seed": 31,
+        "alpha": 0.6,
+        "speed": 0.6,
+        "place": "high"
+      }
+    ]
+  }
+}
