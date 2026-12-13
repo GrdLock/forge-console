@@ -1696,7 +1696,7 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
   }
 
   // ---- the bot test interface --------------------------------------------------------------------
-  const test: GameUnderTest = {
+  const test: GameUnderTest & { warp(to: number, budget?: number): boolean } = {
     levels: () => [...order, "game"],
     start(level: string, options: StartOptions & { route?: number }) {
       bot = true;
@@ -1716,6 +1716,18 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
         run = newRun("bot", idx);
       }
       startStage();
+    },
+    /**
+     * Tools only (`games:fps`): the pilot flies on, at most `budget` steps a call, until the stage
+     * is `to` of the way through (1: the boss fight has begun). True once it is there or over.
+     */
+    warp(to: number, budget = 900): boolean {
+      for (let i = 0; i < budget; i++) {
+        if (!bot || !sim || won || lost) return true;
+        if (to >= 1 ? sim.boss?.state === "fight" : this.status().progress >= to) return true;
+        this.step(this.pilot());
+      }
+      return false;
     },
     step(p: PadState) {
       if (!bot || !sim) return;

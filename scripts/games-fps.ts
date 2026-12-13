@@ -32,6 +32,7 @@ const manifest = readGameFolder(resolve("games", game)).manifest as {
 };
 const is3d = manifest.dimension === "3d";
 const adventure = manifest.family === "adventure";
+const shooter = manifest.family === "shooter";
 // a racer is measured on the busiest track of each cup (the most scenery, hazards and branches)
 const levelsAt = args.indexOf("--levels");
 const LEVELS =
@@ -41,7 +42,12 @@ const LEVELS =
       ? ["meadow", "beach", "caves", "town", "summit"]
       : adventure
         ? ["thimblewick", "mossmere", "saltreed", "kelpglass", "highwhistle", "edge", "margin"]
-        : ["1-1", "2-2", "3-2", "4-3"];
+        : shooter
+          ? ["harbour", "canyon", "marsh", "frost", "gears", "tower", "starlight"].flatMap((id) => [
+              `${id}@half`,
+              `${id}@boss`,
+            ])
+          : ["1-1", "2-2", "3-2", "4-3"];
 // a page of its own, so the measurement is of today's code even if an old `pnpm play` is up
 const page2d = await (is3d ? open3dPage() : open2dPage());
 const URL = page2d.url;
@@ -122,17 +128,36 @@ for (const tier of is3d ? TIERS : [""])
           (m) => ((globalThis as never as { __sm: string }).__sm = m),
           process.env.SM,
         );
-      const cdp = await context.newCDPSession(page);
-      await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttle });
+      // a shooter's `stage@half` or `stage@boss`: the pilot flies there first, at full speed
+      const [levelId, mark] = level.split("@") as [string, string | undefined];
       await page.evaluate(
         ([l]) =>
           (
             globalThis as never as { __forge: { test(c: string, a: unknown[]): Promise<unknown> } }
           ).__forge.test("start", [l, { seed: 1, assist: true }]),
-        [level] as const,
+        [levelId] as const,
       );
+      if (mark) {
+        const to = mark === "boss" ? 1 : 0.5;
+        for (let i = 0; i < 400; i++) {
+          const done = await page.evaluate(
+            (t) =>
+              (
+                globalThis as never as {
+                  __forge: { test(c: string, a: unknown[]): Promise<unknown> };
+                }
+              ).__forge.test("warp", [t]),
+            to,
+          );
+          if (done) break;
+        }
+      }
+      const cdp = await context.newCDPSession(page);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttle });
       await page.bringToFront();
-      if (!is3d && !adventure) await page.keyboard.down("ArrowRight");
+      if (shooter)
+        await page.keyboard.down("Space"); // fire all the way, weaving below
+      else if (!is3d && !adventure) await page.keyboard.down("ArrowRight");
       else await page.keyboard.down("Space"); // gas; a racer drives itself into the track edge and is carried back
       // warm up, then measure while the player runs right and jumps now and then
       const t0 = Date.now();
@@ -158,6 +183,13 @@ for (const tier of is3d ? TIERS : [""])
           await page.waitForTimeout(500);
           await page.keyboard.press("Space");
           await page.waitForTimeout(250);
+          await page.keyboard.up(dir);
+          continue;
+        }
+        if (shooter) {
+          const dir = ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"][turn++ % 4]!;
+          await page.keyboard.down(dir);
+          await page.waitForTimeout(700);
           await page.keyboard.up(dir);
           continue;
         }
@@ -204,12 +236,15 @@ for (const tier of is3d ? TIERS : [""])
 await browser.close();
 page2d.close();
 
+const LW = Math.max(6, ...LEVELS.map((l) => l.length));
 const header =
-  "tier    level   cpu   frames    fps    p50    p95    p99  >20ms% >50ms%  stepMax  paint  maxpaint  build";
+  "tier    " +
+  "level".padEnd(LW) +
+  "  cpu   frames    fps    p50    p95    p99  >20ms% >50ms%  stepMax  paint  maxpaint  build";
 console.log(`\n${game} at 1280x720, ${seconds}s per level\n${header}`);
 for (const r of rows) {
   console.log(
-    `${(r.tier || "-").padEnd(7)} ${r.level.padEnd(6)} ${`${r.throttle}x`.padStart(4)} ${String(r.frames).padStart(8)} ${r.fps.toFixed(1).padStart(6)} ` +
+    `${(r.tier || "-").padEnd(7)} ${r.level.padEnd(LW)} ${`${r.throttle}x`.padStart(4)} ${String(r.frames).padStart(8)} ${r.fps.toFixed(1).padStart(6)} ` +
       `${r.p50.toFixed(1).padStart(6)} ${r.p95.toFixed(1).padStart(6)} ${r.p99.toFixed(1).padStart(6)} ` +
       `${r.over20.toFixed(2).padStart(7)} ${r.over50.toFixed(2).padStart(6)} ${r.stepMax.toFixed(1).padStart(8)} ` +
       `${r.paintMs.toFixed(0).padStart(6)} ${r.maxPaintMs.toFixed(0).padStart(9)} ${r.buildMs.toFixed(0).padStart(6)}`,
