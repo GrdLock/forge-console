@@ -497,6 +497,12 @@ export function createPilot(sim: Sim, progress: Progress, talkView: () => TalkVi
           break;
         case "switch":
           if (d.seconds) {
+            if (
+              rp.n > 0 &&
+              d.race &&
+              Math.hypot(sim.hero.x - (d.race[0] + 0.5), sim.hero.y - (d.race[1] + 0.5)) < 0.9
+            )
+              timedWon.add(key);
             if (rp.n > 0 && d.race)
               out.push({
                 key: `${key}:race`,
@@ -506,7 +512,7 @@ export function createPilot(sim: Sim, progress: Progress, talkView: () => TalkVi
                 ty: d.race[1],
                 goals: [{ x: d.race[0], y: d.race[1], face: -1, act: "none" }],
               });
-            else if (rp.n <= 0 && !done)
+            else if (rp.n <= 0 && !done && !timedWon.has(key))
               out.push({
                 key,
                 kind: "timed",
@@ -749,6 +755,8 @@ export function createPilot(sim: Sim, progress: Progress, talkView: () => TalkVi
   }
 
   // ---- choosing ------------------------------------------------------------------------------
+  const timedWon = new Set<string>();
+
   function choose(): Obj | null {
     const tiles = sim.tiles;
     const h = here();

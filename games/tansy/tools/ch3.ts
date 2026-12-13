@@ -86,6 +86,7 @@ let ridge = meadowBox();
 ridge = fill(ridge, 1, 5, 18, 1, ",");
 ridge = scatter(ridge, "B", 5, 9);
 ridge = scatter(ridge, "T", 4, 10);
+ridge = put(ridge, [[19, 5, ","]]);
 
 export const MOSSMERE: AreaSpec = {
   id: "mossmere",
@@ -135,6 +136,7 @@ export const MOSSMERE: AreaSpec = {
     npc("hill", 4, 3, "duck2"),
     enemy("hill", 5, 8, "mudbug"),
     sign("ridge", 5, 4, "sign-ridge"),
+    gate("g-quarry", "ridge", 18, 5, 1, 1, "door", undefined, { not: { flag: "mill-done" } }),
     npc("ridge", 15, 3, "duck3"),
     berries("ridge", 10, 8, 4),
     enemy("ridge", 7, 3, "thistle"),
@@ -142,10 +144,12 @@ export const MOSSMERE: AreaSpec = {
   entries: {
     west: ["ford", 2, 5, "e"],
     "mill-out": ["mill", 16, 4, "s"],
+    "quarry-out": ["ridge", 17, 5, "w"],
   },
   exits: [
     { room: "ford", x: 0, y: 5, to: ["thimblewick", "east"] },
     { room: "mill", x: 16, y: 3, to: ["mill-in", "in"] },
+    { room: "ridge", x: 19, y: 5, to: ["quarry", "in"], when: { flag: "mill-done" } },
   ],
   chapter: {
     id: "mossmere",

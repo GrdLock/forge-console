@@ -26,7 +26,7 @@ const g = createAdventureRuntime({
 g.start(level, { seed: 1, assist: { invulnerable: true } });
 for (let i = 0; i < Number(secs) * 60; i++) {
   g.step(g.pilot());
-  if (i % 300 === 0 && i > 14000)
+  if (i % 300 === 0 && i > 18000)
     console.log(
       (i / 60).toFixed(0).padStart(4),
       JSON.stringify(g.facts()),

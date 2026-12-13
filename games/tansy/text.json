@@ -133,5 +133,10 @@
   "d.sign-shallows.0": "A sign: Shallow water is safe to wade, but it slows you down.",
   "d.sign-creek.0": "A sign: Deep water. A little sprout by the bank could help.",
   "d.sign-sluice.0": "A sign: Hit the knob and the sluice gate opens for a short while. Be quick!",
-  "d.sign-ridge.0": "A sign: Ducklings like to hide up on the ridge."
+  "d.sign-ridge.0": "A sign: Ducklings like to hide up on the ridge.",
+  "area.quarry": "Pebblestep Quarry",
+  "boss.chalkjaw": "Chalkjaw",
+  "d.sign-pods.0": "A sign: Plant a pod near a cracked wall. Stand back. Pop!",
+  "d.sign-rollers.0": "A sign: Boulders on a timetable. Count the rumbles and go between.",
+  "d.sign-crack.0": "A sign: Something sounds hollow behind that cracked wall."
 }

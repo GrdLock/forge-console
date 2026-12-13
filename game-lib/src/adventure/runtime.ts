@@ -546,7 +546,7 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
               x: rp.x,
               y: rp.y + 0.5,
               t: t60(),
-              rot: t60() * 6,
+              rot: (t60() * 6) % (Math.PI * 2),
               z: zOf(rp.y, H),
             });
           break;

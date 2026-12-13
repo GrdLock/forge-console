@@ -352,5 +352,32 @@
         "say": "d.sign-ridge.0"
       }
     }
+  },
+  "sign-pods": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-pods.0"
+      }
+    }
+  },
+  "sign-rollers": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-rollers.0"
+      }
+    }
+  },
+  "sign-crack": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-crack.0"
+      }
+    }
   }
 }
