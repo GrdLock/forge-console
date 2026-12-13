@@ -285,17 +285,74 @@ try {
   );
   check("kid: no test hook in the racer page", wpage.testHook === false, wpage);
   check("kid: the racer shows no error", wpage.error === "none", wpage);
-  // title -> the intro story -> home; B goes back, and B on the title leaves
+  // The whole opening, as a child plays it: title, the story (skipped with a quick tap of B),
+  // every menu and back, a cup race with its tour and countdown, the pause menu, and out. Kid mode
+  // has no test hook, so this checks the window stays up with no error after each part, and the
+  // screenshots show where it got to; the adult run below checks the screens by name.
   const game3 = () => pageFor("forge-game://");
-  await game3()?.keyboard.press("Space");
-  await sleep(1200);
-  await game3()?.keyboard.press("Space");
-  await sleep(1200);
-  await game3()?.keyboard.press("Space");
-  await sleep(1500);
+  const tap = async (key: string, wait = 450, delay = 70) => {
+    await game3()?.keyboard.press(key, { delay });
+    await sleep(wait);
+  };
+  const holdKeys = async (keys: string[], ms: number) => {
+    for (const k of keys) await game3()?.keyboard.down(k);
+    await sleep(ms);
+    for (const k of keys) await game3()?.keyboard.up(k);
+  };
+  const stillUp = async (name: string) => {
+    const err = await inPage<string>(
+      "forge-game://",
+      "getComputedStyle(document.querySelector('#errors')).display",
+    );
+    check(`kid: ${name}`, (await hasPage("forge-game://")) && err === "none", err);
+  };
+  await tap("Space", 1200); // the title: A
+  await shot("kid-whizzwood-story");
+  await tap("KeyJ", 1200, 0); // skip the story with a quick tap of B
   await shot("kid-whizzwood-home");
-  await game3()?.keyboard.press("KeyJ");
-  await sleep(1200);
+  await stillUp("the racer's title, story and skip work");
+  await tap("Space"); // Cups
+  await tap("ArrowRight");
+  await tap("ArrowLeft");
+  await shot("kid-whizzwood-cups");
+  await tap("KeyJ");
+  await tap("ArrowDown");
+  await tap("Space"); // Time trial
+  await shot("kid-whizzwood-trial");
+  await tap("KeyJ");
+  await tap("ArrowDown");
+  await tap("ArrowDown");
+  await tap("Space"); // Garage
+  for (let i = 0; i < 4; i++) {
+    await tap("ArrowRight", 200);
+    await tap("Space", 200);
+  }
+  await shot("kid-whizzwood-garage");
+  await tap("KeyJ");
+  for (let i = 0; i < 3; i++) await tap("ArrowDown", 200);
+  await tap("Space"); // Helpers
+  await tap("Space");
+  await shot("kid-whizzwood-options");
+  await tap("KeyJ");
+  await stillUp("the racer's cups, trial, garage and helpers menus work");
+  await tap("Space", 1500); // Cups, then A on the first cup: the tour
+  await tap("Space", 1500);
+  await shot("kid-whizzwood-tour");
+  await tap("Space", 4500); // skip the tour, wait out the countdown
+  await holdKeys(["Space", "ArrowRight"], 2500);
+  await holdKeys(["Space", "ArrowLeft"], 2000);
+  await shot("kid-whizzwood-race");
+  await tap("Enter", 700); // pause
+  await shot("kid-whizzwood-pause");
+  await tap("Enter", 700); // resume
+  await holdKeys(["Space"], 1000);
+  await stillUp("the racer's cup race, tour, countdown and pause work");
+  await tap("Enter", 700);
+  for (let i = 0; i < 4; i++) await tap("ArrowDown", 200);
+  await tap("Space", 1000); // quit to the menu
+  await shot("kid-whizzwood-after-race");
+  await stillUp("the racer comes back to its menu from a race");
+  await tap("KeyJ");
   check("kid: B backs out of a racer menu without closing it", await hasPage("forge-game://"));
   await game3()
     ?.keyboard.press("ShiftRight")
@@ -325,6 +382,31 @@ try {
     "adult: the racer's test hook answers with its 27 levels",
     Array.isArray(wlevels) && wlevels.length === 27,
     wlevels,
+  );
+  // the same opening on the page by name: every screen reached, no scene fault, nothing stopped
+  const screenNow = () =>
+    inPage<string>(
+      "forge-game://",
+      "window.__forge.test('facts', []).then((f) => f.screen + ':' + window.__forge.info.faults)",
+    );
+  const wtap = async (key: string, wait = 450, delay = 70) => {
+    await game3()?.keyboard.press(key, { delay });
+    await sleep(wait);
+  };
+  const reached: string[] = [await screenNow()];
+  for (const [key, delay] of [
+    ["Space", 70],
+    ["KeyJ", 0],
+    ["Space", 70],
+    ["KeyJ", 70],
+  ] as const) {
+    await wtap(key, 700, delay);
+    reached.push(await screenNow());
+  }
+  check(
+    "adult: title, story, home, cups and back are reached, with no scene fault",
+    reached.join(" ") === "title:0 story:0 home:0 cups:0 home:0",
+    reached,
   );
   await shot("adult-whizzwood");
   await ipc({ type: "play.stop", playId: wa.data?.playId });

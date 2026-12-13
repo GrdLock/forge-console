@@ -27,6 +27,7 @@
     "device:build": "pnpm --filter @forge/device build",
     "games:build": "node scripts/games-build.ts",
     "games:e2e": "node scripts/games-e2e.ts",
+    "games:walk": "node scripts/games-walk.ts",
     "games:fps": "node scripts/games-fps.ts",
     "games:test": "vitest run tests/games.test.ts tests/whizzwood.test.ts --silent=false",
     "games:shots": "node scripts/games-shots.ts",

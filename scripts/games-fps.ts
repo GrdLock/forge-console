@@ -14,7 +14,8 @@ import { readGameFolder } from "./game-folder.ts";
 
 const args = process.argv.slice(2);
 const game = args[0] && !args[0].startsWith("--") ? args[0] : "lumi";
-const seconds = Number(args[args.indexOf("--seconds") + 1] || 20);
+const secondsAt = args.indexOf("--seconds");
+const seconds = secondsAt >= 0 ? Number(args[secondsAt + 1]) || 20 : 20;
 const is3d =
   (readGameFolder(resolve("games", game)).manifest as { dimension: string }).dimension === "3d";
 // a racer is measured on the busiest track of each cup (the most scenery, hazards and branches)
