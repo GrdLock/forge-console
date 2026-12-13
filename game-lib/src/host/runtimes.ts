@@ -3,9 +3,11 @@ import type { RuntimeFactory } from "../core/runtime.ts";
 import { createAdventureRuntime } from "../adventure/runtime.ts";
 import { createPlatformerRuntime } from "../platformer/runtime.ts";
 import { createRacingRuntime } from "../racing/runtime.ts";
+import { createShooterRuntime } from "../shooter/runtime.ts";
 
 export const RUNTIMES: Record<string, RuntimeFactory> = {
   platformer: createPlatformerRuntime,
   racing: createRacingRuntime,
   adventure: createAdventureRuntime,
+  shooter: createShooterRuntime,
 };

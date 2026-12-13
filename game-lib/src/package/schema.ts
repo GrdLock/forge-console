@@ -5,7 +5,7 @@ const sha256 = z.string().regex(/^[0-9a-f]{64}$/);
 const path = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,80}$/);
 export const gameIdSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/);
 
-export const FAMILIES = ["platformer", "racing", "adventure", "custom"] as const;
+export const FAMILIES = ["platformer", "racing", "adventure", "shooter", "custom"] as const;
 
 /** `forge-game.json`. Unknown fields are rejected, so a typo or a sneaked-in field is an error. */
 export const manifestSchema = z

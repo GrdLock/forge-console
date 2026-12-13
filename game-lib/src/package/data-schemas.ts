@@ -37,6 +37,8 @@ import {
   worldMapSchema,
 } from "../platformer/data.ts";
 
+import * as shooter from "../shooter/data.ts";
+
 export const DATA_SCHEMAS: Record<string, ZodType> = {
   looks: looksFileSchema,
   models: modelsFileSchema,
@@ -65,4 +67,13 @@ export const DATA_SCHEMAS: Record<string, ZodType> = {
   "adventure.shop": shopFileSchema,
   "adventure.story": adventureStorySchema,
   "adventure.tuning": adventureTuningSchema,
+  "shooter.world": shooter.worldSchema,
+  "shooter.stage": shooter.stageSchema,
+  "shooter.enemies": shooter.enemiesFileSchema,
+  "shooter.patterns": shooter.patternsFileSchema,
+  "shooter.weapons": shooter.weaponsFileSchema,
+  "shooter.bosses": shooter.bossesFileSchema,
+  "shooter.story": shooter.storyFileSchema,
+  "shooter.tuning": shooter.tuningSchema,
+  "shooter.hangar": shooter.hangarSchema,
 };

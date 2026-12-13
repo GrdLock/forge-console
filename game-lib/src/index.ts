@@ -36,3 +36,6 @@ export * from "./racing/camera-clear.ts";
 export { createAdventureRuntime } from "./adventure/runtime.ts";
 export type { AdventureDefinition } from "./adventure/runtime.ts";
 export * as adventure from "./adventure/index.ts";
+export { createShooterRuntime } from "./shooter/runtime.ts";
+export type { ShooterDefinition } from "./shooter/runtime.ts";
+export * as shooter from "./shooter/index.ts";

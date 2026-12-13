@@ -6,6 +6,7 @@
 import type { AdventureDefinition } from "./adventure/runtime.ts";
 import type { PlatformerDefinition } from "./platformer/runtime.ts";
 import type { RacingDefinition } from "./racing/runtime.ts";
+import type { ShooterDefinition } from "./shooter/runtime.ts";
 
 export const version = "1.0";
 
@@ -59,6 +60,25 @@ export function defineAdventure(options: AdventureOptions): AdventureDefinition 
   const def: AdventureDefinition = {
     family: "adventure",
     hero: String(options.hero),
+    ...(options.intro !== undefined ? { intro: String(options.intro) } : {}),
+    ...(options.ending !== undefined ? { ending: String(options.ending) } : {}),
+  };
+  return Object.freeze(def);
+}
+
+export interface ShooterOptions {
+  /** The look id of the craft (the hangar's colours are looks of their own). */
+  readonly craft: string;
+  /** Names of story sequences (in `story.json`) played at a new game and after the finale. */
+  readonly intro?: string;
+  readonly ending?: string;
+}
+
+/** Declares a vertical-scrolling 2D shooter made of the package's stages, enemies, patterns and bosses. */
+export function defineShooter(options: ShooterOptions): ShooterDefinition {
+  const def: ShooterDefinition = {
+    family: "shooter",
+    craft: String(options.craft),
     ...(options.intro !== undefined ? { intro: String(options.intro) } : {}),
     ...(options.ending !== undefined ? { ending: String(options.ending) } : {}),
   };
