@@ -1,0 +1,62 @@
+{
+  "burdock": {
+    "keeper": "burdock",
+    "name": "shop.burdock",
+    "items": [
+      {
+        "id": "hat-leaf",
+        "kind": "hat",
+        "look": "hat-leaf",
+        "price": 15,
+        "name": "shop.hat-leaf"
+      },
+      {
+        "id": "hat-bow",
+        "kind": "hat",
+        "look": "hat-bow",
+        "price": 20,
+        "name": "shop.hat-bow"
+      },
+      {
+        "id": "scarf-red",
+        "kind": "scarf",
+        "color": "#e8564a",
+        "price": 10,
+        "name": "shop.scarf-red"
+      },
+      {
+        "id": "scarf-teal",
+        "kind": "scarf",
+        "color": "#2fb8b0",
+        "price": 10,
+        "name": "shop.scarf-teal"
+      },
+      {
+        "id": "scarf-plum",
+        "kind": "scarf",
+        "color": "#9b5fd0",
+        "price": 10,
+        "name": "shop.scarf-plum"
+      },
+      {
+        "id": "petal-buy",
+        "kind": "petal",
+        "price": 60,
+        "name": "shop.petal"
+      },
+      {
+        "id": "ink-buy",
+        "kind": "ink",
+        "price": 40,
+        "name": "shop.ink"
+      },
+      {
+        "id": "hat-crown",
+        "kind": "hat",
+        "look": "hat-crown",
+        "price": 90,
+        "name": "shop.hat-crown"
+      }
+    ]
+  }
+}

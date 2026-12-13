@@ -1,0 +1,57 @@
+{
+  "map": {
+    "title": "quest.map",
+    "steps": [
+      {
+        "text": "quest.map.1",
+        "done": {
+          "flag": "willow-found"
+        }
+      },
+      {
+        "text": "quest.map.2",
+        "done": {
+          "corners": 1
+        }
+      },
+      {
+        "text": "quest.map.3",
+        "done": {
+          "flag": "ending"
+        }
+      }
+    ]
+  },
+  "ducklings": {
+    "title": "quest.ducklings",
+    "steps": [
+      {
+        "text": "quest.ducklings.1",
+        "done": {
+          "count": ["ducklings", 3]
+        }
+      }
+    ],
+    "reward": [
+      {
+        "berries": 20
+      }
+    ]
+  },
+  "kite": {
+    "title": "quest.kite",
+    "steps": [
+      {
+        "text": "quest.kite.1",
+        "done": {
+          "flag": "kite"
+        }
+      }
+    ],
+    "reward": [
+      {
+        "berries": 25
+      }
+    ]
+  }
+}

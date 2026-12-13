@@ -1,0 +1,70 @@
+{
+  "format": "game/1",
+  "id": "tansy",
+  "title": "Tansy and the Windborne Map",
+  "description": "Help Tansy the pangolin follow the torn pieces of the Great Map across the valley and bring the wind home.",
+  "dimension": "2d",
+  "family": "adventure",
+  "library": "1.2",
+  "entry": "src/main.ts",
+  "modules": [
+    {
+      "path": "src/main.ts"
+    }
+  ],
+  "data": {
+    "data/looks.json": {
+      "schema": "looks"
+    },
+    "data/tiles.json": {
+      "schema": "tiles"
+    },
+    "data/backgrounds.json": {
+      "schema": "backgrounds"
+    },
+    "data/tuning.json": {
+      "schema": "adventure.tuning"
+    },
+    "data/items.json": {
+      "schema": "adventure.items"
+    },
+    "data/enemies.json": {
+      "schema": "adventure.enemies"
+    },
+    "data/npcs.json": {
+      "schema": "adventure.npcs"
+    },
+    "data/dialogue.json": {
+      "schema": "adventure.dialogue"
+    },
+    "data/quests.json": {
+      "schema": "adventure.quests"
+    },
+    "data/shop.json": {
+      "schema": "adventure.shop"
+    },
+    "data/story.json": {
+      "schema": "adventure.story"
+    },
+    "data/world.json": {
+      "schema": "adventure.world"
+    },
+    "data/areas/thimblewick.json": {
+      "schema": "adventure.area"
+    },
+    "data/areas/hall.json": {
+      "schema": "adventure.area"
+    },
+    "data/areas/burrow.json": {
+      "schema": "adventure.area"
+    }
+  },
+  "assets": {},
+  "save": {
+    "maxBytes": 4096
+  },
+  "content": {
+    "scary": 0,
+    "violence": 1
+  }
+}

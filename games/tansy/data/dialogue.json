@@ -1,0 +1,259 @@
+{
+  "hollis-1": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hollis",
+        "say": "d.hollis-1.0",
+        "next": "n1"
+      },
+      "n1": {
+        "speaker": "hollis",
+        "say": "d.hollis-1.1",
+        "next": "n2"
+      },
+      "n2": {
+        "speaker": "hero",
+        "say": "d.hollis-1.2",
+        "next": "n3"
+      },
+      "n3": {
+        "speaker": "hollis",
+        "say": "d.hollis-1.3",
+        "do": [
+          {
+            "set": "met-hollis"
+          },
+          {
+            "quest": "map"
+          }
+        ]
+      }
+    }
+  },
+  "hollis-again": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hollis",
+        "say": "d.hollis-again.0",
+        "next": "n1"
+      },
+      "n1": {
+        "speaker": "hollis",
+        "say": "d.hollis-again.1"
+      }
+    }
+  },
+  "hollis-after": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hollis",
+        "say": "d.hollis-after.0"
+      }
+    }
+  },
+  "hollis-end": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hollis",
+        "say": "d.hollis-end.0",
+        "next": "n1"
+      },
+      "n1": {
+        "speaker": "hollis",
+        "say": "d.hollis-end.1"
+      }
+    }
+  },
+  "burdock-shop": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "burdock",
+        "say": "d.burdock-shop.0",
+        "do": [
+          {
+            "shop": "burdock"
+          }
+        ]
+      }
+    }
+  },
+  "whirl-1": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "whirl",
+        "say": "d.whirl-1.0"
+      }
+    }
+  },
+  "pim-1": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "pim",
+        "say": "d.pim-1.0",
+        "next": "n1"
+      },
+      "n1": {
+        "speaker": "posy",
+        "say": "d.pim-1.1",
+        "do": [
+          {
+            "quest": "kite"
+          }
+        ]
+      }
+    }
+  },
+  "pim-done": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "pim",
+        "say": "d.pim-done.0"
+      }
+    }
+  },
+  "posy-1": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "posy",
+        "say": "d.posy-1.0"
+      }
+    }
+  },
+  "quack-1": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "mother-quack",
+        "say": "d.quack-1.0",
+        "next": "n1"
+      },
+      "n1": {
+        "speaker": "mother-quack",
+        "say": "d.quack-1.1",
+        "do": [
+          {
+            "quest": "ducklings"
+          }
+        ]
+      }
+    }
+  },
+  "quack-done": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "mother-quack",
+        "say": "d.quack-done.0",
+        "do": [
+          {
+            "petal": true
+          }
+        ]
+      }
+    }
+  },
+  "duckling-1": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "duckling",
+        "say": "d.duckling-1.0",
+        "do": [
+          {
+            "add": ["ducklings", 1]
+          }
+        ]
+      }
+    }
+  },
+  "ottoline-1": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "ottoline",
+        "say": "d.ottoline-1.0"
+      }
+    }
+  },
+  "sign-roll": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-roll.0"
+      }
+    }
+  },
+  "sign-bells": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-bells.0"
+      }
+    }
+  },
+  "sign-hall": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-hall.0"
+      }
+    }
+  },
+  "sign-map": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-map.0"
+      }
+    }
+  },
+  "sign-willow": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-willow.0"
+      }
+    }
+  },
+  "sign-can": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-can.0"
+      }
+    }
+  },
+  "sign-lock": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-lock.0"
+      }
+    }
+  },
+  "sign-sprout": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-sprout.0"
+      }
+    }
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "mudbug": {
+    "look": "mudbug",
+    "hearts": 1,
+    "speed": 1.4,
+    "brain": "wander",
+    "damage": 1,
+    "drops": [0, 2]
+  },
+  "thistle": {
+    "look": "thistle",
+    "hearts": 2,
+    "speed": 2.4,
+    "brain": "chase",
+    "sight": 5,
+    "damage": 1,
+    "drops": [0, 2]
+  },
+  "hopper": {
+    "look": "hopper",
+    "hearts": 2,
+    "speed": 2.4,
+    "brain": "hopper",
+    "sight": 5,
+    "damage": 1,
+    "drops": [1, 2]
+  },
+  "burrower": {
+    "look": "burrower",
+    "hearts": 2,
+    "speed": 2,
+    "brain": "burrow",
+    "sight": 5,
+    "damage": 1,
+    "drops": [1, 2]
+  },
+  "snapper": {
+    "look": "snapper",
+    "hearts": 3,
+    "speed": 1.6,
+    "brain": "guard",
+    "weak": ["pop"],
+    "damage": 2,
+    "drops": [1, 3]
+  },
+  "gull": {
+    "look": "gull",
+    "hearts": 2,
+    "speed": 2.6,
+    "brain": "flyer",
+    "sight": 6,
+    "damage": 1,
+    "drops": [0, 2]
+  },
+  "spitter": {
+    "look": "spitter",
+    "hearts": 2,
+    "speed": 1,
+    "brain": "shooter",
+    "sight": 7,
+    "damage": 1,
+    "drops": [1, 2]
+  },
+  "snowrunt": {
+    "look": "snowrunt",
+    "hearts": 2,
+    "speed": 5,
+    "brain": "charge",
+    "sight": 7,
+    "damage": 1,
+    "drops": [1, 2]
+  },
+  "wisp": {
+    "look": "wisp",
+    "hearts": 2,
+    "speed": 2.2,
+    "brain": "flyer",
+    "sight": 6,
+    "damage": 1,
+    "drops": [1, 2],
+    "weak": ["gust"]
+  }
+}

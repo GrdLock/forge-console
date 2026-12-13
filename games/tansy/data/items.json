@@ -1,0 +1,63 @@
+{
+  "roll": {
+    "name": "item.roll",
+    "desc": "item.roll.desc",
+    "look": "roll-boots",
+    "kind": "dash"
+  },
+  "can": {
+    "name": "item.can",
+    "desc": "item.can.desc",
+    "look": "watering-can",
+    "kind": "grow"
+  },
+  "pods": {
+    "name": "item.pods",
+    "desc": "item.pods.desc",
+    "look": "pop-pods",
+    "kind": "pop"
+  },
+  "burr": {
+    "name": "item.burr",
+    "desc": "item.burr.desc",
+    "look": "burr-line",
+    "kind": "line",
+    "range": 7
+  },
+  "fan": {
+    "name": "item.fan",
+    "desc": "item.fan.desc",
+    "look": "leaf-fan",
+    "kind": "gust"
+  },
+  "scarf-gold": {
+    "name": "item.scarf-gold",
+    "desc": "item.scarf-gold.desc",
+    "look": "scarf-gold",
+    "kind": "keepsake"
+  },
+  "bigkey-willow": {
+    "name": "item.bigkey-willow",
+    "desc": "item.bigkey-willow.desc",
+    "look": "big-key",
+    "kind": "bigkey"
+  },
+  "bigkey-quarry": {
+    "name": "item.bigkey-quarry",
+    "desc": "item.bigkey-quarry.desc",
+    "look": "big-key",
+    "kind": "bigkey"
+  },
+  "bigkey-grotto": {
+    "name": "item.bigkey-grotto",
+    "desc": "item.bigkey-grotto.desc",
+    "look": "big-key",
+    "kind": "bigkey"
+  },
+  "bigkey-spire": {
+    "name": "item.bigkey-spire",
+    "desc": "item.bigkey-spire.desc",
+    "look": "big-key",
+    "kind": "bigkey"
+  }
+}

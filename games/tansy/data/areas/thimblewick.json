@@ -1,0 +1,224 @@
+{
+  "title": "area.thimblewick",
+  "kind": "overworld",
+  "theme": "village",
+  "background": "none",
+  "music": "happy-tune",
+  "floor": "grass",
+  "rows": [
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT                    ",
+    "T..#####......B.T..TTT.......,,..#####.TT....T...,,..Thhhh.T                    ",
+    "TTB#####...........TT....BB..,,..#####.TT..B.B...,,.T.h..h.T                    ",
+    "T..##,##...........TT........,,..##,##.TT........,,...h..h.T                    ",
+    "T....,.......................,,....,..........T..,,...hhBh.T                    ",
+    "T,,,,,,,,,,,,,,,,,...,,,,,,,,,,,,,,,,,,..........,,........T                    ",
+    "T............................,,..................,,........T                    ",
+    "T............hhhhh.TT........,,........TT........,,........T                    ",
+    "T...T........&...hTTT.T.B....,,..T.T...TTT.......,,...B....T                    ",
+    "T....T.B.....hhhhh.TT........,,........TT.TB.....,,.....T.TT                    ",
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTT..TTTTTTTTTTTTTTTTTTTTTTTTTTTTT                    ",
+    "                    TTTTTTTTT..TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+    "                    T....T.T.,,...h....TT........,,........TT..........TTTTTTTTT",
+    "                    TB.......,,...h..B.TT........,,........TT..........TT.....TT",
+    "                    T........,,...h....TT........,,........TT..........TT....sTT",
+    "                    T........,,...h........vvvvvvvvvvvvhhh.............TT.....TT",
+    "                    T,,,,,,,,,,,,,&,,,,..,,,,,,,,,,,,,,,,,,..,,,,,,,,,,,,,....TT",
+    "                    T........,,...h....................................TT.....TT",
+    "                    T........,,...h....TT..................TT..........TTTTTTTTT",
+    "                    T........,,.T.h....TT...........B.....BTT....B.....TTTTTTTTT",
+    "                    T....B.B.,,...h.T..TT....B.............TT...B............B.T",
+    "                    TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+  ],
+  "parts": [
+    {
+      "kind": "waystone",
+      "x": 3,
+      "y": 7
+    },
+    {
+      "kind": "sign",
+      "dialogue": "sign-roll",
+      "x": 6,
+      "y": 5
+    },
+    {
+      "kind": "chest",
+      "give": [
+        {
+          "berries": 15
+        }
+      ],
+      "x": 15,
+      "y": 8
+    },
+    {
+      "kind": "npc",
+      "npc": "hollis",
+      "x": 32,
+      "y": 6
+    },
+    {
+      "kind": "npc",
+      "npc": "burdock",
+      "x": 27,
+      "y": 7
+    },
+    {
+      "kind": "sign",
+      "dialogue": "sign-map",
+      "x": 37,
+      "y": 5
+    },
+    {
+      "kind": "sign",
+      "dialogue": "sign-hall",
+      "x": 33,
+      "y": 4
+    },
+    {
+      "kind": "scrap",
+      "path": [
+        [29, 16],
+        [35, 16],
+        [45, 16],
+        [56, 16],
+        [67, 16],
+        [72, 16]
+      ],
+      "opens": [],
+      "give": [
+        {
+          "set": "willow-found"
+        }
+      ],
+      "when": {
+        "flag": "met-hollis"
+      },
+      "x": 34,
+      "y": 7
+    },
+    {
+      "kind": "enemy",
+      "enemy": "mudbug",
+      "x": 25,
+      "y": 19
+    },
+    {
+      "kind": "enemy",
+      "enemy": "mudbug",
+      "x": 26,
+      "y": 13
+    },
+    {
+      "kind": "enemy",
+      "enemy": "thistle",
+      "x": 37,
+      "y": 19
+    },
+    {
+      "kind": "berries",
+      "n": 3,
+      "x": 37,
+      "y": 13
+    },
+    {
+      "kind": "enemy",
+      "enemy": "mudbug",
+      "x": 46,
+      "y": 13
+    },
+    {
+      "kind": "sequence",
+      "bells": [
+        [44, 13],
+        [54, 13]
+      ],
+      "order": [0, 1],
+      "opens": ["g-ledge"],
+      "x": 44,
+      "y": 13
+    },
+    {
+      "kind": "sign",
+      "dialogue": "sign-bells",
+      "x": 48,
+      "y": 13
+    },
+    {
+      "kind": "gate",
+      "id": "g-ledge",
+      "w": 1,
+      "h": 3,
+      "style": "door",
+      "x": 58,
+      "y": 15
+    },
+    {
+      "kind": "waystone",
+      "x": 43,
+      "y": 18
+    },
+    {
+      "kind": "enemy",
+      "enemy": "thistle",
+      "x": 45,
+      "y": 7
+    },
+    {
+      "kind": "enemy",
+      "enemy": "mudbug",
+      "x": 54,
+      "y": 7
+    },
+    {
+      "kind": "petal",
+      "x": 56,
+      "y": 2
+    },
+    {
+      "kind": "corner",
+      "x": 56,
+      "y": 3
+    },
+    {
+      "kind": "sign",
+      "dialogue": "sign-willow",
+      "x": 68,
+      "y": 15
+    }
+  ],
+  "entries": {
+    "home": [4, 5, "e"],
+    "hall": [35, 4, "s"],
+    "willow": [76, 15, "s"]
+  },
+  "exits": [
+    {
+      "x": 35,
+      "y": 3,
+      "w": 1,
+      "h": 1,
+      "to": ["hall", "in"]
+    },
+    {
+      "x": 77,
+      "y": 14,
+      "w": 1,
+      "h": 1,
+      "to": ["burrow", "in"]
+    }
+  ],
+  "chapter": {
+    "id": "thimblewick",
+    "order": 1,
+    "challenge": 1,
+    "signature": "roll",
+    "start": {
+      "area": "thimblewick",
+      "entry": "home"
+    },
+    "goal": {
+      "flag": "willow-found"
+    }
+  }
+}

@@ -1,0 +1,104 @@
+{
+  "hollis": {
+    "look": "hollis",
+    "name": "npc.hollis",
+    "talk": [
+      {
+        "if": {
+          "flag": "ending"
+        },
+        "start": "hollis-end"
+      },
+      {
+        "if": {
+          "flag": "willow-found"
+        },
+        "start": "hollis-after"
+      },
+      {
+        "if": {
+          "flag": "met-hollis"
+        },
+        "start": "hollis-again"
+      },
+      {
+        "start": "hollis-1"
+      }
+    ]
+  },
+  "burdock": {
+    "look": "burdock",
+    "name": "npc.burdock",
+    "talk": [
+      {
+        "start": "burdock-shop"
+      }
+    ]
+  },
+  "pim": {
+    "look": "pim",
+    "name": "npc.pim",
+    "talk": [
+      {
+        "if": {
+          "quest": ["kite", "done"]
+        },
+        "start": "pim-done"
+      },
+      {
+        "start": "pim-1"
+      }
+    ]
+  },
+  "posy": {
+    "look": "posy",
+    "name": "npc.posy",
+    "talk": [
+      {
+        "start": "posy-1"
+      }
+    ]
+  },
+  "mother-quack": {
+    "look": "mother-quack",
+    "name": "npc.mother-quack",
+    "talk": [
+      {
+        "if": {
+          "count": ["ducklings", 3]
+        },
+        "start": "quack-done"
+      },
+      {
+        "start": "quack-1"
+      }
+    ]
+  },
+  "duckling": {
+    "look": "duckling",
+    "name": "npc.duckling",
+    "talk": [
+      {
+        "start": "duckling-1"
+      }
+    ]
+  },
+  "ottoline": {
+    "look": "ottoline",
+    "name": "npc.ottoline",
+    "talk": [
+      {
+        "start": "ottoline-1"
+      }
+    ]
+  },
+  "whirl": {
+    "look": "whirl",
+    "name": "npc.whirl",
+    "talk": [
+      {
+        "start": "whirl-1"
+      }
+    ]
+  }
+}

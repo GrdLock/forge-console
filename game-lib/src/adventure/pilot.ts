@@ -872,19 +872,25 @@ export function createPilot(sim: Sim, progress: Progress, talkView: () => TalkVi
     if (!exhausted.has(area.id) || exhausted.get(area.id) !== sig) exhausted.set(area.id, sig);
     for (const [k, v] of exhausted) if (v !== sig) exhausted.delete(k);
     // area graph: from here to the nearest area not yet exhausted
-    const next = nextArea(area.id);
-    if (!next) return null;
-    let best: { x: number; y: number; d: number } | null = null;
-    for (const ex of area.data.exits ?? []) {
-      if (ex.to[0] !== next.hop || !evalCond(progress, ex.when)) continue;
-      for (let yy = ex.y; yy < ex.y + ex.h; yy++)
-        for (let xx = ex.x; xx < ex.x + ex.w; xx++) {
-          const dd = r.dist[yy * r.w + xx]!;
-          if (Number.isFinite(dd) && (!best || dd < best.d)) best = { x: xx, y: yy, d: dd };
-        }
+    const skip = new Set<string>();
+    let best = null as { x: number; y: number; d: number } | null;
+    let next: { hop: string } | null = null;
+    for (let tries = 0; tries < 12; tries++) {
+      next = nextArea(area.id, skip);
+      if (!next) return null;
+      for (const ex of area.data.exits ?? []) {
+        if (ex.to[0] !== next.hop || !evalCond(progress, ex.when)) continue;
+        for (let yy = ex.y; yy < ex.y + ex.h; yy++)
+          for (let xx = ex.x; xx < ex.x + ex.w; xx++) {
+            const dd = r.dist[yy * r.w + xx]!;
+            if (Number.isFinite(dd) && (!best || dd < best.d)) best = { x: xx, y: yy, d: dd };
+          }
+      }
+      if (best) break;
+      skip.add(next.hop);
     }
     void tiles;
-    if (!best) return null;
+    if (!best || !next) return null;
     routeGoal = { x: best.x, y: best.y, face: -1, act: "none" };
     route = routeTo(r, best.x, best.y) ?? [];
     lastExit = { area: next.hop, x: best.x, y: best.y };
@@ -899,7 +905,7 @@ export function createPilot(sim: Sim, progress: Progress, talkView: () => TalkVi
   }
 
   /** The first hop toward the nearest area that is unvisited or not yet exhausted. */
-  function nextArea(from: string): { hop: string } | null {
+  function nextArea(from: string, skip: ReadonlySet<string> = new Set()): { hop: string } | null {
     const seen = new Map<string, string>([[from, ""]]);
     let frontier = [from];
     while (frontier.length) {
@@ -911,6 +917,7 @@ export function createPilot(sim: Sim, progress: Progress, talkView: () => TalkVi
           const to = ex.to[0];
           if (seen.has(to) || !cat.areas.has(to)) continue;
           const hop = a === from ? to : seen.get(a)!;
+          if (skip.has(hop)) continue;
           seen.set(to, hop);
           if (!progress.visited.has(to) || !exhausted.has(to)) return { hop };
           nxt.push(to);
@@ -1156,7 +1163,7 @@ export function createPilot(sim: Sim, progress: Progress, talkView: () => TalkVi
     }
     if (route.length) return follow();
     if (atGoal(g)) {
-      if (current.kind === "talk") {
+      if (current.kind === "talk" && (attempts.get(current.key) ?? 0) >= 30) {
         const m = current.key.split(":");
         const npcPart = sim.runParts.find(
           (q) => `${sim.area.id}:${q.part.idx}` === `${m[0]}:${m[1]}`,

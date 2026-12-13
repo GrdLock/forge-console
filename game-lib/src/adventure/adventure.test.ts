@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { playLevel } from "../bot/play.ts";
-import { checkScene } from "../scene/check.ts";
 import { checkAdventure } from "./area-check.ts";
 import { FIXTURE_FILES, fixtureContext } from "./fixture.ts";
 import { createAdventureRuntime } from "./runtime.ts";
@@ -54,7 +53,6 @@ describe("the adventure library on a small fixture", () => {
       void scene;
     }
     void f;
-    void checkScene;
   });
 
   it("has no cross-reference problems except the looks the fixture leaves out", () => {

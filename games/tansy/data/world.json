@@ -1,0 +1,10 @@
+{
+  "start": {
+    "area": "thimblewick",
+    "entry": "home"
+  },
+  "items": ["roll"],
+  "chapters": ["thimblewick", "burrow"],
+  "corners": 12,
+  "goal": "quest.map"
+}

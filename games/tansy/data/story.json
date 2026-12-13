@@ -1,0 +1,56 @@
+{
+  "sequences": {
+    "intro": [
+      {
+        "look": "tansy",
+        "text": "story.intro.1"
+      },
+      {
+        "look": "whirl",
+        "text": "story.intro.2"
+      },
+      {
+        "look": "map-corner",
+        "text": "story.intro.3"
+      }
+    ],
+    "piece1": [
+      {
+        "look": "map-corner",
+        "text": "story.p1.1"
+      }
+    ],
+    "piece2": [
+      {
+        "look": "map-corner",
+        "text": "story.p2.1"
+      }
+    ],
+    "piece3": [
+      {
+        "look": "map-corner",
+        "text": "story.p3.1"
+      }
+    ],
+    "piece4": [
+      {
+        "look": "map-corner",
+        "text": "story.p4.1"
+      }
+    ],
+    "ending": [
+      {
+        "look": "whirl",
+        "text": "story.end.1"
+      },
+      {
+        "look": "tansy",
+        "text": "story.end.2"
+      },
+      {
+        "look": "whirl",
+        "text": "story.end.3"
+      }
+    ]
+  }
+}

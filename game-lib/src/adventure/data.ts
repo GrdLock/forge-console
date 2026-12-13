@@ -282,6 +282,8 @@ export const worldSchema = z
   .object({
     /** Where a new game starts. */
     start: z.object({ area: id, entry: id }).strict(),
+    /** What the hero carries from the first step (the roll, say). */
+    items: z.array(id).max(8).optional(),
     /** The chapters in play order, by area id; the last is the finale, `bonus` an optional extra. */
     chapters: z.array(id).min(1).max(24),
     bonus: id.optional(),

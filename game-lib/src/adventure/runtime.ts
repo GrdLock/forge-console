@@ -519,7 +519,7 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
           });
           if (near && s.pending === null && n.talk.some((tk) => evalCond(progress, tk.if)))
             add({
-              id: `${idn}!`,
+              id: `${idn}-mark`,
               look: "talk-mark",
               x: px,
               y: py - 1.35 + Math.sin(t60() * 5) * 0.06,
@@ -1020,7 +1020,7 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
   }
 
   const titleItems = (): { key: string }[] => {
-    const has = save.vis.length > 0 || save.items.length > 0;
+    const has = save.vis.length > 0;
     return has ? [{ key: "ui.continue-game" }, { key: "ui.new" }] : [{ key: "ui.new" }];
   };
 
@@ -1041,6 +1041,8 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
             const helper = save.helper;
             Object.assign(save, cleanSave(null, cat.world.start.area, cat.world.start.entry));
             save.helper = helper;
+            save.items = [...(cat.world.items ?? [])];
+            save.vis = [];
             changed();
             if (def.intro) playStory(def.intro, beginGame);
             else beginGame();
@@ -1291,6 +1293,7 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
     progress = newProgress();
     let area = cat.world.start.area;
     let entry = cat.world.start.entry;
+    for (const it of cat.world.items ?? []) progress.items.add(it);
     if (level !== "game") {
       const a = cat.areas.get(level);
       const ch = a?.data.chapter;
@@ -1346,6 +1349,7 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
       progress.bosses.size * 4 +
       progress.flags.size +
       Object.keys(progress.quests).length;
+    if (sim?.boss) sc += (sim.boss.maxHp - sim.boss.hp) * 3;
     return sc;
   };
 
