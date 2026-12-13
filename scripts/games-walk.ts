@@ -7,7 +7,8 @@
  * Racing (`whizzwood`): the title, the story (read through, and skipped with B), the home menu,
  * the cups (class, items), the trial list, the garage (every row, every choice, a buy), the
  * options, the countdown tour, a race, the pause menu (resume, restart, both helpers, quit) and
- * back out. Platformer (`lumi`): the title, the story, the map, a level, the pause menu and out.
+ * back out. Adventure (`tansy`): the title, the story, play, the map (Y and the menu), the pause
+ * menu, the journal, the items, the helper, back to the title and New game's question. Platformer (`lumi`): the title, the story, the map, a level, the pause menu and out.
  *
  * `--throttle N [--fps F]` walks the starts instead, on a slow page: the CPU slowed N times (6 is a
  * stand-in for the handheld) and the page's frame rate capped at F (default 5) frames a second.
@@ -341,9 +342,27 @@ async function walkAdventure(): Promise<void> {
       await press(page, t, "KeyK", 400); // the tool
       await hold(page, t, ["ArrowLeft"], 1200);
       await shot(page, "play-2");
+      await press(page, t, "KeyL", 500); // Y: the map
+      await expectScreen(page, t, "map");
+      await shot(page, "map");
+      await press(page, t, "KeyE", 200);
+      await press(page, t, "KeyQ", 200);
+      await press(page, t, "KeyJ");
+      await expectScreen(page, t, "play");
       await press(page, t, "Enter", 500);
       await expectScreen(page, t, "pause");
       await shot(page, "pause");
+      await press(page, t, "ArrowDown"); // the map from the menu, and back to it with B
+      await press(page, t, "Space");
+      await expectScreen(page, t, "map");
+      await press(page, t, "KeyJ");
+      await expectScreen(page, t, "pause");
+      await press(page, t, "ArrowDown"); // the journal
+      await press(page, t, "Space");
+      await expectScreen(page, t, "journal");
+      await shot(page, "journal");
+      await press(page, t, "KeyJ");
+      await expectScreen(page, t, "pause");
       await press(page, t, "ArrowDown"); // the items
       await press(page, t, "Space");
       await expectScreen(page, t, "items");
@@ -358,8 +377,14 @@ async function walkAdventure(): Promise<void> {
       await press(page, t, "KeyJ"); // B resumes
       await expectScreen(page, t, "play");
       await press(page, t, "Enter", 500);
-      for (let i = 0; i < 3; i++) await press(page, t, "ArrowDown", 200);
+      await press(page, t, "ArrowUp", 200); // the cursor wraps to the last item
       await press(page, t, "Space", 600); // back to the title
+      await expectScreen(page, t, "title");
+      await shot(page, "title-saved");
+      await press(page, t, "ArrowDown"); // New game over the save asks first
+      await press(page, t, "Space");
+      await shot(page, "title-sure");
+      await press(page, t, "KeyJ"); // No
       await expectScreen(page, t, "title");
     }
     await page.context().close();

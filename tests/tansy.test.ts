@@ -7,8 +7,16 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import {
+  BUTTON_TOKEN,
   type Bundle,
+  type GameInstance,
   type GameUnderTest,
+  type HintButton,
+  KEYBOARD_KEYS,
+  NO_BUTTONS,
+  type PadState,
+  type StepOutput,
+  isHintButton,
   type RuntimeContext,
   adventure,
   checkFrameScene,
@@ -164,4 +172,238 @@ describe("Tansy and the Windborne Map", () => {
       expect(result.won).toBe(true);
     }, 600000);
   }
+});
+
+describe("Tansy's screens", () => {
+  const press = (inst: GameInstance, button: keyof PadState): StepOutput => {
+    const out = inst.step({ ...NO_BUTTONS, [button]: true });
+    inst.step(NO_BUTTONS);
+    return out;
+  };
+  const wait = (inst: GameInstance, n = 30) => {
+    for (let i = 0; i < n; i++) inst.step(NO_BUTTONS);
+  };
+  const screen = (inst: GameInstance) => String(inst.test.facts().screen);
+  /** Every hint on every frame names a real button; `hinted` says which screens showed one, `keys` every text drawn. */
+  const start = async (save: unknown) => {
+    const bundle = await tansy();
+    const inst = createAdventureRuntime({ ...ctxFor(bundle, true), save });
+    const vocab = vocabularyFor(bundle);
+    const hinted = new Map<string, boolean>();
+    const keys = new Set<string>();
+    const step = inst.step.bind(inst);
+    const checked: GameInstance = {
+      test: inst.test,
+      step(p) {
+        const out = step(p);
+        const s = screen(inst);
+        for (const scene of out.scenes) {
+          if (scene.type === "frame") {
+            expect(checkFrameScene(scene, vocab).faults, s).toEqual([]);
+            for (const t of scene.texts) {
+              keys.add(t.key);
+              for (const m of (bundle.text[t.key] ?? "").matchAll(BUTTON_TOKEN)) {
+                expect(isHintButton(m[1]), `${t.key}: {btn:${m[1]}}`).toBe(true);
+                const bound = m[1] === "back" ? "b" : (m[1] as HintButton);
+                expect(KEYBOARD_KEYS[bound].length, `{btn:${m[1]}}`).toBeGreaterThan(0);
+                hinted.set(s, true);
+              }
+            }
+          }
+        }
+        return out;
+      },
+    };
+    return { inst: checked, hinted, keys };
+  };
+  // a game already under way: two areas visited and the map quest open
+  const saved = {
+    v: 1,
+    items: ["roll", "can"],
+    keys: {},
+    flags: ["met-hollis"],
+    ctr: {},
+    berries: 12,
+    petals: 0,
+    corners: 0,
+    op: {},
+    boss: [],
+    vis: ["thimblewick", "burrow"],
+    q: { map: 1, ducklings: 2 },
+    seen: { thimblewick: [3], burrow: [1] },
+    area: "thimblewick",
+    entry: "home",
+    hp: 6,
+    helper: false,
+    col: "",
+    hat: "",
+    own: [],
+    end: false,
+    dz: {},
+    secs: 0,
+  };
+
+  it("leaves the game from the title with B", async () => {
+    const { inst } = await start(null);
+    wait(inst);
+    expect(screen(inst)).toBe("title");
+    expect(press(inst, "b").exit).toBe(true);
+  });
+
+  it("every screen can be left with B, and each shows a button hint", async () => {
+    const { inst, hinted } = await start(null);
+    wait(inst);
+    press(inst, "a"); // New game: no save yet, so no question
+    wait(inst);
+    expect(screen(inst)).toBe("story");
+    press(inst, "b");
+    wait(inst);
+    expect(screen(inst)).toBe("play");
+    press(inst, "y");
+    wait(inst);
+    expect(screen(inst)).toBe("map");
+    press(inst, "b");
+    wait(inst);
+    expect(screen(inst)).toBe("play");
+    press(inst, "start");
+    wait(inst);
+    expect(screen(inst)).toBe("pause");
+    press(inst, "down");
+    press(inst, "a");
+    wait(inst);
+    expect(screen(inst)).toBe("map");
+    press(inst, "b");
+    wait(inst);
+    expect(screen(inst)).toBe("pause");
+    press(inst, "down"); // back on the map item: down is the journal
+    press(inst, "a");
+    wait(inst);
+    expect(screen(inst)).toBe("journal");
+    press(inst, "b");
+    wait(inst);
+    expect(screen(inst)).toBe("pause");
+    press(inst, "down");
+    press(inst, "a");
+    wait(inst);
+    expect(screen(inst)).toBe("items");
+    press(inst, "b");
+    wait(inst);
+    expect(screen(inst)).toBe("pause");
+    press(inst, "b");
+    wait(inst);
+    expect(screen(inst)).toBe("play");
+    for (const s of ["title", "story", "map", "pause", "journal", "items"])
+      expect(hinted.get(s), `a hint on ${s}`).toBe(true);
+  }, 60000);
+
+  it("the journal's Back item and the pause menu's Back to the title", async () => {
+    const { inst } = await start(saved);
+    wait(inst);
+    press(inst, "a"); // Continue
+    wait(inst);
+    expect(screen(inst)).toBe("play");
+    press(inst, "start");
+    press(inst, "down");
+    press(inst, "down");
+    press(inst, "a");
+    wait(inst);
+    expect(screen(inst)).toBe("journal");
+    press(inst, "a"); // the cursor is on Back
+    wait(inst);
+    expect(screen(inst)).toBe("pause");
+    press(inst, "up");
+    press(inst, "up");
+    press(inst, "up"); // wraps from the journal item to the last: Back to the title
+    press(inst, "a");
+    wait(inst);
+    expect(screen(inst)).toBe("title");
+  }, 60000);
+
+  it("the journal lists open and finished quests, the open one with its step", async () => {
+    const { inst, keys } = await start(saved);
+    wait(inst);
+    press(inst, "a");
+    wait(inst);
+    press(inst, "start");
+    press(inst, "down");
+    press(inst, "down");
+    press(inst, "a");
+    wait(inst);
+    expect(screen(inst)).toBe("journal");
+    for (const k of ["quest.map", "quest.map.1", "quest.ducklings", "ui.quest-finished"])
+      expect(keys.has(k), k).toBe(true);
+  }, 60000);
+
+  it("the map shows the places visited; L and R change place and B goes back to play", async () => {
+    const { inst, keys } = await start(saved);
+    wait(inst);
+    press(inst, "a");
+    wait(inst);
+    press(inst, "y");
+    wait(inst);
+    expect(screen(inst)).toBe("map");
+    expect(inst.test.facts().map).toBe("thimblewick");
+    expect(keys.has("ui.map-hint")).toBe(true);
+    press(inst, "r");
+    expect(inst.test.facts().map).toBe("burrow");
+    press(inst, "r");
+    expect(inst.test.facts().map).toBe("thimblewick");
+    press(inst, "l");
+    expect(inst.test.facts().map).toBe("burrow");
+    const frame = inst.test.scene();
+    if (frame.type !== "frame") throw new Error("no frame");
+    // the burrow: one room seen, no map page yet, so one room is drawn
+    expect(frame.sprites.filter((sp) => sp.look === "map-room").length).toBe(1);
+    press(inst, "b");
+    wait(inst);
+    expect(screen(inst)).toBe("play");
+  }, 60000);
+
+  it("a map page shows a dungeon's whole layout", async () => {
+    const { inst } = await start({ ...saved, flags: ["met-hollis", "map-burrow"] });
+    wait(inst);
+    press(inst, "a");
+    wait(inst);
+    press(inst, "y");
+    press(inst, "r");
+    const bundle = await tansy();
+    const path = Object.keys(bundle.data).find((k) => k.endsWith("areas/burrow.json"))!;
+    const rooms = adventure.parseArea("burrow", bundle.data[path] as adventure.AreaData).rooms
+      .length;
+    const frame = inst.test.scene();
+    if (frame.type !== "frame") throw new Error("no frame");
+    expect(frame.sprites.filter((sp) => sp.look === "map-room").length).toBe(rooms);
+  }, 60000);
+
+  it("shows the next step in the HUD when it changes", async () => {
+    const { inst, keys } = await start(saved);
+    wait(inst);
+    press(inst, "a");
+    wait(inst, 60 * 4); // after the area name
+    expect(keys.has("quest.map.1")).toBe(true);
+  }, 60000);
+
+  it("New game over a saved game asks first, and No keeps the save", async () => {
+    const { inst, keys } = await start(saved);
+    wait(inst);
+    expect(keys.has("ui.continue-game")).toBe(true);
+    press(inst, "down");
+    press(inst, "a"); // New game
+    wait(inst);
+    expect(keys.has("ui.new-sure")).toBe(true);
+    expect(screen(inst)).toBe("title");
+    press(inst, "b"); // B is No
+    wait(inst);
+    expect(screen(inst)).toBe("title");
+    press(inst, "a"); // the cursor stayed on New game
+    wait(inst);
+    press(inst, "a"); // No is first
+    wait(inst);
+    expect(screen(inst)).toBe("title");
+    press(inst, "a");
+    press(inst, "up"); // Yes
+    press(inst, "a");
+    wait(inst);
+    expect(screen(inst)).toBe("story");
+  }, 60000);
 });
