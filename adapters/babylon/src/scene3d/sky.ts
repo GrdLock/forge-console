@@ -15,7 +15,7 @@ import {
   Vector3,
 } from "./babylon3d.ts";
 import { makeMesh, untoned } from "./build.ts";
-import { type Environment, type Sun, sunAt } from "./lib.ts";
+import { type Environment, type Sun, darkness, sunAt } from "./lib.ts";
 import { cloudData, discOnSky, domeData, starData } from "./sky-geometry.ts";
 import { appendMesh, emptyMesh, transformMesh } from "./mesh-data.ts";
 import { type RGB, hexRgb, luminance, mixRgb, norm3, rng, shade } from "./vec.ts";
@@ -63,13 +63,14 @@ export class Sky {
     this.sun = new DirectionalLight("sun", this.sunDir, scene);
     this.sun.diffuse = c3(hexRgb(sunNow.color));
     this.sun.specular = Color3.Black();
-    this.sun.intensity = sunNow.intensity * 0.92;
+    this.sun.intensity = sunNow.intensity * 1.3;
     this.ambient = new HemisphericLight("ambient", new Vector3(0, 1, 0), scene);
     const amb = hexRgb(env.ambient);
     this.ambient.diffuse = c3(amb);
-    this.ambient.groundColor = c3(shade(mixRgb(amb, hexRgb(env.ground.color), 0.35), 0.62));
+    this.ambient.groundColor = c3(shade(mixRgb(amb, hexRgb(env.ground.color), 0.35), 0.45));
     this.ambient.specular = Color3.Black();
-    this.ambient.intensity = 0.95 * sunNow.ambient;
+    // the darker the world, the less sky light, so lamps and glow can show
+    this.ambient.intensity = (0.72 - 0.34 * darkness(env)) * sunNow.ambient;
 
     const skyMat = this.unlit("sky-mat", false);
     this.dome = makeMesh(scene, "sky", domeData(top, horizon, fog), skyMat);

@@ -62,8 +62,8 @@ export function placeShadow(
 export function shadowDisc(segments = 18): MeshData {
   const m = emptyMesh();
   const rings = [
-    [0, 0.5],
-    [0.55, 0.38],
+    [0, 0.66],
+    [0.55, 0.5],
     [1, 0],
   ] as const;
   m.positions.push(0, 0, 0);

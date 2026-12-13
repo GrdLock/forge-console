@@ -201,7 +201,10 @@ export class Scenery {
     if (bases.length === 0) return;
     const casts = this.castsShadow(batch.model);
     this.addFixtures(batch);
-    for (const c of chunkScenery(batch.t, casts ? CAST_CELL : this.cell)) {
+    for (const c of chunkScenery(
+      batch.t,
+      casts && this.rig?.sceneryShadows ? CAST_CELL : this.cell,
+    )) {
       const meshes: Mesh[] = [];
       for (const base of bases) {
         const mesh = this.chunkMesh(base, `${base.name}@${c.cx},${c.cz}`);
@@ -265,10 +268,10 @@ export class Scenery {
       const sn = Math.sin(yaw);
       this.fixtures.push({
         x: x + (g.c[0] * cs + g.c[2] * sn) * k,
-        y: y + g.c[1] * k,
+        y: y + Math.max(g.c[1] * k, 2.6),
         z: z + (-g.c[0] * sn + g.c[2] * cs) * k,
         color: g.color,
-        range: Math.max(9, g.size * k * 4.5),
+        range: Math.max(18, g.size * k * 5),
       });
     }
   }

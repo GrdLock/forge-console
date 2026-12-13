@@ -42,9 +42,9 @@ export const KIND_SPECS: Readonly<Record<SurfaceKind, KindSpec>> = {
   rock: { tile: 6, modelTile: 1.2, bump: 3.2, amp: 1 },
   wood: { tile: 4, modelTile: 1.2, bump: 2.2, amp: 0.9 },
   brick: { tile: 4, modelTile: 1.6, bump: 3.2, amp: 0.9 },
-  metal: { tile: 3, modelTile: 1, bump: 1.2, amp: 0.7 },
-  painted: { tile: 3, modelTile: 1.4, bump: 0.7, amp: 0.55 },
-  fabric: { tile: 2, modelTile: 0.7, bump: 1.6, amp: 0.7 },
+  metal: { tile: 3, modelTile: 0.9, bump: 1.8, amp: 1 },
+  painted: { tile: 3, modelTile: 1.2, bump: 1.1, amp: 0.9 },
+  fabric: { tile: 2, modelTile: 0.6, bump: 2.2, amp: 1 },
   water: { tile: 10, modelTile: 2, bump: 0.8, amp: 0.6 },
 };
 
@@ -316,6 +316,20 @@ const PAINTERS: Readonly<Record<SurfaceKind, Painter>> = {
     addNoise(L, noise(n, 2, 3, rng), 0.3);
     grain(L, rng, 0.04);
     for (let i = 0; i < 16; i++) crack(L, n, rng, n * 0.25, (rng() < 0.5 ? -1 : 1) * 0.16, 0, 0.05);
+    // plates: dark seams a third of a tile apart, and a rivet at every corner, so a bolted part
+    // still reads as metal when it is a few pixels across
+    const plate = Math.max(8, Math.floor(n / 3));
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const dx = x % plate;
+        const dy = y % plate;
+        if (dx < 2 || dy < 2) L[y * n + x]! -= 0.3;
+        else if (dx === 2 || dy === 2) L[y * n + x]! += 0.12;
+        const rx = dx - 6;
+        const ry = dy - 6;
+        if (rx * rx + ry * ry < 5) L[y * n + x]! += 0.28;
+      }
+    }
     return L;
   },
   painted(n, rng) {
@@ -326,6 +340,9 @@ const PAINTERS: Readonly<Record<SurfaceKind, Painter>> = {
     blobs(L, n, rng, Math.round(n / 7), 0.9, 2.6, -0.28, 0.6);
     blobs(L, n, rng, 6, n / 22, n / 11, -0.08, 0.1);
     for (let i = 0; i < 5; i++) crack(L, n, rng, n * 0.2, -0.22, undefined, 0.4);
+    // a broad sheen where the paint catches the light, and a few bigger chips
+    addNoise(L, noise(n, 2, 2, rng), 0.42);
+    blobs(L, n, rng, 7, n / 14, n / 7, -0.3, 0.5);
     return L;
   },
   fabric(n, rng) {
@@ -341,6 +358,9 @@ const PAINTERS: Readonly<Record<SurfaceKind, Painter>> = {
     addNoise(L, fbm(n, 4, 3, rng), 0.25);
     grain(L, rng, 0.1);
     strokes(L, n, rng, n * 5, 3, 7, 0.16, 1.6, Math.PI / 3);
+    // clumps of fur: broad light and dark patches and long tufts, readable from far away
+    addNoise(L, noise(n, 5, 5, rng), 0.5);
+    strokes(L, n, rng, n * 1.5, Math.round(n / 8), Math.round(n / 4), 0.22, 3.2, Math.PI / 2.4);
     return L;
   },
   water(n, rng) {

@@ -32,3 +32,4 @@ export * from "./world3d/look.ts";
 export * from "./looks/paint.ts";
 export { createRacingRuntime } from "./racing/runtime.ts";
 export type { RacingDefinition } from "./racing/runtime.ts";
+export * from "./racing/camera-clear.ts";

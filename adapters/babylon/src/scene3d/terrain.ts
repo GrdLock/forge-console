@@ -78,6 +78,8 @@ export function buildTerrain(
   options: TerrainOptions = {},
 ): Terrain {
   const points = roadPoints(roads);
+  // a level with no road (a menu's stage) is flat at the origin, where its racer stands
+  if (points.length === 0) points.push({ x: 0, y: 0, z: 0, clearance: 0 });
   const margin = clamp(options.margin ?? env.fog.far, 250, 1100);
   let minX = -150;
   let maxX = 150;

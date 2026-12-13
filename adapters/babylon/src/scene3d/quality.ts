@@ -14,15 +14,23 @@ export interface TierSettings {
   /** Normal maps on the surfaces. */
   readonly bump: boolean;
   /** Shadow map size, 0 for none (the blob shadows draw instead). */
-  readonly shadowMap: 0 | 1024 | 2048;
+  readonly shadowMap: 0 | 512 | 1024 | 2048;
   /** Half-width in metres of the ground the sun's shadows cover around the player. */
   readonly shadowRange: number;
   /** Most meshes drawn into the shadow map in a frame (each is a draw call): the nearest win. */
   readonly shadowCasters: number;
+  /** Tall scenery (trees, houses, lamps) casts shadows too; off, only the objects (vehicles) do. */
+  readonly shadowScenery: boolean;
+  /** The shadow map is drawn every this many frames (2 halves its cost; the box follows the player). */
+  readonly shadowEvery: 1 | 2;
   /** Light bloom on glowing parts. */
   readonly bloom: boolean;
+  /** The bloom is drawn at this fraction of the picture's size. */
+  readonly bloomScale: number;
   /** Most lamp point lights at once (a world may ask for fewer). */
   readonly lights: number;
+  /** Scenery and objects further than this fraction of the fog's far distance are not drawn. */
+  readonly reach: number;
   /** The 3D image is drawn at 1 / `scale` of the canvas size. */
   readonly scale: number;
   /** Particles and weather. */
@@ -37,8 +45,12 @@ export const TIER_SETTINGS: Readonly<Record<Tier, TierSettings>> = {
     shadowMap: 0,
     shadowRange: 0,
     shadowCasters: 0,
+    shadowScenery: false,
+    shadowEvery: 1,
     bloom: false,
+    bloomScale: 0.25,
     lights: 0,
+    reach: 0.6,
     scale: 1,
     particles: 160,
     weather: false,
@@ -46,11 +58,15 @@ export const TIER_SETTINGS: Readonly<Record<Tier, TierSettings>> = {
   medium: {
     textureSize: 256,
     bump: true,
-    shadowMap: 1024,
-    shadowRange: 34,
-    shadowCasters: 24,
+    shadowMap: 512,
+    shadowRange: 22,
+    shadowCasters: 12,
+    shadowScenery: false,
+    shadowEvery: 2,
     bloom: true,
+    bloomScale: 0.25,
     lights: 2,
+    reach: 0.75,
     scale: 1,
     particles: 480,
     weather: true,
@@ -61,8 +77,12 @@ export const TIER_SETTINGS: Readonly<Record<Tier, TierSettings>> = {
     shadowMap: 2048,
     shadowRange: 48,
     shadowCasters: 90,
+    shadowScenery: true,
+    shadowEvery: 1,
     bloom: true,
+    bloomScale: 0.35,
     lights: 4,
+    reach: 1.1,
     scale: 1,
     particles: 480,
     weather: true,

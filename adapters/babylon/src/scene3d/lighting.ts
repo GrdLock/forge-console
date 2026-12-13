@@ -22,6 +22,12 @@ import { LOOK_DEFAULTS, defaultLights } from "./lib.ts";
 import type { TierSettings } from "./quality.ts";
 import { hexRgb } from "./vec.ts";
 
+/**
+ * A lamp that is off still shines this little: a light that has been at exactly 0 when the
+ * materials were frozen is left out of their shaders, and would then never light anything.
+ */
+const LAMP_OFF = 0.001;
+
 /** A place a lamp light may stand: a glowing lamp, crystal or sign in the scenery. */
 export interface Fixture {
   readonly x: number;
@@ -56,6 +62,7 @@ export class LookRig {
   private fixtures: readonly Fixture[] = [];
   private glow: GlowLayer | null = null;
   private lampClock = 0;
+  private glowClock = 1;
   /** Milliseconds the last shadow pass took on the CPU (a tuning number). */
   shadowMs = 0;
   private glowStrength = 1;
@@ -132,6 +139,11 @@ export class LookRig {
     this.glow.mainTexture.renderList = [...this.glowing];
   }
 
+  /** Whether tall scenery casts shadows (then it is chunked small, so only what is near is drawn into the map). */
+  get sceneryShadows(): boolean {
+    return this.shadows !== null && this.settings.shadowScenery;
+  }
+
   get shadowsOn(): boolean {
     return this.shadows !== null;
   }
@@ -156,7 +168,7 @@ export class LookRig {
     g.filteringQuality = ShadowGenerator.QUALITY_LOW;
     g.bias = 0.0006;
     g.normalBias = 0.03;
-    g.setDarkness(0.4);
+    g.setDarkness(0.25);
     g.transparencyShadow = false;
     sun.autoUpdateExtends = false;
     sun.autoCalcShadowZBounds = false;
@@ -169,7 +181,7 @@ export class LookRig {
     sun.shadowMaxZ = 220;
     this.shadows = g;
     const map = g.getShadowMap()!;
-    map.refreshRate = 1;
+    map.refreshRate = this.settings.shadowEvery;
     let began = 0;
     map.onBeforeRenderObservable.add(() => (began = performance.now()));
     map.onAfterRenderObservable.add(() => (this.shadowMs = performance.now() - began));
@@ -186,7 +198,7 @@ export class LookRig {
     this.lamps = [];
     for (let i = 0; i < count; i++) {
       const light = new PointLight(`lamp-${i}`, new Vector3(0, -1000, 0), this.scene);
-      light.intensity = 0;
+      light.intensity = LAMP_OFF;
       light.specular = Color3.Black();
       this.lamps.push({ light, fixture: null, level: 0, target: 0 });
     }
@@ -197,7 +209,10 @@ export class LookRig {
     this.glow?.dispose();
     this.glow = null;
     if (!this.settings.bloom) return;
-    const g = new GlowLayer("glow", this.scene, { mainTextureRatio: 0.35, blurKernelSize: 20 });
+    const g = new GlowLayer("glow", this.scene, {
+      mainTextureRatio: this.settings.bloomScale,
+      blurKernelSize: 16,
+    });
     g.intensity = GLOW_INTENSITY * this.glowStrength;
     // a glowing mesh blooms in its own colour (the mean of its vertex tints), not in white
     g.customEmissiveColorSelector = (mesh, _sub, _mat, result) => {
@@ -218,6 +233,25 @@ export class LookRig {
     this.updateShadowBox(focus);
     this.updateLamps(focus, dt);
     this.syncGlowList();
+    this.updateGlowVisible(dt);
+  }
+
+  /** The bloom costs a pass only while something that glows is on screen (checked four times a second). */
+  private updateGlowVisible(dt: number): void {
+    const g = this.glow;
+    if (!g) return;
+    this.glowClock += dt;
+    if (this.glowClock < 0.25) return;
+    this.glowClock = 0;
+    const planes = this.scene.frustumPlanes;
+    let seen = false;
+    for (const m of this.glowing) {
+      if (m.isEnabled() && (planes ? m.isInFrustum(planes) : true)) {
+        seen = true;
+        break;
+      }
+    }
+    if (g.isEnabled !== seen) g.isEnabled = seen;
   }
 
   private updateShadowBox(focus: RigFocus): void {
@@ -297,7 +331,7 @@ export class LookRig {
     }
     for (const lamp of this.lamps) {
       lamp.level += (lamp.target - lamp.level) * Math.min(1, dt * 5);
-      lamp.light.intensity = lamp.fixture ? lamp.level * 1.6 : 0;
+      lamp.light.intensity = lamp.fixture ? Math.max(LAMP_OFF, lamp.level * 12) : LAMP_OFF;
     }
   }
 

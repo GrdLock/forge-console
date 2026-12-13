@@ -39,7 +39,7 @@ import { ObjectLayer } from "./objects.ts";
 import { Overlay, type OverlayContext } from "./overlay.ts";
 import { BlobShadows, type ShadowPlace, placeShadow } from "./shadows.ts";
 import { Sky } from "./sky.ts";
-import { sunAt } from "./lib.ts";
+import { type Ball, CameraGuard, obstaclesFor, sunAt } from "./lib.ts";
 import { Weather } from "./weather.ts";
 import { type World, World as WorldBuilder } from "./world.ts";
 import { basisQuat, cross3, norm3 } from "./vec.ts";
@@ -97,6 +97,8 @@ export interface SceneRenderer3d extends SceneRenderer3D {
   readonly world: World | null;
   /** Library models that finished loading since the last call (tests wait on this). */
   whenModelsLoaded(): Promise<void>;
+  /** Why a camera at `pos` is not clear of the level's models, land or water (null if it is): for dev shots. */
+  cameraProblem(pos: readonly number[]): string | null;
   destroy(): void;
 }
 
@@ -191,6 +193,8 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
   let seconds = 0;
   let lastNow = performance.now();
   let destroyed = false;
+  let guard: CameraGuard | null = null;
+  const guardBalls: Ball[] = [];
   // Materials are frozen once a level has settled (their shaders compiled, their lights known):
   // the engine then skips re-deciding every sub-mesh's shader each frame, which is a large part
   // of the CPU cost of a frame. Anything that changes them (a new level, a tier, a loaded model)
@@ -235,7 +239,7 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
     env = environments[level.environment] ?? DEFAULT_ENVIRONMENT;
     const far = Math.max(600, env.fog.far * 1.35);
     camera.maxZ = far;
-    cullDistance = env.fog.far * 1.1 + 30;
+    cullDistance = env.fog.far * settings.reach + 30;
     sky = new Sky(scene, env, { far, sun: sunAt(env, level.look?.time) });
     weather = new Weather(scene, settings.weather ? env.weather : "none");
     rig.setLevel(sky.sun, env);
@@ -244,6 +248,15 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
     overlay.setRoads(level.roads);
     audio.music(level.music);
     stats.level = world.stats;
+    guard = new CameraGuard({
+      obstacles: obstaclesFor(level.scenery, models),
+      groundAt: (x, z) => world!.terrain.heightAt(x, z),
+      waterY: world.terrain.waterY,
+      roadGap: (x, y, z) => {
+        const hit = world!.index.nearest(x, y, z, 14);
+        return hit && Math.abs(hit.lat) < hit.half + 0.6 && hit.height > -0.8 ? hit.height : null;
+      },
+    });
     // the next frame poses the camera and everything again
     fresh = latest !== null;
   }
@@ -254,6 +267,7 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
     tier = next;
     settings = { ...TIER_SETTINGS[next], ...options.settings };
     materials.setBump(settings.bump);
+    if (world) cullDistance = env.fog.far * settings.reach + 30;
     rig.setSettings(settings, world ? env : null);
     engine.setHardwareScalingLevel(settings.scale);
     if (!settings.weather) {
@@ -277,8 +291,35 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
     if (frame.effects.some((e) => e.name === "skid")) skidUntil = performance.now() + 160;
   }
 
-  function poseCamera(frame: RenderFrame3D): void {
-    const c = frame.camera;
+  /** The frame's camera, pulled in or lifted if it would sit inside a model, the land, the water or a kart. */
+  function guardedCamera(frame: RenderFrame3D, dt: number): RenderFrame3D["camera"] {
+    if (!guard) return frame.camera;
+    const balls = guardBalls;
+    balls.length = 0;
+    const cam = frame.camera;
+    // the karts other than the one the camera looks at
+    let player = -1;
+    let best = Infinity;
+    for (let i = 0; i < frame.objects.length; i++) {
+      const o = frame.objects[i]!;
+      if (!o.parts?.length) continue;
+      const d = Math.hypot(o.x - cam.tx, o.z - cam.tz);
+      if (d < best) {
+        best = d;
+        player = i;
+      }
+    }
+    for (let i = 0; i < frame.objects.length; i++) {
+      const o = frame.objects[i]!;
+      if (i !== player && o.parts?.length) balls.push({ x: o.x, y: o.y + 0.6, z: o.z, r: 2.1 });
+    }
+    guard.setBalls(balls);
+    const out = { ...cam };
+    return guard.guard(out, dt) ? out : cam;
+  }
+
+  function poseCamera(frame: RenderFrame3D, dt: number): void {
+    const c = guardedCamera(frame, dt);
     let px = c.x;
     let py = c.y;
     let pz = c.z;
@@ -335,7 +376,7 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
     const w = world!;
     if (latest && fresh) {
       fresh = false;
-      poseCamera(latest);
+      poseCamera(latest, dt);
       objects.update(latest.objects, latest.camera, cullDistance, seconds, dt);
       places.length = 0;
       for (const spot of objects.spots) {
@@ -345,7 +386,8 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
         });
         if (p) places.push(p);
       }
-      shadows.update(rig.shadowsOn ? [] : places);
+      // the soft disc under every object stays on with the sun's shadow map: it is the contact darkening
+      shadows.update(places);
       overlay.draw(
         {
           texts: latest.texts,
@@ -385,7 +427,7 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
         const list = rig.castList();
         const reach = settings.shadowRange * 1.35;
         objects.castersNear(c.tx, c.tz, reach, settings.shadowCasters, list);
-        w.scenery.castersNear(c.tx, c.tz, reach, list);
+        if (settings.shadowScenery) w.scenery.castersNear(c.tx, c.tz, reach, list);
         rig.commitCasters();
       }
       rig.update({ x: c.tx, y: c.ty, z: c.tz }, dt);
@@ -422,6 +464,9 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
     },
     get world() {
       return world;
+    },
+    cameraProblem(pos) {
+      return guard ? guard.problem(pos[0]!, pos[1]!, pos[2]!) : null;
     },
     whenModelsLoaded() {
       return new Promise((resolve) => {

@@ -52,3 +52,8 @@ export {
   resolveKinds,
   sunAt,
 } from "../../../../game-lib/src/world3d/look.ts";
+export {
+  CameraGuard,
+  type Ball,
+  obstaclesFor,
+} from "../../../../game-lib/src/racing/camera-clear.ts";
