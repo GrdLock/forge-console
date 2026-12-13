@@ -1,0 +1,614 @@
+{
+  "title": "area.highwhistle",
+  "kind": "overworld",
+  "theme": "pines",
+  "background": "none",
+  "music": "amb-wind",
+  "floor": "snow",
+  "rows": [
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+    "T;;;;T;;;;;;;;;;;;;TT;;~~~~~~~~~~~~~~;;TT;;;;;;;;;;;;#;;;;;TT;;;;;;;;;;;;;;;;;;T",
+    "T;;;;;;;;;;;;;;;;;;TT;;iiiiiiiiiiiiii;;TT;;;;;;;;;;;;#;;;;;TT;;;;;;;;;;;;;;;;;;T",
+    "T;;;;;;;;;;;T;;;;;;TT;;~~~~~~~~~~~~~~;;TT;;;;;;;;;;;;###%##TT;;;;;;;;;;;;;;;;;;T",
+    "T;;;;;;;;;;;T;;;;;;..;;~~~~~~~~~~~~~~;;TT;;;;;;;;;;;;;;;;;;TT;;;;;;;;;;;;;;;;;;T",
+    "T;;;;;;;;;;;T;;;;;;..;;~~~~~~~~~~~~~~;;TT;;;;;;;;;;;;;;;;;;TT;;;;;;;;;;;;;;;;;;;",
+    "T;;;;;;;;;;;T;;;;;;..;;~~~~~~~~~~~~~~;;TT;;;;;;;;;;;;;;;;;;TT;;;;;;;;;;;;;;;;;;T",
+    "T;;;;;;;;;;;T;;;;;;TT;;~~~~~~~~~~~~~~;;TT;;;;;;;;;;;;;;;;;;TT;;;;;;;;;;;;;;;;;;T",
+    "T;;T;;;;;;;;;T;;;;;TT;;iiiiiiiiiiiiii;;TT;;;;;;;;;;;;;;;;;;TT;;;;;;;;;;;;;;;;;;T",
+    "T;;;T;;;;;;;;;;T;;;TT;;~~~~~~~~~~~~~~;;TT;;;;;;;;;;;;;;;;;;TT;;;;;;;;;;;;;;;;;;T",
+    "TTTTTTTTT..TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT..TTTTTTTTTTTTTTTTTT..TTTTTTTTT",
+    "TTTTTTTTT..TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT..TTTTTTTTTTTTTTTTTT..TTTTTTTTT",
+    "T;;;;;;TT;;;;;;;;;;TT;;;;;;;;;;;;;;;;;;TT;;;;;oooo;;;;;;;;;TTT;;;;;;;;;;;;;;;;;T",
+    "T;;;;TT;T;;;;;T;;;;TT;;;;;;;;;;;;;;;;;;TT;;;;;oooo;;;;;;;;;TT;;;;;;;;;;;;;;;;;TT",
+    "T;;;;;;;T;;;;;;;;;;TT;;;;;;;;;;;;;;;;;;TT;;;;;oooo;;;;;;;;;TT;;;;;;;;;;;;;;;;;;T",
+    "T;;;;;;;;;;;;;;;;;;..TTTTTTTTTTTTTTTTTT..;;;;;oooo;;;;;;;;;..;;;;;;;;;;;;;;;;;;T",
+    ";;;;;;;;;;;;;;;;;;;..;iiiiiiiiiiiiiiii;..;;;;;oooo;;;;;;;;;..;;;;;;;;;;;;;;;;;;T",
+    "T;;;;;;;;;;;;;;;;;;..TTTTTTTTTTTTTTTTTT..;;;;;oooo;;;;;;;;;..;;;;;;;;;;;;;;;;;;T",
+    "T;;;;;;;T;;;;;;;;;;TT;;;;;;;;;;;;;;;;;;TT;;;;;oooo;;;;;;;;;TT;;;;;;;;;;;;;;;;;;T",
+    "T;;TT;;;T;;;;;;;;;;TT;;;;;;;;;;;;;;;;;;TT;;;;;oooo;;;;;;;;;TT;T;;;;;;;;;;T;T;;;T",
+    "T;;;;;;;T;;;;;;;;;;TT;;;;;;;;;;;;;;;;;;TT;;;;;oooo;;;;;;;;;TT;;;;;;;;;;;;;;;;;;T",
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT..TTTTTTTTT",
+    "                                                            TTTTTTTTT..TTTTTTTTT",
+    "                                                            T;T;;;;;;;;;T;;;;;;T",
+    "                                                            T;;;;;;;;;;;TT;;;;;T",
+    "                                                            T;;;;;;;;;;;T;;;;;;T",
+    "                                                            T;;;;;;;;;;;T;;;;;;T",
+    "                                                            T;;;;;;;;;;;T;;;;;;T",
+    "                                                            T;;;;;;;;;;;T;;;;;;T",
+    "                                                            T;;;;;;;;;;;T;;;;;;T",
+    "                                                            T;;;;;;;;;;;T;;T;;;T",
+    "                                                            T;;;;;;;;;;;TT;;;;;T",
+    "                                                            TTTTTTTTTTTTTTTTTTTT"
+  ],
+  "parts": [
+    {
+      "kind": "waystone",
+      "x": 3,
+      "y": 19
+    },
+    {
+      "kind": "sign",
+      "dialogue": "sign-snowball",
+      "x": 5,
+      "y": 15
+    },
+    {
+      "kind": "roller",
+      "to": [18, 14],
+      "period": 5,
+      "x": 1,
+      "y": 14
+    },
+    {
+      "kind": "roller",
+      "to": [1, 18],
+      "period": 6,
+      "phase": 2,
+      "x": 18,
+      "y": 18
+    },
+    {
+      "kind": "enemy",
+      "enemy": "snowrunt",
+      "x": 13,
+      "y": 14
+    },
+    {
+      "kind": "enemy",
+      "enemy": "snowrunt",
+      "x": 14,
+      "y": 19
+    },
+    {
+      "kind": "berries",
+      "n": 4,
+      "x": 16,
+      "y": 16
+    },
+    {
+      "kind": "challenge",
+      "w": 6,
+      "h": 9,
+      "enemies": [
+        {
+          "enemy": "snowrunt",
+          "x": 15,
+          "y": 13
+        },
+        {
+          "enemy": "wisp",
+          "x": 16,
+          "y": 19
+        },
+        {
+          "enemy": "snowrunt",
+          "x": 17,
+          "y": 16
+        },
+        {
+          "enemy": "snowrunt",
+          "x": 14,
+          "y": 20
+        }
+      ],
+      "opens": [],
+      "give": [
+        {
+          "berries": 20
+        }
+      ],
+      "x": 13,
+      "y": 12
+    },
+    {
+      "kind": "sign",
+      "dialogue": "sign-ice",
+      "x": 21,
+      "y": 14
+    },
+    {
+      "kind": "enemy",
+      "enemy": "snowrunt",
+      "x": 30,
+      "y": 13
+    },
+    {
+      "kind": "enemy",
+      "enemy": "snowrunt",
+      "x": 30,
+      "y": 19
+    },
+    {
+      "kind": "petal",
+      "x": 37,
+      "y": 19
+    },
+    {
+      "kind": "sign",
+      "dialogue": "sign-chasm",
+      "x": 43,
+      "y": 14
+    },
+    {
+      "kind": "post",
+      "x": 44,
+      "y": 16
+    },
+    {
+      "kind": "post",
+      "x": 51,
+      "y": 16
+    },
+    {
+      "kind": "gate",
+      "id": "g-posts",
+      "w": 1,
+      "h": 3,
+      "style": "door",
+      "x": 57,
+      "y": 15
+    },
+    {
+      "kind": "challenge",
+      "w": 6,
+      "h": 9,
+      "enemies": [
+        {
+          "enemy": "snowrunt",
+          "x": 53,
+          "y": 14
+        },
+        {
+          "enemy": "wisp",
+          "x": 55,
+          "y": 18
+        },
+        {
+          "enemy": "snowrunt",
+          "x": 54,
+          "y": 19
+        },
+        {
+          "enemy": "snowrunt",
+          "x": 56,
+          "y": 13
+        }
+      ],
+      "opens": ["g-posts"],
+      "give": [
+        {
+          "berries": 20
+        }
+      ],
+      "x": 51,
+      "y": 12
+    },
+    {
+      "kind": "enemy",
+      "enemy": "wisp",
+      "x": 54,
+      "y": 19
+    },
+    {
+      "kind": "torch",
+      "r": 3.4,
+      "x": 56,
+      "y": 13
+    },
+    {
+      "kind": "sign",
+      "dialogue": "sign-lake",
+      "x": 5,
+      "y": 3
+    },
+    {
+      "kind": "item",
+      "give": [
+        {
+          "set": "kite"
+        }
+      ],
+      "look": "scrap",
+      "x": 15,
+      "y": 3
+    },
+    {
+      "kind": "block",
+      "x": 8,
+      "y": 5
+    },
+    {
+      "kind": "plate",
+      "opens": ["g-ridge"],
+      "heavy": true,
+      "x": 15,
+      "y": 8
+    },
+    {
+      "kind": "gate",
+      "id": "g-ridge",
+      "w": 1,
+      "h": 3,
+      "style": "door",
+      "x": 18,
+      "y": 4
+    },
+    {
+      "kind": "enemy",
+      "enemy": "snowrunt",
+      "x": 7,
+      "y": 7
+    },
+    {
+      "kind": "enemy",
+      "enemy": "wisp",
+      "x": 16,
+      "y": 7
+    },
+    {
+      "kind": "challenge",
+      "w": 5,
+      "h": 9,
+      "enemies": [
+        {
+          "enemy": "snowrunt",
+          "x": 14,
+          "y": 2
+        },
+        {
+          "enemy": "wisp",
+          "x": 16,
+          "y": 6
+        },
+        {
+          "enemy": "snowrunt",
+          "x": 17,
+          "y": 9
+        }
+      ],
+      "opens": [],
+      "give": [
+        {
+          "berries": 20
+        }
+      ],
+      "x": 13,
+      "y": 1
+    },
+    {
+      "kind": "chest",
+      "give": [
+        {
+          "give": "small-key"
+        }
+      ],
+      "x": 38,
+      "y": 5
+    },
+    {
+      "kind": "petal",
+      "x": 38,
+      "y": 9
+    },
+    {
+      "kind": "torch",
+      "r": 3.4,
+      "x": 21,
+      "y": 2
+    },
+    {
+      "kind": "corner",
+      "x": 56,
+      "y": 1
+    },
+    {
+      "kind": "enemy",
+      "enemy": "wisp",
+      "x": 45,
+      "y": 3
+    },
+    {
+      "kind": "enemy",
+      "enemy": "snowrunt",
+      "x": 47,
+      "y": 8
+    },
+    {
+      "kind": "chest",
+      "give": [
+        {
+          "berries": 30
+        }
+      ],
+      "x": 57,
+      "y": 7
+    },
+    {
+      "kind": "challenge",
+      "w": 9,
+      "h": 4,
+      "enemies": [
+        {
+          "enemy": "snowrunt",
+          "x": 44,
+          "y": 8
+        },
+        {
+          "enemy": "wisp",
+          "x": 48,
+          "y": 7
+        },
+        {
+          "enemy": "snowrunt",
+          "x": 49,
+          "y": 9
+        }
+      ],
+      "opens": [],
+      "give": [
+        {
+          "petal": true
+        }
+      ],
+      "x": 42,
+      "y": 6
+    },
+    {
+      "kind": "switch",
+      "opens": ["g-cabin"],
+      "seconds": 14,
+      "race": [76, 27],
+      "x": 63,
+      "y": 30
+    },
+    {
+      "kind": "gate",
+      "id": "g-cabin",
+      "w": 1,
+      "h": 3,
+      "style": "door",
+      "x": 72,
+      "y": 26
+    },
+    {
+      "kind": "chest",
+      "give": [
+        {
+          "give": "small-key"
+        }
+      ],
+      "x": 77,
+      "y": 27
+    },
+    {
+      "kind": "enemy",
+      "enemy": "snowrunt",
+      "x": 65,
+      "y": 25
+    },
+    {
+      "kind": "enemy",
+      "enemy": "wisp",
+      "x": 68,
+      "y": 29
+    },
+    {
+      "kind": "torch",
+      "r": 3.4,
+      "x": 76,
+      "y": 24
+    },
+    {
+      "kind": "challenge",
+      "w": 7,
+      "h": 9,
+      "enemies": [
+        {
+          "enemy": "snowrunt",
+          "x": 63,
+          "y": 14
+        },
+        {
+          "enemy": "wisp",
+          "x": 65,
+          "y": 18
+        },
+        {
+          "enemy": "snowrunt",
+          "x": 62,
+          "y": 19
+        }
+      ],
+      "opens": [],
+      "give": [
+        {
+          "berries": 20
+        }
+      ],
+      "x": 61,
+      "y": 12
+    },
+    {
+      "kind": "torch",
+      "r": 3.4,
+      "x": 74,
+      "y": 13
+    },
+    {
+      "kind": "sequence",
+      "bells": [
+        [64, 13],
+        [69, 19],
+        [73, 14]
+      ],
+      "order": [1, 0, 2],
+      "opens": ["g-hut"],
+      "x": 64,
+      "y": 13
+    },
+    {
+      "kind": "gate",
+      "id": "g-hut",
+      "w": 1,
+      "h": 3,
+      "style": "door",
+      "x": 76,
+      "y": 15
+    },
+    {
+      "kind": "chest",
+      "give": [
+        {
+          "give": "small-key"
+        }
+      ],
+      "x": 77,
+      "y": 16
+    },
+    {
+      "kind": "chest",
+      "give": [
+        {
+          "berries": 25
+        }
+      ],
+      "x": 77,
+      "y": 20
+    },
+    {
+      "kind": "enemy",
+      "enemy": "snowrunt",
+      "x": 68,
+      "y": 18
+    },
+    {
+      "kind": "gate",
+      "id": "g-peak",
+      "w": 2,
+      "h": 1,
+      "style": "lock",
+      "x": 69,
+      "y": 9
+    },
+    {
+      "kind": "sign",
+      "dialogue": "sign-fan",
+      "x": 66,
+      "y": 4
+    },
+    {
+      "kind": "gate",
+      "id": "g-peak2",
+      "w": 1,
+      "h": 9,
+      "style": "lock",
+      "x": 73,
+      "y": 1
+    },
+    {
+      "kind": "chest",
+      "give": [
+        {
+          "give": "fan"
+        },
+        {
+          "berries": 30
+        }
+      ],
+      "x": 77,
+      "y": 5
+    },
+    {
+      "kind": "gate",
+      "id": "g-peak3",
+      "w": 1,
+      "h": 9,
+      "style": "lock",
+      "x": 76,
+      "y": 1
+    },
+    {
+      "kind": "torch",
+      "r": 3.4,
+      "x": 64,
+      "y": 2
+    },
+    {
+      "kind": "torch",
+      "r": 3.4,
+      "x": 75,
+      "y": 2
+    }
+  ],
+  "entries": {
+    "west": [2, 16, "e"],
+    "from-edge": [77, 5, "w"]
+  },
+  "exits": [
+    {
+      "x": 0,
+      "y": 16,
+      "w": 1,
+      "h": 1,
+      "to": ["kelpglass", "from-pines"]
+    },
+    {
+      "x": 79,
+      "y": 5,
+      "w": 1,
+      "h": 1,
+      "to": ["edge", "in"],
+      "when": {
+        "has": "fan"
+      }
+    }
+  ],
+  "chapter": {
+    "id": "highwhistle",
+    "order": 7,
+    "challenge": 4,
+    "signature": "ice",
+    "start": {
+      "area": "highwhistle",
+      "entry": "west",
+      "items": ["roll", "can", "pods", "burr"],
+      "flags": ["willow-found", "met-hollis", "mill-done", "shore-done"]
+    },
+    "goal": {
+      "has": "fan"
+    },
+    "done": {
+      "bosses": ["grumblebud", "chalkjaw", "brinewhisker"],
+      "visited": [
+        "thimblewick",
+        "burrow",
+        "hall",
+        "mossmere",
+        "mill-in",
+        "quarry",
+        "saltreed",
+        "kelpglass"
+      ]
+    }
+  }
+}

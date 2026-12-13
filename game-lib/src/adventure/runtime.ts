@@ -107,6 +107,8 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
   let timeAtStart = 0;
   let heroMoving = false;
   let pendingShop = false;
+  /** Enemies beaten this run: a long fight is progress for the bot. */
+  let kills = 0;
   let pendingStory = "";
 
   const sound = (n: string) => {
@@ -142,6 +144,7 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
       if (kind === "key") banner("ui.got-key");
       else if (kind === "petal") banner("ui.got-petal");
       else if (kind === "corner") banner("ui.got-corner");
+      else if (kind === "kill") kills++;
       changed();
     },
     areaChanged(id) {
@@ -761,10 +764,13 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
     }
     const bd = s.area.data.boss;
     if (s.boss && bd && !s.boss.defeated && (s.shutters.size > 0 || s.boss.hp < s.boss.maxHp)) {
-      for (let i = 0; i < s.boss.maxHp; i++)
+      // a long fight shows one heart for each part of it, so the HUD stays small
+      const icons = s.boss.maxHp > 6 ? bd.phases.length : s.boss.maxHp;
+      const per = s.boss.maxHp / icons;
+      for (let i = 0; i < icons; i++)
         c.hud.push({
-          look: i < s.boss.hp ? "boss-heart" : "heart-empty",
-          x: 640 + (i - (s.boss.maxHp - 1) / 2) * 40,
+          look: s.boss.hp > i * per ? "boss-heart" : "heart-empty",
+          x: 640 + (i - (icons - 1) / 2) * 40,
           y: 36,
         });
       text(c, bd.name, 640, 84, 26, "c", undefined, "#ffffff", 0.9);
@@ -1291,6 +1297,7 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
 
   function startRun(level: string): void {
     progress = newProgress();
+    kills = 0;
     let area = cat.world.start.area;
     let entry = cat.world.start.entry;
     for (const it of cat.world.items ?? []) progress.items.add(it);
@@ -1341,7 +1348,7 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
   }
 
   const scoreNow = (): number => {
-    let sc = 0;
+    let sc = kills;
     for (const o of Object.values(progress.opened)) sc += o.size;
     for (const o of Object.values(progress.seen)) sc += o.size;
     sc +=

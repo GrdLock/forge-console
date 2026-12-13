@@ -51,7 +51,7 @@ put("data/world.json", "adventure.world", {
   items: ["roll"],
   chapters: CHAPTERS,
   ...(BONUS ? { bonus: BONUS } : {}),
-  corners: 12,
+  corners: 16,
   goal: "quest.map",
 });
 for (const spec of AREAS as AreaSpec[])

@@ -61,7 +61,17 @@ describe("Tansy and the Windborne Map", () => {
   });
 
   const only = process.env.TANSY_ONLY?.split(",");
-  const chapters = ["thimblewick", "burrow", "mossmere", "quarry", "game"];
+  const chapters = [
+    "thimblewick",
+    "burrow",
+    "mossmere",
+    "quarry",
+    "saltreed",
+    "kelpglass",
+    "highwhistle",
+    "edge",
+    "game",
+  ];
   for (const id of chapters) {
     if (only && !only.includes(id)) continue;
     it(`the pilot finishes ${id}, and every scene passes the scene check`, async () => {

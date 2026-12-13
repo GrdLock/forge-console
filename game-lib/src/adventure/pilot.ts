@@ -86,6 +86,7 @@ export function createPilot(sim: Sim, progress: Progress, talkView: () => TalkVi
     stats[k] = (stats[k] ?? 0) + n;
   };
 
+  let sliding = false;
   let prev: PadState = NO_BUTTONS;
   let frame = 0;
   let route: Edge[] = [];
@@ -101,7 +102,8 @@ export function createPilot(sim: Sim, progress: Progress, talkView: () => TalkVi
   let objCache: Obj | null = null;
   let lastExit: { area: string; x: number; y: number } | null = null;
   let waitTide = 0;
-  let sokoCache: { key: string; pushes: { bx: number; by: number; d: Dir4 }[] } | null = null;
+  let sokoCache: { key: string; at: number; pushes: { bx: number; by: number; d: Dir4 }[] } | null =
+    null;
   let boredFrames = 0;
   let lastScore = -1;
 
@@ -459,9 +461,12 @@ export function createPilot(sim: Sim, progress: Progress, talkView: () => TalkVi
           else if (!done && d.heavy) {
             for (const b of sim.blocks) {
               const sk = `${id}:${b.idx}->${rp.part.idx}`;
-              if (sokoCache?.key !== sk) {
+              if (
+                sokoCache?.key !== sk ||
+                (!sokoCache.pushes.length && frame - sokoCache.at > 180)
+              ) {
                 const seq = soko(tiles, solid, b.idx, { x: tx, y: ty });
-                sokoCache = { key: sk, pushes: seq ?? [] };
+                sokoCache = { key: sk, at: frame, pushes: seq ?? [] };
               }
               // pushes already made drop off the front of the plan
               const bnow = sim.blocks.find((q) => q.idx === b.idx)!;
@@ -813,7 +818,13 @@ export function createPilot(sim: Sim, progress: Progress, talkView: () => TalkVi
 
   /** Something is out of reach now but would not be if a crystal flipped or the tide turned. */
   function altWorld(list: Obj[], r: Reach): Obj | null {
-    void r;
+    // a way out that is open now needs no waiting for the tide or a crystal
+    const exitNow = (sim.area.data.exits ?? []).some(
+      (ex) =>
+        evalCond(progress, ex.when) &&
+        Number.isFinite(r.dist[ex.y * r.w + ex.x]!) &&
+        !exhausted.has(ex.to[0]),
+    );
     const area = sim.area;
     const crystalPart = sim.runParts.find((q) => q.part.def.kind === "crystal");
     const variants: { crystal: 0 | 1; tideLow: boolean; what: string }[] = [];
@@ -836,7 +847,7 @@ export function createPilot(sim: Sim, progress: Progress, talkView: () => TalkVi
           Number.isFinite(rr.dist[ex.y * rr.w + ex.x]!) &&
           !exhausted.has(ex.to[0]),
       );
-      if (!reachable && !exits) continue;
+      if (!reachable && (!exits || exitNow)) continue;
       if (v.what === "tide") {
         waitTide = frame + 60;
         bump("tide");
@@ -1009,6 +1020,8 @@ export function createPilot(sim: Sim, progress: Progress, talkView: () => TalkVi
       }
     }
     if (!target) return null;
+    // standing on top of it (nothing hurts in an assisted run): a swing still reaches it
+    if (td < 0.4) return tap("a");
     const dx = target.x - sim.hero.x;
     const dy = target.y - sim.hero.y;
     const want: Dir4 = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0;
@@ -1116,6 +1129,10 @@ export function createPilot(sim: Sim, progress: Progress, talkView: () => TalkVi
       return tap("a");
     }
     const hr = sim.hero;
+    if (hr.mode === "slide") {
+      if (!sliding) bump("ice");
+      sliding = true;
+    } else sliding = false;
     if (sim.pending) return mk({});
     if (
       hr.mode === "hold" ||

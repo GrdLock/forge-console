@@ -831,6 +831,7 @@ export function createSim(opts: SimOptions) {
     if (e.hp <= 0) {
       e.state = "dead";
       e.t = 0.35;
+      host.got("kill");
       host.effect("puff", e.x, e.y);
       const def = cat.enemies[e.kind];
       if (def?.drops) {
@@ -1249,7 +1250,13 @@ export function createSim(opts: SimOptions) {
       code !== T.SPIKES &&
       !blocks.some((q) => q.x === nx && q.y === ny) &&
       !statics.some((s) => Math.floor(s.x) === nx && Math.floor(s.y) === ny) &&
-      !enemies.some((e) => Math.floor(e.x) === nx && Math.floor(e.y) === ny);
+      !enemies.some(
+        (e) =>
+          e.state !== "dead" &&
+          cat.enemies[e.kind]?.brain !== "flyer" &&
+          Math.floor(e.x) === nx &&
+          Math.floor(e.y) === ny,
+      );
     if (!ok) return;
     b.fromX = b.x;
     b.fromY = b.y;

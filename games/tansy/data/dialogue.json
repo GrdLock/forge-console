@@ -379,5 +379,176 @@
         "say": "d.sign-crack.0"
       }
     }
+  },
+  "sign-tide": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-tide.0"
+      }
+    }
+  },
+  "sign-dune": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-dune.0"
+      }
+    }
+  },
+  "sign-pool": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-pool.0"
+      }
+    }
+  },
+  "sign-rocks": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-rocks.0"
+      }
+    }
+  },
+  "sign-burr": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-burr.0"
+      }
+    }
+  },
+  "sign-bells2": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-bells2.0"
+      }
+    }
+  },
+  "sign-pegs": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-pegs.0"
+      }
+    }
+  },
+  "sign-whisker": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-whisker.0"
+      }
+    }
+  },
+  "sign-ice": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-ice.0"
+      }
+    }
+  },
+  "sign-lake": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-lake.0"
+      }
+    }
+  },
+  "sign-chasm": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-chasm.0"
+      }
+    }
+  },
+  "sign-fan": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-fan.0"
+      }
+    }
+  },
+  "sign-snowball": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-snowball.0"
+      }
+    }
+  },
+  "sign-edge": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-edge.0"
+      }
+    }
+  },
+  "sign-fan2": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-fan2.0"
+      }
+    }
+  },
+  "sign-pop2": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-pop2.0"
+      }
+    }
+  },
+  "sign-grow2": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-grow2.0"
+      }
+    }
+  },
+  "sign-line2": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-line2.0"
+      }
+    }
+  },
+  "sign-whirl": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-whirl.0"
+      }
+    }
   }
 }

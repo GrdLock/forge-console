@@ -85,6 +85,7 @@ boss = put(boss, [
   [16, 2, "R"],
   [3, 8, "R"],
   [16, 8, "R"],
+  [19, 5, "_"],
 ]);
 
 export const QUARRY: AreaSpec = {
@@ -154,8 +155,11 @@ export const QUARRY: AreaSpec = {
     gate("bossdoor", "boss", 0, 4, 1, 3, "shutter"),
     { ...chest("boss", 10, 9, [{ petal: true }]), when: { boss: "chalkjaw" } },
   ],
-  entries: { in: ["in", 3, 5, "e"] },
-  exits: [{ room: "in", x: 1, y: 5, to: ["mossmere", "quarry-out"] }],
+  entries: { in: ["in", 3, 5, "e"], "from-shore": ["boss", 17, 5, "w"] },
+  exits: [
+    { room: "in", x: 1, y: 5, to: ["mossmere", "quarry-out"] },
+    { room: "boss", x: 19, y: 5, to: ["saltreed", "west"], when: { boss: "chalkjaw" } },
+  ],
   chapter: {
     id: "quarry",
     order: 4,
@@ -183,6 +187,6 @@ export const QUARRY: AreaSpec = {
     hearts: 3,
     door: "bossdoor",
     phases: [{ need: "pop" }],
-    reward: [{ corner: true }, { heal: true }],
+    reward: [{ corner: true }, { heal: true }, { story: "piece3" }],
   },
 };

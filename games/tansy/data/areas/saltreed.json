@@ -1,0 +1,390 @@
+{
+  "title": "area.saltreed",
+  "kind": "overworld",
+  "theme": "shore",
+  "background": "none",
+  "music": "amb-shore",
+  "floor": "sand",
+  "rows": [
+    "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR                    ",
+    "R:::::::::::::B::::RR::::::::::::#:::::RR:::::#:R::::::::::R                    ",
+    "RB:::::::::::::::::RR::B:B:::::::#::::BRR:::::#:R::::::::::R                    ",
+    "R:RRRR:::::::::::::RR::::::::::::###%##RR##%##::R::::::::::R                    ",
+    "R::::::::::::::::::..:::------------:::..::::::::::::::::::R                    ",
+    "R::::::::::::::::::..:::------------:::..::::::::::::::::::R                    ",
+    "R:::::::::::::RRR::..:::------------:::..::::::::::::::::::R                    ",
+    "R::::::::::::::::::RR::::::::::::::::::RR:::::::R::::::::::R                    ",
+    "R:::B::::::::::::::RR::::::::::::::::::RR:::::::R::::::::::R                    ",
+    "R::::B:::::::::::::RR::::::::::::::::::RR:::::::R::::::::::R                    ",
+    "RRRRRRRRR..RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR..RRRRRRRRR                    ",
+    "RRRRRRRRR..RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR..RRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "R:::::#B::::::B::::RR:::~~~~~~~~~~~~:::RR::::::::::::#:::::RR::::::::::::::::::R",
+    "R:B:::#:::::-----::RR:::~~~~~~~~~~~~:::RR::::::::::::#:::::RR::::::::::::::::::R",
+    "R##%##::::::-----::RR:::~~~~~~~~~~~~:::RR::::::::::::###%##RR::::::::::::::::::R",
+    "R:::::::::::-----::..:::~~~~~~~~~~~~:::RR::::::::::::::::::..::::::::::::::::::R",
+    ":::::::::::::::::::..:::uuuuuuuuuuuu:::RR::::::::::::::::::..:::::::::::::::::::",
+    "R::::::::::::::::::..:::~~~~~~~~~~~~:::RR::-------:::::::::..::::::::::::::::::R",
+    "R::::::::::::::::::RR:::~~~~~~~~~~~~:::RR::-------:::::::::RR::::::::::::::::::R",
+    "R::::::::::::B:::::RR:::~~~~~~~~~~~~:::RR::-------:::::::::RR::::::::::::::::::R",
+    "R::::::B:::::::::::RR:::~~~~~~~~~~~~:::RR::::::::::::::::::RR::::::::::::::::::R",
+    "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR"
+  ],
+  "parts": [
+    {
+      "kind": "waystone",
+      "x": 3,
+      "y": 19
+    },
+    {
+      "kind": "petal",
+      "x": 2,
+      "y": 12
+    },
+    {
+      "kind": "chest",
+      "give": [
+        {
+          "berries": 20
+        }
+      ],
+      "x": 4,
+      "y": 12
+    },
+    {
+      "kind": "sign",
+      "dialogue": "sign-tide",
+      "x": 8,
+      "y": 15
+    },
+    {
+      "kind": "enemy",
+      "enemy": "snapper",
+      "x": 13,
+      "y": 18
+    },
+    {
+      "kind": "enemy",
+      "enemy": "mudbug",
+      "x": 6,
+      "y": 13
+    },
+    {
+      "kind": "berries",
+      "n": 4,
+      "x": 16,
+      "y": 19
+    },
+    {
+      "kind": "sign",
+      "dialogue": "sign-dune",
+      "x": 4,
+      "y": 7
+    },
+    {
+      "kind": "block",
+      "x": 8,
+      "y": 4
+    },
+    {
+      "kind": "plate",
+      "opens": ["g-dune"],
+      "heavy": true,
+      "x": 13,
+      "y": 8
+    },
+    {
+      "kind": "gate",
+      "id": "g-dune",
+      "w": 1,
+      "h": 3,
+      "style": "door",
+      "x": 18,
+      "y": 4
+    },
+    {
+      "kind": "enemy",
+      "enemy": "hopper",
+      "x": 6,
+      "y": 8
+    },
+    {
+      "kind": "enemy",
+      "enemy": "gull",
+      "x": 15,
+      "y": 3
+    },
+    {
+      "kind": "enemy",
+      "enemy": "snapper",
+      "x": 28,
+      "y": 8
+    },
+    {
+      "kind": "enemy",
+      "enemy": "gull",
+      "x": 34,
+      "y": 2
+    },
+    {
+      "kind": "berries",
+      "n": 4,
+      "x": 16,
+      "y": 8
+    },
+    {
+      "kind": "chest",
+      "give": [
+        {
+          "give": "small-key"
+        }
+      ],
+      "x": 30,
+      "y": 2
+    },
+    {
+      "kind": "chest",
+      "give": [
+        {
+          "berries": 30
+        }
+      ],
+      "x": 36,
+      "y": 1
+    },
+    {
+      "kind": "chest",
+      "give": [
+        {
+          "berries": 30
+        }
+      ],
+      "x": 43,
+      "y": 1
+    },
+    {
+      "kind": "challenge",
+      "w": 16,
+      "h": 3,
+      "enemies": [
+        {
+          "enemy": "snapper",
+          "x": 25,
+          "y": 8
+        },
+        {
+          "enemy": "hopper",
+          "x": 29,
+          "y": 8
+        },
+        {
+          "enemy": "snapper",
+          "x": 33,
+          "y": 8
+        },
+        {
+          "enemy": "thistle",
+          "x": 36,
+          "y": 8
+        }
+      ],
+      "opens": ["g-pool"],
+      "give": [
+        {
+          "petal": true
+        }
+      ],
+      "x": 22,
+      "y": 7
+    },
+    {
+      "kind": "corner",
+      "x": 22,
+      "y": 8
+    },
+    {
+      "kind": "sign",
+      "dialogue": "sign-rocks",
+      "x": 45,
+      "y": 6
+    },
+    {
+      "kind": "roller",
+      "to": [58, 3],
+      "period": 5,
+      "x": 41,
+      "y": 3
+    },
+    {
+      "kind": "roller",
+      "to": [41, 7],
+      "period": 6,
+      "phase": 2,
+      "x": 58,
+      "y": 7
+    },
+    {
+      "kind": "enemy",
+      "enemy": "thistle",
+      "x": 52,
+      "y": 5
+    },
+    {
+      "kind": "enemy",
+      "enemy": "gull",
+      "x": 22,
+      "y": 14
+    },
+    {
+      "kind": "waystone",
+      "x": 22,
+      "y": 13
+    },
+    {
+      "kind": "chest",
+      "give": [
+        {
+          "give": "small-key"
+        }
+      ],
+      "x": 37,
+      "y": 13
+    },
+    {
+      "kind": "petal",
+      "x": 37,
+      "y": 19
+    },
+    {
+      "kind": "chest",
+      "give": [
+        {
+          "berries": 25
+        }
+      ],
+      "x": 22,
+      "y": 19
+    },
+    {
+      "kind": "sign",
+      "dialogue": "sign-pool",
+      "x": 43,
+      "y": 15
+    },
+    {
+      "kind": "enemy",
+      "enemy": "snapper",
+      "x": 45,
+      "y": 18
+    },
+    {
+      "kind": "enemy",
+      "enemy": "mudbug",
+      "x": 48,
+      "y": 13
+    },
+    {
+      "kind": "corner",
+      "x": 56,
+      "y": 12
+    },
+    {
+      "kind": "gate",
+      "id": "g-pool",
+      "w": 1,
+      "h": 3,
+      "style": "door",
+      "x": 58,
+      "y": 15
+    },
+    {
+      "kind": "chest",
+      "give": [
+        {
+          "petal": true
+        }
+      ],
+      "x": 57,
+      "y": 18
+    },
+    {
+      "kind": "gate",
+      "id": "g-hut",
+      "w": 1,
+      "h": 3,
+      "style": "lock",
+      "x": 61,
+      "y": 15
+    },
+    {
+      "kind": "npc",
+      "npc": "ottoline",
+      "x": 65,
+      "y": 14
+    },
+    {
+      "kind": "torch",
+      "r": 3.4,
+      "x": 74,
+      "y": 13
+    },
+    {
+      "kind": "chest",
+      "give": [
+        {
+          "set": "shore-done"
+        },
+        {
+          "berries": 30
+        }
+      ],
+      "x": 75,
+      "y": 15
+    }
+  ],
+  "entries": {
+    "west": [2, 16, "e"],
+    "from-grotto": [77, 16, "w"]
+  },
+  "exits": [
+    {
+      "x": 0,
+      "y": 16,
+      "w": 1,
+      "h": 1,
+      "to": ["quarry", "from-shore"]
+    },
+    {
+      "x": 79,
+      "y": 16,
+      "w": 1,
+      "h": 1,
+      "to": ["kelpglass", "in"],
+      "when": {
+        "flag": "shore-done"
+      }
+    }
+  ],
+  "tide": {
+    "low": 14,
+    "high": 9
+  },
+  "chapter": {
+    "id": "saltreed",
+    "order": 5,
+    "challenge": 3,
+    "signature": "pop",
+    "start": {
+      "area": "saltreed",
+      "entry": "west",
+      "items": ["roll", "can", "pods"],
+      "flags": ["willow-found", "met-hollis", "mill-done"]
+    },
+    "goal": {
+      "flag": "shore-done"
+    },
+    "done": {
+      "bosses": ["grumblebud", "chalkjaw"],
+      "visited": ["thimblewick", "burrow", "hall", "mossmere", "mill-in", "quarry"]
+    }
+  }
+}

@@ -4,7 +4,16 @@
     "entry": "home"
   },
   "items": ["roll"],
-  "chapters": ["thimblewick", "burrow", "mossmere", "quarry"],
-  "corners": 12,
+  "chapters": [
+    "thimblewick",
+    "burrow",
+    "mossmere",
+    "quarry",
+    "saltreed",
+    "kelpglass",
+    "highwhistle",
+    "edge"
+  ],
+  "corners": 16,
   "goal": "quest.map"
 }

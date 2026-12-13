@@ -66,6 +66,18 @@
     },
     "data/areas/quarry.json": {
       "schema": "adventure.area"
+    },
+    "data/areas/saltreed.json": {
+      "schema": "adventure.area"
+    },
+    "data/areas/kelpglass.json": {
+      "schema": "adventure.area"
+    },
+    "data/areas/highwhistle.json": {
+      "schema": "adventure.area"
+    },
+    "data/areas/edge.json": {
+      "schema": "adventure.area"
     }
   },
   "assets": {},
