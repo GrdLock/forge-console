@@ -451,13 +451,13 @@ function edge(
         hwJ,
         [
           { lat: 0, h: -0.6 },
-          { lat: 0, h: 1.5 },
-          { lat: 0, h: 2.1 },
-          { lat: 0.9, h: 2.1 },
+          { lat: 0, h: 0.55 },
+          { lat: 0, h: 1.05 },
+          { lat: 0.9, h: 1.05 },
           { lat: 0.9, h: -0.6 },
         ],
         [shade(c, 0.97), shade(mixRgb(c, pal.kerb[0], 0.5), 1), shade(c, 1.12), shade(c, 0.8)],
-        { lat: 0.45, h: 0.8 },
+        { lat: 0.45, h: 0.5 },
       );
       break;
     }
