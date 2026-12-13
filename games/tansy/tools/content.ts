@@ -211,10 +211,20 @@ export const NPCS = {
   ]),
   ...npc("posy", "posy", "Posy", [{ start: "posy-1" }]),
   ...npc("mother-quack", "mother-quack", "Mother Quack", [
+    { if: { flag: "quack-paid" }, start: "quack-thanks" },
     { if: { count: ["ducklings", 3] }, start: "quack-done" },
     { start: "quack-1" },
   ]),
-  ...npc("duckling", "duckling", "Duckling", [{ start: "duckling-1" }]),
+  ...["1", "2", "3"].reduce(
+    (o, n) => ({
+      ...o,
+      ...npc(`duck${n}`, "duckling", "Duckling", [
+        { if: { flag: `d${n}` }, start: "duck-again" },
+        { start: `duck-${n}` },
+      ]),
+    }),
+    {},
+  ),
   ...npc("ottoline", "ottoline", "Ottoline", [{ start: "ottoline-1" }]),
   ...npc("whirl", "whirl", "Whirl", [{ start: "whirl-1" }]),
 };
@@ -271,13 +281,16 @@ talk(
 talk(
   "quack-done",
   [["mother-quack", "All three! Thank you, dear. Take this petal."]],
-  [{ petal: true }],
+  [{ petal: true }, { berries: 20 }, { set: "quack-paid" }],
 );
-talk(
-  "duckling-1",
-  [["duckling", "Peep! Mama said to wait here. Peep!"]],
-  [{ add: ["ducklings", 1] }],
-);
+talk("quack-thanks", [["mother-quack", "My little ones are safe because of you."]]);
+for (const n of ["1", "2", "3"])
+  talk(
+    `duck-${n}`,
+    [[`duck${n}`, "Peep! Mama said to wait here. Peep!"]],
+    [{ set: `d${n}` }, { add: ["ducklings", 1] }],
+  );
+talk("duck-again", [["duck1", "Peep peep! Home soon!"]]);
 talk("ottoline-1", [
   ["ottoline", "Hop aboard whenever the shore tide lets you. I ferry anyone for free."],
 ]);

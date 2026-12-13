@@ -61,7 +61,7 @@ describe("Tansy and the Windborne Map", () => {
   });
 
   const only = process.env.TANSY_ONLY?.split(",");
-  const chapters = ["thimblewick", "burrow", "game"];
+  const chapters = ["thimblewick", "burrow", "mossmere", "game"];
   for (const id of chapters) {
     if (only && !only.includes(id)) continue;
     it(`the pilot finishes ${id}, and every scene passes the scene check`, async () => {
@@ -71,6 +71,8 @@ describe("Tansy and the Windborne Map", () => {
       let faults = 0;
       let frames = 0;
       const result = playWithDepth(game, id, {
+        maxSeconds: id === "game" ? 2400 : 400,
+        stuckSeconds: id === "game" ? 120 : 60,
         onFrame: (g) => {
           if (frames++ % 20) return;
           const scene = g.scene();

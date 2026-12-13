@@ -1372,7 +1372,7 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
       if (screen === "talk") talkStep();
       else if (screen === "shop") go("play", false);
       else if (screen === "story") {
-        if (p.a || p.start || p.b) storyNext();
+        storyNext();
       } else if (screen === "play") playStep();
     },
     status(): GameStatus {

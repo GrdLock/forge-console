@@ -120,7 +120,11 @@ willow = fill(willow, 1, 5, 12, 1, ",");
 willow = fill(willow, 11, 1, 8, 8, "T");
 willow = fill(willow, 13, 2, 5, 5, ".");
 willow = fill(willow, 11, 5, 3, 1, ",");
-willow = put(willow, [[17, 3, "s"]]);
+willow = put(willow, [
+  [17, 3, "s"],
+  [19, 5, ","],
+]);
+willow = fill(willow, 11, 5, 9, 1, ",");
 willow = scatter(willow, "B", 3, 61);
 
 export const THIMBLEWICK: AreaSpec = {
@@ -191,15 +195,18 @@ export const THIMBLEWICK: AreaSpec = {
     petal("orchard", 16, 2),
     corner("orchard", 16, 3),
     sign("willow", 8, 4, "sign-willow"),
+    gate("g-east", "willow", 18, 5, 1, 1, "door", undefined, { not: { boss: "grumblebud" } }),
   ],
   entries: {
     home: ["home", 4, 5, "e"],
     hall: ["square", 15, 4, "s"],
     willow: ["willow", 16, 4, "s"],
+    east: ["willow", 17, 5, "w"],
   },
   exits: [
     { room: "square", x: 15, y: 3, to: ["hall", "in"] },
     { room: "willow", x: 17, y: 3, to: ["burrow", "in"] },
+    { room: "willow", x: 19, y: 5, to: ["mossmere", "west"], when: { boss: "grumblebud" } },
   ],
   chapter: {
     id: "thimblewick",

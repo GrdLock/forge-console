@@ -65,6 +65,12 @@
     "talk": [
       {
         "if": {
+          "flag": "quack-paid"
+        },
+        "start": "quack-thanks"
+      },
+      {
+        "if": {
           "count": ["ducklings", 3]
         },
         "start": "quack-done"
@@ -74,12 +80,48 @@
       }
     ]
   },
-  "duckling": {
+  "duck1": {
     "look": "duckling",
-    "name": "npc.duckling",
+    "name": "npc.duck1",
     "talk": [
       {
-        "start": "duckling-1"
+        "if": {
+          "flag": "d1"
+        },
+        "start": "duck-again"
+      },
+      {
+        "start": "duck-1"
+      }
+    ]
+  },
+  "duck2": {
+    "look": "duckling",
+    "name": "npc.duck2",
+    "talk": [
+      {
+        "if": {
+          "flag": "d2"
+        },
+        "start": "duck-again"
+      },
+      {
+        "start": "duck-2"
+      }
+    ]
+  },
+  "duck3": {
+    "look": "duckling",
+    "name": "npc.duck3",
+    "talk": [
+      {
+        "if": {
+          "flag": "d3"
+        },
+        "start": "duck-again"
+      },
+      {
+        "start": "duck-3"
       }
     ]
   },

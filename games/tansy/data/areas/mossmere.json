@@ -1,0 +1,263 @@
+{
+  "title": "area.mossmere",
+  "kind": "overworld",
+  "theme": "meadow",
+  "background": "none",
+  "music": "forest-walk",
+  "floor": "grass",
+  "rows": [
+    "                    TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT                    ",
+    "                    T....T...,,T.hhhhh.TTTB..B......T.....BT                    ",
+    "                    T.......T,,..h...h.TT....T.............T                    ",
+    "                    T........,,..h..Th.TT..................T                    ",
+    "                    T........,,..hhBhh.....................T                    ",
+    "                    T.......T,,,,,,,,,,..,,,,,,,,,,,,,,,,,,T                    ",
+    "                    T........,,..T.........................T                    ",
+    "                    T........,,........TT..................T                    ",
+    "                    T........,,........TT....B......T......T                    ",
+    "                    T.....T..,,....T...TT...............B..T                    ",
+    "                    TTTTTTTTT..TTTTTTTTTTTTTTTTTTTTTTTTTTTTT                    ",
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTT..TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+    "T...........---.T..TT...........~~~~...TT......B~~~........TT.......~....######T",
+    "T...........---....TT.B.........~~~~...TT.......~~~......B.TT.......~....######T",
+    "T...........---....TT...........~~~~...TT.......~~~........TT.......~....###s##T",
+    "T...........---.................~~~~............~~~.........................,..T",
+    ",,,,,,,,,,,,---,,,,..,,,,,,,,,,,~~~~,,,..,,,,,,,~~~,,,,,,,,..,,,,,,,,,,,,,,,,,.T",
+    "T...........---.................~~~~............~~~............................T",
+    "T...........---....TT...........~~~~...TT.......~~~........TT.......~..........T",
+    "T..B.TTB....---.B..TTB.B.B......~~~~...TT....B..~~~........TTB......~..........T",
+    "T...........---B...TT...........~~~~...TT...B...~~~......B.TT....B..~...B......T",
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+  ],
+  "parts": [
+    {
+      "kind": "waystone",
+      "x": 3,
+      "y": 14
+    },
+    {
+      "kind": "npc",
+      "npc": "mother-quack",
+      "x": 5,
+      "y": 18
+    },
+    {
+      "kind": "sign",
+      "dialogue": "sign-shallows",
+      "x": 9,
+      "y": 15
+    },
+    {
+      "kind": "npc",
+      "npc": "duck1",
+      "x": 17,
+      "y": 19
+    },
+    {
+      "kind": "enemy",
+      "enemy": "mudbug",
+      "x": 6,
+      "y": 13
+    },
+    {
+      "kind": "sign",
+      "dialogue": "sign-creek",
+      "x": 30,
+      "y": 15
+    },
+    {
+      "kind": "sprout",
+      "dir": "e",
+      "len": 4,
+      "shape": "bridge",
+      "x": 31,
+      "y": 16
+    },
+    {
+      "kind": "enemy",
+      "enemy": "mudbug",
+      "x": 24,
+      "y": 14
+    },
+    {
+      "kind": "enemy",
+      "enemy": "thistle",
+      "x": 25,
+      "y": 19
+    },
+    {
+      "kind": "enemy",
+      "enemy": "gull",
+      "x": 37,
+      "y": 14
+    },
+    {
+      "kind": "chest",
+      "give": [
+        {
+          "berries": 20
+        }
+      ],
+      "x": 37,
+      "y": 19
+    },
+    {
+      "kind": "sprout",
+      "dir": "e",
+      "len": 3,
+      "shape": "bridge",
+      "x": 47,
+      "y": 16
+    },
+    {
+      "kind": "enemy",
+      "enemy": "hopper",
+      "x": 43,
+      "y": 14
+    },
+    {
+      "kind": "enemy",
+      "enemy": "gull",
+      "x": 55,
+      "y": 14
+    },
+    {
+      "kind": "enemy",
+      "enemy": "hopper",
+      "x": 56,
+      "y": 19
+    },
+    {
+      "kind": "berries",
+      "n": 4,
+      "x": 56,
+      "y": 16
+    },
+    {
+      "kind": "waystone",
+      "x": 43,
+      "y": 19
+    },
+    {
+      "kind": "sign",
+      "dialogue": "sign-sluice",
+      "x": 65,
+      "y": 15
+    },
+    {
+      "kind": "switch",
+      "opens": ["sluice"],
+      "seconds": 16,
+      "race": [71, 16],
+      "x": 63,
+      "y": 19
+    },
+    {
+      "kind": "switch",
+      "opens": ["sluice"],
+      "seconds": 16,
+      "x": 72,
+      "y": 19
+    },
+    {
+      "kind": "gate",
+      "id": "sluice",
+      "w": 1,
+      "h": 3,
+      "style": "door",
+      "x": 68,
+      "y": 15
+    },
+    {
+      "kind": "enemy",
+      "enemy": "thistle",
+      "x": 64,
+      "y": 14
+    },
+    {
+      "kind": "petal",
+      "x": 36,
+      "y": 3
+    },
+    {
+      "kind": "corner",
+      "x": 36,
+      "y": 2
+    },
+    {
+      "kind": "npc",
+      "npc": "duck2",
+      "x": 24,
+      "y": 3
+    },
+    {
+      "kind": "enemy",
+      "enemy": "mudbug",
+      "x": 25,
+      "y": 8
+    },
+    {
+      "kind": "sign",
+      "dialogue": "sign-ridge",
+      "x": 45,
+      "y": 4
+    },
+    {
+      "kind": "npc",
+      "npc": "duck3",
+      "x": 55,
+      "y": 3
+    },
+    {
+      "kind": "berries",
+      "n": 4,
+      "x": 50,
+      "y": 8
+    },
+    {
+      "kind": "enemy",
+      "enemy": "thistle",
+      "x": 47,
+      "y": 3
+    }
+  ],
+  "entries": {
+    "west": [2, 16, "e"],
+    "mill-out": [76, 15, "s"]
+  },
+  "exits": [
+    {
+      "x": 0,
+      "y": 16,
+      "w": 1,
+      "h": 1,
+      "to": ["thimblewick", "east"]
+    },
+    {
+      "x": 76,
+      "y": 14,
+      "w": 1,
+      "h": 1,
+      "to": ["mill-in", "in"]
+    }
+  ],
+  "chapter": {
+    "id": "mossmere",
+    "order": 3,
+    "challenge": 2,
+    "signature": "grow",
+    "start": {
+      "area": "mossmere",
+      "entry": "west",
+      "items": ["roll", "can"],
+      "flags": ["willow-found", "met-hollis"]
+    },
+    "goal": {
+      "flag": "mill-done"
+    },
+    "done": {
+      "bosses": ["grumblebud"],
+      "visited": ["thimblewick", "burrow", "hall"]
+    }
+  }
+}

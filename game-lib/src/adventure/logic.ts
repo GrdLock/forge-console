@@ -153,6 +153,13 @@ export function worldTiles(
     }
     if (c === T.TIDE_LOW || c === T.TIDE_HIGH) tiles[i] = w.tideLow ? T.TIDE_LOW : T.TIDE_HIGH;
   }
+  // a gate that exists only while a condition holds is gone when it does not
+  for (const part of area.parts) {
+    const d = part.def;
+    if (d.kind !== "gate" || !d.when || evalCond(p, d.when)) continue;
+    for (let y = d.y; y < d.y + d.h; y++)
+      for (let x = d.x; x < d.x + d.w; x++) if (x < W && y < H) tiles[y * W + x] = T.OPEN;
+  }
   if (!done.size) return tiles;
   for (const part of area.parts) {
     if (!done.has(part.idx)) continue;

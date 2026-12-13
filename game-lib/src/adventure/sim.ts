@@ -975,7 +975,8 @@ export function createSim(opts: SimOptions) {
     hitAt(hero.x + fx * 0.85, hero.y + fy * 0.85, "stick");
     for (const e of enemies) {
       if (e.state === "dead" || swingHits.has(e.uid)) continue;
-      if (Math.abs(e.x - cx) < 0.75 && Math.abs(e.y - cy) < 0.75) {
+      const close = Math.hypot(e.x - hero.x, e.y - hero.y) < 0.9;
+      if ((Math.abs(e.x - cx) < 0.75 && Math.abs(e.y - cy) < 0.75) || close) {
         swingHits.add(e.uid);
         const def = cat.enemies[e.kind];
         // a guard's shell turns the stick aside when struck from the front

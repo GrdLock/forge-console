@@ -57,6 +57,12 @@
     },
     "data/areas/burrow.json": {
       "schema": "adventure.area"
+    },
+    "data/areas/mossmere.json": {
+      "schema": "adventure.area"
+    },
+    "data/areas/mill-in.json": {
+      "schema": "adventure.area"
     }
   },
   "assets": {},

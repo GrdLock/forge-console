@@ -156,22 +156,83 @@
         "do": [
           {
             "petal": true
+          },
+          {
+            "berries": 20
+          },
+          {
+            "set": "quack-paid"
           }
         ]
       }
     }
   },
-  "duckling-1": {
+  "quack-thanks": {
     "start": "n0",
     "nodes": {
       "n0": {
-        "speaker": "duckling",
-        "say": "d.duckling-1.0",
+        "speaker": "mother-quack",
+        "say": "d.quack-thanks.0"
+      }
+    }
+  },
+  "duck-1": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "duck1",
+        "say": "d.duck-1.0",
         "do": [
+          {
+            "set": "d1"
+          },
           {
             "add": ["ducklings", 1]
           }
         ]
+      }
+    }
+  },
+  "duck-2": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "duck2",
+        "say": "d.duck-2.0",
+        "do": [
+          {
+            "set": "d2"
+          },
+          {
+            "add": ["ducklings", 1]
+          }
+        ]
+      }
+    }
+  },
+  "duck-3": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "duck3",
+        "say": "d.duck-3.0",
+        "do": [
+          {
+            "set": "d3"
+          },
+          {
+            "add": ["ducklings", 1]
+          }
+        ]
+      }
+    }
+  },
+  "duck-again": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "duck1",
+        "say": "d.duck-again.0"
       }
     }
   },
@@ -253,6 +314,42 @@
       "n0": {
         "speaker": "hero",
         "say": "d.sign-sprout.0"
+      }
+    }
+  },
+  "sign-shallows": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-shallows.0"
+      }
+    }
+  },
+  "sign-creek": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-creek.0"
+      }
+    }
+  },
+  "sign-sluice": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-sluice.0"
+      }
+    }
+  },
+  "sign-ridge": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-ridge.0"
       }
     }
   }

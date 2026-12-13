@@ -906,24 +906,31 @@ export function createPilot(sim: Sim, progress: Progress, talkView: () => TalkVi
 
   /** The first hop toward the nearest area that is unvisited or not yet exhausted. */
   function nextArea(from: string, skip: ReadonlySet<string> = new Set()): { hop: string } | null {
-    const seen = new Map<string, string>([[from, ""]]);
-    let frontier = [from];
-    while (frontier.length) {
-      const nxt: string[] = [];
-      for (const a of frontier) {
-        const ad = cat.areas.get(a);
-        for (const ex of ad?.data.exits ?? []) {
-          if (!evalCond(progress, ex.when)) continue;
-          const to = ex.to[0];
-          if (seen.has(to) || !cat.areas.has(to)) continue;
-          const hop = a === from ? to : seen.get(a)!;
-          if (skip.has(hop)) continue;
-          seen.set(to, hop);
-          if (!progress.visited.has(to) || !exhausted.has(to)) return { hop };
-          nxt.push(to);
+    // the nearest area never visited comes first, then the nearest one not yet searched through
+    for (const pass of [0, 1]) {
+      const seen = new Map<string, string>([[from, ""]]);
+      let frontier = [from];
+      while (frontier.length) {
+        const nxt: string[] = [];
+        for (const a of frontier) {
+          const ad = cat.areas.get(a);
+          for (const ex of ad?.data.exits ?? []) {
+            if (!evalCond(progress, ex.when)) continue;
+            const to = ex.to[0];
+            if (seen.has(to) || !cat.areas.has(to)) continue;
+            const hop = a === from ? to : seen.get(a)!;
+            if (skip.has(hop)) continue;
+            seen.set(to, hop);
+            const wanted =
+              pass === 0
+                ? !progress.visited.has(to)
+                : !progress.visited.has(to) || !exhausted.has(to);
+            if (wanted) return { hop };
+            nxt.push(to);
+          }
         }
+        frontier = nxt;
       }
-      frontier = nxt;
     }
     return null;
   }

@@ -4,7 +4,7 @@
     "entry": "home"
   },
   "items": ["roll"],
-  "chapters": ["thimblewick", "burrow"],
+  "chapters": ["thimblewick", "burrow", "mossmere"],
   "corners": 12,
   "goal": "quest.map"
 }
