@@ -370,6 +370,23 @@ A gas, B brake, L or R drift (and a trick in the air), X use item, Y look back, 
 
 Every track is a level in three classes (`<track>`, `<track>:breeze`, `<track>:blaze`). The pilot is the rivals' driver; the start `seed` picks which branches it takes (bit 0 shortcuts and splits, bit 1 secrets), so test seeds 1, 2 and 3. A race is won when the player finishes.
 
+## The look of a 3D game (surfaces, light, tiers)
+
+The 3D renderer gives every 3D game textured surfaces, real light, shadows, glow and a tone-mapped sky and fog, with nothing to write: a game only names things. You never write a texture, a shader or a light, and a package that tries is refused at the scene boundary.
+
+**Surface kinds** are the one vocabulary: `asphalt dirt grass sand snow rock wood brick metal painted fabric water` (and `none`). Each is a texture the renderer paints once per page (procedural, 128 to 512 px by the quality tier, with a bump map baked from it) and shares everywhere. Textures are near white grain: a surface keeps the colour you gave it, the texture only adds the grain, the cracks, the planks, the fur. Use them like this:
+
+- **Ground and road** (in an environment): `"look": { "ground": "grass", "road": { "road": "asphalt", "dirt": "dirt" }, "wall": "rock", "fence": "wood", "kerb": "painted", "hedge": "grass" }`. Every key is optional. With no `look` the ground kind comes from the ground colour (green grass, tan sand, white snow, purple or grey rock) and the road surfaces take sensible kinds (asphalt, dirt for dirt and mud, sand, wood for a boardwalk, water for shallow water, snow for ice). Lane lines and dashes are always `painted`, worn. The water plane takes `water`.
+- **Models**: a model has a default `"surface"` (otherwise `painted`) and each part may name its own: `{ "s": "cylinder", ..., "surface": "wood" }`. Animals: `fabric` for fur and cloth; karts: `painted` body, `metal` for pipes and the underbody; trees: `grass` for leaves, `wood` for the trunk; houses `brick` with `painted` roofs; rocks `rock`; lamps `metal`; snow things `snow`. Glowing parts (`glow: true`) are never textured.
+- **A level** (`LevelScene3D.look`) may set `time` (0 sunrise, 0.5 noon, 1 sunset: moves and warms the sun) and `ground`, and nothing else.
+- **The environment's mood** (all optional, in `look`): `time`, `exposure` (0.5 to 2), `contrast` (0.7 to 1.6), `vignette` (0 to 1), `glow` (how strongly glowing parts bloom, 0 to 2), `lights` (0 to 4 point lights moved to the nearest glowing lamps; dark worlds get some by default) and `grain` (0 smooth to 1.5 rough).
+
+Light comes from the environment you already give: `sky` and `ambient` set the hemispheric sky and ground light, `sun` the one directional sun (and its soft shadow, cast by the player's vehicle, the nearest rivals and tall nearby props), `fog` the haze. Glowing parts and boost pads bloom. Lamps (any scenery model with a glowing part) light the road around them in dark worlds. Dark and night worlds work best with a pale `ambient`, a few lamp models with a glowing part along the road, and `lights` 2 to 4.
+
+**Quality tiers.** The device starts at Medium and drops to Low by itself if the frame time's 95th percentile goes over 33.3 ms. Low has no shadows, bump maps or bloom and paints smaller textures; High (for a PC) paints 512 px textures with bigger shadows and more lamp lights. A game does nothing about tiers, but it should look right at Low: do not hide anything important in a shadow or a bump.
+
+Keep it cheap: scenery and props in a few models and many instances, not hundreds of distinct models; lamps few and glowing parts small.
+
 ## Saves
 
 At most 4 KB of JSON: numbers, booleans and short ids (`^[a-z0-9._:-]{1,40}$`), keys short ids, nested at most 3 levels. Kept per game and per mode. A save that breaks any rule is a fresh start, never a partial one. The platformer keeps its own (levels done, lanterns, dewdrops spent, owned cosmetics, helper mode, map node).
