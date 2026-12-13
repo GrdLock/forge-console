@@ -170,7 +170,11 @@ export function shooterDepth(input: DepthInput): LevelDepth {
   const band = bandFor(spec.challenge);
   const boss = cat.bosses[spec.boss];
   const beats = log.beats.map((b) => b.beat);
-  const bossUsed = log.bossUsed[spec.signature] ?? 0;
+  // a remix finale uses its signature by asking for the earlier tricks: each one it gets counts
+  const bossUsed =
+    spec.signature === "remix"
+      ? Object.values(log.bossUsed).filter((n) => n > 0).length
+      : (log.bossUsed[spec.signature] ?? 0);
   const signatureUses = log.beats.length + (bossUsed > 0 ? 1 : 0);
   const rows = st.height;
   const measures: Record<string, number | string | boolean | readonly string[]> = {

@@ -87,6 +87,20 @@ export function createPilot(sim: StageSim, route?: number): Pilot {
     }
     if (b && b.state !== "gone") {
       if (b.mode === "burrow" && !b.up) return [b.x, 14];
+      // a carrier: its launched formations first (wiping one knocks a plate off)
+      if (b.mode === "launch" && b.guarded()) {
+        let best = 1e9;
+        let tx = -1;
+        for (const e of sim.enemies) {
+          if (e.gone || !e.fromBoss || !sim.onScreen(e) || e.y > c.y - 1) continue;
+          const d = Math.abs(e.x - c.x) + (c.y - e.y) * 0.1;
+          if (d < best) {
+            best = d;
+            tx = e.x;
+          }
+        }
+        if (tx >= 0) return [tx, 14];
+      }
       const p = b.target();
       gx = p.x;
       gy = Math.min(15, Math.max(p.y + 6, 11));

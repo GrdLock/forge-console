@@ -279,7 +279,9 @@ function setpieceReal(
   const inRange = (y: number) => y <= row && y >= until;
   switch (kind) {
     case "big-ship": {
-      const carried = spec.movers.some((m) => m.carries.length >= 6 && inRange(m.path[0]![1]));
+      const carried = spec.movers.some(
+        (m) => m.carries.length >= 6 && m.path.some(([, y]) => inRange(y)),
+      );
       const parts = stage.parts.filter((p) => inRange(p.y)).length;
       return carried || parts >= 6
         ? null
@@ -452,7 +454,7 @@ export function checkShooter(input: CheckInput): string[] {
         }
       }
     for (const wv of s.waves) {
-      const fires = (wv.fire?.length ?? 0) > 0 || (cat.enemies[wv.enemy]?.fire.length ?? 0) > 0;
+      const fires = ((wv.fire ?? cat.enemies[wv.enemy]?.fire)?.length ?? 0) > 0;
       if (wv.row !== undefined && wv.row > bottom - startRows && fires)
         err(`${at}: wave at row ${wv.row} fires in the first ${START_SECONDS} s`);
       if (wv.row !== undefined && (wv.row < 0 || wv.row > st.height))
@@ -466,7 +468,7 @@ export function checkShooter(input: CheckInput): string[] {
     }
     for (const p of st.parts) {
       if (!cat.enemies[p.enemy]) err(`${at}: ground part names unknown enemy "${p.enemy}"`);
-      const fires = (p.fire?.length ?? 0) > 0 || (cat.enemies[p.enemy]?.fire.length ?? 0) > 0;
+      const fires = ((p.fire ?? cat.enemies[p.enemy]?.fire)?.length ?? 0) > 0;
       if (fires && p.y > bottom - startRows)
         err(`${at}: a ${p.enemy} at row ${p.y} fires in the first ${START_SECONDS} s`);
     }

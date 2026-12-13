@@ -17,6 +17,8 @@ import type { Rect } from "./terrain.ts";
 
 const DEG = Math.PI / 180;
 const BEAM_LEN = 24;
+/** Every phase lasts at least this long: the core can't be hurt past its next mark sooner. */
+export const MIN_PHASE_SECONDS = 8;
 
 export interface BossPart {
   readonly spec: BossSpec["parts"][number];
@@ -171,7 +173,8 @@ export class Boss {
       case "armour":
         return this.mode === "launch" || this.mode === "spin" ? "absorb" : "hit";
       case "shell":
-        return "absorb";
+        // a cracked shell lets shots through to the core under it
+        return p.hp > 0 ? "absorb" : "none";
       case "core":
         return this.guarded() ? "absorb" : "hit";
       default:
@@ -200,6 +203,12 @@ export class Boss {
     p.flash = 0.08;
     if (p.hp <= 0 && p !== this.core) return this.breakPart(p);
     if (p === this.core) {
+      // no phase is skipped or cut short: the next mark (or the end) waits for the phase's time
+      // (the phase after next, if this one has had its time)
+      const ahead = this.phase + (this.phaseT < MIN_PHASE_SECONDS ? 1 : 2);
+      const mark = this.spec.phases[ahead];
+      const floor = mark ? mark.at * p.spec.hp + 0.5 : ahead <= this.spec.phases.length ? 0.5 : -1;
+      if (floor > 0) p.hp = Math.max(p.hp, Math.min(floor, p.hp + dmg));
       if (this.mode === "burrow") this.use("walls");
       if (this.mode === "shell") this.use("bomb");
     }

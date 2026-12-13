@@ -1,12 +1,15 @@
 /**
  * The bullet pools: enemy bullets and the craft's shots, kept in flat typed arrays so hundreds
  * move and collide cheaply. Positions are playfield tiles. A bullet flies straight, curves at
- * its turn rate, or blooms (slows to a stop, then re-aims at the craft). Anything that leaves
- * the playfield is dropped; a full pool drops the new bullet and counts it.
+ * its turn rate for its first `TURN_SECONDS` (then straight on, so none circles forever), or
+ * blooms (slows to a stop, then re-aims at the craft). Anything that leaves the playfield is
+ * dropped; a full pool drops the new bullet and counts it.
  */
 
 /** How far outside the playfield (tiles) a bullet may go before it is dropped. */
 const MARGIN = 3;
+/** A curving bullet turns for this long, then flies straight on. */
+export const TURN_SECONDS = 2.5;
 
 export class BulletPool {
   readonly cap: number;
@@ -114,8 +117,8 @@ export class BulletPool {
           this.vy[i] = Math.sin(a) * this.speed[i]!;
           this.mode[i] = 0;
         }
-      } else if (this.turn[i] !== 0) {
-        const a = this.turn[i]! * d;
+      } else if (this.turn[i] !== 0 && this.age[i]! - d < TURN_SECONDS) {
+        const a = this.turn[i]! * Math.min(d, TURN_SECONDS - (this.age[i]! - d));
         const c = Math.cos(a);
         const s = Math.sin(a);
         const vx = this.vx[i]!;
@@ -167,11 +170,12 @@ export class BulletPool {
       out.y = y + vy * t;
       return;
     }
-    // a curving bullet: the arc of a circle
-    const c = Math.cos(w * t);
-    const s = Math.sin(w * t);
-    out.x = x + (vx * s - vy * (1 - c)) / w;
-    out.y = y + (vy * s + vx * (1 - c)) / w;
+    // a curving bullet: the arc of a circle while it still turns, then a straight line
+    const tt = Math.min(t, Math.max(0, TURN_SECONDS - this.age[i]!));
+    const c = Math.cos(w * tt);
+    const s = Math.sin(w * tt);
+    out.x = x + (vx * s - vy * (1 - c)) / w + (vx * c - vy * s) * (t - tt);
+    out.y = y + (vy * s + vx * (1 - c)) / w + (vx * s + vy * c) * (t - tt);
   }
 }
 

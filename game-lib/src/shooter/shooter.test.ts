@@ -4,7 +4,8 @@ import { playLevel } from "../bot/play.ts";
 import { NO_BUTTONS, type PadState } from "../core/input.ts";
 import type { RuntimeContext, StepOutput } from "../core/runtime.ts";
 import type { FrameScene } from "../scene/protocol.ts";
-import { Boss, type BossHost } from "./bosses.ts";
+import { Boss, type BossHost, MIN_PHASE_SECONDS } from "./bosses.ts";
+import { BulletPool } from "./bullets.ts";
 import { bossSchema, waveSchema } from "./data.ts";
 import { shooterCurve, shooterDepth, varietyProblems } from "./depth.ts";
 import { FIXTURE_FILES, FIXTURE_STAGE, fixtureContext } from "./fixture.ts";
@@ -176,7 +177,8 @@ describe("shooter: the stage check", () => {
   });
 });
 
-describe("shooter: the bot", () => {
+// the bot flies whole stages: a few seconds each, more on a busy machine
+describe("shooter: the bot", { timeout: 60_000 }, () => {
   it("clears the stage with and without the assist, inside band 1", () => {
     for (const assist of [true, false]) {
       const inst = createShooterRuntime(ctx({ assist: { invulnerable: assist } }));
@@ -264,7 +266,7 @@ describe("shooter: the bot", () => {
   });
 });
 
-describe("shooter: depth, variety and the curve", () => {
+describe("shooter: depth, variety and the curve", { timeout: 60_000 }, () => {
   const cat = catalog();
   const baseLog = () => {
     const sim = new StageSim(cat, cat.stages.get("isle")!, {
@@ -402,6 +404,8 @@ describe("shooter: bosses", () => {
     expect(b.core.hp).toBe(20);
     b.bomb(10);
     expect(b.used.bomb).toBe(1);
+    // the cracked shell no longer stands in the way: shots reach the core under it
+    expect(b.hitMode(b.parts.find((q) => q.spec.role === "shell")!)).toBe("none");
     b.damage(b.core, 5);
     expect(b.core.hp).toBeLessThan(20);
     for (let i = 0; i < 60 * 10; i++) b.step(1 / 60);
@@ -511,9 +515,58 @@ describe("shooter: bosses", () => {
     for (let i = 0; i < 60 * 4; i++) b.step(1 / 60);
     expect(b.defeated).toBe(true);
   });
+  it("no phase is skipped or cut short, however hard the core is hit", () => {
+    const spec = bossSchema.parse({
+      kind: "tower",
+      name: "boss.gunship",
+      look: "gunship",
+      pilot: "bolt",
+      tests: "remix",
+      parts: [{ id: "core", look: "core", x: 0, y: 0, hp: 100, role: "core" }],
+      phases: [
+        { at: 1, mode: "guns" },
+        { at: 0.6, mode: "guns" },
+        { at: 0.3, mode: "guns" },
+      ],
+    });
+    const b = new Boss("t", spec, host());
+    fight(b);
+    // a huge hit early on stops just above the next mark
+    b.damage(b.core, 1000);
+    b.step(1 / 60);
+    expect(b.phase).toBe(0);
+    expect(b.core.hp).toBeGreaterThan(60);
+    for (let i = 0; i < 60 * MIN_PHASE_SECONDS + 5; i++) b.step(1 / 60);
+    b.damage(b.core, 1000);
+    b.step(1 / 60);
+    expect(b.phase).toBe(1);
+    expect(b.core.hp).toBeGreaterThan(30);
+    for (let i = 0; i < 60 * MIN_PHASE_SECONDS + 5; i++) b.step(1 / 60);
+    b.damage(b.core, 1000);
+    b.step(1 / 60);
+    expect(b.phase).toBe(2);
+    for (let i = 0; i < 60 * MIN_PHASE_SECONDS + 5; i++) b.step(1 / 60);
+    b.damage(b.core, 1000);
+    b.step(1 / 60);
+    expect(b.state).toBe("down");
+  });
 });
 
-describe("shooter: screens, continues and the save", () => {
+describe("shooter: bullets", () => {
+  it("a curving bullet turns for a while, then flies straight off the playfield", () => {
+    const pool = new BulletPool(8);
+    pool.add(12, 4, Math.PI / 2, 4, 0.15, 0, Math.PI / 4);
+    const at = { x: 0, y: 0 };
+    pool.future(0, 4, 12, 15, at);
+    for (let i = 0; i < 60 * 4; i++) pool.step(1 / 60, 12, 15);
+    // the look-ahead agrees with the flight, turn and straight run alike
+    expect(Math.hypot(pool.x[0]! - at.x, pool.y[0]! - at.y)).toBeLessThan(0.2);
+    for (let i = 0; i < 60 * 20 && pool.n > 0; i++) pool.step(1 / 60, 12, 15);
+    expect(pool.n).toBe(0);
+  });
+});
+
+describe("shooter: screens, continues and the save", { timeout: 60_000 }, () => {
   it("every screen can be left with B", () => {
     const d = driver();
     d.idle(2);

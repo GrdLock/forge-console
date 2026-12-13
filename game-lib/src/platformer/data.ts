@@ -124,9 +124,14 @@ const backgroundSchema = z
             place: z.enum(LAYER_PLACES).optional(),
           })
           .strict()
-          .refine((l) => l.kind === "foreground" || l.factor <= 1, {
-            message: "only a foreground moves faster than the world (factor over 1)",
-          })
+          .refine(
+            (l) =>
+              l.kind === "foreground" || l.factor <= 1 || l.place === "low" || l.place === "high",
+            {
+              message:
+                "only a foreground, or an aerial layer above the ground, moves faster than the world (factor over 1)",
+            },
+          )
           .refine((l) => l.kind !== "foreground" || l.factor >= 1, {
             message: "a foreground moves at least as fast as the world (factor 1 to 1.5)",
           }),

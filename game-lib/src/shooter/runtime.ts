@@ -1747,6 +1747,9 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
         callsigns: cat.world.callsigns.length,
         lies: run?.lies.length ?? 0,
         saveBytes: saveBytes(save),
+        score: sim?.score.score ?? 0,
+        boss: sim?.boss ? `${sim.boss.mode} ${sim.boss.share.toFixed(2)}` : "",
+        bombs: sim?.craft.bombs ?? 0,
       };
     },
     scene() {
