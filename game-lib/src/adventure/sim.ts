@@ -447,10 +447,21 @@ export function createSim(opts: SimOptions) {
     let x = 1.5;
     let y = 1.5;
     let face = 2;
-    if (entry.startsWith("@")) {
-      const [ex, ey] = entry.slice(1).split(",").map(Number);
-      x = (ex ?? 1) + 0.5;
-      y = (ey ?? 1) + 0.5;
+    const [ex, ey] = entry.startsWith("@") ? entry.slice(1).split(",").map(Number) : [];
+    // a place from a save must be a floor inside this area; anything else starts at an entry
+    const placeOk =
+      ex !== undefined &&
+      ey !== undefined &&
+      Number.isInteger(ex) &&
+      Number.isInteger(ey) &&
+      ex >= 0 &&
+      ey >= 0 &&
+      ex < area.width &&
+      ey < area.height &&
+      !isBlocking(area.tiles[ey * area.width + ex]!);
+    if (placeOk) {
+      x = ex + 0.5;
+      y = ey + 0.5;
     } else {
       const e = area.data.entries[entry] ?? Object.values(area.data.entries)[0];
       if (e) {
@@ -501,7 +512,10 @@ export function createSim(opts: SimOptions) {
     }
     const x = r.w <= vw ? r.x + (r.w - vw) / 2 : clamp(hero.x - vw / 2, r.x, r.x + r.w - vw);
     const y = r.h <= vh ? r.y + (r.h - vh) / 2 : clamp(hero.y - vh / 2, r.y, r.y + r.h - vh);
-    return { x, y };
+    // never past the area's edge (an area smaller than the view is centred)
+    const inside = (v: number, view: number, size: number) =>
+      size <= view ? (size - view) / 2 : clamp(v, 0, size - view);
+    return { x: inside(x, vw, area.width), y: inside(y, vh, area.height) };
   }
 
   function spawnEnemy(kind: string, x: number, y: number, challenge = -1): void {
@@ -532,6 +546,16 @@ export function createSim(opts: SimOptions) {
     if (r === room && !initial) return;
     const old = room;
     room = r;
+    // a block puzzle is set again when the hero leaves its room
+    if (old && old !== r)
+      for (const b of blocks) {
+        const start = area.parts[b.idx];
+        if (!start || roomOf(start.x + 0.5, start.y + 0.5) !== old) continue;
+        if (b.x === start.x && b.y === start.y) continue;
+        b.x = b.fromX = start.x;
+        b.y = b.fromY = start.y;
+        b.slide = 0;
+      }
     if (r) (p.seen[area.id] ??= new Set()).add(r.index);
     if (initial || !old) {
       const c = camTarget(r);
@@ -817,6 +841,8 @@ export function createSim(opts: SimOptions) {
   const didEdit: { x: number; y: number; code: number }[] = [];
 
   function hurtEnemy(e: Enemy, n: number, from: { x: number; y: number }, stun = 0): void {
+    // nothing reaches an enemy that is under the ground
+    if (e.state === "under") return;
     if (e.state === "dead") return;
     e.hp -= n;
     e.hurtT = 0.35;
@@ -1056,6 +1082,9 @@ export function createSim(opts: SimOptions) {
     hero.hp = hero.maxHp;
     hero.mode = "walk";
     hero.invuln = 1.2;
+    // the hit that made the hero dizzy pushes no more after waking
+    hero.kx = 0;
+    hero.ky = 0;
     pending = { area: respawn.area, entry: `@${respawn.x},${respawn.y}` };
     host.dizzy(area.id);
     dizzy[area.id] = (dizzy[area.id] ?? 0) + 1;
@@ -1516,7 +1545,11 @@ export function createSim(opts: SimOptions) {
         c === T.TREE ||
         c === T.HEDGE ||
         c === T.BOULDER ||
-        c === T.CRACKED
+        c === T.CRACKED ||
+        c === T.DOOR ||
+        c === T.LOCK ||
+        c === T.BIGLOCK ||
+        c === T.SHUTTER
       )
         return false;
     }

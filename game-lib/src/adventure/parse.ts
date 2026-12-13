@@ -140,8 +140,9 @@ export function parseArea(id: string, data: AreaData): ParsedArea {
             index: rooms.length,
             x: rx * rw,
             y: ry * rh,
-            w: rw,
-            h: rh,
+            // the last room in a row or column stops at the area's edge
+            w: Math.min(rw, width - rx * rw),
+            h: Math.min(rh, height - ry * rh),
             name: `r${rx}-${ry}`,
           });
   }
