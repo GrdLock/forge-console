@@ -142,6 +142,36 @@ export class Effects {
       case "flash":
         add({ life: 0.22, size: 60, color: e.color ?? "#ffffff", shape: "ring" });
         break;
+      case "leaves":
+        for (let i = 0; i < 7; i++)
+          add({
+            vx: rnd(-110, 110),
+            vy: rnd(-150, -30),
+            g: 260,
+            life: rnd(0.5, 0.95),
+            size: rnd(4, 7),
+            color: e.color ?? (i % 2 ? "#66cc78" : "#3fae55"),
+            shape: "square",
+            spin: rnd(-9, 9),
+            rot: rnd(0, 6),
+          });
+        break;
+      case "ripple":
+        add({ life: 0.7, size: 6, color: e.color ?? "#e8f8ff", shape: "ring" });
+        add({ life: 0.9, size: 2, color: e.color ?? "#e8f8ff", shape: "ring" });
+        break;
+      case "gust":
+        for (let i = 0; i < 10; i++)
+          add({
+            x: x + rnd(-30, 30),
+            y: y + rnd(-26, 26),
+            vx: rnd(-200, 200),
+            vy: rnd(-60, 60),
+            life: rnd(0.3, 0.6),
+            size: rnd(3, 5),
+            color: e.color ?? "#eefaff",
+          });
+        break;
       case "rain":
       case "snow":
         break; // weather belongs to the backdrop

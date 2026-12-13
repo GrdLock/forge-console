@@ -27,6 +27,8 @@ export const tileStyleSchema = z
       .enum(["none", "bricks", "dots", "crystals", "waves", "stripes", "clouds"])
       .optional(),
     accent: color.optional(),
+    /** Top-down levels: the colour of a block's front face. */
+    front: color.optional(),
   })
   .strict();
 export type TileStyle = z.infer<typeof tileStyleSchema>;
@@ -34,7 +36,7 @@ export type TileStyle = z.infer<typeof tileStyleSchema>;
 const themeSchema = z
   .object({
     /** Style by tile code ("1" solid, "2" one-way, ...). A missing code uses solid's style. */
-    styles: z.record(z.string().regex(/^(?:[0-9]|1[0-6])$/), tileStyleSchema),
+    styles: z.record(z.string().regex(/^(?:[0-9]|[1-5][0-9]|6[0-3])$/), tileStyleSchema),
   })
   .strict();
 export const tilesFileSchema = z.record(id, themeSchema);

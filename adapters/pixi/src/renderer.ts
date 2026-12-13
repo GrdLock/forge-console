@@ -4,7 +4,7 @@
  * nothing of any game: looks, tile themes, backgrounds, text and sound are all by name.
  */
 import "pixi.js/unsafe-eval"; // Pixi without eval, so the page can forbid it
-import { Application, Container, Graphics, Text } from "pixi.js";
+import { Application, BlurFilter, Container, Graphics, Text } from "pixi.js";
 import type {
   Bundle,
   Look,
@@ -20,6 +20,7 @@ import { Backdrop } from "./background.ts";
 import { Effects } from "./effects.ts";
 import { LookView, TILE_PX, buildLook, type LookTemplate } from "./looks.ts";
 import { TileLayer } from "./tiles.ts";
+import { TopTileLayer } from "./topdown.ts";
 
 export const WIDTH = 1280;
 export const HEIGHT = 720;
@@ -84,8 +85,12 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
   const hudIcons = new Container();
   const textLayer = new Container();
   const shade = new Graphics();
-  let tiles: TileLayer | null = null;
-  app.stage.addChild(backdrop.root, world, backdrop.front, dark, hudLayer, shade);
+  let tiles: TileLayer | TopTileLayer | null = null;
+  const glow = new Graphics();
+  let topView = false;
+  glow.blendMode = "add";
+  const blur = new BlurFilter({ strength: 14, quality: 3 });
+  app.stage.addChild(backdrop.root, world, backdrop.front, dark, glow, hudLayer, shade);
   hudLayer.addChild(hudIcons, textLayer);
   world.addChild(spriteLayer, effects.root, worldText);
 
@@ -117,13 +122,26 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
     tiles?.solid.destroy({ children: true });
     tiles?.water.destroy({ children: true });
     const theme = themes[scene.theme] ?? Object.values(themes)[0];
-    tiles = new TileLayer(scene.width, scene.height, scene.tiles, theme?.styles ?? {});
-    world.addChildAt(tiles.solid, 0);
-    world.addChild(tiles.water);
+    topView = scene.view === "top";
+    backdrop.root.visible = !topView;
+    backdrop.front.visible = !topView;
+    if (topView) {
+      tiles = new TopTileLayer(scene.width, scene.height, scene.tiles, theme?.styles ?? {});
+      // water's shimmer sits under the sprites in a top view: swimming is wading
+      world.addChildAt(tiles.solid, 0);
+      world.addChildAt(tiles.water, 1);
+      app.renderer.background.color = theme?.styles["0"]?.fill ?? "#0e0b18";
+    } else {
+      tiles = new TileLayer(scene.width, scene.height, scene.tiles, theme?.styles ?? {});
+      world.addChildAt(tiles.solid, 0);
+      world.addChild(tiles.water);
+    }
     world.addChild(worldText);
+    if (!topView) app.renderer.background.color = 0x7fd0ff;
     backdrop.set(backgrounds[scene.background]);
     audio.music(scene.music);
     darkLevel = scene.dark;
+    dark.filters = scene.dark && topView ? [blur] : [];
     levelHeight = scene.height;
   }
   let darkLevel = false;
@@ -159,11 +177,13 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
         : textSlot(screenTexts, textLayer, si++);
       const size = Math.round(t.size);
       const color = t.color ?? "#ffffff";
-      const sig = `${t.text}|${size}|${color}|${t.anchor}`;
+      const shown = t.chars !== undefined ? t.text.slice(0, t.chars) : t.text;
+      const wrap = t.wrap ?? 1100;
+      const sig = `${shown}|${size}|${color}|${t.anchor}|${wrap}`;
       const node = slot.node;
       if (slot.sig !== sig) {
         slot.sig = sig;
-        node.text = t.text;
+        node.text = shown;
         node.style = {
           fontFamily: "system-ui, 'Segoe UI', sans-serif",
           fontSize: size,
@@ -173,7 +193,7 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
           stroke: { color: "#2b2140", width: Math.max(3, size / 7), join: "round" },
           lineHeight: size * 1.2,
           wordWrap: true,
-          wordWrapWidth: 1100,
+          wordWrapWidth: wrap,
         };
       }
       node.anchor.set(t.anchor === "l" ? 0 : t.anchor === "r" ? 1 : 0.5, 0.5);
@@ -265,16 +285,26 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
     else if (o.dim > 0.001)
       shade.rect(0, 0, WIDTH, HEIGHT).fill({ color: "#1a1030", alpha: Math.min(0.9, o.dim) });
     dark.clear();
+    glow.clear();
     if (darkLevel) {
-      const light = o.light;
+      const lights = o.lights ?? (o.light ? [o.light] : []);
       const cam = world.position;
-      if (light) {
-        const sx = light.x * TILE_PX * world.scale.x + cam.x;
-        const sy = light.y * TILE_PX * world.scale.y + cam.y;
-        const r = light.r * TILE_PX * world.scale.x;
-        dark.rect(0, 0, WIDTH, HEIGHT).fill({ color: "#080614", alpha: 0.9 });
-        dark.circle(sx, sy, r).cut();
-      } else dark.rect(0, 0, WIDTH, HEIGHT).fill({ color: "#080614", alpha: 0.9 });
+      const sc = world.scale.x;
+      dark
+        .rect(-80, -80, WIDTH + 160, HEIGHT + 160)
+        .fill({ color: "#080614", alpha: topView ? 0.88 : 0.9 });
+      for (const l of lights) {
+        const flick =
+          "flicker" in l && l.flicker
+            ? 1 - l.flicker * 0.18 * (0.5 + 0.5 * Math.sin(seconds * 19 + l.x * 3.1 + l.y))
+            : 1;
+        const sx = l.x * TILE_PX * sc + cam.x;
+        const sy = l.y * TILE_PX * sc + cam.y;
+        const rr = l.r * TILE_PX * sc * flick;
+        dark.circle(sx, sy, rr * 0.8).cut();
+        glow.circle(sx, sy, rr * 0.75).fill({ color: "#ffb24d", alpha: 0.07 });
+        glow.circle(sx, sy, rr * 0.4).fill({ color: "#ffd9a0", alpha: 0.06 });
+      }
     }
   }
 
