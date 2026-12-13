@@ -8,7 +8,11 @@
  * the cups (class, items), the trial list, the garage (every row, every choice, a buy), the
  * options, the countdown tour, a race, the pause menu (resume, restart, both helpers, quit) and
  * back out. Adventure (`tansy`): the title, the story, play, the map (Y and the menu), the pause
- * menu, the journal, the items, the helper, back to the title and New game's question. Platformer (`lumi`): the title, the story, the map, a level, the pause menu and out.
+ * menu, the journal, the items, the helper, back to the title and New game's question. Platformer
+ * (`lumi`): the title, the story, the map, a level, the pause menu and out. Shooter (`sparkwing`):
+ * the title's stage select, high scores and hangar, the story (read and skipped), a stage intro,
+ * play (fire, a roll, a bomb, focus), the pause menu (helper on and off), back to the title and
+ * New game's question.
  *
  * `--throttle N [--fps F]` walks the starts instead, on a slow page: the CPU slowed N times (6 is a
  * stand-in for the handheld) and the page's frame rate capped at F (default 5) frames a second.
@@ -391,6 +395,73 @@ async function walkAdventure(): Promise<void> {
   }
 }
 
+/** The shooter: the title's menus, the story both ways, a stage intro, play, pause and out. */
+async function walkShooter(): Promise<void> {
+  for (const way of ["skip", "read"]) {
+    const t = `story ${way}`;
+    const page = await open(t);
+    await expectScreen(page, t, "title");
+    if (way === "read") {
+      await shot(page, "title");
+      // stage select, high scores and the hangar: each opens and B goes back
+      for (const [downs, screen] of [
+        [1, "select"],
+        [2, "scores"],
+        [3, "hangar"],
+      ] as const) {
+        for (let i = 0; i < downs; i++) await press(page, t, "ArrowDown", 150);
+        await press(page, t, "Space", 500);
+        await expectScreen(page, t, screen);
+        await shot(page, screen);
+        for (const k of ["ArrowRight", "ArrowLeft"]) await press(page, t, k, 200);
+        await press(page, t, "KeyJ", 500);
+        await expectScreen(page, t, "title");
+      }
+    }
+    await press(page, t, "Space", 500); // New game
+    await expectScreen(page, t, "story");
+    await shot(page, `story-${way}`);
+    if (way === "skip") await press(page, t, "KeyJ", 500, 0);
+    else await until(page, t, "Space", "intro", 8);
+    await expectScreen(page, t, "intro");
+    await shot(page, `intro-${way}`);
+    await until(page, t, "Space", "play", 3);
+    await page.waitForTimeout(3000 * slow);
+    await expectScreen(page, t, "play");
+    if (way === "read") {
+      await page.keyboard.down("Space"); // fire all the way
+      await hold(page, t, ["ArrowLeft"], 1500);
+      await hold(page, t, ["ArrowUp", "ArrowRight"], 1500);
+      await shot(page, "play");
+      await press(page, t, "KeyK", 500); // a roll
+      await press(page, t, "KeyJ", 900); // a bomb
+      await hold(page, t, ["KeyQ", "ArrowDown"], 1200); // focus
+      await page.keyboard.up("Space");
+      await shot(page, "play-2");
+      await press(page, t, "Enter", 500);
+      await expectScreen(page, t, "pause");
+      await shot(page, "pause");
+      await press(page, t, "ArrowDown"); // the helper, on and off
+      await press(page, t, "Space");
+      await press(page, t, "Space");
+      await press(page, t, "KeyJ"); // B keeps flying
+      await expectScreen(page, t, "play");
+      await press(page, t, "Enter", 500);
+      await press(page, t, "ArrowUp", 200); // the cursor wraps to the last item
+      await press(page, t, "Space", 800); // back to the title
+      await expectScreen(page, t, "title");
+      await shot(page, "title-saved");
+      await press(page, t, "ArrowDown"); // New game over the save asks first
+      await press(page, t, "Space");
+      await expectScreen(page, t, "confirm");
+      await shot(page, "title-sure");
+      await press(page, t, "KeyJ"); // No
+      await expectScreen(page, t, "title");
+    }
+    await page.context().close();
+  }
+}
+
 const buildTimes: { name: string; workerMs: number; pageMs: number }[] = [];
 async function noteBuild(page: Page, name: string): Promise<void> {
   const last = await page.evaluate(() => {
@@ -464,8 +535,10 @@ async function walkAdventureStarts(): Promise<void> {
   await expectScreen(page, t, "title");
   await press(page, t, "Space");
   if ((await state(page)).screen === "story") await press(page, t, "KeyJ", 600, 0);
+  // a shooter's stage intro gives way to play by itself, or on A
+  if ((await state(page)).screen === "intro") await until(page, t, "Space", "play", 4);
   await expectScreen(page, t, "play");
-  await noteBuild(page, "first area");
+  await noteBuild(page, family === "shooter" ? "first stage" : "first area");
   await hold(page, t, ["ArrowRight"], 1500);
   const levels = (await page.evaluate(async () => {
     const f = (globalThis as never as { __forge: Forge }).__forge;
@@ -528,9 +601,10 @@ try {
   }
   if (throttle > 1) {
     if (dimension === "3d") await walkRacerStarts();
-    else if (family === "adventure") await walkAdventureStarts();
+    else if (family === "adventure" || family === "shooter") await walkAdventureStarts();
     else await walkPlatformerStarts();
   } else if (family === "adventure") await walkAdventure();
+  else if (family === "shooter") await walkShooter();
   else if (dimension === "3d") await walkRacer();
   else await walkPlatformer();
 } finally {
