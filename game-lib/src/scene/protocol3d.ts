@@ -5,6 +5,7 @@
  * not send them.
  */
 import type { SceneText, HudIcon, ResolvedText } from "./protocol.ts";
+import type { LevelLook } from "../world3d/look.ts";
 
 /** Metres between road samples in a level scene. */
 export const ROAD_STEP = 2;
@@ -57,6 +58,8 @@ export interface LevelScene3D {
   readonly parts: readonly ScenePart[];
   readonly scenery: readonly SceneryBatch[];
   readonly music: string | null;
+  /** What this level changes about the environment's look (time of day, ground surface). */
+  readonly look?: LevelLook;
 }
 
 export const OBJECT_STATES = [

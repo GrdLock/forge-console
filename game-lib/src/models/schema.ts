@@ -5,6 +5,7 @@
  * or the built-in library).
  */
 import { z } from "zod";
+import { partSurfaceSchema } from "../world3d/look.ts";
 
 const color = z.string().regex(/^(#[0-9a-fA-F]{6}|\$tint|\$tint2)$/);
 const n = z.number().min(-200).max(200);
@@ -46,6 +47,8 @@ export const modelPartSchema = z
     amp: z.number().min(0).max(3).optional(),
     /** Glows (not shaded by the sun). */
     glow: z.boolean().optional(),
+    /** What it is made of: the renderer paints a grain for it ("none" for a plain colour). */
+    surface: partSurfaceSchema.optional(),
   })
   .strict();
 export type ModelPart = z.infer<typeof modelPartSchema>;
@@ -73,6 +76,8 @@ export const modelSchema = z
       .string()
       .regex(/^#[0-9a-fA-F]{6}$/)
       .optional(),
+    /** The surface of every part that names none (default: painted). */
+    surface: partSurfaceSchema.optional(),
     parts: z.array(modelPartSchema).min(1).max(48),
     /** Where other models attach, in this model's own space. */
     mounts: z.partialRecord(z.enum(MOUNTS), vec3).optional(),

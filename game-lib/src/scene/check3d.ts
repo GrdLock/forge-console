@@ -7,6 +7,7 @@
  */
 import { isFiniteNumber } from "../core/math.ts";
 import { EDGES, SURFACES } from "../world3d/schema.ts";
+import { type LevelLook, SURFACE_KINDS } from "../world3d/look.ts";
 import {
   type SceneVocabulary,
   type Checked,
@@ -82,6 +83,23 @@ function checkRoad(raw: unknown): RoadScene | null {
   };
 }
 
+/** A level's look: a time of day and a surface kind by name, nothing else (and no other keys). */
+function checkLevelLook(raw: unknown, fault: (why: string) => void): LevelLook | undefined {
+  if (raw === undefined) return undefined;
+  if (!isRecord(raw)) {
+    fault("bad level look");
+    return undefined;
+  }
+  const out: { time?: number; ground?: LevelLook["ground"] } = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (key === "time" && num(value, 0, 1)) out.time = value as number;
+    else if (key === "ground" && (SURFACE_KINDS as readonly unknown[]).includes(value))
+      out.ground = value as LevelLook["ground"];
+    else fault("bad level look");
+  }
+  return out;
+}
+
 export function checkLevelScene3d(raw: unknown, vocab: SceneVocabulary): Checked<LevelScene3D> {
   if (!isRecord(raw) || raw.type !== "level3d")
     return { scene: null, faults: ["not a 3d level scene"] };
@@ -140,6 +158,7 @@ export function checkLevelScene3d(raw: unknown, vocab: SceneVocabulary): Checked
     scenery.push({ model: b.model as string, t: b.t as number[] });
   }
 
+  const look = checkLevelLook(raw.look, fault);
   return {
     scene: {
       type: "level3d",
@@ -148,6 +167,7 @@ export function checkLevelScene3d(raw: unknown, vocab: SceneVocabulary): Checked
       parts,
       scenery,
       music: raw.music as string | null,
+      ...(look ? { look } : {}),
     },
     faults,
   };

@@ -100,6 +100,26 @@ describe("the 3D scene boundary (safety layer 4)", () => {
     expect(r.faults).toContain("bad scenery");
   });
 
+  it("takes a level's look by name only: a time of day and a surface kind", () => {
+    const ok = checkLevelScene3d(level({ look: { time: 0.8, ground: "sand" } }), vocab);
+    expect(ok.scene?.look).toEqual({ time: 0.8, ground: "sand" });
+    expect(ok.faults).toEqual([]);
+    expect(checkLevelScene3d(level(), vocab).scene).not.toHaveProperty("look");
+    for (const look of [
+      { ground: "lava" },
+      { ground: "../../etc/passwd" },
+      { time: 2 },
+      { time: "noon" },
+      { texture: "http://x/y.png" },
+      "grass",
+    ]) {
+      const r = checkLevelScene3d(level({ look }), vocab);
+      expect(r.faults).toContain("bad level look");
+      // a bad word never reaches the renderer
+      expect(JSON.stringify(r.scene?.look ?? {})).not.toMatch(/lava|etc|http|noon/);
+    }
+  });
+
   it("drops text that is not a known key, and string or unknown-key arguments", () => {
     const r = checkFrameScene3d(
       frame({

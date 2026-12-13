@@ -3,6 +3,7 @@
  * sets (what to plant beside the road). Data only: the adapter draws it.
  */
 import { z } from "zod";
+import { worldLookSchema } from "./look.ts";
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const unit = z.number().min(0).max(1);
@@ -76,6 +77,8 @@ export const environmentSchema = z
     wall: hex.optional(),
     fence: hex.optional(),
     hedge: hex.optional(),
+    /** Surface kinds and the feel of the light (all optional, with defaults from the colours). */
+    look: worldLookSchema.optional(),
     weather: z.enum(WEATHER).default("none"),
     clouds: z.number().int().min(0).max(40).default(10),
     scatter: z
