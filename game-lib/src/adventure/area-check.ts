@@ -5,6 +5,7 @@
  */
 import type { RuntimeContext } from "../core/runtime.ts";
 import { type Catalog, loadCatalog } from "./catalog.ts";
+import type { ParsedArea } from "./parse.ts";
 import type { Cond, Effect } from "./data.ts";
 import { T, isBlocking } from "./tiles.ts";
 
@@ -45,6 +46,14 @@ export const REQUIRED_UI = [
   "ui.corners",
   "ui.the-end",
   "ui.end-stats",
+  "ui.map",
+  "ui.map-hint",
+  "ui.journal",
+  "ui.journal-empty",
+  "ui.quest-finished",
+  "ui.new-sure",
+  "ui.yes",
+  "ui.no",
 ] as const;
 
 /** The looks the library draws by name; the hero also needs `<hero>-up` and `<hero>-side`. */
@@ -88,6 +97,7 @@ export const REQUIRED_LOOKS = [
   "hint-star",
   "helper-icon",
   "heart-pickup",
+  "map-room",
 ] as const;
 
 export interface CheckInput {
@@ -232,6 +242,10 @@ export function checkAdventure(input: CheckInput): string[] {
     for (const p of panels) {
       needText(p.text, `story ${sq}`);
       needLook(p.look, `story ${sq}`);
+      const ar = p.area ? cat.areas.get(p.area) : undefined;
+      if (p.area && !ar) err(`story ${sq}: no area "${p.area}"`);
+      if (ar && p.room !== undefined && p.room >= ar.rooms.length)
+        err(`story ${sq}: area ${p.area} has no room ${p.room}`);
     }
 
   for (const a of cat.areas.values()) {
@@ -306,7 +320,212 @@ export function checkAdventure(input: CheckInput): string[] {
       }
       if (b.arena[0] + b.arena[2] > a.width || b.arena[1] + b.arena[3] > a.height)
         err(`${w}: the boss arena is outside the area`);
+      for (const m of bossWeaknessProblems(cat, a)) err(`${w}: ${m}`);
     }
+    for (const m of keyOrderProblems(cat, a)) err(`${w}: ${m}`);
+    for (const m of signatureHazardProblems(a)) err(`${w}: ${m}`);
   }
   return out;
+}
+
+// ---- proofs over an area's tiles ------------------------------------------------------------
+
+/** Tiles a walker could cross with every tool: only solid scenery and the void stop it. */
+const SOLID = new Set<number>([T.VOID, T.WALL, T.TREE, T.HEDGE]);
+const KEY_CAP = 4096;
+
+/** Flood from `starts` over everything but solid scenery and the closed locks. */
+function flood(a: ParsedArea, starts: readonly [number, number][], closed: ReadonlySet<number>) {
+  const W = a.width;
+  const seen = new Uint8Array(W * a.height);
+  const queue: number[] = [];
+  for (const [x, y] of starts) {
+    const i = y * W + x;
+    if (!seen[i]) {
+      seen[i] = 1;
+      queue.push(i);
+    }
+  }
+  while (queue.length) {
+    const i = queue.pop()!;
+    const x = i % W;
+    const y = (i - x) / W;
+    for (const [nx, ny] of [
+      [x + 1, y],
+      [x - 1, y],
+      [x, y + 1],
+      [x, y - 1],
+    ] as const) {
+      if (nx < 0 || ny < 0 || nx >= W || ny >= a.height) continue;
+      const j = ny * W + nx;
+      if (seen[j] || SOLID.has(a.tiles[j]!) || closed.has(j)) continue;
+      seen[j] = 1;
+      queue.push(j);
+    }
+  }
+  return seen;
+}
+
+/**
+ * The key-order proof: small keys belong to their area, so a dungeon must not let the hero spend
+ * its keys on locks in an order that leaves a lock it needs with no key left. Every order of
+ * opening locks is tried (other gates and every tool obstacle count as open, so only the keys
+ * decide); a state with a lock still in reach, no key in hand and no key left to find is a
+ * softlock.
+ */
+export function keyOrderProblems(cat: Catalog, a: ParsedArea): string[] {
+  const W = a.width;
+  const locks = a.parts.filter(
+    (q) => q.def.kind === "gate" && q.def.style === "lock" && !q.def.needs,
+  );
+  if (!locks.length) return [];
+  if (locks.length > 12) return ["more than 12 small-key locks: too many to prove the key order"];
+  const lockTiles = locks.map((q) => {
+    const d = q.def as { x: number; y: number; w: number; h: number };
+    const out: number[] = [];
+    for (let y = d.y; y < d.y + d.h; y++) for (let x = d.x; x < d.x + d.w; x++) out.push(y * W + x);
+    return out;
+  });
+  const keySpots = a.parts
+    .filter(
+      (q) =>
+        q.def.kind === "key" ||
+        ("give" in q.def &&
+          Array.isArray(q.def.give) &&
+          q.def.give.some((e) => "give" in e && e.give === "small-key")),
+    )
+    .map((q) => q.y * W + q.x);
+  let startKeys = 0;
+  for (const ch of cat.areas.values()) {
+    const c = ch.data.chapter;
+    if (c && c.start.area === a.id) startKeys = Math.max(startKeys, c.start.keys ?? 0);
+  }
+  const starts = Object.values(a.data.entries).map(([x, y]) => [x, y] as [number, number]);
+  const seenStates = new Set<number>();
+  const todo = [0];
+  while (todo.length && seenStates.size < KEY_CAP) {
+    const mask = todo.pop()!;
+    if (seenStates.has(mask)) continue;
+    seenStates.add(mask);
+    const closed = new Set<number>();
+    lockTiles.forEach((tiles, k) => {
+      if (!(mask & (1 << k))) for (const t of tiles) closed.add(t);
+    });
+    const reached = flood(a, starts, closed);
+    const keys = startKeys + keySpots.filter((i) => reached[i]).length;
+    let spent = 0;
+    for (let k = 0; k < locks.length; k++) if (mask & (1 << k)) spent++;
+    const touches = (i: number): boolean => {
+      const x = i % W;
+      return (
+        (x + 1 < W && reached[i + 1] === 1) ||
+        (x > 0 && reached[i - 1] === 1) ||
+        reached[i + W] === 1 ||
+        (i >= W && reached[i - W] === 1)
+      );
+    };
+    const frontier = lockTiles
+      .map((tiles, k) => ({ tiles, k }))
+      .filter(({ tiles, k }) => !(mask & (1 << k)) && tiles.some((i) => touches(i)));
+    if (!frontier.length) continue;
+    if (keys - spent <= 0) {
+      const opened = locks.filter((_, k) => mask & (1 << k)).map((q) => q.id);
+      return [
+        `a wrong order of small keys can leave the hero stuck: after opening ${opened.join(", ") || "nothing"}, ${frontier.map((f) => locks[f.k]!.id).join(", ")} still needs a key and none is left`,
+      ];
+    }
+    for (const f of frontier) todo.push(mask | (1 << f.k));
+  }
+  return [];
+}
+
+/**
+ * A boss's weakness must be a tool the hero can have by the fight: one the hero starts its
+ * chapter with, or finds in the boss's own area.
+ */
+export function bossWeaknessProblems(cat: Catalog, a: ParsedArea): string[] {
+  const b = a.data.boss;
+  if (!b) return [];
+  const have = new Set<string>(cat.world.items ?? []);
+  let found = false;
+  for (const ch of cat.areas.values()) {
+    const c = ch.data.chapter;
+    if (!c) continue;
+    const fights = JSON.stringify(c.goal).includes(`"boss":"${b.id}"`);
+    if (ch.id === a.id || c.start.area === a.id || fights) {
+      found = true;
+      for (const it of c.start.items ?? []) have.add(it);
+    }
+  }
+  if (!found) return [];
+  for (const q of a.parts)
+    if ("give" in q.def && Array.isArray(q.def.give))
+      for (const e of q.def.give) if ("give" in e) have.add(e.give);
+  const kinds = new Set([...have].map((id) => cat.items[id]?.kind).filter((k) => k !== undefined));
+  const out: string[] = [];
+  b.phases.forEach((ph, i) => {
+    if (!kinds.has(ph.need))
+      out.push(
+        `boss ${b.id} phase ${i + 1} needs a "${ph.need}" tool, and the hero has none by the fight`,
+      );
+  });
+  return out;
+}
+
+/** The part kinds that show each signature. */
+const SIGNATURE_PARTS: Readonly<Record<string, readonly string[]>> = {
+  grow: ["sprout"],
+  line: ["post"],
+  gust: ["pinwheel"],
+  plate: ["plate"],
+  switch: ["switch"],
+  crystal: ["crystal"],
+  sequence: ["sequence"],
+  block: ["block"],
+  roller: ["roller"],
+  challenge: ["challenge"],
+  pinwheel: ["pinwheel"],
+};
+
+/**
+ * A chapter teaches its signature first somewhere safe: the first one the hero reaches (nearest
+ * the chapter's start) has no spikes within two tiles, and no pit either unless crossing pits is
+ * what the signature does (a sprout bridge, a burr line).
+ */
+export function signatureHazardProblems(a: ParsedArea): string[] {
+  const ch = a.data.chapter;
+  const kinds = ch ? SIGNATURE_PARTS[ch.signature] : undefined;
+  if (!ch || !kinds) return [];
+  const W = a.width;
+  const start =
+    ch.start.area === a.id ? a.data.entries[ch.start.entry] : Object.values(a.data.entries)[0];
+  if (!start) return [];
+  // distance from the start over everything but solid scenery
+  const dist = new Int32Array(W * a.height).fill(-1);
+  const queue = [start[1] * W + start[0]];
+  dist[queue[0]!] = 0;
+  for (let h = 0; h < queue.length; h++) {
+    const i = queue[h]!;
+    const x = i % W;
+    for (const j of [x + 1 < W ? i + 1 : -1, x > 0 ? i - 1 : -1, i + W, i - W]) {
+      if (j < 0 || j >= dist.length || dist[j]! >= 0 || SOLID.has(a.tiles[j]!)) continue;
+      dist[j] = dist[i]! + 1;
+      queue.push(j);
+    }
+  }
+  const first = a.parts
+    .filter((q) => kinds.includes(q.def.kind) && dist[q.y * W + q.x]! >= 0)
+    .sort((p, q) => dist[p.y * W + p.x]! - dist[q.y * W + q.x]!)[0];
+  if (!first) return [];
+  const pitsOk = ch.signature === "grow" || ch.signature === "line";
+  for (let y = first.y - 2; y <= first.y + 2; y++)
+    for (let x = first.x - 2; x <= first.x + 2; x++) {
+      if (x < 0 || y < 0 || x >= W || y >= a.height) continue;
+      const c = a.tiles[y * W + x];
+      if (c === T.SPIKES || (c === T.PIT && !pitsOk))
+        return [
+          `the signature "${ch.signature}" is first met at ${first.x},${first.y} beside ${c === T.SPIKES ? "spikes" : "a pit"}: teach it somewhere safe first`,
+        ];
+    }
+  return [];
 }

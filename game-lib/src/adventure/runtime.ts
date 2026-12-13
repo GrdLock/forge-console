@@ -19,13 +19,12 @@ import {
 } from "../scene/protocol.ts";
 import type { TextArg } from "../text/table.ts";
 import { type Catalog, chapterAreas, loadCatalog } from "./catalog.ts";
-import type { Cond, DialogueNode } from "./data.ts";
+import type { AdventureStory, Cond, DialogueNode } from "./data.ts";
 import { adventureDepth, depthProblems } from "./depth.ts";
 import { type Progress, applyEffects, evalCond, isOpened, newProgress } from "./logic.ts";
 import { type Pilot, type TalkView, createPilot } from "./pilot.ts";
 import { type AdventureSave, cleanSave, progressFromSave, saveFromProgress } from "./save.ts";
 import { type Sim, type SimHost, createSim } from "./sim.ts";
-import { T } from "./tiles.ts";
 
 export interface AdventureDefinition {
   readonly family: "adventure";
@@ -35,7 +34,8 @@ export interface AdventureDefinition {
   readonly ending?: string;
 }
 
-type Screen = "title" | "story" | "play" | "talk" | "pause" | "items" | "shop" | "end";
+type Screen =
+  "title" | "story" | "play" | "talk" | "pause" | "items" | "map" | "journal" | "shop" | "end";
 const ID = /^[a-z0-9][a-z0-9._:-]{0,39}$/;
 const isId = (v: unknown): v is string => typeof v === "string" && ID.test(v);
 const isEffectName = (n: string): n is EffectName =>
@@ -80,7 +80,7 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
   let pendingLevel: LevelScene | null = null;
   let areaDirty = false;
   let talk: Talk | null = null;
-  let storyPanels: { look: string; text: string }[] = [];
+  let storyPanels: AdventureStory["sequences"][string] = [];
   let storyIndex = 0;
   let storyNext: () => void = () => {};
   let shopId = "";
@@ -112,6 +112,20 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
   /** Enemies beaten this run: a long fight is progress for the bot. */
   let kills = 0;
   let pendingStory = "";
+  /** The area drawn behind the title, the story and the ending, and where the camera looks at it. */
+  let menuArea = "";
+  let menuCam = { x: 0, y: 0, zoom: 1 };
+  /** A new game over a saved one asks first. */
+  let confirmNew = false;
+  /** The map screen: the area shown and the screen it goes back to. */
+  let mapArea = "";
+  let mapFrom: Screen = "play";
+  /** The quest line the HUD shows for a while when the next step changes. */
+  let questSeen = "";
+  let questLine = "";
+  let questLineT = 0;
+  /** Whether this area's map page was already had, so finding it shows a banner once. */
+  let pageHad = true;
 
   const sound = (n: string) => {
     if (!sounds.includes(n) && sounds.length < 12) sounds.push(n);
@@ -227,23 +241,45 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
     screen = next;
     cursor = 0;
     fade = 0.3;
-    if (scene && (next === "title" || next === "story" || next === "end"))
-      pendingLevel = menuLevel();
+    if (scene && (next === "title" || next === "end")) showMenuArea(cat.world.start.area, 0, true);
+    if (scene && next === "story") storyScene(true);
   }
-  const menuLevel = (): LevelScene => {
-    const first = cat.areas.get(cat.world.start.area);
-    return {
-      type: "level",
-      width: 32,
-      height: 18,
-      tiles: new Array<number>(32 * 18).fill(T.GRASS),
-      theme: first?.data.theme ?? "meadow",
-      background: first?.data.background ?? "sky",
-      music: first?.data.music ?? null,
-      dark: false,
-      view: "top",
+  /** An area as the scene behind a menu or a story panel, the camera on one of its rooms. */
+  function showMenuArea(id: string, roomIndex: number, force = false): void {
+    const a = cat.areas.get(id) ?? cat.areas.get(cat.world.start.area);
+    if (!a) return;
+    const zoom = tune.zoom;
+    const vw = 32 / zoom;
+    const vh = 18 / zoom;
+    const r = a.rooms[Math.max(0, Math.min(a.rooms.length - 1, roomIndex))];
+    const cx = r ? r.x + r.w / 2 : a.width / 2;
+    const cy = r ? r.y + r.h / 2 : a.height / 2;
+    menuCam = {
+      x: Math.max(0, Math.min(Math.max(0, a.width - vw), cx - vw / 2)),
+      y: Math.max(0, Math.min(Math.max(0, a.height - vh), cy - vh / 2)),
+      zoom,
     };
-  };
+    if (force || menuArea !== a.id) {
+      menuArea = a.id;
+      pendingLevel = {
+        type: "level",
+        width: a.width,
+        height: a.height,
+        tiles: Array.from(a.tiles),
+        theme: a.data.theme,
+        background: a.data.background,
+        music: a.data.music ?? null,
+        dark: false,
+        view: "top",
+      };
+    }
+  }
+  function storyScene(force = false): void {
+    const p = storyPanels[Math.min(storyIndex, storyPanels.length - 1)];
+    showMenuArea(p?.area ?? cat.world.start.area, p?.room ?? 0, force);
+  }
+  // the first title has the start area behind it too
+  showMenuArea(cat.world.start.area, 0, true);
 
   function playStory(name: string | undefined, then: () => void): void {
     const seq = name ? cat.story.sequences[name] : undefined;
@@ -809,6 +845,13 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
       );
     if (bannerT > 0)
       text(c, bannerKey, 640, 630, 34, "c", undefined, "#ffffff", Math.min(1, bannerT * 2));
+    if (questLineT > 0 && questLine && s.areaTime >= 3.5) {
+      // the next step, for a few seconds after it changes (the journal keeps it)
+      const a = Math.min(1, questLineT * 1.5, (5 - questLineT) * 4);
+      box(c, 640, 112, 760, 50, "panel", 0.8 * a, 6);
+      c.hud.push({ look: "hint-star", x: 290, y: 112, scale: 0.55 });
+      text(c, questLine, 660, 121, 24, "c", undefined, "#ffe9a8", a, { wrap: 680 });
+    }
     if (save.helper) c.hud.push({ look: "helper-icon", x: 1240, y: 690, scale: 0.8 });
     if (s.areaTime < 3.5)
       text(
@@ -842,10 +885,12 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
     });
   }
   const pauseItems = () => [
-    { key: "ui.resume" },
-    { key: "ui.items" },
-    { key: save.helper ? "ui.helper-on" : "ui.helper-off" },
-    { key: "ui.back-title" },
+    { id: "resume", key: "ui.resume" },
+    { id: "map", key: "ui.map" },
+    { id: "journal", key: "ui.journal" },
+    { id: "items", key: "ui.items" },
+    { id: "helper", key: save.helper ? "ui.helper-on" : "ui.helper-off" },
+    { id: "title", key: "ui.back-title" },
   ];
 
   function talkCanvas(c: Canvas): void {
@@ -983,6 +1028,198 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
     text(c, "ui.back-item", 140, backY + 6, 28, "l");
   }
 
+  // ---- the map and the journal ---------------------------------------------------------------
+  /** Areas the map can show: the ones visited, in the order the world lists its chapters. */
+  function mapAreas(): string[] {
+    const order = [...cat.world.chapters, ...(cat.world.bonus ? [cat.world.bonus] : [])];
+    const rank = (id: string) => {
+      const i = order.indexOf(id);
+      return i < 0 ? order.length : i;
+    };
+    const here = sim?.area.id;
+    return [...cat.areas.keys()]
+      .filter((id) => progress.visited.has(id) || id === here)
+      .sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1));
+  }
+  function openMap(from: Screen): void {
+    mapFrom = from;
+    mapArea = sim?.area.id ?? save.area;
+    go("map", false);
+    sound("pop");
+  }
+  /** A dungeon's whole layout shows once its map page (the flag `map-<area>`) is found. */
+  const hasMapPage = (id: string) => progress.flags.has(`map-${id}`);
+
+  /** The next thing to do: the first open quest's first unfinished step (the world's goal quest first). */
+  function currentStep(): { key: string; text: string } | null {
+    const ids = Object.keys(progress.quests).filter((q) => progress.quests[q] === 1);
+    const goalQuest = Object.entries(cat.quests).find(([, q]) => q.title === cat.world.goal)?.[0];
+    ids.sort((a, b) => (a === goalQuest ? -1 : b === goalQuest ? 1 : 0));
+    for (const qid of ids) {
+      const q = cat.quests[qid];
+      const i = q ? q.steps.findIndex((sp) => !evalCond(progress, sp.done)) : -1;
+      if (q && i >= 0) return { key: `${qid}.${i}`, text: q.steps[i]!.text };
+    }
+    return null;
+  }
+  function journalRows(): { title: string; step?: string; done: boolean }[] {
+    const rows: { title: string; step?: string; done: boolean }[] = [];
+    for (const [qid, st] of Object.entries(progress.quests)) {
+      const q = cat.quests[qid];
+      if (!q || !st) continue;
+      const step = q.steps.find((sp) => !evalCond(progress, sp.done));
+      rows.push({
+        title: q.title,
+        ...(st === 1 && step ? { step: step.text } : {}),
+        done: st === 2,
+      });
+    }
+    // open quests first, then the finished ones
+    return rows.sort((a, b) => Number(a.done) - Number(b.done));
+  }
+
+  /** Where the next chapter goal is, when the data says: a boss's arena, or the part that gives an item. */
+  function goalPlace(): { area: string; x: number; y: number } | null {
+    const goal = chapters.find((a) => !evalCond(progress, a.data.chapter!.goal))?.data.chapter
+      ?.goal;
+    const find = (c: Cond | undefined): { area: string; x: number; y: number } | null => {
+      if (!c) return null;
+      if ("all" in c) {
+        for (const k of c.all) if (!evalCond(progress, k)) return find(k);
+        return null;
+      }
+      if ("any" in c) return find(c.any[0]);
+      if ("boss" in c) {
+        for (const a of cat.areas.values()) {
+          const b = a.data.boss;
+          if (b && b.id === c.boss)
+            return { area: a.id, x: b.arena[0] + b.arena[2] / 2, y: b.arena[1] + b.arena[3] / 2 };
+        }
+        return null;
+      }
+      if ("has" in c) {
+        for (const a of cat.areas.values())
+          for (const q of a.parts) {
+            const give = "give" in q.def ? q.def.give : undefined;
+            if (Array.isArray(give) && give.some((e) => "give" in e && e.give === c.has))
+              return { area: a.id, x: q.x + 0.5, y: q.y + 0.5 };
+          }
+        return null;
+      }
+      if ("visited" in c) {
+        const a = cat.areas.get(c.visited);
+        const e = a ? Object.values(a.data.entries)[0] : undefined;
+        return a && e ? { area: a.id, x: e[0] + 0.5, y: e[1] + 0.5 } : null;
+      }
+      return null;
+    };
+    return find(goal);
+  }
+
+  function mapCanvas(c: Canvas): void {
+    const a = cat.areas.get(mapArea);
+    box(c, 640, 360, 1180, 650, "panel", 1);
+    if (!a) return;
+    text(c, a.data.title, 640, 78, 44, "c", undefined, "#ffe27a");
+    const seen = progress.seen[a.id];
+    const whole = hasMapPage(a.id);
+    const shown = a.rooms.filter((r) => whole || seen?.has(r.index));
+    const all = a.rooms.length ? a.rooms : [];
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const r of all) {
+      minX = Math.min(minX, r.x);
+      minY = Math.min(minY, r.y);
+      maxX = Math.max(maxX, r.x + r.w);
+      maxY = Math.max(maxY, r.y + r.h);
+    }
+    if (!all.length) return;
+    const left = 110;
+    const top = 120;
+    const W = 1060;
+    const H = 450;
+    const k = Math.min(W / (maxX - minX), H / (maxY - minY), 24);
+    const ox = left + (W - (maxX - minX) * k) / 2;
+    const oy = top + (H - (maxY - minY) * k) / 2;
+    const px = (x: number) => ox + (x - minX) * k;
+    const py = (y: number) => oy + (y - minY) * k;
+    const tile = (cx: number, cy: number, w: number, h: number, tint: string, alpha: number) =>
+      c.sprites.push({
+        id: `mr${c.sprites.length}`,
+        look: "map-room",
+        x: wx(cx),
+        y: wy(cy + h / 2),
+        sx: ws(w / 40),
+        sy: ws(h / 40),
+        tint,
+        alpha,
+        z: 6,
+      });
+    for (const r of shown) {
+      const visited = seen?.has(r.index) === true;
+      tile(
+        px(r.x + r.w / 2),
+        py(r.y + r.h / 2),
+        r.w * k - 6,
+        r.h * k - 6,
+        visited ? (a.data.kind === "dungeon" ? "#e9d9b0" : "#cfe8a8") : "#8c8a9e",
+        visited ? 1 : 0.7,
+      );
+    }
+    const here = sim && sim.area.id === a.id ? sim.hero : null;
+    if (here)
+      c.sprites.push({
+        id: "map-here",
+        look: def.hero,
+        x: wx(px(here.x)),
+        y: wy(py(here.y) + 18),
+        sx: ws(0.9),
+        sy: ws(0.9),
+        state: "happy",
+        t: t60(),
+        z: 6.2,
+      });
+    const g = goalPlace();
+    if (g && g.area === a.id)
+      c.sprites.push({
+        id: "map-goal",
+        look: "hint-star",
+        x: wx(px(g.x)),
+        y: wy(py(g.y) + 14 + Math.sin(t60() * 4) * 3),
+        sx: ws(1.2),
+        sy: ws(1.2),
+        t: t60(),
+        z: 6.1,
+      });
+    const step = currentStep();
+    if (step) text(c, step.text, 640, 606, 26, "c", undefined, "#dde8ff", 1, { wrap: 1000 });
+    if (mapAreas().length > 1) hint(c, "ui.map-hint", 90, 668, "l");
+    text(c, "ui.back", 1190, 668, 24, "r", undefined, "#ccddee");
+  }
+
+  function journalCanvas(c: Canvas): void {
+    box(c, 640, 360, 1100, 640, "panel", 1);
+    text(c, "ui.journal", 640, 82, 48, "c");
+    const rows = journalRows().slice(0, 8);
+    if (!rows.length) {
+      if (cat.world.goal) text(c, cat.world.goal, 640, 240, 34, "c", undefined, "#ffe27a");
+      text(c, "ui.journal-empty", 640, 300, 30, "c", undefined, "#dde8ff");
+    }
+    rows.forEach((r, i) => {
+      const y = 150 + i * 58;
+      c.hud.push({ look: r.done ? "petal" : "hint-star", x: 140, y: y - 2, scale: 0.6 });
+      text(c, r.title, 175, y + 8, 28, "l", undefined, r.done ? "#8cf59a" : "#ffe27a");
+      if (r.step) text(c, r.step, 560, y + 8, 24, "l", undefined, "#dde8ff", 1, { wrap: 600 });
+      else if (r.done) text(c, "ui.quest-finished", 560, y + 8, 24, "l", undefined, "#8cf59a");
+    });
+    text(c, "ui.corners", 175, 640, 26, "l", [progress.corners, cat.world.corners ?? 12]);
+    hint(c, "ui.back", 760, 642);
+    box(c, 1060, 630, 180, 50, "panel-hi", 0.9);
+    text(c, "ui.back-item", 1060, 642, 28, "c");
+  }
+
   // ---- stepping ------------------------------------------------------------------------------
   const selectDir = () => ({
     dx: (pad.pressed("right") ? 1 : 0) - (pad.pressed("left") ? 1 : 0),
@@ -1000,6 +1237,10 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
       go("pause", false);
       return;
     }
+    if (pad.pressed("y") && !bot) {
+      openMap("play");
+      return;
+    }
     const dx = (padNow.right ? 1 : 0) - (padNow.left ? 1 : 0);
     const dy = (padNow.down ? 1 : 0) - (padNow.up ? 1 : 0);
     heroMoving = dx !== 0 || dy !== 0;
@@ -1010,13 +1251,24 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
       dy,
       a: pad.pressed("a"),
       b: pad.pressed("b"),
-      x: pad.pressed("x") || pad.pressed("y"),
+      x: pad.pressed("x") || (bot && pad.pressed("y")),
       l: pad.pressed("l"),
       r: pad.pressed("r"),
     });
     ticksPlayed++;
     bannerT = Math.max(0, bannerT - 1 / 60);
     gotT = Math.max(0, gotT - 1 / 60);
+    questLineT = Math.max(0, questLineT - 1 / 60);
+    const page = hasMapPage(s.area.id);
+    if (page && !pageHad) banner("ui.got-map");
+    pageHad = page;
+    const next = currentStep();
+    if (next && next.key !== questSeen) {
+      questSeen = next.key;
+      questLine = next.text;
+      questLineT = 5;
+      if (!bot) sound("chime");
+    } else if (!next) questSeen = "";
     if (s.hero.hp < lastHp) botHurt++;
     lastHp = s.hero.hp;
     for (const [qid, st] of Object.entries(progress.quests)) {
@@ -1045,6 +1297,18 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
     }
   }
 
+  function newGame(): void {
+    const helper = save.helper;
+    Object.assign(save, cleanSave(null, cat.world.start.area, cat.world.start.entry));
+    save.helper = helper;
+    save.items = [...(cat.world.items ?? [])];
+    save.vis = [];
+    questSeen = "";
+    changed();
+    if (def.intro) playStory(def.intro, beginGame);
+    else beginGame();
+  }
+
   const titleItems = (): { key: string }[] => {
     const has = save.vis.length > 0;
     return has ? [{ key: "ui.continue-game" }, { key: "ui.new" }] : [{ key: "ui.new" }];
@@ -1054,6 +1318,20 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
     const d = selectDir();
     switch (screen) {
       case "title": {
+        if (confirmNew) {
+          if (d.dy) {
+            cursor = 1 - cursor;
+            sound("pop");
+          } else if (pad.pressed("b") || (pad.pressed("a") && cursor === 1)) {
+            sound("swoosh");
+            confirmNew = false;
+            cursor = 1;
+          } else if (pad.pressed("a") || pad.pressed("start")) {
+            confirmNew = false;
+            newGame();
+          }
+          break;
+        }
         const items = titleItems();
         if (pad.pressed("b")) {
           sound("swoosh");
@@ -1064,14 +1342,11 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
         } else if (pad.pressed("a") || pad.pressed("start")) {
           sound("ding");
           if (items[cursor]?.key === "ui.new") {
-            const helper = save.helper;
-            Object.assign(save, cleanSave(null, cat.world.start.area, cat.world.start.entry));
-            save.helper = helper;
-            save.items = [...(cat.world.items ?? [])];
-            save.vis = [];
-            changed();
-            if (def.intro) playStory(def.intro, beginGame);
-            else beginGame();
+            if (save.vis.length > 0) {
+              // there is a game saved: ask before it is lost, with No first
+              confirmNew = true;
+              cursor = 1;
+            } else newGame();
           } else beginGame();
         }
         break;
@@ -1081,6 +1356,7 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
         else if (pad.pressed("a")) {
           sound("pop");
           if (++storyIndex >= storyPanels.length) storyNext();
+          else storyScene();
         }
         break;
       case "play":
@@ -1100,11 +1376,15 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
           fade = 0;
         } else if (pad.pressed("a")) {
           sound("ding");
-          if (cursor === 0) {
+          const pick = pauseItems()[cursor]?.id;
+          if (pick === "resume") {
             go("play", false);
             fade = 0;
-          } else if (cursor === 1) go("items", false);
-          else if (cursor === 2) {
+          } else if (pick === "map") openMap("pause");
+          else if (pick === "journal") {
+            go("journal", false);
+          } else if (pick === "items") go("items", false);
+          else if (pick === "helper") {
             save.helper = !save.helper;
             sim?.setHelper(save.helper);
             pilot = null;
@@ -1123,7 +1403,36 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
           cursor = Math.max(0, Math.min(Math.max(0, list.length - 1), cursor + d.dx + d.dy * 6));
           sound("pop");
         }
-        if (pad.pressed("b") || pad.pressed("start") || pad.pressed("a")) go("pause", false);
+        if (pad.pressed("b") || pad.pressed("start") || pad.pressed("a")) {
+          go("pause", false);
+          cursor = 3;
+        }
+        break;
+      }
+      case "map": {
+        const list = mapAreas();
+        const at = Math.max(0, list.indexOf(mapArea));
+        if ((pad.pressed("l") || pad.pressed("r")) && list.length > 1) {
+          const d = pad.pressed("r") ? 1 : -1;
+          mapArea = list[(at + d + list.length) % list.length]!;
+          sound("pop");
+        }
+        if (pad.pressed("b") || pad.pressed("start") || pad.pressed("y") || pad.pressed("a")) {
+          sound("swoosh");
+          const from = mapFrom;
+          go(from, false);
+          if (from === "pause") cursor = 1;
+          else fade = 0;
+        }
+        break;
+      }
+      case "journal": {
+        // the rows are read only; the cursor sits on Back, the one thing to choose
+        if (pad.pressed("b") || pad.pressed("start") || pad.pressed("a")) {
+          sound("swoosh");
+          go("pause", false);
+          cursor = 2;
+        }
         break;
       }
       case "shop": {
@@ -1186,7 +1495,8 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
     let shake = 0;
     let zoom = 1;
     scr = { x: 0, y: 0, zoom: 1 };
-    const inWorld = sim !== null && ["play", "talk", "pause", "items", "shop"].includes(screen);
+    const inWorld =
+      sim !== null && ["play", "talk", "pause", "items", "map", "journal", "shop"].includes(screen);
     if (inWorld && sim) {
       const lights = worldSprites(c, sim);
       cam = sim.cam;
@@ -1210,36 +1520,69 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
           : {}),
       };
     }
+    const menuScreen = screen === "title" || screen === "story" || screen === "end";
+    if (menuScreen && !inWorld) {
+      cam = { x: menuCam.x, y: menuCam.y };
+      zoom = menuCam.zoom;
+      scr = { x: cam.x, y: cam.y, zoom };
+    }
     if (screen === "title") {
+      // the start area behind, the hero on the left and a scrap of map drifting on the wind
       c.sprites.push({
         id: "titlehero",
         look: heroLook(2).look,
-        x: 16,
-        y: 12,
+        x: wx(250),
+        y: wy(560),
         state: "happy",
-        sx: 3.2,
-        sy: 3.2,
+        sx: ws(2.6),
+        sy: ws(2.6),
         t: t60(),
         z: 6,
       });
-      text(c, "game.title", 640, 150, 76, "c");
-      titleItems().forEach((it, i) => {
-        const y = 470 + i * 64;
-        if (i === cursor) box(c, 640, y - 12, 520, 56, "panel-hi", 0.9);
-        text(c, it.key, 640, y, 36, "c");
+      const drift = t60() * 0.35;
+      c.sprites.push({
+        id: "titlescrap",
+        look: "map-corner",
+        x: wx(1000 + Math.sin(drift) * 120),
+        y: wy(300 + Math.sin(drift * 2.3) * 40),
+        rot: Math.sin(drift * 1.7) * 0.4,
+        sx: ws(2),
+        sy: ws(2),
+        t: t60(),
+        z: 6,
       });
-      hint(c, "ui.leave", 640, 680);
+      box(c, 640, 150, 900, 130, "panel", 0.75);
+      text(c, "game.title", 640, 168, 70, "c");
+      if (confirmNew) {
+        box(c, 640, 500, 640, 230, "panel", 0.92);
+        text(c, "ui.new-sure", 640, 430, 28, "c", undefined, "#ffe9a8", 1, { wrap: 580 });
+        ["ui.yes", "ui.no"].forEach((key, i) => {
+          const y = 500 + i * 60;
+          if (i === cursor) box(c, 640, y - 12, 320, 52, "panel-hi", 0.95);
+          text(c, key, 640, y, 32, "c");
+        });
+      } else {
+        const items = titleItems();
+        box(c, 640, 480 + (items.length - 1) * 32, 560, 40 + items.length * 64, "panel", 0.82);
+        items.forEach((it, i) => {
+          const y = 480 + i * 64;
+          if (i === cursor) box(c, 640, y - 12, 500, 56, "panel-hi", 0.95);
+          text(c, it.key, 640, y, 36, "c");
+        });
+      }
+      box(c, 640, 680, 420, 44, "panel", 0.7);
+      hint(c, "ui.leave", 640, 688);
     } else if (screen === "story") {
       const p = storyPanels[Math.min(storyIndex, storyPanels.length - 1)];
       if (p) {
-        box(c, 640, 330, 960, 400, "panel", 0.9);
+        // the panel's place behind, its picture standing in it
         c.sprites.push({
           id: "storylook",
           look: p.look,
-          x: 16,
-          y: 12.4,
-          sx: 3.6,
-          sy: 3.6,
+          x: wx(640),
+          y: wy(400),
+          sx: ws(3.2),
+          sy: ws(3.2),
           t: t60(),
           state: "happy",
           z: 6,
@@ -1260,14 +1603,15 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
         );
       }
     } else if (screen === "end") {
+      box(c, 640, 260, 800, 230, "panel", 0.78);
       c.sprites.push({
         id: "endhero",
         look: heroLook(2).look,
-        x: 16,
-        y: 12,
+        x: wx(640),
+        y: wy(560),
         state: "happy",
-        sx: 3.4,
-        sy: 3.4,
+        sx: ws(3),
+        sy: ws(3),
         t: t60(),
         z: 6,
       });
@@ -1289,6 +1633,7 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
     if (screen === "pause") {
       shadeBehind(c);
       menu(c, pauseItems(), "ui.paused");
+      hint(c, "ui.back", 640, 690);
     }
     if (screen === "items") {
       shadeBehind(c);
@@ -1297,6 +1642,14 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
     if (screen === "shop") {
       shadeBehind(c);
       shopCanvas(c);
+    }
+    if (screen === "map") {
+      shadeBehind(c);
+      mapCanvas(c);
+    }
+    if (screen === "journal") {
+      shadeBehind(c);
+      journalCanvas(c);
     }
     return {
       type: "frame",
@@ -1484,6 +1837,7 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
         y: s ? Math.round(s.hero.y * 10) / 10 : 0,
         helper: save.helper,
         screen,
+        ...(screen === "map" ? { map: mapArea } : {}),
         doing: pilot?.describe() ?? "",
       };
     },

@@ -270,7 +270,20 @@ export const adventureStorySchema = z
   .object({
     sequences: z.record(
       id,
-      z.array(z.object({ look: id, text: textKey, background: id.optional() }).strict()).max(12),
+      z
+        .array(
+          z
+            .object({
+              look: id,
+              text: textKey,
+              background: id.optional(),
+              /** The area drawn behind the panel (the start area when not given), and which room. */
+              area: id.optional(),
+              room: int(0, 59).optional(),
+            })
+            .strict(),
+        )
+        .max(12),
     ),
   })
   .strict();
