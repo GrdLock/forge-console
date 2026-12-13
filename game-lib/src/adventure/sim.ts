@@ -1774,7 +1774,6 @@ export function createSim(opts: SimOptions) {
       shutterOn.add(door.idx);
       computeTiles();
       host.sound("creak");
-      host.banner(def.name);
     }
     if (door && !shutterOn.has(door.idx)) return;
     b.t -= STEP;

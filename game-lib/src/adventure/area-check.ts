@@ -247,6 +247,13 @@ export function checkAdventure(input: CheckInput): string[] {
       if (c === undefined || isBlocking(c) || c === T.PIT)
         err(`${w}: entry "${name}" is not on a floor`);
     }
+    // a thing to pick up or open must stand on open ground (scenery scattered over it hides it)
+    for (const q of a.parts) {
+      if (!["petal", "corner", "berries", "key", "item", "chest"].includes(q.def.kind)) continue;
+      const c = a.tiles[q.y * a.width + q.x];
+      if (c === undefined || isBlocking(c) || c === T.PIT)
+        err(`${w}: the ${q.def.kind} at ${q.x},${q.y} is not on open ground`);
+    }
     const seen = new Set<string>();
     for (const p of a.parts) {
       const d = p.def;

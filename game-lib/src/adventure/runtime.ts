@@ -104,6 +104,8 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
   let helperOffer = false;
   let score = 0;
   let maxScore = 1;
+  // what the run started with (a chapter begins with earlier chapters done): progress is the gain
+  let scoreBase = 0;
   let timeAtStart = 0;
   let heroMoving = false;
   let pendingShop = false;
@@ -133,7 +135,7 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
     itemGet(item) {
       gotItem = item;
       gotT = 2.6;
-      sound("fanfare");
+      sound("win");
       if (sim) {
         sim.hero.mode = "hold";
         sim.hero.modeT = 0;
@@ -323,6 +325,11 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
   };
 
   // ---- drawing helpers ---------------------------------------------------------------------
+  /** Where the screen is in the world this frame, so panels and portraits are placed in screen pixels. */
+  let scr = { x: 0, y: 0, zoom: 1 };
+  const wx = (px: number) => scr.x + px / (40 * scr.zoom);
+  const wy = (py: number) => scr.y + py / (40 * scr.zoom);
+  const ws = (v: number) => v / scr.zoom;
   interface Canvas {
     sprites: SceneSprite[];
     texts: SceneText[];
@@ -365,18 +372,21 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
     h: number,
     look = "panel",
     alpha = 1,
+    z = 5,
   ) => {
     c.sprites.push({
       id: `${look}${c.sprites.length}`,
       look,
-      x: cx / 40,
-      y: cy / 40 + h / 80,
-      sx: w / 40,
-      sy: h / 40,
+      x: wx(cx),
+      y: wy(cy + h / 2),
+      sx: ws(w / 40),
+      sy: ws(h / 40),
       alpha,
-      z: 5,
+      z,
     });
   };
+  /** A menu over play: the world darkened behind the menu's panel (the overlay dim would darken the panel too). */
+  const shadeBehind = (c: Canvas) => box(c, 640, 360, 1800, 1200, "panel", 0.6, 4.9);
   const heroLook = (face: number): { look: string; flip: boolean } =>
     face === 0
       ? { look: `${def.hero}-up`, flip: false }
@@ -763,17 +773,27 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
       hint(c, "ui.tool-hint", 120, 680, "l");
     }
     const bd = s.area.data.boss;
-    if (s.boss && bd && !s.boss.defeated && (s.shutters.size > 0 || s.boss.hp < s.boss.maxHp)) {
-      // a long fight shows one heart for each part of it, so the HUD stays small
+    const [ax, ay, aw, ah] = bd?.arena ?? [0, 0, 0, 0];
+    const inArena = s.hero.x > ax && s.hero.x < ax + aw && s.hero.y > ay && s.hero.y < ay + ah;
+    if (
+      s.boss &&
+      bd &&
+      !s.boss.defeated &&
+      inArena &&
+      (s.shutters.size > 0 || s.boss.hp < s.boss.maxHp)
+    ) {
+      // one name bar at the top: the name, then a heart for each part of a long fight
       const icons = s.boss.maxHp > 6 ? bd.phases.length : s.boss.maxHp;
       const per = s.boss.maxHp / icons;
+      box(c, 640, 31, Math.max(280, icons * 34 + 60), 58, "panel", 0.85, 6);
+      text(c, bd.name, 640, 24, 22, "c", undefined, "#ffe27a", 1);
       for (let i = 0; i < icons; i++)
         c.hud.push({
           look: s.boss.hp > i * per ? "boss-heart" : "heart-empty",
-          x: 640 + (i - (icons - 1) / 2) * 40,
-          y: 36,
+          x: 640 + (i - (icons - 1) / 2) * 34,
+          y: 46,
+          scale: 0.7,
         });
-      text(c, bd.name, 640, 84, 26, "c", undefined, "#ffffff", 0.9);
     }
     if (s.tideWarn)
       text(
@@ -840,10 +860,10 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
       c.sprites.push({
         id: "portrait",
         look: npc.portrait ?? npc.look,
-        x: 150 / 40,
-        y: 640 / 40,
-        sx: 2.2,
-        sy: 2.2,
+        x: wx(150),
+        y: wy(640),
+        sx: ws(2.2),
+        sy: ws(2.2),
         state: "happy",
         t: t60(),
         z: 6,
@@ -854,10 +874,10 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
       c.sprites.push({
         id: "portrait",
         look: def.hero,
-        x: 150 / 40,
-        y: 640 / 40,
-        sx: 2.2,
-        sy: 2.2,
+        x: wx(150),
+        y: wy(640),
+        sx: ws(2.2),
+        sy: ws(2.2),
         state: "happy",
         t: t60(),
         z: 6,
@@ -927,10 +947,10 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
     c.sprites.push({
       id: "keeper",
       look: sh.keeper,
-      x: 31,
-      y: 12,
-      sx: 2,
-      sy: 2,
+      x: wx(1240),
+      y: wy(480),
+      sx: ws(2),
+      sy: ws(2),
       state: "happy",
       t: t60(),
       z: 6,
@@ -1005,7 +1025,7 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
         progress.quests[qid] = 2;
         applyEffects(progress, q.reward, effectHost());
         banner("ui.quest-done");
-        sound("fanfare");
+        sound("chime");
         changed();
       }
     }
@@ -1165,11 +1185,13 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
     let overlay: FrameScene["overlay"] = { fade, dim: 0 };
     let shake = 0;
     let zoom = 1;
+    scr = { x: 0, y: 0, zoom: 1 };
     const inWorld = sim !== null && ["play", "talk", "pause", "items", "shop"].includes(screen);
     if (inWorld && sim) {
       const lights = worldSprites(c, sim);
       cam = sim.cam;
       zoom = tune.zoom;
+      scr = { x: cam.x, y: cam.y, zoom };
       shake = sim.shake > 0 ? sim.shake * 2.2 : 0;
       if (screen === "play" || screen === "talk") drawHud(c, sim);
       const dizzy = sim.hero.mode === "dizzy" ? Math.min(0.9, sim.hero.modeT / 1.4) : 0;
@@ -1265,15 +1287,15 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
     }
     if (screen === "talk") talkCanvas(c);
     if (screen === "pause") {
-      overlay = { ...overlay, dim: 0.6 };
+      shadeBehind(c);
       menu(c, pauseItems(), "ui.paused");
     }
     if (screen === "items") {
-      overlay = { ...overlay, dim: 0.6 };
+      shadeBehind(c);
       itemsCanvas(c);
     }
     if (screen === "shop") {
-      overlay = { ...overlay, dim: 0.6 };
+      shadeBehind(c);
       shopCanvas(c);
     }
     return {
@@ -1295,13 +1317,51 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
   const botGoal = (): Cond =>
     botChapter === "game" ? finaleGoal() : (goalOf(botChapter) ?? { flag: "never" });
 
+  // "collect:<area>": the bot starts with everything the finished game has and must pick up every
+  // chest, petal, corner, key, item and berry patch the area holds (the "collect everything" run)
+  const COLLECTIBLE = new Set(["chest", "petal", "corner", "berries", "key", "item"]);
+  let collectArea: string | null = null;
+  function collectLeft(): string[] {
+    const a = collectArea ? cat.areas.get(collectArea) : undefined;
+    if (!a) return [];
+    return a.parts
+      .filter(
+        (q) =>
+          COLLECTIBLE.has(q.def.kind) &&
+          evalCond(progress, q.def.when) &&
+          !isOpened(progress, a.id, q.idx),
+      )
+      .map((q) => `${q.def.kind}@${q.x},${q.y}`);
+  }
+  const botWon = (): boolean =>
+    collectArea ? collectLeft().length === 0 : evalCond(progress, botGoal());
+
   function startRun(level: string): void {
+    bannerT = 0;
     progress = newProgress();
     kills = 0;
     let area = cat.world.start.area;
     let entry = cat.world.start.entry;
     for (const it of cat.world.items ?? []) progress.items.add(it);
-    if (level !== "game") {
+    collectArea = null;
+    if (level.startsWith("collect:")) {
+      const a = cat.areas.get(level.slice(8));
+      if (!a) throw new Error("no such area");
+      collectArea = a.id;
+      area = a.id;
+      entry = Object.keys(a.data.entries)[0]!;
+      for (const ch of chapters) {
+        const c = ch.data.chapter!;
+        for (const it of c.start.items ?? []) progress.items.add(it);
+        for (const f of c.start.flags ?? []) progress.flags.add(f);
+        for (const b of c.done?.bosses ?? []) progress.bosses.add(b);
+        progress.petals = Math.max(progress.petals, ((c.start.hearts ?? 3) - tune.hearts) * 4);
+      }
+      for (const ar of cat.areas.values()) {
+        progress.visited.add(ar.id);
+        if (ar.data.boss) progress.bosses.add(ar.data.boss.id);
+      }
+    } else if (level !== "game") {
       const a = cat.areas.get(level);
       const ch = a?.data.chapter;
       if (!a || !ch) throw new Error("no such chapter");
@@ -1334,12 +1394,21 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
     botHurt = 0;
     lastHp = sim.hero.hp;
     score = 0;
-    const rooms = [...cat.areas.values()].reduce((n, ar) => n + ar.rooms.length, 0);
-    const partsN = [...cat.areas.values()].reduce(
+    // progress is measured over the areas this run can still reach: not the ones a chapter starts
+    // with behind it, and not the bonus unless the run is the bonus
+    const inPlay = [...cat.areas.values()].filter(
+      (ar) =>
+        (ar.id !== cat.world.bonus || level === ar.id || collectArea === ar.id) &&
+        (collectArea !== null || !progress.visited.has(ar.id) || ar.id === area),
+    );
+    const rooms = inPlay.reduce((n, ar) => n + ar.rooms.length, 0);
+    const partsN = inPlay.reduce(
       (n, ar) => n + ar.parts.filter((q) => q.def.kind !== "crack").length,
       0,
     );
     maxScore = Math.max(10, Math.floor((rooms + partsN) * 0.9));
+    scoreBase = scoreNow();
+    score = scoreBase;
     screen = "play";
     fade = 0;
     timeAtStart = ticksPlayed;
@@ -1384,13 +1453,13 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
     },
     status(): GameStatus {
       if (!sim) return { outcome: "playing", level: botChapter, time: 0, progress: 0, hurt: 0 };
-      const won = evalCond(progress, botGoal());
+      const won = botWon();
       score = Math.max(score, scoreNow());
       return {
         outcome: won ? "won" : "playing",
         level: botChapter,
         time: (ticksPlayed - timeAtStart) / 60,
-        progress: won ? 1 : Math.min(0.99, score / maxScore),
+        progress: won ? 1 : Math.min(0.99, Math.max(0, score - scoreBase) / maxScore),
         hurt: botHurt,
       };
     },
@@ -1426,10 +1495,11 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
       const r = adventureDepth(cat, botChapter, progress, {
         seconds: (ticksPlayed - timeAtStart) / 60,
         hurt: botHurt,
-        won: evalCond(progress, botGoal()),
+        won: botWon(),
         tools: pilot?.toolsUsed() ?? [],
         stats: pilot?.stats() ?? {},
       });
+      if (collectArea) return { measures: { ...r.measures, left: collectLeft() }, problems: [] };
       return { measures: r.measures, problems: depthProblems(r) };
     },
   };

@@ -81,6 +81,8 @@ const dk = (d: number): "up" | "right" | "down" | "left" =>
 export function createPilot(sim: Sim, progress: Progress, talkView: () => TalkView | null): Pilot {
   const cat = sim.catalog;
   const stats: Record<string, number> = {};
+  // areas a chapter starts with already visited are not its own: their mechanics do not count
+  const before = new Set([...progress.visited].filter((a) => a !== sim.area.id));
   const toolsUsed = new Set<string>();
   const bump = (k: string, n = 1) => {
     stats[k] = (stats[k] ?? 0) + n;
@@ -644,10 +646,61 @@ export function createPilot(sim: Sim, progress: Progress, talkView: () => TalkVi
           break;
       }
     }
-    // cracked walls and clods
+    // cracked walls and clods; and a bush between where the hero can go and open ground it cannot
+    // reach (a secret behind a bush out of line in a hedge)
+    const r0 = reach(tiles, h.x, h.y);
+    const reached = (x: number, y: number) => Number.isFinite(r0.dist[y * r0.w + x]!);
+    const openFloor = (x: number, y: number) =>
+      x >= 0 && y >= 0 && x < W() && y < H() && !isBlocking(tiles[y * W() + x]!);
+    // the tiles of things to collect that the hero cannot reach yet
+    const wanted = new Set<number>();
+    for (const o of out)
+      if (o.kind === "pick" || o.kind === "chest")
+        for (const g of o.goals) if (!reached(g.x, g.y)) wanted.add(g.y * W() + g.x);
+    const leadsToWanted = (sx: number, sy: number): boolean => {
+      if (!wanted.size) return false;
+      const seen = new Set<number>([sy * W() + sx]);
+      const todo = [sy * W() + sx];
+      while (todo.length && seen.size < 240) {
+        const i = todo.pop()!;
+        if (wanted.has(i)) return true;
+        const x = i % W();
+        const y = (i - x) / W();
+        for (let d = 0; d < 4; d++) {
+          const nx = x + DX[d]!;
+          const ny = y + DY[d]!;
+          const j = ny * W() + nx;
+          if (!openFloor(nx, ny) || reached(nx, ny) || seen.has(j)) continue;
+          seen.add(j);
+          todo.push(j);
+        }
+      }
+      return false;
+    };
     for (let y = 0; y < H(); y++)
       for (let x = 0; x < W(); x++) {
         const c = tiles[y * W() + x]!;
+        if (c === T.BUSH) {
+          let near = false;
+          let beyond = false;
+          for (let d = 0; d < 4; d++) {
+            const nx = x + DX[d]!;
+            const ny = y + DY[d]!;
+            if (!openFloor(nx, ny)) continue;
+            if (reached(nx, ny)) near = true;
+            else if (leadsToWanted(nx, ny)) beyond = true;
+          }
+          if (near && beyond)
+            out.push({
+              key: `${id}:b${x},${y}`,
+              kind: "bush",
+              weight: 3,
+              tx: x,
+              ty: y,
+              goals: adjGoals(tiles, solid, x, y, "a", { wait: 20 }),
+            });
+          continue;
+        }
         if (c === T.CRACKED && hasTool("pop"))
           out.push({
             key: `${id}:c${x},${y}`,
@@ -1039,6 +1092,12 @@ export function createPilot(sim: Sim, progress: Progress, talkView: () => TalkVi
       return mk({ [dk(side)]: true });
     }
     if (sim.hero.face !== want) return mk({ [dk(want)]: true });
+    // off to one side (a flyer hovering on a diagonal): line up with it first, or the swing misses
+    const side = want === 1 || want === 3 ? dy : dx;
+    if (td > 0.9 && Math.abs(side) > 0.6) {
+      const step: Dir4 = want === 1 || want === 3 ? (dy > 0 ? 2 : 0) : dx > 0 ? 1 : 3;
+      return mk({ [dk(step)]: true });
+    }
     return tap("a");
   }
 
@@ -1253,6 +1312,7 @@ export function createPilot(sim: Sim, progress: Progress, talkView: () => TalkVi
   function summary(): Record<string, number> {
     const s = { ...stats };
     for (const a of progress.visited) {
+      if (before.has(a)) continue;
       const ad = cat.areas.get(a);
       if (ad?.data.dark) s.dark = (s.dark ?? 0) + 1;
       if (ad?.data.tide) s.tide = Math.max(s.tide ?? 0, 1);

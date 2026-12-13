@@ -503,7 +503,7 @@ export const areaSchema = z
         done: z
           .object({
             bosses: ids.optional(),
-            visited: ids.optional(),
+            visited: z.array(id).max(24).optional(),
             opened: z.array(z.string().max(60)).max(60).optional(),
           })
           .strict()

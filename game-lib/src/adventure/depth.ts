@@ -135,3 +135,45 @@ export function depthProblems(d: AdventureDepth): string[] {
     out.push(`over in ${Math.round(d.seconds)} s (band ${d.challenge} wants ${band.seconds})`);
   return out;
 }
+
+/** One chapter as the curve sees it: its band and what the pilot's run of it used. */
+export interface CurveChapter {
+  readonly id: string;
+  readonly challenge: number;
+  readonly kinds: readonly string[];
+  readonly tools: readonly string[];
+}
+
+/** The game's pilot time with the assist, in seconds (10 to 25 minutes). */
+export const GAME_SECONDS = { min: 600, max: 1500 } as const;
+
+/**
+ * The curve, game-wide: chapters in play order (the bonus left out) never drop in challenge,
+ * each brings at least one kind of puzzle the game has not used before, the finale uses at least
+ * four tools, and the whole game takes the pilot 10 to 25 minutes. Each shortfall is a `flat`
+ * finding, like a chapter below its band.
+ */
+export function adventureCurve(
+  chapters: readonly CurveChapter[],
+  gameSeconds: number | null,
+): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  let last = 0;
+  for (const ch of chapters) {
+    if (ch.challenge < last)
+      out.push(`${ch.id}: challenge ${ch.challenge} drops after ${last} before it`);
+    last = Math.max(last, ch.challenge);
+    const fresh = ch.kinds.filter((k) => !seen.has(k));
+    if (!fresh.length) out.push(`${ch.id}: brings no kind of puzzle the game has not used before`);
+    for (const k of ch.kinds) seen.add(k);
+  }
+  const finale = chapters[chapters.length - 1];
+  if (finale && finale.tools.length < 4)
+    out.push(`${finale.id}: the finale uses ${finale.tools.length} tools (wants at least 4)`);
+  if (gameSeconds !== null && (gameSeconds < GAME_SECONDS.min || gameSeconds > GAME_SECONDS.max))
+    out.push(
+      `the whole game takes the pilot ${Math.round(gameSeconds)} s (wants ${GAME_SECONDS.min} to ${GAME_SECONDS.max})`,
+    );
+  return out;
+}
