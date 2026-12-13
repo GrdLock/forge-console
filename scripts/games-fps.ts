@@ -26,8 +26,12 @@ const xAt = args.indexOf("--x");
 const xArg = xAt >= 0 ? `&x=${encodeURIComponent(args[xAt + 1]!)}` : "";
 const slowAt = args.indexOf("--cpu");
 const SLOWDOWNS = slowAt >= 0 ? args[slowAt + 1]!.split(",").map(Number) : [1, 4];
-const is3d =
-  (readGameFolder(resolve("games", game)).manifest as { dimension: string }).dimension === "3d";
+const manifest = readGameFolder(resolve("games", game)).manifest as {
+  dimension: string;
+  family?: string;
+};
+const is3d = manifest.dimension === "3d";
+const adventure = manifest.family === "adventure";
 // a racer is measured on the busiest track of each cup (the most scenery, hazards and branches)
 const levelsAt = args.indexOf("--levels");
 const LEVELS =
@@ -35,7 +39,9 @@ const LEVELS =
     ? args[levelsAt + 1]!.split(",")
     : is3d
       ? ["meadow", "beach", "caves", "town", "summit"]
-      : ["1-1", "2-2", "3-2", "4-3"];
+      : adventure
+        ? ["thimblewick", "mossmere", "saltreed", "kelpglass", "highwhistle", "edge"]
+        : ["1-1", "2-2", "3-2", "4-3"];
 // a page of its own, so the measurement is of today's code even if an old `pnpm play` is up
 const page2d = await (is3d ? open3dPage() : open2dPage());
 const URL = page2d.url;
@@ -126,7 +132,7 @@ for (const tier of is3d ? TIERS : [""])
         [level] as const,
       );
       await page.bringToFront();
-      if (!is3d) await page.keyboard.down("ArrowRight");
+      if (!is3d && !adventure) await page.keyboard.down("ArrowRight");
       else await page.keyboard.down("Space"); // gas; a racer drives itself into the track edge and is carried back
       // warm up, then measure while the player runs right and jumps now and then
       const t0 = Date.now();
@@ -142,6 +148,17 @@ for (const tier of is3d ? TIERS : [""])
           await page.keyboard.down(key);
           await page.waitForTimeout(900);
           await page.keyboard.up(key);
+          continue;
+        }
+        if (adventure) {
+          // walk a square, rolling and swinging now and then, so tiles, lights and effects all work
+          const dir = ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"][turn++ % 4]!;
+          await page.keyboard.down(dir);
+          await page.keyboard.press("KeyJ");
+          await page.waitForTimeout(500);
+          await page.keyboard.press("Space");
+          await page.waitForTimeout(250);
+          await page.keyboard.up(dir);
           continue;
         }
         await page.keyboard.down("Space");
