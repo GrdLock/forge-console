@@ -42,6 +42,25 @@ export interface PackagePage3d {
 
 export async function runPackagePage3d(options: PackagePage3dOptions): Promise<PackagePage3d> {
   const { bundle, libraryUrl, stage } = options;
+  // Until the first frame is drawn (loading the library, compiling shaders, building the world)
+  // the page shows a soft sky with three bouncing dots, so it is never a flat colour. No words:
+  // only the game's own screened text may reach the screen.
+  stage.style.position = stage.style.position || "relative";
+  const loading = document.createElement("div");
+  loading.style.cssText =
+    "position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;" +
+    "gap:22px;background:linear-gradient(#8fd0ff,#dff2ff 70%,#bfe8a8)";
+  loading.innerHTML =
+    "<style>@keyframes forge-bounce{0%,80%,100%{transform:translateY(0);opacity:.55}" +
+    "40%{transform:translateY(-26px);opacity:1}}</style>" +
+    [0, 1, 2]
+      .map(
+        (i) =>
+          `<i style="width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 4px 0 #4a8fc4;` +
+          `animation:forge-bounce 1.1s ${i * 0.16}s infinite ease-in-out"></i>`,
+      )
+      .join("");
+  stage.append(loading);
   const manifest = (await (await fetch(`${libraryUrl}/manifest.json`)).json()) as LibraryManifest;
   const entry = (kind: "sound" | "music", name: string) =>
     (kind === "sound" ? manifest.sounds : manifest.music)[name];
@@ -85,7 +104,13 @@ export async function runPackagePage3d(options: PackagePage3dOptions): Promise<P
   const host = createGameHost({
     worker: options.worker as never,
     bundle,
-    renderer,
+    renderer: {
+      showLevel: (scene: Parameters<typeof renderer.showLevel>[0]) => renderer.showLevel(scene),
+      showFrame: (frame: Parameters<typeof renderer.showFrame>[0]) => {
+        renderer.showFrame(frame);
+        loading.remove();
+      },
+    },
     api: options.api,
     clock: {
       now: () => performance.now(),
