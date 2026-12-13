@@ -20,19 +20,26 @@ const GAME_KEYS = new Set(BUTTONS.flatMap((b) => KEYBOARD_KEYS[b]));
 
 export function createPadReader(target: Window = window): PadReader {
   const keys = new Set<string>();
+  // A key pressed and released between two frames (a quick tap, or a synthetic press that goes
+  // down and up in one go) is still a press: it is held for the next read.
+  const tapped = new Set<string>();
   const gestures: (() => void)[] = [];
   let kind: InputKind = "keyboard";
   let padWas = "";
   const gesture = () => gestures.forEach((fn) => fn());
   target.addEventListener("keydown", (e) => {
     keys.add(e.code);
+    tapped.add(e.code);
     kind = e.isTrusted ? "keyboard" : "device";
     gesture();
     if (GAME_KEYS.has(e.code)) e.preventDefault();
   });
   target.addEventListener("keyup", (e) => keys.delete(e.code));
   target.addEventListener("pointerdown", gesture);
-  target.addEventListener("blur", () => keys.clear());
+  target.addEventListener("blur", () => {
+    keys.clear();
+    tapped.clear();
+  });
   return {
     onGesture: (fn) => void gestures.push(fn),
     get kind() {
@@ -40,7 +47,7 @@ export function createPadReader(target: Window = window): PadReader {
     },
     read() {
       const k = (button: (typeof BUTTONS)[number]) =>
-        KEYBOARD_KEYS[button].some((c) => keys.has(c));
+        KEYBOARD_KEYS[button].some((c) => keys.has(c) || tapped.has(c));
       const gp = navigator.getGamepads?.().find((p) => p);
       const b = (i: number) => gp?.buttons[i]?.pressed ?? false;
       const ax = gp?.axes[0] ?? 0;
@@ -53,7 +60,7 @@ export function createPadReader(target: Window = window): PadReader {
         else if (now !== padWas && now.endsWith("s")) kind = "gamepad";
         padWas = now;
       }
-      return {
+      const pad: PadState = {
         ...NO_BUTTONS,
         up: k("up") || b(12) || ay < -0.5,
         down: k("down") || b(13) || ay > 0.5,
@@ -67,6 +74,8 @@ export function createPadReader(target: Window = window): PadReader {
         r: k("r") || b(5),
         start: k("start") || b(9),
       };
+      tapped.clear();
+      return pad;
     },
   };
 }

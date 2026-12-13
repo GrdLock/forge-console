@@ -4,7 +4,7 @@
  * bot interface (this dev page only; the device does that through its own test preload),
  * `&debug=1` names every scene fault in the console, `&seed=N` fixes the random seed.
  */
-import { type Bundle, checkFrameScene } from "@forge/game-lib";
+import { type Bundle, checkFrameScene3d } from "@forge/game-lib";
 import { vocabularyFor } from "@forge/game-lib/host";
 import { runPackagePage3d } from "../src/browser.ts";
 import { createTools3d, sleep } from "./tools3d.ts";
@@ -73,7 +73,7 @@ if (params.get("debug") === "1") {
   worker.onmessage = (e) => {
     const m = e.data as { type?: string; scene?: unknown };
     if (m.type === "frame") {
-      const c = checkFrameScene(m.scene, vocab);
+      const c = checkFrameScene3d(m.scene, vocab);
       if (c.faults.length) console.warn("scene faults:", [...new Set(c.faults)].join("; "));
     }
     inner?.call(worker, e);

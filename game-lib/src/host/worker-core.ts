@@ -72,6 +72,10 @@ export function createWorkerCore(env: WorkerEnv): WorkerCore {
   let carry = 0;
   let overruns = 0;
   let pad: PadState = NO_BUTTONS;
+  // What was pressed on any input since the last step. The page sends an input per display frame
+  // (120 a second on some screens) and the game steps 60 a second, so a short press could arrive
+  // and be gone before a step runs; the next step sees it as pressed.
+  let pending: PadState = NO_BUTTONS;
   let steps = 0;
   let total = 0;
   let max = 0;
@@ -134,7 +138,8 @@ export function createWorkerCore(env: WorkerEnv): WorkerCore {
     let frame: WorkerMessage | null = null;
     while (carry >= STEP - 1e-9 && ran < BUDGET.maxCatchUp) {
       const t0 = env.now();
-      const out = instance.step(pad);
+      const out = instance.step(pending);
+      pending = pad; // later steps in the same catch-up see what is held now
       const ms = env.now() - t0;
       ran++;
       carry -= STEP;
@@ -163,6 +168,7 @@ export function createWorkerCore(env: WorkerEnv): WorkerCore {
         break;
       }
     }
+    if (ran > 0) pending = NO_BUTTONS; // what was pressed has been seen once; the next input re-adds a held button
     if (frame) env.post(frame);
   }
 
@@ -197,6 +203,7 @@ export function createWorkerCore(env: WorkerEnv): WorkerCore {
             break;
           case "input":
             pad = msg.pad;
+            pending = orPad(pending, msg.pad);
             onInput(msg.seq);
             break;
           case "pause":
@@ -216,6 +223,22 @@ export function createWorkerCore(env: WorkerEnv): WorkerCore {
         stop("error");
       }
     },
+  };
+}
+
+function orPad(a: PadState, b: PadState): PadState {
+  return {
+    up: a.up || b.up,
+    down: a.down || b.down,
+    left: a.left || b.left,
+    right: a.right || b.right,
+    a: a.a || b.a,
+    b: a.b || b.b,
+    x: a.x || b.x,
+    y: a.y || b.y,
+    l: a.l || b.l,
+    r: a.r || b.r,
+    start: a.start || b.start,
   };
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compileModules } from "../build/compile.ts";
-import { NO_BUTTONS } from "../core/input.ts";
+import { NO_BUTTONS, type PadState } from "../core/input.ts";
 import type { GameInstance, RuntimeFactory } from "../core/runtime.ts";
 import { BUDGET, type WorkerEnv, createWorkerCore } from "./worker-core.ts";
 import type { WorkerMessage } from "./messages.ts";
@@ -10,9 +10,11 @@ function setup(stepCost: () => number, sources: Record<string, string> = {}) {
   let t = 0;
   const posted: WorkerMessage[] = [];
   const stepsRun: number[] = [];
+  const stepPads: PadState[] = [];
   const runtime: RuntimeFactory = (ctx) =>
     ({
-      step() {
+      step(pad: PadState) {
+        stepPads.push(pad);
         stepsRun.push(1);
         t += stepCost();
         return {
@@ -63,6 +65,7 @@ function setup(stepCost: () => number, sources: Record<string, string> = {}) {
     core,
     posted,
     stepsRun,
+    stepPads,
     start,
     frame,
     advance: (ms: number) => (t += ms),
@@ -71,6 +74,31 @@ function setup(stepCost: () => number, sources: Record<string, string> = {}) {
 }
 
 describe("the worker core", () => {
+  it("a press that comes and goes between two steps is still seen by the next one", () => {
+    // a 120 Hz page sends an input every 1/120 s and the game steps every 1/60 s
+    const s = setup(() => 0);
+    s.start();
+    const input = (pad: PadState, ms: number) => {
+      s.advance(ms);
+      s.core.onMessage({ type: "input", seq: 1, pad });
+    };
+    input(NO_BUTTONS, 1000 / 60);
+    input(NO_BUTTONS, 1000 / 120);
+    const before = s.stepPads.length;
+    input({ ...NO_BUTTONS, b: true }, 1000 / 120); // a tap: down for one page frame only
+    input(NO_BUTTONS, 1000 / 120);
+    input(NO_BUTTONS, 1000 / 120);
+    input(NO_BUTTONS, 1000 / 120);
+    const seen = s.stepPads.slice(before).filter((p) => p.b);
+    expect(seen).toHaveLength(1);
+    // and a held button is not made longer than it was held
+    input({ ...NO_BUTTONS, a: true }, 1000 / 60);
+    input({ ...NO_BUTTONS, a: true }, 1000 / 60);
+    input(NO_BUTTONS, 1000 / 60);
+    input(NO_BUTTONS, 1000 / 60);
+    expect(s.stepPads.filter((p) => p.a)).toHaveLength(2);
+  });
+
   it("runs the game's code, says ready and posts frames", () => {
     const w = setup(() => 0.1);
     w.start();
