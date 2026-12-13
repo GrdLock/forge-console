@@ -132,6 +132,18 @@
           "scale": [1, 1]
         }
       ],
+      "flowers": [
+        {
+          "model": "flower",
+          "weight": 6,
+          "scale": [1, 1.8]
+        },
+        {
+          "model": "mushroom",
+          "weight": 1,
+          "scale": [1, 1.6]
+        }
+      ],
       "rocks": [
         {
           "model": "rock",
@@ -199,6 +211,18 @@
         {
           "model": "rock-big",
           "weight": 1,
+          "scale": [1, 1.6]
+        }
+      ],
+      "flowers": [
+        {
+          "model": "flower",
+          "weight": 6,
+          "scale": [1, 1.8]
+        },
+        {
+          "model": "mushroom",
+          "weight": 2,
           "scale": [1, 1.6]
         }
       ]

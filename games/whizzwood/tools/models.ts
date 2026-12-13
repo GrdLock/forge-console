@@ -47,7 +47,7 @@ const kartBase = (extra: Json[], tuning: { w?: number; len?: number } = {}): Jso
     rbox([0, 0.5, 0], [w, 0.42, l], "$tint"),
     rbox([0, 0.45, 0.95], [w * 0.8, 0.34, 0.7], "$tint"),
     box([0, 0.3, 0], [w * 0.7, 0.15, l * 0.9], DARK),
-    rbox([0, 0.95, -0.62], [w * 0.7, 0.55, 0.25], "#6b4a33"),
+    rbox([0, 0.95, -0.62], [w * 0.7, 0.55, 0.25], "#2f2a48"),
     ball([-w * 0.35, 0.58, 1.3], [0.28, 0.22, 0.22], "#fff4b0", { glow: true }),
     ball([w * 0.35, 0.58, 1.3], [0.28, 0.22, 0.22], "#fff4b0", { glow: true }),
     cyl([0.25, 0.6, -1.2], [0.22, 0.5, 0.2], STEEL, { r: [70, 0, 0] }),
@@ -180,35 +180,59 @@ interface Critter {
   fur: string;
   belly: string;
   accent: string;
+  /** The scarf (white by default). */
+  scarf?: string;
   /** Head shape and what is on it. */
   extras: Json[];
   tail?: Json[];
   head?: [number, number, number];
 }
+/** A racer is drawn 1.4 times the size of the model's units: the chase camera sees it from behind. */
+const RACER_SCALE = 1.4;
+const scaled = (parts: Json[], k: number): Json[] =>
+  parts.map((q) => ({
+    ...q,
+    p: (q.p as number[]).map((v) => +(v * k).toFixed(3)),
+    size: (q.size as number[]).map((v) => +(v * k).toFixed(3)),
+  }));
 const critter = (id: string, c: Critter) => {
   const [hx, hy, hz] = c.head ?? [0.95, 0.85, 0.9];
   add(
     id,
-    [0.5, 1.7, 0.5],
-    [
-      // body and scarf
-      rbox([0, 0.42, 0], [0.75, 0.75, 0.55], c.fur),
-      box([0, 0.72, 0.02], [0.85, 0.18, 0.62], c.accent, { role: "sway", rate: 2, amp: 0.05 }),
-      box([0, 0.55, -0.4], [0.3, 0.55, 0.1], c.accent, { role: "sway", rate: 6, amp: 0.25 }),
-      // head
-      ball([0, 1.2, 0.05], [hx, hy, hz], c.fur, { role: "bob", rate: 3, amp: 0.03 }),
-      ball([0, 1.12, 0.38], [0.55, 0.42, 0.4], c.belly),
-      ball([-0.24, 1.3, 0.42], [0.2, 0.24, 0.12], "#ffffff"),
-      ball([0.24, 1.3, 0.42], [0.2, 0.24, 0.12], "#ffffff"),
-      ball([-0.24, 1.29, 0.5], [0.1, 0.12, 0.06], "#1f1a2e"),
-      ball([0.24, 1.29, 0.5], [0.1, 0.12, 0.06], "#1f1a2e"),
-      ball([0, 1.12, 0.58], [0.16, 0.12, 0.12], "#2a2030"),
-      // arms on the wheel
-      cyl([-0.45, 0.55, 0.3], [0.16, 0.5, 0.16], c.fur, { r: [70, 0, 15] }),
-      cyl([0.45, 0.55, 0.3], [0.16, 0.5, 0.16], c.fur, { r: [70, 0, -15] }),
-      ...c.extras,
-      ...(c.tail ?? []),
-    ],
+    [0.7, 2.4, 0.7],
+    scaled(
+      [
+        // the jersey (bright, so the back reads as a colour), a white back patch with the fur
+        // colour in it, and a scarf that flutters
+        rbox([0, 0.42, 0], [0.8, 0.8, 0.6], c.accent),
+        ball([0, 0.5, -0.5], [0.46, 0.46, 0.1], "#ffffff"),
+        ball([0, 0.5, -0.56], [0.24, 0.24, 0.08], c.fur),
+        box([0, 0.78, 0.02], [0.9, 0.18, 0.66], c.scarf ?? "#ffffff", {
+          role: "sway",
+          rate: 2,
+          amp: 0.05,
+        }),
+        box([0, 0.55, -0.42], [0.3, 0.6, 0.1], c.scarf ?? "#ffffff", {
+          role: "sway",
+          rate: 6,
+          amp: 0.25,
+        }),
+        // head
+        ball([0, 1.2, 0.05], [hx, hy, hz], c.fur, { role: "bob", rate: 3, amp: 0.03 }),
+        ball([0, 1.12, 0.38], [0.55, 0.42, 0.4], c.belly),
+        ball([-0.24, 1.3, 0.42], [0.2, 0.24, 0.12], "#ffffff"),
+        ball([0.24, 1.3, 0.42], [0.2, 0.24, 0.12], "#ffffff"),
+        ball([-0.24, 1.29, 0.5], [0.1, 0.12, 0.06], "#1f1a2e"),
+        ball([0.24, 1.29, 0.5], [0.1, 0.12, 0.06], "#1f1a2e"),
+        ball([0, 1.12, 0.58], [0.16, 0.12, 0.12], "#2a2030"),
+        // arms on the wheel
+        cyl([-0.45, 0.55, 0.3], [0.16, 0.5, 0.16], c.fur, { r: [70, 0, 15] }),
+        cyl([0.45, 0.55, 0.3], [0.16, 0.5, 0.16], c.fur, { r: [70, 0, -15] }),
+        ...c.extras,
+        ...(c.tail ?? []),
+      ],
+      RACER_SCALE,
+    ),
     { shadow: 0, mount: "seat" },
   );
 };
@@ -218,13 +242,13 @@ critter("racer-dog", {
   belly: "#fff0d6",
   accent: "#e5484d",
   extras: [
-    rbox([-0.5, 1.3, 0], [0.22, 0.6, 0.3], "#8a5a30", {
+    rbox([-0.62, 1.2, 0], [0.3, 0.85, 0.34], "#6b3d1c", {
       r: [0, 0, 18],
       role: "wiggle",
       rate: 5,
       amp: 0.15,
     }),
-    rbox([0.5, 1.3, 0], [0.22, 0.6, 0.3], "#8a5a30", {
+    rbox([0.62, 1.2, 0], [0.3, 0.85, 0.34], "#6b3d1c", {
       r: [0, 0, -18],
       role: "wiggle",
       rate: 5,
@@ -232,7 +256,7 @@ critter("racer-dog", {
     }),
   ],
   tail: [
-    cyl([0, 0.62, -0.55], [0.14, 0.6, 0.08], "#d89a58", {
+    cyl([0, 0.7, -0.62], [0.2, 0.8, 0.12], "#fff0d6", {
       r: [-50, 0, 0],
       role: "wiggle",
       rate: 9,

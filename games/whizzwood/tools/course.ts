@@ -138,10 +138,14 @@ export function course(plan: CoursePlan): Course {
   // the smallest change that brings the road back to where it began (a Newton step on the two
   // numbers that miss: east and north)
   const segs: Seg[] = plan.segs.map((s) => ({ ...s }));
+  // the turns must add to a whole number of full turns: 360 for a loop, 0 for a figure-8 (the road
+  // then crosses itself, and the height profile has to lift one pass over the other)
   let heading = 0;
   for (const seg of segs) if (seg.k === "T") heading += rad(seg.deg);
   if (Math.abs(heading - Math.round(heading / (Math.PI * 2)) * Math.PI * 2) > 1e-6)
-    throw new Error(`the turns add to ${((heading * 180) / Math.PI).toFixed(1)} degrees, not 360`);
+    throw new Error(
+      `the turns add to ${((heading * 180) / Math.PI).toFixed(1)} degrees, not a whole turn`,
+    );
   type Knob = {
     seg: { len?: number; r?: number };
     key: "len" | "r";

@@ -204,20 +204,37 @@
     {
       "set": "trees",
       "density": 14,
-      "seed": 16,
-      "near": [7, 70]
+      "seed": 100,
+      "near": [9, 28],
+      "clear": 9
+    },
+    {
+      "set": "trees",
+      "density": 32,
+      "seed": 101,
+      "near": [28, 110],
+      "clear": 9
+    },
+    {
+      "set": "trees",
+      "density": 28,
+      "seed": 102,
+      "near": [110, 280],
+      "clear": 9
     },
     {
       "set": "folk",
-      "density": 1.2,
-      "seed": 17,
-      "near": [10, 40]
+      "density": 3.3,
+      "seed": 110,
+      "near": [10, 60],
+      "clear": 9
     },
     {
       "set": "rocks",
-      "density": 3,
-      "seed": 18,
-      "near": [7, 70]
+      "density": 9,
+      "seed": 120,
+      "near": [10, 220],
+      "clear": 9
     }
   ]
 }

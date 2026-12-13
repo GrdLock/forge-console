@@ -142,21 +142,45 @@
   "scatter": [
     {
       "set": "trees",
-      "density": 18,
-      "seed": 1,
-      "near": [7, 70]
+      "density": 14,
+      "seed": 100,
+      "near": [9, 28],
+      "clear": 9
+    },
+    {
+      "set": "trees",
+      "density": 34,
+      "seed": 101,
+      "near": [28, 110],
+      "clear": 9
+    },
+    {
+      "set": "trees",
+      "density": 30,
+      "seed": 102,
+      "near": [110, 280],
+      "clear": 9
     },
     {
       "set": "flowers",
-      "density": 22,
-      "seed": 2,
-      "near": [6, 30]
+      "density": 30,
+      "seed": 110,
+      "near": [5, 22],
+      "clear": 0
+    },
+    {
+      "set": "flowers",
+      "density": 34,
+      "seed": 111,
+      "near": [22, 80],
+      "clear": 0
     },
     {
       "set": "rocks",
-      "density": 2,
-      "seed": 3,
-      "near": [10, 60]
+      "density": 7.5,
+      "seed": 120,
+      "near": [12, 200],
+      "clear": 9
     }
   ],
   "scenery": [

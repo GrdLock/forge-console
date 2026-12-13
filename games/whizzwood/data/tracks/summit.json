@@ -241,21 +241,45 @@
   "scatter": [
     {
       "set": "pillars",
-      "density": 4,
-      "seed": 21,
-      "near": [7, 70]
+      "density": 6,
+      "seed": 100,
+      "near": [8, 30],
+      "clear": 9
+    },
+    {
+      "set": "pillars",
+      "density": 12,
+      "seed": 101,
+      "near": [30, 140],
+      "clear": 9
     },
     {
       "set": "trees",
-      "density": 9,
-      "seed": 22,
-      "near": [7, 70]
+      "density": 12,
+      "seed": 110,
+      "near": [9, 30],
+      "clear": 9
+    },
+    {
+      "set": "trees",
+      "density": 26,
+      "seed": 111,
+      "near": [30, 130],
+      "clear": 9
+    },
+    {
+      "set": "trees",
+      "density": 22,
+      "seed": 112,
+      "near": [130, 280],
+      "clear": 9
     },
     {
       "set": "rocks",
-      "density": 2,
-      "seed": 23,
-      "near": [7, 70]
+      "density": 7.5,
+      "seed": 120,
+      "near": [12, 220],
+      "clear": 9
     }
   ]
 }

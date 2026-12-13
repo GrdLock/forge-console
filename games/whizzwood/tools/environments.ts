@@ -51,6 +51,10 @@ export const ENVIRONMENTS: Record<string, Json> = {
         { model: "haybale", weight: 4, scale: [1, 1.5] },
         { model: "fence-post", weight: 3, scale: [1, 1] },
       ],
+      flowers: [
+        { model: "flower", weight: 6, scale: [1, 1.8] },
+        { model: "mushroom", weight: 1, scale: [1, 1.6] },
+      ],
       rocks: [{ model: "rock", weight: 1, scale: [0.8, 1.4] }],
     },
   }),
@@ -75,6 +79,10 @@ export const ENVIRONMENTS: Record<string, Json> = {
       rocks: [
         { model: "rock", weight: 3, scale: [1, 2] },
         { model: "rock-big", weight: 1, scale: [1, 1.6] },
+      ],
+      flowers: [
+        { model: "flower", weight: 6, scale: [1, 1.8] },
+        { model: "mushroom", weight: 2, scale: [1, 1.6] },
       ],
     },
   }),

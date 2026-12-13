@@ -207,15 +207,38 @@
   "scatter": [
     {
       "set": "crystals",
-      "density": 10,
-      "seed": 12,
-      "near": [6, 40]
+      "density": 14,
+      "seed": 100,
+      "near": [7, 30],
+      "clear": 9
+    },
+    {
+      "set": "crystals",
+      "density": 30,
+      "seed": 101,
+      "near": [30, 110],
+      "clear": 9
+    },
+    {
+      "set": "crystals",
+      "density": 26,
+      "seed": 102,
+      "near": [110, 260],
+      "clear": 9
     },
     {
       "set": "coral",
-      "density": 6,
-      "seed": 13,
-      "near": [7, 70]
+      "density": 12,
+      "seed": 110,
+      "near": [6, 40],
+      "clear": 9
+    },
+    {
+      "set": "coral",
+      "density": 14,
+      "seed": 111,
+      "near": [40, 120],
+      "clear": 9
     }
   ]
 }

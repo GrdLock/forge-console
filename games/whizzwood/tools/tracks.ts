@@ -41,6 +41,14 @@ const scatter = (set: string, density: number, seed: number, over: Json = {}): J
   near: [7, 70],
   ...over,
 });
+/** One kind of scenery in layers: close to the road, in the middle and far off, so land is never bare. */
+const fill = (
+  set: string,
+  seed: number,
+  layers: [near: number, far: number, density: number][],
+  over: Json = {},
+): Json[] =>
+  layers.map(([a, z, d], i) => scatter(set, d, seed + i, { near: [a, z], clear: 9, ...over }));
 const placed = (c: Course, model: string, s: number, lat: number, yaw = 0, scale = 1): Json => {
   const p = c.at(s, lat);
   return { model, at: [p[0], p[1]], y: p[2], yaw, scale };
@@ -77,27 +85,29 @@ const m = meadow.starts;
 
 // ---- 2. Mudpuddle Farm: drifting ---------------------------------------------------------------------------------
 const farm = course({
+  // switchbacks: two hairpin pairs, an S of hairpins back, then a long drag home
   segs: [
     S(110, true),
-    T(90, 30),
-    S(60, true),
-    T(90, 28),
+    T(90, 40),
+    S(40, true),
+    T(90, 40),
+    S(110),
+    T(-90, 34),
+    S(40),
+    T(-90, 34),
+    S(110),
+    T(90, 40),
+    S(40),
+    T(90, 40),
+    S(150),
+    T(90, 40),
     S(70),
-    T(-90, 28),
-    S(50),
-    T(90, 30),
-    S(100),
-    T(90, 30),
-    S(80),
-    T(-90, 28),
-    T(90, 30),
-    S(50),
-    T(90, 30),
+    T(90, 40),
   ],
   heights: [
     [0.0, 0],
-    [0.306, 2],
-    [0.611, -1],
+    [0.3, 2],
+    [0.6, -1],
   ],
 });
 const f = farm.starts;
@@ -133,19 +143,22 @@ const h = hills.starts;
 
 // ---- 4. Shell Beach: surfaces ---------------------------------------------------------------------------------------
 const beach = course({
+  // a long coast road with a lazy S, a short run down the cove and a boardwalk home
   segs: [
-    S(140, true),
+    S(110, true),
     T(70, 70),
-    S(100, true),
-    T(-50, 80),
-    S(90),
-    T(130, 55),
-    S(90),
-    T(90, 55),
-    S(80),
-    T(60, 60),
+    S(40, true),
+    T(-140, 70),
+    S(40),
+    T(70, 70),
     S(60),
-    T(60, 55),
+    T(90, 45),
+    S(60),
+    T(90, 45),
+    S(220),
+    T(90, 45),
+    S(60),
+    T(90, 45),
   ],
   heights: [
     [0.0, 0],
@@ -186,29 +199,31 @@ const v = caves.starts;
 
 // ---- 6. Lighthouse Cliffs: banked bends and wind ------------------------------------------------------------------
 const cliffs = course({
+  // a snail: round the headland, in to the lighthouse with a curl, and out again
   segs: [
-    S(130, true),
-    T(100, 70, 16),
+    S(150, true),
+    T(90, 70, 16),
+    S(100, true),
+    T(90, 70, 16),
+    S(100, true),
+    T(90, 55, 16),
+    S(50, true),
+    T(90, 40, 16),
+    S(40, true),
+    T(-90, 28, 12),
+    S(30, true),
+    T(-90, 28, 12),
+    S(40, true),
+    T(90, 50, 16),
     S(60, true),
-    T(-70, 60, 14),
-    S(80),
-    T(150, 60, 18),
-    S(110),
-    T(100, 55, 18),
-    S(60),
-    T(-40, 60, 12),
-    S(60),
-    T(120, 50, 18),
-    S(50),
-    T(25, 70),
-    T(-25, 70),
-    S(50),
+    T(90, 50, 16),
+    S(150, true),
   ],
   heights: [
     [0.0, 0],
-    [0.206, 8],
-    [0.449, 18],
-    [0.654, 10],
+    [0.21, 8],
+    [0.45, 18],
+    [0.65, 10],
     [0.841, 3],
   ],
 });
@@ -248,29 +263,31 @@ const n = snow.starts;
 
 // ---- 8. Clocktower Town: timed hazards ----------------------------------------------------------------------------
 const town = course({
+  // a figure-8: the second pass over the middle crosses on a bridge
   segs: [
     S(130, true),
-    T(90, 30),
-    S(120, true),
-    T(90, 30),
-    S(150),
-    T(90, 30),
+    T(90, 32, 12),
+    S(150, true),
+    T(-90, 32),
     S(60),
-    T(-90, 30),
-    S(90),
-    T(90, 30),
-    S(70),
-    T(90, 30),
-    S(40),
+    T(-90, 32),
+    S(80, true),
+    T(-90, 32),
+    S(170, true),
+    T(90, 32, 12),
+    S(60),
+    T(90, 32),
+    S(40, true),
     T(25, 70),
     T(-25, 70),
-    S(40),
+    S(40, true),
   ],
   heights: [
     [0, 0],
-    [0.3, 7],
-    [0.55, 13],
-    [0.8, 5],
+    [0.28, 0],
+    [0.5, 9],
+    [0.65, 9],
+    [0.85, 0],
   ],
 });
 const w = town.starts;
@@ -332,9 +349,21 @@ export const TRACKS: Record<string, Json> = {
     ],
     sections: [sect(m[3]!, m[3]! + 40, { edge: "kerb" })],
     scatter: [
-      scatter("trees", 18, 1),
-      scatter("flowers", 22, 2, { near: [6, 30] }),
-      scatter("rocks", 2, 3, { near: [10, 60] }),
+      ...fill("trees", 100, [
+        [9, 28, 14],
+        [28, 110, 34],
+        [110, 280, 30],
+      ]),
+      ...fill(
+        "flowers",
+        110,
+        [
+          [5, 22, 30],
+          [22, 80, 34],
+        ],
+        { clear: 0 },
+      ),
+      ...fill("rocks", 120, [[12, 200, 7.5]]),
     ],
     scenery: [
       placed(meadow, "windmill", m[5]! + 40, 90, 0, 2.2),
@@ -351,29 +380,39 @@ export const TRACKS: Record<string, Json> = {
     music: "happy-tune",
     parts: [
       items(f[0]! + 70),
-      items(f[8]! + 20),
+      items(f[8]! + 40),
       pad(f[4]! + 25),
-      pad(f[8]! + 55),
-      acorns(f[2]! + 10, f[2]! + 50),
-      acorns(f[6]! + 8, f[6]! + 44),
+      pad(f[12]! + 25),
+      acorns(f[4]! + 10, f[4]! + 50),
+      acorns(f[12]! + 90, f[12]! + 135),
       sign(f[1]! - 14, "right"),
       sign(f[3]! - 14, "right"),
       sign(f[5]! - 14, "left"),
-      sign(f[7]! - 14, "right"),
+      sign(f[7]! - 14, "left"),
+      sign(f[9]! - 14, "right"),
+      sign(f[13]! - 14, "right"),
     ],
     sections: [
       sect(0, farm.length - 1, { surface: "dirt", edge: "fence" }),
-      sect(f[4]! + 12, f[4]! + 44, { surface: "mud" }),
-      sect(f[10]! + 10, f[10]! + 46, { surface: "mud" }),
+      sect(f[8]! + 30, f[8]! + 70, { surface: "mud" }),
+      sect(f[12]! + 40, f[12]! + 80, { surface: "mud" }),
     ],
     scatter: [
-      scatter("trees", 12, 4),
-      scatter("hay", 10, 5, { near: [7, 40] }),
-      scatter("rocks", 2, 6),
+      ...fill("trees", 100, [
+        [10, 30, 10],
+        [30, 120, 26],
+        [120, 280, 24],
+      ]),
+      ...fill("hay", 110, [
+        [7, 30, 14],
+        [30, 100, 14],
+      ]),
+      ...fill("flowers", 120, [[5, 40, 27]], { clear: 0 }),
+      ...fill("rocks", 130, [[12, 200, 6]]),
     ],
     scenery: [
-      placed(farm, "barn", f[2]! + 30, 50, 90, 2),
-      placed(farm, "barn", f[10]! + 40, -50, 270, 2),
+      placed(farm, "barn", f[4]! + 55, 70, 90, 2),
+      placed(farm, "barn", f[12]! + 75, -60, 270, 2),
     ],
   }),
 
@@ -397,7 +436,18 @@ export const TRACKS: Record<string, Json> = {
       sign(h[5]! - 14, "right"),
     ],
     sections: [sect(h[4]! + 66, h[4]! + 76, { gap: true, edge: "none" })],
-    scatter: [scatter("trees", 18, 7), scatter("rocks", 4, 8, { near: [8, 80] })],
+    scatter: [
+      ...fill("trees", 100, [
+        [9, 28, 16],
+        [28, 120, 36],
+        [120, 300, 30],
+      ]),
+      ...fill("flowers", 110, [[5, 30, 36]], { clear: 0 }),
+      ...fill("rocks", 120, [
+        [8, 40, 6],
+        [40, 200, 6],
+      ]),
+    ],
   }),
 
   beach: base(beach, {
@@ -409,47 +459,61 @@ export const TRACKS: Record<string, Json> = {
     music: "surf-rock",
     parts: [
       items(b[0]! + 70),
-      items(b[6]! + 30),
-      pad(b[2]! + 40),
-      pad(b[4]! + 40),
-      pad(b[8]! + 30),
-      acorns(b[2]! + 10, b[2]! + 70),
-      acorns(b[6]! + 10, b[6]! + 70, -3),
+      items(b[10]! + 100),
+      pad(b[10]! + 30),
+      pad(b[6]! + 25),
+      pad(b[0]! + 100),
+      acorns(b[10]! + 40, b[10]! + 100),
+      acorns(b[10]! + 130, b[10]! + 195, -3),
       sign(b[1]! - 14, "right"),
+      sign(b[3]! - 14, "left"),
       sign(b[5]! - 14, "right"),
       sign(b[7]! - 14, "right"),
+      sign(b[11]! - 14, "right"),
     ],
     sections: [
-      sect(b[2]! + 5, b[2]! + 95, { surface: "boardwalk", edge: "rail" }),
-      sect(b[4]! + 10, b[4]! + 80, {
+      sect(b[10]! + 5, b[10]! + 95, { surface: "boardwalk", edge: "rail" }),
+      sect(b[10]! + 110, b[10]! + 200, {
         surface: "sand",
         edge: "none",
         verge: 10,
         vergeSurface: "sand",
       }),
-      sect(b[8]! + 4, b[8]! + 76, {
+      sect(b[12]! + 4, b[12]! + 56, {
         surface: "sand",
         edge: "none",
         verge: 10,
         vergeSurface: "sand",
       }),
-      sect(b[6]! + 10, b[6]! + 50, { surface: "shallow-water", edge: "none" }),
+      sect(b[6]! + 5, b[6]! + 55, { surface: "shallow-water", edge: "none" }),
     ],
     changes: [
       {
         lap: 2,
         surface: {
           from: Math.round(b[0]! + 20),
-          to: Math.round(b[0]! + 130),
+          to: Math.round(b[0]! + 105),
           surface: "shallow-water",
         },
         note: "note.tide",
       },
     ],
     scatter: [
-      scatter("palms", 8, 9),
-      scatter("shells", 10, 10, { near: [6, 30] }),
-      scatter("rocks", 2, 11),
+      ...fill("palms", 100, [
+        [9, 30, 9],
+        [30, 120, 22],
+        [120, 300, 20],
+      ]),
+      ...fill(
+        "shells",
+        110,
+        [
+          [5, 26, 26],
+          [26, 90, 22],
+        ],
+        { clear: 0 },
+      ),
+      ...fill("rocks", 120, [[12, 220, 7.5]]),
     ],
   }),
 
@@ -496,7 +560,17 @@ export const TRACKS: Record<string, Json> = {
       sect(v[2]! + 10, v[2]! + 55, { surface: "glow" }),
       sect(v[10]! + 8, v[10]! + 56, { surface: "shallow-water" }),
     ],
-    scatter: [scatter("crystals", 10, 12, { near: [6, 40] }), scatter("coral", 6, 13)],
+    scatter: [
+      ...fill("crystals", 100, [
+        [7, 30, 14],
+        [30, 110, 30],
+        [110, 260, 26],
+      ]),
+      ...fill("coral", 110, [
+        [6, 40, 12],
+        [40, 120, 14],
+      ]),
+    ],
   }),
 
   cliffs: base(cliffs, {
@@ -508,30 +582,41 @@ export const TRACKS: Record<string, Json> = {
     music: "surf-rock",
     parts: [
       items(k[0]! + 80),
-      items(k[6]! + 40),
+      items(k[4]! + 40),
       pad(k[2]! + 28),
       pad(k[4]! + 35),
-      pad(k[10]! + 25),
-      acorns(k[4]! + 8, k[4]! + 70),
-      acorns(k[6]! + 10, k[6]! + 100, 3),
+      pad(k[16]! + 25),
+      acorns(k[2]! + 8, k[2]! + 70),
+      acorns(k[4]! + 10, k[4]! + 90, 3),
       sign(k[1]! - 14, "right"),
-      sign(k[3]! - 14, "left"),
+      sign(k[3]! - 14, "right"),
       sign(k[5]! - 14, "right"),
       sign(k[7]! - 14, "right"),
       sign(k[9]! - 14, "left"),
+      sign(k[13]! - 14, "right"),
     ],
     sections: [
       sect(0, cliffs.length - 1, { edge: "rail" }),
-      sect(k[5]!, k[5]! + 140, { edgeR: "cliff", edgeL: "rail" }),
-      sect(k[7]!, k[7]! + 90, { edgeR: "cliff", edgeL: "rail" }),
-      sect(k[11]!, k[11]! + 90, { edgeR: "cliff", edgeL: "rail" }),
+      sect(k[1]!, k[1]! + 110, { edgeR: "cliff", edgeL: "rail" }),
+      sect(k[3]!, k[3]! + 110, { edgeR: "cliff", edgeL: "rail" }),
+      sect(k[5]!, k[5]! + 86, { edgeR: "cliff", edgeL: "rail" }),
     ],
     wind: [
-      { from: Math.round(k[4]! + 10), to: Math.round(k[4]! + 90), force: 7 },
-      { from: Math.round(k[6]! + 5), to: Math.round(k[6]! + 105), force: -8 },
+      { from: Math.round(k[2]! + 10), to: Math.round(k[2]! + 90), force: 7 },
+      { from: Math.round(k[4]! + 5), to: Math.round(k[4]! + 90), force: -8 },
     ],
-    scatter: [scatter("rocks", 6, 14), scatter("trees", 10, 15, { near: [10, 70] })],
-    scenery: [placed(cliffs, "lighthouse", k[4]! + 60, 70, 0, 2.2)],
+    scatter: [
+      ...fill("trees", 100, [
+        [10, 30, 10],
+        [30, 120, 22],
+        [120, 280, 20],
+      ]),
+      ...fill("rocks", 110, [
+        [8, 40, 10],
+        [40, 220, 12],
+      ]),
+    ],
+    scenery: [placed(cliffs, "lighthouse", k[8]! + 20, 45, 0, 2.2)],
   }),
 
   snow: base(snow, {
@@ -566,9 +651,13 @@ export const TRACKS: Record<string, Json> = {
       sect(n[8]! + 8, n[8]! + 72, { surface: "ice", edge: "none" }),
     ],
     scatter: [
-      scatter("trees", 14, 16),
-      scatter("folk", 1.2, 17, { near: [10, 40] }),
-      scatter("rocks", 3, 18),
+      ...fill("trees", 100, [
+        [9, 28, 14],
+        [28, 110, 32],
+        [110, 280, 28],
+      ]),
+      ...fill("folk", 110, [[10, 60, 3.3]]),
+      ...fill("rocks", 120, [[10, 220, 9]]),
     ],
   }),
 
@@ -580,24 +669,25 @@ export const TRACKS: Record<string, Json> = {
     environment: "town",
     music: "happy-tune",
     parts: [
-      items(w[0]! + 60),
-      items(w[4]! + 30),
-      pad(w[2]! + 22),
+      items(w[0]! + 50),
+      items(w[8]! + 120),
+      pad(w[2]! + 100),
       pad(w[6]! + 20),
-      pad(w[10]! + 30),
-      acorns(w[2]! + 40, w[2]! + 70),
-      acorns(w[4]! + 8, w[4]! + 45),
-      acorns(w[10]! + 10, w[10]! + 60),
+      pad(w[8]! + 130),
+      acorns(w[2]! + 20, w[2]! + 70),
+      acorns(w[8]! + 90, w[8]! + 125),
+      acorns(w[10]! + 4, w[10]! + 28),
       sign(w[1]! - 14, "right"),
-      sign(w[3]! - 14, "right"),
+      sign(w[3]! - 14, "left"),
       sign(w[5]! - 14, "left"),
-      sign(w[7]! - 14, "right"),
+      sign(w[7]! - 14, "left"),
       sign(w[9]! - 14, "right"),
+      sign(w[11]! - 14, "right"),
     ],
     hazards: [
       {
         kind: "gate",
-        s: Math.round(w[0]! + 95),
+        s: Math.round(w[0]! + 70),
         period: 6,
         phase: 0,
         active: 2.5,
@@ -605,8 +695,8 @@ export const TRACKS: Record<string, Json> = {
       },
       {
         kind: "roller",
-        s: Math.round(w[2]! + 80),
-        to: Math.round(w[2]! + 80),
+        s: Math.round(w[2]! + 105),
+        to: Math.round(w[2]! + 105),
         lat: -6,
         period: 5,
         phase: 0.3,
@@ -615,8 +705,8 @@ export const TRACKS: Record<string, Json> = {
       },
       {
         kind: "drawbridge",
-        s: Math.round(w[4]! + 70),
-        to: Math.round(w[4]! + 86),
+        s: Math.round(w[8]! + 70),
+        to: Math.round(w[8]! + 86),
         period: 10,
         phase: 0,
         active: 4,
@@ -625,10 +715,20 @@ export const TRACKS: Record<string, Json> = {
     ],
     sections: [
       sect(0, town.length - 1, { edge: "wall" }),
-      sect(w[4]! + 64, w[4]! + 92, { bridge: true, edge: "rail" }),
+      sect(w[8]! + 18, w[8]! + 62, { bridge: true, edge: "rail" }),
     ],
-    scatter: [scatter("houses", 8, 19, { near: [8, 44] }), scatter("trees", 6, 20)],
-    scenery: [placed(town, "clock-tower", w[6]! + 45, 40, 0, 1.6)],
+    scatter: [
+      ...fill("houses", 100, [
+        [8, 30, 10],
+        [30, 100, 16],
+        [100, 220, 14],
+      ]),
+      ...fill("trees", 110, [
+        [6, 24, 14],
+        [24, 120, 22],
+      ]),
+    ],
+    scenery: [placed(town, "clock-tower", w[4]! + 10, 40, 0, 1.6)],
   }),
 
   summit: base(summit, {
@@ -664,6 +764,17 @@ export const TRACKS: Record<string, Json> = {
       sect(u[6]! + 62, u[6]! + 70, { gap: true, edge: "none" }),
     ],
     wind: [{ from: Math.round(u[10]! + 8), to: Math.round(u[10]! + 64), force: 7 }],
-    scatter: [scatter("pillars", 4, 21), scatter("trees", 9, 22), scatter("rocks", 2, 23)],
+    scatter: [
+      ...fill("pillars", 100, [
+        [8, 30, 6],
+        [30, 140, 12],
+      ]),
+      ...fill("trees", 110, [
+        [9, 30, 12],
+        [30, 130, 26],
+        [130, 280, 22],
+      ]),
+      ...fill("rocks", 120, [[12, 220, 7.5]]),
+    ],
   }),
 };
