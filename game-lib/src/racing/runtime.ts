@@ -137,6 +137,10 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
   const kartsByKind = (kind: string): string[] =>
     Object.keys(karts).filter((k) => karts[k]!.kind === kind);
   const trackIds = [...tracks.keys()].sort();
+  // the time-trial list follows the cups (the way through the game), not the alphabet
+  const trialIds = [
+    ...new Set([...cupsFile.order.flatMap((c) => cupsFile.cups[c]?.tracks ?? []), ...trackIds]),
+  ].filter((id) => tracks.has(id));
   const firstTrack =
     tracks.get(cupsFile.cups[cupsFile.order[0]!]?.tracks[0] ?? trackIds[0]!) ??
     tracks.get(trackIds[0]!)!;
@@ -890,7 +894,7 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
         text(c, "ui.trial.title", 640, 70, 56, "c");
         const per = 6;
         const page = Math.floor(trialSel / per);
-        trackIds.slice(page * per, page * per + per).forEach((id, i) => {
+        trialIds.slice(page * per, page * per + per).forEach((id, i) => {
           const idx = page * per + i;
           const y = 180 + i * 80;
           const sel = idx === trialSel;
@@ -1316,7 +1320,7 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
         break;
       }
       case "trial": {
-        const n = trackIds.length;
+        const n = trialIds.length;
         if (d.dy) {
           trialSel = (trialSel + d.dy + n) % n;
           sound("pop");
@@ -1325,7 +1329,7 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
           sound("swoosh");
           goto("home");
         } else if (pad.pressed("a") || pad.pressed("start")) {
-          const id = trackIds[trialSel]!;
+          const id = trialIds[trialSel]!;
           if (trackLocked(id)) sound("hurt");
           else {
             sound("go");
