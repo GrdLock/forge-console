@@ -423,7 +423,7 @@ A tool is an item with a `tool` kind: `dash` (roll through), `grow` (water on a 
 
 ### What the build and the bot hold you to
 
-`checkAdventure` checks every cross-reference (items, areas, entries, dialogue, text keys, looks), that doorways meet, that no chest or key is out of order, and that parts stand on floor. The bot plays each **chapter** (an area on the main path, from its entrance to its goal) and the **whole game** from a new save, like a person: it works out the next objective from what it holds, walks there, fights, solves puzzles and reads the story. A softlock (no progress for a while), a crash, an unwinnable chapter or an unsafe start is a finding that blocks a built-in game. The depth report holds each chapter to its challenge (`challenge` 1 to 5 on the chapter area) in rooms seen, kinds of puzzle met in the chapter’s own areas, uses of its signature idea and seconds played:
+`checkAdventure` checks every cross-reference (items, areas, entries, dialogue, text keys, looks, story panels), that doorways meet and that parts stand on floor, and proves three design rules: the **key order** (small keys belong to their area; every order of spending them is tried, and a lock still in reach with no key left is an error), a **boss's weakness** (each phase's tool is one the hero starts the chapter with or finds in the boss's area) and that a chapter's **signature is first met somewhere safe** (no spikes within two tiles, and no pit unless crossing pits is the idea, as with a sprout or a line). The bot plays each **chapter** (an area on the main path, from its entrance to its goal) and the **whole game** from a new save, like a person: it works out the next objective from what it holds, walks there, fights, solves puzzles and reads the story. A softlock (no progress for a while), a crash, an unwinnable chapter or an unsafe start is a finding that blocks a built-in game. The depth report holds each chapter to its challenge (`challenge` 1 to 5 on the chapter area) in rooms seen, kinds of puzzle met in the chapter’s own areas, uses of its signature idea and seconds played:
 
 | Challenge | Rooms | Puzzle kinds | Signature uses | Seconds |
 | --- | --- | --- | --- | --- |
@@ -433,6 +433,8 @@ A tool is an item with a `tool` kind: `dash` (roll through), `grow` (water on a 
 | 4 | 8 | 5 | 3 | 120 |
 | 5 | 9 | 5 | 3 | 150 |
 
+These are the final bands, lower in rooms than the first plan (6, 9, 11, 12, 14). A room is one 20 by 11 screen that holds a whole idea (a puzzle, a fight or a secret), the pilot takes 10 to 25 seconds a room, and a child takes two to three times the pilot's time: at the first plan's room counts a game of eight chapters would run well past an hour for a child. Held to these bands, the built-in game takes the pilot about 18 minutes (1059 s), which is 35 to 53 minutes for a child, inside the 30 to 60 the game is meant for.
+
 The **curve** holds the whole game together: the chapters in play order (the bonus left out) never drop in challenge, each brings at least one kind of puzzle the game has not used before, the finale uses at least four tools, and the whole game takes the pilot 10 to 25 minutes. A **collect everything** run per area (`start("collect:<area>")`: the hero holds everything the finished game gives) must pick up every chest, petal, corner, key, item and berry patch the area holds, so a secret is never out of reach. A shortfall in a band or the curve is a `flat` finding; a piece left in a collect run fails the test.
 
 Heart petals: four make a heart. Count them across the whole game (parts, quest rewards and the shop) so they come out in fours; the built-in game has 20 (five extra hearts, eight in all) and 16 lost corners, which open its bonus area.
@@ -441,7 +443,15 @@ Heart petals: four make a heart. Count them across the whole game (parts, quest 
 
 There is **no game over**: at zero hearts the hero is dizzy and wakes at the last waystone with full hearts, keeping everything. Combat is gentle. **Helper mode** (off for a new save, on the pause menu, offered once after three dizzy spells in one area and never switched on by itself) adds hearts, slows foes and drifts a hint light toward the next objective. Keyboard hints name the key in use. Every screen has a way back (B on a pad, Esc leaves the game on a keyboard, Select on a pad).
 
-Text keys the adventure needs are the `ui.*` ones the library draws (`ui.paused`, `ui.resume`, `ui.items`, `ui.helper-on`, `ui.helper-off`, `ui.back-title`) plus your own for names, talk and signs.
+### Screens
+
+The title shows the start area behind it, the hero and a drifting look (`map-corner`), with Continue when there is a save; New game over a save asks first (No is the default, B is No). Story panels may name an `area` (and a `room` index) to show behind them; without one the start area shows. The pause menu has Keep playing, the **map**, the **journal**, the hero's things, the helping hand and Back to the title; every screen goes back with B and shows a button hint.
+
+- **The map** opens with Y in play or from the pause menu. It draws the rooms the hero has seen as tiles of the area (`map-room` look, tinted), the hero where they stand and a star on the next chapter goal when it is in this area (a boss's arena, the part that gives the goal's item, a place to visit). Setting the flag `map-<area>` (a chest's `{ "set": "map-<area>" }`, the dungeon's **map page**) shows the area's whole layout and a banner (`ui.got-map`, optional). L and R change to another visited area.
+- **The journal** lists the open quests with their next step in words, then the finished ones.
+- **The quest line**: when the next step of an open quest changes, the HUD shows it for five seconds (the world's `goal` quest first).
+
+Text keys the adventure needs are the `ui.*` ones in `REQUIRED_UI` (`adventure/area-check.ts`; the check names any missing), among them `ui.map`, `ui.map-hint`, `ui.journal`, `ui.journal-empty`, `ui.quest-finished`, `ui.new-sure`, `ui.yes` and `ui.no`, plus your own for names, talk and signs. The looks are in `REQUIRED_LOOKS`, including `map-room` (a rounded tile filled with `$tint`).
 
 ## Saves
 
