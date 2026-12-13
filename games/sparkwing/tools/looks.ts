@@ -1932,6 +1932,74 @@ add(
   ],
 );
 
+// ---- boss cores and blades: a Bolt in a hatch, each machine's own colours ---------------------
+const core = (id: string, rim: string, glow: string) =>
+  add(
+    id,
+    [0.9, 0.9],
+    [
+      part(
+        [
+          circle(0, 0, 0.9, rim),
+          circle(0, 0, 0.72, glow),
+          circle(0, 0, 0.55, dark(rim, 0.3), null),
+          ...ball(0, 0.05, 0.38, 0.34, "#b8c4d4"),
+          ...eyes(-0.02, 0.13, 0.09),
+          rect(-0.05, -0.5, 0.1, 0.22, "#8a9aae", 0.02),
+          circle(0, -0.52, 0.07, "#ff5a5a", null),
+        ],
+        { anim: anim({ idle: { sy: [0.04, 4] }, hurt: { rot: [0.2, 30] } }) },
+      ),
+    ],
+  );
+core("rattle-core", "#7a3a22", "#ffb04a");
+core("hail-core", "#3a5a7a", "#9ae0ff");
+core("whirl-core", "#6a4a22", "#ffd23f");
+add(
+  "whirl-blade",
+  [0.8, 0.8],
+  [
+    part(
+      [
+        poly([-0.75, -0.3, 0.75, -0.3, 0.55, 0.35, -0.55, 0.35], "#b08a4a"),
+        rect(-0.6, -0.18, 1.2, 0.12, "#e8c27a", 0.04, null),
+        ...rivets(-0.5, 0.15, 0.5, 0.15, 4, "#6a4a22"),
+      ],
+      { anim: anim({ idle: { sx: [0.03, 5] } }) },
+    ),
+  ],
+);
+// hazards the library draws by these names: a whirl that pulls, and a bank of mist
+add(
+  "whirl",
+  [1.6, 1.6],
+  [
+    spin(
+      [
+        line([...ngon(0, 0, 1.5, 12), 1.5, 0], "#e8f6ff", 0.08),
+        line([...ngon(0, 0, 1.0, 10), 1.0, 0], "#c8e8ff", 0.07),
+        line([...ngon(0, 0, 0.5, 8), 0.5, 0], "#ffffff", 0.06),
+      ],
+      [0, 0],
+      120,
+    ),
+  ],
+);
+add(
+  "fog",
+  [4, 1.4],
+  [
+    part(
+      [
+        ellipse(-2.2, 0, 2.2, 1.2, "#d8e4dc", null),
+        ellipse(0.4, -0.2, 2.6, 1.4, "#e4ece6", null),
+        ellipse(2.6, 0.1, 1.8, 1.0, "#d0dcd4", null),
+      ],
+      { anim: anim({ idle: { sx: [0.05, 0.5] } }) },
+    ),
+  ],
+);
+
 export const LOOKS = looks;
 export const LOOK_IDS = Object.keys(looks);
 export { CRAFT_COLOURS };

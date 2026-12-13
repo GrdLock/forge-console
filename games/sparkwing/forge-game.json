@@ -1,0 +1,76 @@
+{
+  "format": "game/1",
+  "id": "sparkwing",
+  "title": "Sparkwing and the Six Sky Chimes",
+  "description": "Fly Zuzu's little Sparkwing over six islands and bring home the Sky Chimes that Tinker Gristle wound away.",
+  "dimension": "2d",
+  "family": "shooter",
+  "library": "1.3",
+  "entry": "src/main.ts",
+  "modules": [
+    {
+      "path": "src/main.ts"
+    }
+  ],
+  "data": {
+    "data/looks.json": {
+      "schema": "looks"
+    },
+    "data/tiles.json": {
+      "schema": "tiles"
+    },
+    "data/backgrounds.json": {
+      "schema": "backgrounds"
+    },
+    "data/world.json": {
+      "schema": "shooter.world"
+    },
+    "data/enemies.json": {
+      "schema": "shooter.enemies"
+    },
+    "data/patterns.json": {
+      "schema": "shooter.patterns"
+    },
+    "data/weapons.json": {
+      "schema": "shooter.weapons"
+    },
+    "data/bosses.json": {
+      "schema": "shooter.bosses"
+    },
+    "data/story.json": {
+      "schema": "shooter.story"
+    },
+    "data/tuning.json": {
+      "schema": "shooter.tuning"
+    },
+    "data/hangar.json": {
+      "schema": "shooter.hangar"
+    },
+    "data/stages/harbour.json": {
+      "schema": "shooter.stage"
+    },
+    "data/stages/canyon.json": {
+      "schema": "shooter.stage"
+    },
+    "data/stages/marsh.json": {
+      "schema": "shooter.stage"
+    },
+    "data/stages/frost.json": {
+      "schema": "shooter.stage"
+    },
+    "data/stages/gears.json": {
+      "schema": "shooter.stage"
+    },
+    "data/stages/tower.json": {
+      "schema": "shooter.stage"
+    }
+  },
+  "assets": {},
+  "save": {
+    "maxBytes": 4096
+  },
+  "content": {
+    "scary": 0,
+    "violence": 1
+  }
+}

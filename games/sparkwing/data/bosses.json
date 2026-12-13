@@ -1,0 +1,713 @@
+{
+  "tugtug": {
+    "kind": "carrier",
+    "name": "boss.tugtug",
+    "look": "tug-hull",
+    "pilot": "bolt",
+    "tests": "formation",
+    "at": [12, 4.5],
+    "sway": 3.5,
+    "par": 60,
+    "parts": [
+      {
+        "id": "core",
+        "look": "tug-core",
+        "x": 0,
+        "y": 0,
+        "hp": 600,
+        "size": 1,
+        "role": "core"
+      },
+      {
+        "id": "plate-1",
+        "look": "tug-plate",
+        "x": -1.3,
+        "y": -0.8,
+        "hp": 99,
+        "size": 0.7,
+        "role": "armour",
+        "phases": [0]
+      },
+      {
+        "id": "plate-2",
+        "look": "tug-plate",
+        "x": 1.3,
+        "y": -0.8,
+        "hp": 99,
+        "size": 0.7,
+        "role": "armour",
+        "phases": [0]
+      },
+      {
+        "id": "plate-3",
+        "look": "tug-plate",
+        "x": -1.3,
+        "y": 0.8,
+        "hp": 99,
+        "size": 0.7,
+        "role": "armour",
+        "phases": [1]
+      },
+      {
+        "id": "plate-4",
+        "look": "tug-plate",
+        "x": 1.3,
+        "y": 0.8,
+        "hp": 99,
+        "size": 0.7,
+        "role": "armour",
+        "phases": [1]
+      },
+      {
+        "id": "claw-l",
+        "look": "tug-claw",
+        "x": -2.8,
+        "y": 0.8,
+        "hp": 30,
+        "size": 0.9,
+        "role": "arm",
+        "fire": ["aim3"]
+      },
+      {
+        "id": "claw-r",
+        "look": "tug-claw",
+        "x": 2.8,
+        "y": 0.8,
+        "hp": 30,
+        "size": 0.9,
+        "role": "arm",
+        "fire": ["aim3"]
+      },
+      {
+        "id": "stack-l",
+        "look": "tug-stack",
+        "x": -0.9,
+        "y": -1.6,
+        "hp": 25,
+        "size": 0.5,
+        "role": "gun",
+        "fire": ["spiral"],
+        "phases": [2]
+      },
+      {
+        "id": "stack-r",
+        "look": "tug-stack",
+        "x": 0.9,
+        "y": -1.6,
+        "hp": 25,
+        "size": 0.5,
+        "role": "gun",
+        "fire": ["ring6"],
+        "phases": [2]
+      }
+    ],
+    "phases": [
+      {
+        "at": 1,
+        "mode": "launch",
+        "launch": [
+          {
+            "row": 0,
+            "formation": "v",
+            "enemy": "tugpup",
+            "count": 5,
+            "move": {
+              "kind": "swoop",
+              "to": [12, 12],
+              "speed": 6
+            }
+          },
+          {
+            "row": 0,
+            "formation": "line",
+            "enemy": "tugpup",
+            "count": 5,
+            "move": {
+              "kind": "sine",
+              "amp": 4,
+              "freq": 0.3,
+              "speed": 3
+            }
+          }
+        ]
+      },
+      {
+        "at": 0.98,
+        "mode": "launch",
+        "launch": [
+          {
+            "row": 0,
+            "formation": "pincer",
+            "enemy": "tugpup",
+            "count": 6,
+            "move": {
+              "kind": "swoop",
+              "to": [12, 13],
+              "speed": 7
+            }
+          },
+          {
+            "row": 0,
+            "formation": "snake",
+            "enemy": "tugpup",
+            "count": 5,
+            "move": {
+              "kind": "path",
+              "points": [
+                [2, 0],
+                [12, 10],
+                [22, 6],
+                [26, 12]
+              ],
+              "speed": 6
+            }
+          }
+        ]
+      },
+      {
+        "at": 0.5,
+        "mode": "guns"
+      }
+    ]
+  },
+  "rattlerock": {
+    "kind": "burrower",
+    "name": "boss.rattlerock",
+    "look": "rattlerock",
+    "pilot": "bolt",
+    "tests": "walls",
+    "at": [12, 5],
+    "sway": 0,
+    "par": 60,
+    "parts": [
+      {
+        "id": "core",
+        "look": "rattle-core",
+        "x": 0,
+        "y": 0.2,
+        "hp": 700,
+        "size": 1.2,
+        "role": "core",
+        "fire": ["ring10"]
+      },
+      {
+        "id": "drill-l",
+        "look": "drillmole",
+        "x": -1.7,
+        "y": 0.9,
+        "hp": 30,
+        "size": 0.6,
+        "role": "arm",
+        "fire": ["spiral-short"]
+      },
+      {
+        "id": "drill-r",
+        "look": "drillmole",
+        "x": 1.7,
+        "y": 0.9,
+        "hp": 30,
+        "size": 0.6,
+        "role": "arm",
+        "fire": ["spiral-short"]
+      }
+    ],
+    "phases": [
+      {
+        "at": 1,
+        "mode": "burrow",
+        "holes": [
+          [6, 5],
+          [18, 5],
+          [12, 8]
+        ],
+        "squeeze": 3,
+        "wall": "rockgate"
+      },
+      {
+        "at": 0.5,
+        "mode": "burrow",
+        "holes": [
+          [8, 4],
+          [16, 9],
+          [6, 9],
+          [18, 4],
+          [12, 6]
+        ],
+        "squeeze": 5.5,
+        "wall": "rockgate"
+      }
+    ]
+  },
+  "bogwallow": {
+    "kind": "shell",
+    "name": "boss.bogwallow",
+    "look": "bogwallow",
+    "pilot": "bolt",
+    "tests": "bomb",
+    "at": [12, 5],
+    "sway": 2.5,
+    "par": 60,
+    "parts": [
+      {
+        "id": "core",
+        "look": "bog-core",
+        "x": 0,
+        "y": 0.4,
+        "hp": 700,
+        "size": 1.1,
+        "role": "core",
+        "fire": ["ring14", "aim3"]
+      },
+      {
+        "id": "shell",
+        "look": "bog-shell",
+        "x": 0,
+        "y": 0.2,
+        "hp": 1,
+        "size": 1.8,
+        "role": "shell"
+      },
+      {
+        "id": "lip-l",
+        "look": "lilyraft",
+        "x": -2.6,
+        "y": 1.4,
+        "hp": 28,
+        "size": 0.8,
+        "role": "gun",
+        "fire": ["spiral"]
+      },
+      {
+        "id": "lip-r",
+        "look": "lilyraft",
+        "x": 2.6,
+        "y": 1.4,
+        "hp": 28,
+        "size": 0.8,
+        "role": "gun",
+        "fire": ["aim"]
+      }
+    ],
+    "phases": [
+      {
+        "at": 1,
+        "mode": "shell"
+      },
+      {
+        "at": 0.5,
+        "mode": "shell"
+      }
+    ]
+  },
+  "hailbeard": {
+    "kind": "floe",
+    "name": "boss.hailbeard",
+    "look": "hailbeard",
+    "pilot": "bolt",
+    "tests": "floes",
+    "at": [12, 5],
+    "sway": 2,
+    "par": 60,
+    "parts": [
+      {
+        "id": "core",
+        "look": "hail-core",
+        "x": 0,
+        "y": 0,
+        "hp": 900,
+        "size": 1.1,
+        "role": "core",
+        "fire": ["ring14"]
+      },
+      {
+        "id": "plough-l",
+        "look": "snowtank",
+        "x": -2,
+        "y": 0.8,
+        "hp": 90,
+        "size": 0.6,
+        "role": "gun",
+        "fire": ["rain", "aim5"]
+      },
+      {
+        "id": "plough-r",
+        "look": "snowtank",
+        "x": 2,
+        "y": 0.8,
+        "hp": 90,
+        "size": 0.6,
+        "role": "gun",
+        "fire": ["burst", "wall"]
+      }
+    ],
+    "phases": [
+      {
+        "at": 1,
+        "mode": "floe",
+        "pieces": 3,
+        "piece": "floe-l"
+      },
+      {
+        "at": 0.45,
+        "mode": "floe",
+        "pieces": 4,
+        "piece": "floe-l"
+      }
+    ]
+  },
+  "whirligig": {
+    "kind": "spinner",
+    "name": "boss.whirligig",
+    "look": "whirligig",
+    "pilot": "bolt",
+    "tests": "roll",
+    "at": [12, 5.5],
+    "sway": 0,
+    "par": 70,
+    "parts": [
+      {
+        "id": "core",
+        "look": "whirl-core",
+        "x": 0,
+        "y": 0,
+        "hp": 750,
+        "size": 1.1,
+        "role": "core",
+        "fire": ["wave", "ring14"]
+      },
+      {
+        "id": "blade-1",
+        "look": "whirl-blade",
+        "x": 0,
+        "y": -2.2,
+        "hp": 999,
+        "size": 0.8,
+        "role": "armour"
+      },
+      {
+        "id": "blade-2",
+        "look": "whirl-blade",
+        "x": 2.2,
+        "y": 0,
+        "hp": 999,
+        "size": 0.8,
+        "role": "armour"
+      },
+      {
+        "id": "blade-3",
+        "look": "whirl-blade",
+        "x": 0,
+        "y": 2.2,
+        "hp": 999,
+        "size": 0.8,
+        "role": "armour",
+        "phases": [1]
+      },
+      {
+        "id": "gun-l",
+        "look": "dread-gun",
+        "x": -3.4,
+        "y": 1.2,
+        "hp": 70,
+        "size": 0.6,
+        "role": "gun",
+        "fire": ["aim5"]
+      },
+      {
+        "id": "gun-r",
+        "look": "dread-gun",
+        "x": 3.4,
+        "y": 1.2,
+        "hp": 70,
+        "size": 0.6,
+        "role": "gun",
+        "fire": ["aim5", "burst"]
+      }
+    ],
+    "phases": [
+      {
+        "at": 1,
+        "mode": "spin",
+        "beams": 2,
+        "spin": 28
+      },
+      {
+        "at": 0.5,
+        "mode": "spin",
+        "beams": 3,
+        "spin": -34
+      }
+    ]
+  },
+  "magpie": {
+    "kind": "tower",
+    "name": "boss.magpie",
+    "look": "magpie-engine",
+    "pilot": "gristle",
+    "tests": "remix",
+    "at": [12, 5],
+    "sway": 2,
+    "par": 110,
+    "parts": [
+      {
+        "id": "core",
+        "look": "engine-part",
+        "x": 0,
+        "y": 0,
+        "hp": 650,
+        "size": 1.1,
+        "role": "core",
+        "fire": ["ring14"]
+      },
+      {
+        "id": "plate-1",
+        "look": "tug-plate",
+        "x": -1.4,
+        "y": 0.9,
+        "hp": 99,
+        "size": 0.7,
+        "role": "armour",
+        "phases": [0]
+      },
+      {
+        "id": "plate-2",
+        "look": "tug-plate",
+        "x": 1.4,
+        "y": 0.9,
+        "hp": 99,
+        "size": 0.7,
+        "role": "armour",
+        "phases": [0]
+      },
+      {
+        "id": "shell",
+        "look": "bog-shell",
+        "x": 0,
+        "y": 0.2,
+        "hp": 1,
+        "size": 1.8,
+        "role": "shell",
+        "phases": [2]
+      },
+      {
+        "id": "blade-1",
+        "look": "whirl-blade",
+        "x": 0,
+        "y": -2.3,
+        "hp": 999,
+        "size": 0.8,
+        "role": "armour",
+        "phases": [4]
+      },
+      {
+        "id": "blade-2",
+        "look": "whirl-blade",
+        "x": 0,
+        "y": 2.3,
+        "hp": 999,
+        "size": 0.8,
+        "role": "armour",
+        "phases": [4]
+      },
+      {
+        "id": "bell-l",
+        "look": "magnetbell",
+        "x": -3.2,
+        "y": 1,
+        "hp": 140,
+        "size": 0.6,
+        "role": "gun",
+        "fire": ["bloom-big", "burst"],
+        "phases": [0, 1, 2]
+      },
+      {
+        "id": "bell-r",
+        "look": "magnetbell",
+        "x": 3.2,
+        "y": 1,
+        "hp": 140,
+        "size": 0.6,
+        "role": "gun",
+        "fire": ["aim5", "ring10"],
+        "phases": [2, 3, 4]
+      },
+      {
+        "id": "chimney",
+        "look": "dread-stack",
+        "x": 0,
+        "y": -1.9,
+        "hp": 420,
+        "size": 0.6,
+        "role": "gun",
+        "fire": ["spiral-boss"],
+        "phases": [3, 4]
+      }
+    ],
+    "phases": [
+      {
+        "at": 1,
+        "mode": "launch",
+        "tests": "formation",
+        "launch": [
+          {
+            "row": 0,
+            "formation": "v",
+            "enemy": "junk",
+            "count": 5,
+            "move": {
+              "kind": "swoop",
+              "to": [12, 12],
+              "speed": 6
+            }
+          },
+          {
+            "row": 0,
+            "formation": "ring",
+            "enemy": "junk",
+            "count": 6,
+            "move": {
+              "kind": "orbit",
+              "to": [12, 8],
+              "r": 3,
+              "spin": 80,
+              "hold": 5,
+              "leave": "down"
+            }
+          }
+        ]
+      },
+      {
+        "at": 0.82,
+        "mode": "burrow",
+        "tests": "walls",
+        "holes": [
+          [6, 5],
+          [18, 5],
+          [12, 8]
+        ],
+        "squeeze": 4,
+        "wall": "junk"
+      },
+      {
+        "at": 0.64,
+        "mode": "shell",
+        "tests": "bomb"
+      },
+      {
+        "at": 0.44,
+        "mode": "floe",
+        "tests": "floes",
+        "pieces": 3,
+        "piece": "floe-m"
+      },
+      {
+        "at": 0.24,
+        "mode": "spin",
+        "tests": "roll",
+        "beams": 3,
+        "spin": 30
+      }
+    ]
+  },
+  "spare": {
+    "kind": "gunship",
+    "name": "boss.spare",
+    "look": "spare-engine",
+    "pilot": "gristle",
+    "tests": "chain",
+    "at": [12, 4.5],
+    "sway": 4,
+    "par": 70,
+    "parts": [
+      {
+        "id": "core",
+        "look": "engine-part",
+        "x": 0,
+        "y": 0,
+        "hp": 900,
+        "size": 1,
+        "role": "core",
+        "fire": ["spiral-boss"]
+      },
+      {
+        "id": "plate-1",
+        "look": "tug-plate",
+        "x": -1.3,
+        "y": 0.8,
+        "hp": 99,
+        "size": 0.7,
+        "role": "armour",
+        "phases": [0]
+      },
+      {
+        "id": "plate-2",
+        "look": "tug-plate",
+        "x": 1.3,
+        "y": 0.8,
+        "hp": 99,
+        "size": 0.7,
+        "role": "armour",
+        "phases": [0]
+      },
+      {
+        "id": "bell-l",
+        "look": "starbell",
+        "x": -3,
+        "y": 0.8,
+        "hp": 40,
+        "size": 0.6,
+        "role": "gun",
+        "fire": ["bloom-big"]
+      },
+      {
+        "id": "bell-r",
+        "look": "starbell",
+        "x": 3,
+        "y": 0.8,
+        "hp": 40,
+        "size": 0.6,
+        "role": "gun",
+        "fire": ["aim5"]
+      }
+    ],
+    "phases": [
+      {
+        "at": 1,
+        "mode": "launch",
+        "launch": [
+          {
+            "row": 0,
+            "formation": "v",
+            "enemy": "glider",
+            "count": 7,
+            "move": {
+              "kind": "swoop",
+              "to": [12, 12],
+              "speed": 6.5
+            }
+          },
+          {
+            "row": 0,
+            "formation": "snake",
+            "enemy": "rivet",
+            "count": 6,
+            "move": {
+              "kind": "path",
+              "points": [
+                [2, 0],
+                [12, 10],
+                [22, 6],
+                [26, 12]
+              ],
+              "speed": 6
+            }
+          }
+        ]
+      },
+      {
+        "at": 0.55,
+        "mode": "guns"
+      }
+    ]
+  }
+}

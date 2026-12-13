@@ -1,0 +1,874 @@
+{
+  "title": "stage.tower",
+  "goal": "stage.tower-goal",
+  "radio": "stage.tower-radio",
+  "theme": "tower",
+  "background": "tower",
+  "music": "sky-storm",
+  "bossMusic": "sky-boss",
+  "challenge": 5,
+  "signature": "remix",
+  "medal": {
+    "reveal": "shoot",
+    "at": [13.5, 211.5],
+    "hint": "glint"
+  },
+  "boss": "magpie",
+  "start": {
+    "power": 4,
+    "weapon": "spread",
+    "bombs": 3
+  },
+  "ranks": {
+    "s": 535000,
+    "a": 345000,
+    "b": 190000
+  },
+  "rows": [
+    "ccccccccc____+___         ",
+    "cccccccc___+______        ",
+    "cccccccc___++_+++_        ",
+    "cccccccc___+++++++        ",
+    "  cc  cc____,,+++_        ",
+    "  cc    +++_,,____        ",
+    "  ccccc +++_,,____        ",
+    "  cccccc+++__,___+        ",
+    "  ccccc ++________        ",
+    "ccc     _+________        ",
+    "ccc     _+________  ccccc ",
+    "ccc     ,+++______    cccc",
+    "ccc     +++__+++__     ccc",
+    "cccc    ++____+++_     ccc",
+    "ccccc   __________ cc cccc",
+    "  ccc  +___________ c cccc",
+    "      c+___________ cccccc",
+    "      c____________ cccc c",
+    "      c____________   cccc",
+    "     cc____________    ccc",
+    "      c________,_,,    ccc",
+    "       ________,_,,    ccc",
+    "       +___________     c ",
+    "      c,+++_+______       ",
+    "cc  ccc+++++++_____       ",
+    "c      ++++++______       ",
+    "       ,,___+______c      ",
+    "        ,_________ccc     ",
+    "        __++,+____cc      ",
+    "        _+++,+____ccc     ",
+    "        _+++++___+ccc     ",
+    "        +++++,____ccccc   ",
+    "        ,+,_______ccccc   ",
+    "        ___,,_____ccccc   ",
+    "   c    ___,,,,___cccccccc",
+    "   ccccc+++,,,,++_cccccccc",
+    "    cccc++,,,,+++,cccccccc",
+    "   ccccc++,,,,,++,cccccccc",
+    "   ccccc,,_,___++_cccccccc",
+    "    ccc ,,_,__+++_cccccccc",
+    "     c ,,,,_,,_____ccccccc",
+    "c      +,,,________ccccccc",
+    "c      __++__+_____ccccccc",
+    "       ++++________ccccccc",
+    "c      ++__________ccccccc",
+    "       ____________ccccc  ",
+    "cc  ccc____________ccc    ",
+    "ccccccc+___________cc     ",
+    "ccccccc+___+_+_,,__cc     ",
+    "ccccccc_________,__cc     ",
+    "cc  ccc____++______cc     ",
+    "cc      ____+_____cc      ",
+    "cc      __________        ",
+    "c       ____++____        ",
+    "cc      ______++++        ",
+    "cc      ______+++,        ",
+    "cccc    ___+__+++_        ",
+    "ccccc   ______+++_        ",
+    "cccccccc______+++_        ",
+    "cccccccc____,__+++        ",
+    "cccccccc___+++++++        ",
+    "ccccccc_____,++++++       ",
+    "ccccccc________++_+       ",
+    "ccccccc+__________+       ",
+    "c      +___________       ",
+    "       ++_____+____   cc  ",
+    "       +++____++__,   cc c",
+    "       ++++________   c  c",
+    "       ++__________   cccc",
+    "       +++_________cc  ccc",
+    "       +++_________cc  ccc",
+    "       __++_,,+++__ccccccc",
+    "       __,,,,_+++__cccccc ",
+    "c      ___,,,,++++_ccccc  ",
+    "cc     ___,,,,____+cccc   ",
+    "ccc    ___,,,____++ccccc c",
+    "cccc   ___,,,,__+++ccccccc",
+    "cccc  ,_,,,,,+_++++_cccccc",
+    "ccc   ____,,+,+++++_cccccc",
+    "cc    ____,_+++++_+_cccccc",
+    "cc    ___++_+++___+,cccccc",
+    "ccc    _____,,____+ cccccc",
+    "ccc    ___________+   cccc",
+    "ccc    ___________+    ccc",
+    "ccc    __________+_    ccc",
+    "cccc   _++_________    ccc",
+    "cccc   +++______+__   cccc",
+    "cccc   +++_________   cccc",
+    "ccccccc+++_________  ccccc",
+    "ccccccc+++______+__  ccccc",
+    "ccccccc_+++________  ccccc",
+    "ccccccc_+++_____+++ cccccc",
+    "ccccc ___++_______++cccccc",
+    "ccc   ___++_______++cccccc",
+    "ccc   ___+________++cccccc",
+    "ccc   +___________++ccc  c",
+    "ccc   +__________++,cc    ",
+    "ccc   ++_________+_+ccc  c",
+    "cc    +___________++cccccc",
+    "cc    ____________+_cccccc",
+    "       ____+____+++ccccccc",
+    "       ______++++++ccccccc",
+    "       _______+++_+ccccccc",
+    "       ___________+ccccccc",
+    "       _,__+_______ccccccc",
+    "      ____++++______c  ccc",
+    "      _+____++______      ",
+    "    cc++__+++++++__+      ",
+    "   ccc++____+++_++++      ",
+    "   ccc++____+++__+__      ",
+    "     c++___++,___,__      ",
+    "      ++___++,__,,,,      ",
+    "     c+____+++,,,__,      ",
+    "     c+_+_______,,,,      ",
+    "     c_+++____+++_,,c     ",
+    "     c+++______++__,cc    ",
+    "    cc++++++++++___,cc    ",
+    "  cccc+++++++++____,cc    ",
+    "cccccc++++++________c     ",
+    "cc  cc+++++____+++__      ",
+    "c   cc__+++___+++,__      ",
+    "    cc_++++_______+_      ",
+    "HHHHc +++___+++_____  HHHH",
+    "HHHHccc+,___++++___   HHHH",
+    "HHHHccc+,,__+_++___   HHHH",
+    "HHHHccc_,,__+++____   HHHH",
+    "HHHHHHc_____HHHHHHHHHHHHHH",
+    "HHHHccc____++_,,,++  cHHHH",
+    "HHHH  ____+++++,,___  HHHH",
+    "HHHH  _++++++++,,___  HHHH",
+    "HHHH  __+++++,,,,___  HHHH",
+    "HHHH  +____+___,,,__  HHHH",
+    "HHHH  ++,_+____,,,__ cHHHH",
+    "HHHH  ,,,___________ cHHHH",
+    "HHHH  ,,,++___+++___  HHHH",
+    "HHHHHHHHHHH,,,+++HHHHHHHHH",
+    "HHHH  __++,,,_+++___ cHHHH",
+    "HHHH  _+++,,,,+++___ccHHHH",
+    "HHHH  +_+,,,,_+++___ccHHHH",
+    "HHHH c+________++___ccHHHH",
+    "HHHH  ________++,++_ccHHHH",
+    "HHHH  ________+_,+++ccHHHH",
+    "HHHH  ___________++_ccHHHH",
+    "HHHH  ___________++_ccHHHH",
+    "HHHHHHHHHHHHH_____+HHHHHHH",
+    "HHHH  ______________c HHHH",
+    "HHHH  ________++____  HHHH",
+    "HHHH  ________+++___  HHHH",
+    "HHHH  _______+__,__,c HHHH",
+    "HHHH ++_____++____++_cHHHH",
+    "HHHHc,++___++____+++_cHHHH",
+    "HHHHc_++,___++___++__cHHHH",
+    "HHHHc__,,_________+__ HHHH",
+    "HHHHHHHHHH______HHHHHHHHHH",
+    "HHHH _,,_____________ HHHH",
+    "HHHH ,__________,+___ HHHH",
+    "HHHH _________+++++_+ HHHH",
+    "HHHH _________+++++++ HHHH",
+    "HHHH ___________,__,+ HHHH",
+    "HHHH +__________,__,+ HHHH",
+    "HHHH +__________,,,_, HHHH",
+    "HHHH __________,,,,,, HHHH",
+    "HHHHH___++_HHHHHHHHHHHHHHH",
+    "HHHH ___++____,,,__,, HHHH",
+    "HHHH ,+_,,___+++,__,, HHHH",
+    "HHHH ,+_,,,++++++____cHHHH",
+    "HHHH _,,_____++++____cHHHH",
+    "HHHHc________++++____cHHHH",
+    "HHHHc_________+++____cHHHH",
+    "HHHHc_______+_______+cHHHH",
+    "HHHHc,______________+cHHHH",
+    "HHHHHH______HHHHHHHHHHHHHH",
+    "HHHHc,_+__________+_+ HHHH",
+    "HHHH ,+++___________+ HHHH",
+    "HHHH +++++__________+ HHHH",
+    "HHHHc+++++___________ HHHH",
+    "HHHH ++++++_,,_______ HHHH",
+    "HHHH ++++++__,_______ HHHH",
+    "HHHH ++++++__,_______ HHHH",
+    "HHHH +,++++_,,_______cHHHH",
+    "HHHHHHHHHHH__,___HHHHHHHHH",
+    "HHHH ++,++++,,_______cHHHH",
+    "HHHH ++++++,,,,,,,__,cHHHH",
+    "HHHH ++++++,,,,,,,,,, HHHH",
+    "HHHH __+_+_,,,,,__,+, HHHH",
+    "HHHH _____________+++ HHHH",
+    "cccc ____________++++     ",
+    "cccc _______,,_______     ",
+    "ccc  ________________     ",
+    "ccc  ___++___________     ",
+    " c   ___+____________ccccc",
+    "  c  _,____________,,ccccc",
+    "  c  ,,_______+++_+,,ccccc",
+    "     __________+,_,,,ccccc",
+    "     _____________,,,ccccc",
+    "cc   _____________,,,ccccc",
+    "ccccc_____________,,,cc   ",
+    "cccccc_____,______+,cc    ",
+    "cccccc____________++c     ",
+    "ccccc_+___________++_     ",
+    "ccccc+_+_+___________     ",
+    "ccc  ++++++__________     ",
+    "cc   ++_++___________cccc ",
+    "cc  c++____________,,ccccc",
+    "cc  c++____________,+ccccc",
+    "  c  +_______________ccccc",
+    "  c  _______,,,______ cccc",
+    "     ________,,______  ccc",
+    "     ____++___++,,,,_ccccc",
+    "     __+++++___++____cc   ",
+    "      ++++++++++____      ",
+    "     ++++__,,__++____     ",
+    "     +_____,,__+____+     ",
+    "cccc ______,,_______+     ",
+    "ccccc__________+_____     ",
+    "ccccc,________+++____     ",
+    "ccccc,,,______++++++_     ",
+    "ccccc_,_______+___+__     ",
+    "cccc ___++_________+_     ",
+    "     _+++++___,,__+++     ",
+    "     _+++++___,,_,+++     ",
+    "     +++++_,__,,__,,+     ",
+    "     _++_________,,__     ",
+    "     +__++___________     ",
+    "     ________________     ",
+    "  ccc________,_++____     ",
+    "ccccc_______,,+++____     ",
+    "cccc_______,,_+++_++++    ",
+    "cccc_______,+_+++_+_++    ",
+    "cccc______,,,_,,,++++_    ",
+    "cccc_____,,,,____+_+__    ",
+    "cccc_____,,,,_________    ",
+    "cccc______,__,________    ",
+    "cccc_____,,_______+___c   ",
+    "cccc_____,,_+_________    ",
+    "cccc______________++__  cc",
+    "ccccc_______+____+_+_  ccc",
+    "ccccc_++____+________ccccc",
+    "ccccc_++_____________ccccc",
+    "ccccc_________,,,____ccccc",
+    "ccccc________,,++____ cccc",
+    "ccccc________,,,,,,__ cccc",
+    "ccccc___+++____+_,,__ccccc",
+    "ccccc+_++++___++____,ccccc",
+    "   cc+++,+____++___,,ccccc",
+    "    _++,,___++_____,,,cccc",
+    "    ___++___++__,__,,_cccc",
+    "    ,______++_,,,,____cccc",
+    "    ,_________,,,+++__cccc",
+    "cc  c_________,,,+++_  ccc",
+    "cc  c_____________++_     ",
+    "cccc +_+_____________c ccc",
+    "cccc ++______________ccccc",
+    "cccc _++____________+c ccc",
+    "    c_______+,______+   cc",
+    "    ________+++___+_++  c ",
+    "    ________,+____+_++    ",
+    "    ________+_________    ",
+    "    _______+__________    ",
+    "    _______,,,______,,    ",
+    "    __+_____,_______,,    ",
+    "    _++__+____++____,,    ",
+    "    __+_+++____+______    ",
+    "  cc____,++,,,,++,__++    ",
+    "cccc___,,__,,,,++,_+++    ",
+    "cccc____,+,,,,,,,__+__    ",
+    "cccc_+_++++_,,________    ",
+    "cccc ++++++,,,_______c    ",
+    "    c_+++,___,_______  ccc",
+    "    c_+,,,,_______+__ cccc",
+    "    c++___________+__ccccc",
+    "cc   ++_________,++__ccccc",
+    "     _______+++++____ccccc",
+    "    ,,_____++++++,____cccc",
+    "    _______+++_,,+,___cccc",
+    "    ++_____+++,,_+++__cccc",
+    "    ++++++_____,,+++++cccc",
+    "    ++++____+___,,+++,cccc",
+    "    ++_+____++__++++,,cccc",
+    "  cc++______++++++++,,cccc",
+    "   c_++_,____+___+_+,,cccc",
+    "   c++____+________,+_ ccc",
+    "  cc_++_+++__++____+__cccc",
+    "cccc__+__+++,_++___+++cccc",
+    " ccc_____+_,,_++______cccc",
+    "  cc__________+++_____c   ",
+    "  cc_________++++_____    ",
+    "  cc_______________,,,    ",
+    "    c__+___________,,     ",
+    " ccc_______+++_____,,_    ",
+    " ccc________+____+++,_    ",
+    "cccc+_,,,___+____+++,,    ",
+    "cccc+_,,,_++______++,,cccc",
+    "cccc___,++++++_____,,+cccc",
+    "cccc____++++++______,+cccc",
+    "cccc____+++_++______++cccc",
+    "cccc____,___,______+,,cccc",
+    "    ______,,,____++++_cccc",
+    "    _______,_____++_++cccc",
+    "    ________+________+c   "
+  ],
+  "parts": [
+    {
+      "enemy": "drillmole",
+      "x": 10,
+      "y": 257,
+      "fire": ["wall"]
+    },
+    {
+      "enemy": "drillmole",
+      "x": 16,
+      "y": 256
+    },
+    {
+      "enemy": "snowtank",
+      "x": 9,
+      "y": 239,
+      "fire": ["rain", "ring10"]
+    },
+    {
+      "enemy": "snowtank",
+      "x": 17,
+      "y": 238
+    },
+    {
+      "enemy": "frogtank",
+      "x": 13,
+      "y": 226
+    },
+    {
+      "enemy": "drillmole",
+      "x": 9,
+      "y": 209,
+      "fire": ["wall"]
+    },
+    {
+      "enemy": "frogtank",
+      "x": 16,
+      "y": 209
+    },
+    {
+      "enemy": "snowtank",
+      "x": 11,
+      "y": 179,
+      "fire": ["rain", "ring10"]
+    },
+    {
+      "enemy": "drillmole",
+      "x": 10,
+      "y": 144,
+      "fire": ["wall"]
+    },
+    {
+      "enemy": "drillmole",
+      "x": 16,
+      "y": 143
+    },
+    {
+      "enemy": "frogtank",
+      "x": 9,
+      "y": 109
+    },
+    {
+      "enemy": "frogtank",
+      "x": 17,
+      "y": 108
+    },
+    {
+      "enemy": "snowtank",
+      "x": 9,
+      "y": 69,
+      "fire": ["rain", "ring10"]
+    },
+    {
+      "enemy": "drillmole",
+      "x": 16,
+      "y": 69
+    },
+    {
+      "enemy": "frogtank",
+      "x": 12,
+      "y": 154
+    },
+    {
+      "enemy": "snowtank",
+      "x": 9,
+      "y": 138,
+      "fire": ["aim5", "ring10"]
+    },
+    {
+      "enemy": "magnetbell",
+      "x": 15,
+      "y": 123
+    },
+    {
+      "enemy": "snowtank",
+      "x": 15,
+      "y": 70,
+      "fire": ["aim5", "ring10"]
+    },
+    {
+      "enemy": "frogtank",
+      "x": 11,
+      "y": 51
+    },
+    {
+      "enemy": "magnetbell",
+      "x": 14,
+      "y": 34
+    },
+    {
+      "enemy": "frogtank",
+      "x": 9,
+      "y": 19
+    },
+    {
+      "enemy": "drillmole",
+      "x": 17,
+      "y": 18,
+      "fire": ["wall"]
+    },
+    {
+      "enemy": "magnetbell",
+      "x": 13.5,
+      "y": 211.5,
+      "feather": true
+    }
+  ],
+  "movers": [],
+  "hazards": [
+    {
+      "kind": "lightning",
+      "row": 250,
+      "until": 202,
+      "period": 3.4,
+      "strength": 1
+    },
+    {
+      "kind": "lightning",
+      "row": 112,
+      "until": 49,
+      "period": 3,
+      "strength": 2
+    }
+  ],
+  "waves": [
+    {
+      "row": 277,
+      "formation": "v",
+      "enemy": "junk",
+      "count": 5,
+      "from": 13,
+      "move": {
+        "kind": "line",
+        "angle": 90,
+        "speed": 3.5
+      },
+      "beat": "teach"
+    },
+    {
+      "row": 271,
+      "formation": "line",
+      "enemy": "moth",
+      "count": 5,
+      "from": -1,
+      "move": {
+        "kind": "swoop",
+        "to": [13, 10],
+        "speed": 6.5
+      },
+      "fire": []
+    },
+    {
+      "row": 265,
+      "formation": "line",
+      "enemy": "junk",
+      "count": 5,
+      "from": 25,
+      "move": {
+        "kind": "swoop",
+        "to": [13, 10],
+        "speed": 6.5
+      }
+    },
+    {
+      "row": 257,
+      "formation": "single",
+      "enemy": "magnetbell",
+      "from": 8,
+      "move": {
+        "kind": "hover",
+        "to": [8, 5],
+        "hold": 4,
+        "leave": "up"
+      },
+      "beat": "danger"
+    },
+    {
+      "row": 249,
+      "formation": "pincer",
+      "enemy": "rivet",
+      "count": 6,
+      "move": {
+        "kind": "turn",
+        "speed": 5,
+        "turn": 70
+      }
+    },
+    {
+      "row": 242,
+      "enemy": "cache",
+      "from": 18,
+      "move": {
+        "kind": "hover",
+        "to": [18, 5],
+        "hold": 3,
+        "leave": "up"
+      }
+    },
+    {
+      "row": 229,
+      "formation": "v",
+      "enemy": "moth",
+      "count": 7,
+      "from": 13,
+      "leader": "magnetbell",
+      "move": {
+        "kind": "line",
+        "angle": 90,
+        "speed": 4
+      },
+      "beat": "mix"
+    },
+    {
+      "row": 219,
+      "formation": "snake",
+      "enemy": "junk",
+      "count": 6,
+      "from": 2,
+      "move": {
+        "kind": "path",
+        "points": [
+          [2, -1],
+          [8, 8],
+          [18, 6],
+          [22, 14],
+          [26, 16]
+        ],
+        "speed": 6
+      },
+      "fire": ["wave"]
+    },
+    {
+      "row": 212,
+      "formation": "column",
+      "enemy": "rivet",
+      "count": 5,
+      "from": 20,
+      "move": {
+        "kind": "turn",
+        "speed": 5,
+        "turn": 80
+      }
+    },
+    {
+      "row": 199,
+      "formation": "ring",
+      "enemy": "junk",
+      "count": 6,
+      "from": 13,
+      "move": {
+        "kind": "orbit",
+        "to": [13, 6],
+        "r": 3,
+        "spin": 90,
+        "hold": 5,
+        "leave": "up"
+      }
+    },
+    {
+      "row": 187,
+      "formation": "wall",
+      "enemy": "glider",
+      "count": 6,
+      "from": 13,
+      "move": {
+        "kind": "line",
+        "angle": 90,
+        "speed": 4.5
+      }
+    },
+    {
+      "row": 179,
+      "formation": "single",
+      "enemy": "magnetbell",
+      "from": 18,
+      "move": {
+        "kind": "hover",
+        "to": [18, 5],
+        "hold": 4,
+        "leave": "up"
+      }
+    },
+    {
+      "row": 174,
+      "formation": "line",
+      "enemy": "moth",
+      "count": 5,
+      "from": -1,
+      "move": {
+        "kind": "swoop",
+        "to": [13, 9],
+        "speed": 6
+      }
+    },
+    {
+      "row": 162,
+      "formation": "column",
+      "enemy": "junk",
+      "count": 4,
+      "from": 13,
+      "move": {
+        "kind": "line",
+        "angle": 90,
+        "speed": 3
+      }
+    },
+    {
+      "row": 154,
+      "formation": "line",
+      "enemy": "moth",
+      "count": 4,
+      "from": 13,
+      "move": {
+        "kind": "sine",
+        "amp": 3,
+        "freq": 0.4,
+        "speed": 3
+      }
+    },
+    {
+      "row": 147,
+      "formation": "column",
+      "enemy": "rivet",
+      "count": 4,
+      "from": 12,
+      "move": {
+        "kind": "line",
+        "angle": 90,
+        "speed": 3
+      }
+    },
+    {
+      "row": 134,
+      "formation": "column",
+      "enemy": "junk",
+      "count": 4,
+      "from": 14,
+      "move": {
+        "kind": "line",
+        "angle": 90,
+        "speed": 3
+      }
+    },
+    {
+      "row": 127,
+      "formation": "box",
+      "enemy": "moth",
+      "count": 4,
+      "from": 13,
+      "move": {
+        "kind": "hover",
+        "to": [13, 5],
+        "hold": 3,
+        "leave": "up"
+      },
+      "fire": ["spiral-short"]
+    },
+    {
+      "row": 119,
+      "formation": "v",
+      "enemy": "junk",
+      "count": 5,
+      "from": 13,
+      "move": {
+        "kind": "line",
+        "angle": 90,
+        "speed": 4
+      },
+      "fire": []
+    },
+    {
+      "row": 112,
+      "enemy": "cache",
+      "from": 7,
+      "move": {
+        "kind": "hover",
+        "to": [7, 5],
+        "hold": 3,
+        "leave": "up"
+      }
+    },
+    {
+      "row": 102,
+      "formation": "pincer",
+      "enemy": "junk",
+      "count": 6,
+      "move": {
+        "kind": "dive",
+        "speed": 8
+      }
+    },
+    {
+      "row": 92,
+      "id": "g1",
+      "formation": "v",
+      "enemy": "moth",
+      "count": 7,
+      "from": 13,
+      "leader": "magnetbell",
+      "move": {
+        "kind": "line",
+        "angle": 90,
+        "speed": 4.5
+      }
+    },
+    {
+      "after": "g1",
+      "wait": 0.5,
+      "id": "g2",
+      "formation": "wall",
+      "enemy": "junk",
+      "count": 6,
+      "from": 13,
+      "move": {
+        "kind": "line",
+        "angle": 90,
+        "speed": 4.5
+      }
+    },
+    {
+      "after": "g2",
+      "wait": 0.5,
+      "id": "g3",
+      "formation": "pincer",
+      "enemy": "rivet",
+      "count": 6,
+      "move": {
+        "kind": "turn",
+        "speed": 5.5,
+        "turn": 90
+      }
+    },
+    {
+      "after": "g3",
+      "wait": 0.5,
+      "formation": "stack",
+      "enemy": "moth",
+      "count": 4,
+      "from": 8,
+      "move": {
+        "kind": "line",
+        "angle": 95,
+        "speed": 4.5
+      }
+    },
+    {
+      "row": 62,
+      "formation": "single",
+      "enemy": "magnetbell",
+      "from": 13,
+      "move": {
+        "kind": "hover",
+        "to": [13, 5],
+        "hold": 4,
+        "leave": "up"
+      }
+    },
+    {
+      "row": 54,
+      "enemy": "cache",
+      "from": 19,
+      "move": {
+        "kind": "hover",
+        "to": [19, 5],
+        "hold": 3,
+        "leave": "up"
+      }
+    },
+    {
+      "row": 49,
+      "formation": "line",
+      "enemy": "junk",
+      "count": 6,
+      "from": 8,
+      "move": {
+        "kind": "sine",
+        "amp": 2,
+        "freq": 0.4,
+        "speed": 4
+      }
+    },
+    {
+      "row": 36,
+      "formation": "ring",
+      "enemy": "moth",
+      "count": 6,
+      "from": 13,
+      "move": {
+        "kind": "orbit",
+        "to": [13, 6],
+        "r": 3,
+        "spin": -90,
+        "hold": 4,
+        "leave": "up"
+      },
+      "fire": ["spiral-short"]
+    },
+    {
+      "row": 42,
+      "formation": "v",
+      "enemy": "glider",
+      "count": 7,
+      "from": 13,
+      "move": {
+        "kind": "line",
+        "angle": 90,
+        "speed": 4.5
+      },
+      "mirror": true
+    }
+  ],
+  "checkpoints": [192, 172, 117],
+  "forks": [],
+  "setpieces": [
+    {
+      "kind": "climb",
+      "row": 167,
+      "until": 122
+    },
+    {
+      "kind": "gauntlet",
+      "row": 92,
+      "until": 72
+    }
+  ]
+}

@@ -1,0 +1,336 @@
+{
+  "sequences": {
+    "intro": [
+      {
+        "text": "st.intro1",
+        "stage": "harbour",
+        "row": 150,
+        "sprites": [
+          {
+            "look": "chime",
+            "x": 6,
+            "y": 6,
+            "lift": 2
+          },
+          {
+            "look": "chime",
+            "x": 12,
+            "y": 4,
+            "lift": 2
+          },
+          {
+            "look": "chime",
+            "x": 18,
+            "y": 6,
+            "lift": 2
+          }
+        ]
+      },
+      {
+        "text": "st.intro2",
+        "stage": "harbour",
+        "row": 120,
+        "sprites": [
+          {
+            "look": "gristle",
+            "x": 12,
+            "y": 5,
+            "lift": 3,
+            "scale": 1.4
+          },
+          {
+            "look": "glider",
+            "x": 8,
+            "y": 8,
+            "lift": 3
+          },
+          {
+            "look": "glider",
+            "x": 16,
+            "y": 8,
+            "lift": 3
+          },
+          {
+            "look": "tugpup",
+            "x": 12,
+            "y": 9,
+            "lift": 3
+          }
+        ]
+      },
+      {
+        "text": "st.intro3",
+        "speaker": "nana",
+        "stage": "harbour",
+        "row": 180,
+        "sprites": [
+          {
+            "look": "sparkwing",
+            "x": 12,
+            "y": 10,
+            "lift": 3,
+            "scale": 1.3
+          },
+          {
+            "look": "puffin",
+            "x": 16,
+            "y": 13,
+            "state": "happy"
+          },
+          {
+            "look": "nana",
+            "x": 8,
+            "y": 13,
+            "state": "happy"
+          }
+        ]
+      }
+    ],
+    "after-harbour": [
+      {
+        "text": "st.after-harbour",
+        "stage": "harbour",
+        "row": 60,
+        "sprites": [
+          {
+            "look": "chime",
+            "x": 12,
+            "y": 6,
+            "lift": 3,
+            "scale": 1.4,
+            "state": "happy"
+          },
+          {
+            "look": "sparkwing",
+            "x": 12,
+            "y": 11,
+            "lift": 3,
+            "state": "happy"
+          }
+        ]
+      }
+    ],
+    "after-canyon": [
+      {
+        "text": "st.after-canyon",
+        "stage": "canyon",
+        "row": 60,
+        "sprites": [
+          {
+            "look": "chime",
+            "x": 12,
+            "y": 6,
+            "lift": 3,
+            "scale": 1.4,
+            "state": "happy"
+          },
+          {
+            "look": "sparkwing",
+            "x": 12,
+            "y": 11,
+            "lift": 3,
+            "state": "happy"
+          }
+        ]
+      }
+    ],
+    "after-marsh": [
+      {
+        "text": "st.after-marsh",
+        "stage": "marsh",
+        "row": 60,
+        "sprites": [
+          {
+            "look": "chime",
+            "x": 12,
+            "y": 6,
+            "lift": 3,
+            "scale": 1.4,
+            "state": "happy"
+          },
+          {
+            "look": "sparkwing",
+            "x": 12,
+            "y": 11,
+            "lift": 3,
+            "state": "happy"
+          }
+        ]
+      }
+    ],
+    "after-frost": [
+      {
+        "text": "st.after-frost",
+        "stage": "frost",
+        "row": 60,
+        "sprites": [
+          {
+            "look": "chime",
+            "x": 12,
+            "y": 6,
+            "lift": 3,
+            "scale": 1.4,
+            "state": "happy"
+          },
+          {
+            "look": "sparkwing",
+            "x": 12,
+            "y": 11,
+            "lift": 3,
+            "state": "happy"
+          }
+        ]
+      }
+    ],
+    "after-gears": [
+      {
+        "text": "st.after-gears",
+        "stage": "gears",
+        "row": 60,
+        "sprites": [
+          {
+            "look": "chime",
+            "x": 12,
+            "y": 6,
+            "lift": 3,
+            "scale": 1.4,
+            "state": "happy"
+          },
+          {
+            "look": "sparkwing",
+            "x": 12,
+            "y": 11,
+            "lift": 3,
+            "state": "happy"
+          }
+        ]
+      }
+    ],
+    "ending": [
+      {
+        "text": "st.end1",
+        "stage": "tower",
+        "row": 10,
+        "sprites": [
+          {
+            "look": "gristle",
+            "x": 12,
+            "y": 8,
+            "lift": 3,
+            "scale": 1.5
+          },
+          {
+            "look": "chime",
+            "x": 14,
+            "y": 7,
+            "lift": 3
+          },
+          {
+            "look": "sparkwing",
+            "x": 8,
+            "y": 12,
+            "lift": 3
+          }
+        ]
+      },
+      {
+        "text": "st.end2",
+        "speaker": "zuzu",
+        "stage": "tower",
+        "row": 10,
+        "sprites": [
+          {
+            "look": "gristle",
+            "x": 12,
+            "y": 8,
+            "lift": 3,
+            "scale": 1.5,
+            "state": "happy"
+          },
+          {
+            "look": "zuzu",
+            "x": 9,
+            "y": 11,
+            "lift": 2,
+            "scale": 1.3,
+            "state": "happy"
+          }
+        ]
+      },
+      {
+        "text": "st.end3",
+        "stage": "harbour",
+        "row": 150,
+        "sprites": [
+          {
+            "look": "bunting",
+            "x": 12,
+            "y": 3,
+            "lift": 2
+          },
+          {
+            "look": "chime",
+            "x": 4,
+            "y": 7,
+            "lift": 2
+          },
+          {
+            "look": "chime",
+            "x": 7.5,
+            "y": 6,
+            "lift": 2
+          },
+          {
+            "look": "chime",
+            "x": 11,
+            "y": 5.5,
+            "lift": 2
+          },
+          {
+            "look": "chime",
+            "x": 14.5,
+            "y": 5.5,
+            "lift": 2
+          },
+          {
+            "look": "chime",
+            "x": 18,
+            "y": 6,
+            "lift": 2
+          },
+          {
+            "look": "chime",
+            "x": 21,
+            "y": 7,
+            "lift": 2
+          },
+          {
+            "look": "gristle",
+            "x": 12,
+            "y": 10,
+            "lift": 2,
+            "state": "happy"
+          },
+          {
+            "look": "zuzu",
+            "x": 8,
+            "y": 12,
+            "state": "happy"
+          },
+          {
+            "look": "nana",
+            "x": 16,
+            "y": 12,
+            "state": "happy"
+          },
+          {
+            "look": "puffin",
+            "x": 19,
+            "y": 13,
+            "state": "happy"
+          }
+        ]
+      }
+    ]
+  }
+}

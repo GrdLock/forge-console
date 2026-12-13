@@ -1,0 +1,228 @@
+{
+  "spread": {
+    "look": "s-seed",
+    "levels": [
+      {
+        "every": 6,
+        "shots": [
+          {
+            "dx": -0.15
+          },
+          {
+            "dx": 0.15
+          }
+        ]
+      },
+      {
+        "every": 6,
+        "shots": [
+          {
+            "angle": -7
+          },
+          {
+            "angle": 0
+          },
+          {
+            "angle": 7
+          }
+        ]
+      },
+      {
+        "every": 5,
+        "shots": [
+          {
+            "angle": -13
+          },
+          {
+            "angle": -4
+          },
+          {
+            "angle": 4
+          },
+          {
+            "angle": 13
+          }
+        ]
+      },
+      {
+        "every": 5,
+        "shots": [
+          {
+            "angle": -18
+          },
+          {
+            "angle": -9
+          },
+          {
+            "angle": 0
+          },
+          {
+            "angle": 9
+          },
+          {
+            "angle": 18
+          }
+        ]
+      }
+    ]
+  },
+  "lance": {
+    "look": "s-lance",
+    "pierce": true,
+    "levels": [
+      {
+        "every": 7,
+        "shots": [
+          {
+            "damage": 1.8,
+            "speed": 26
+          }
+        ]
+      },
+      {
+        "every": 6,
+        "shots": [
+          {
+            "damage": 2.2,
+            "speed": 26
+          }
+        ]
+      },
+      {
+        "every": 6,
+        "shots": [
+          {
+            "dx": -0.25,
+            "damage": 2.2,
+            "speed": 26
+          },
+          {
+            "dx": 0.25,
+            "damage": 2.2,
+            "speed": 26
+          }
+        ]
+      },
+      {
+        "every": 5,
+        "shots": [
+          {
+            "dx": -0.3,
+            "damage": 2.4,
+            "speed": 26
+          },
+          {
+            "damage": 2.4,
+            "speed": 26
+          },
+          {
+            "dx": 0.3,
+            "damage": 2.4,
+            "speed": 26
+          }
+        ]
+      }
+    ]
+  },
+  "bees": {
+    "look": "s-bee",
+    "home": 300,
+    "levels": [
+      {
+        "every": 8,
+        "shots": [
+          {
+            "angle": -25,
+            "speed": 15,
+            "damage": 1.3
+          },
+          {
+            "angle": 25,
+            "speed": 15,
+            "damage": 1.3
+          }
+        ]
+      },
+      {
+        "every": 7,
+        "shots": [
+          {
+            "angle": -25,
+            "speed": 15,
+            "damage": 1.3
+          },
+          {
+            "angle": 0,
+            "speed": 15,
+            "damage": 1.3
+          },
+          {
+            "angle": 25,
+            "speed": 15,
+            "damage": 1.3
+          }
+        ]
+      },
+      {
+        "every": 6,
+        "shots": [
+          {
+            "angle": -35,
+            "speed": 15,
+            "damage": 1.3
+          },
+          {
+            "angle": -12,
+            "speed": 15,
+            "damage": 1.3
+          },
+          {
+            "angle": 12,
+            "speed": 15,
+            "damage": 1.3
+          },
+          {
+            "angle": 35,
+            "speed": 15,
+            "damage": 1.3
+          }
+        ]
+      },
+      {
+        "every": 5,
+        "shots": [
+          {
+            "angle": -40,
+            "speed": 15,
+            "damage": 1.3
+          },
+          {
+            "angle": -20,
+            "speed": 15,
+            "damage": 1.3
+          },
+          {
+            "angle": 0,
+            "speed": 15,
+            "damage": 1.3
+          },
+          {
+            "angle": 20,
+            "speed": 15,
+            "damage": 1.3
+          },
+          {
+            "angle": 40,
+            "speed": 15,
+            "damage": 1.3
+          }
+        ]
+      }
+    ]
+  },
+  "mate": {
+    "look": "s-mate",
+    "every": 8,
+    "damage": 0.6
+  }
+}

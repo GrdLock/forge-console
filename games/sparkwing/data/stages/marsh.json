@@ -1,0 +1,811 @@
+{
+  "title": "stage.marsh",
+  "goal": "stage.marsh-goal",
+  "radio": "stage.marsh-radio",
+  "theme": "marsh",
+  "background": "marsh",
+  "music": "sky-marsh",
+  "bossMusic": "sky-boss",
+  "challenge": 3,
+  "signature": "bomb",
+  "medal": {
+    "reveal": "shoot",
+    "at": [19.5, 71.5],
+    "hint": "crack"
+  },
+  "boss": "bogwallow",
+  "start": {
+    "power": 2,
+    "weapon": "spread",
+    "bombs": 3
+  },
+  "ranks": {
+    "s": 230000,
+    "a": 145000,
+    "b": 80000
+  },
+  "after": "after-marsh",
+  "rows": [
+    "...T..ooooo%rrr%T........%",
+    "...Tooooooo%rrrT.........%",
+    ".T..oooT..%%.rr%%oT.....%%",
+    "TT.ooooT.%%%%rrr%%%......%",
+    "TT.%oooo%%.%%rrr%%%......%",
+    "%%%%.ooo%%.%%rrr%%To.....%",
+    "ooooooooo%...rrr%%TT.....%",
+    "ooooooooo%%%%rrr%%T......%",
+    "ooooo%ooo%%%%%rr%%........",
+    "%ooo%%%%%%%%%%rrr%........",
+    "%%%%.%%%.%%%%%rrr%%.....oo",
+    "..%%%%%%%%%oo%rrr%%%%..ooo",
+    "...%%%%%%%%oo%rrr.%%%%.ooo",
+    "...%%%%%%%%oo%rrr..%%%%ooo",
+    "...T%%%%%%%oo%rrrTT%%%%%%o",
+    "...%%%%%%%%oo%rrrTT%%%%%%%",
+    "o%%%%%%%%%ooo%rrrT%%%%%%.%",
+    "oo%%%%%%%oooo%rrr.%%%%%%%%",
+    "oo%%%%.%%ooooo.rr%%%.%%%%%",
+    "oo%%%%%%%%oooo%rrr%%%%%%%.",
+    "o%%%%%%%..oooo%%rr%%%%%%%.",
+    "%%%%%%%%...%%%%%rrr%%%%%%.",
+    "%%%%%%%%..%%.%%%rrr%%%%%%%",
+    "oo%%%%%%..%%%%%%%rr%%%%%%%",
+    "ooo%%%%%%%%%%%%%%rrr%%%%%%",
+    "oo%%%..%%%%%%%%%%rrr%%%%%%",
+    ".%%%%..%%%%%%..%%rrr%%%%%%",
+    "...TT..%%%%%%%%%%rrr%%%%.%",
+    "...TT..%%%%%%%%%.rrr%%%%..",
+    "...TToo%%%%%%%%%%rr%%%%%..",
+    "...TTooo%%%%%%%%%rr%%%%%..",
+    "...TTooooo%%%%.%rrr.....%%",
+    "%.TTT%%%.o%%%%%%rrr.....%%",
+    "%%.TTT%%.%%T%%%%rrr%%..ooo",
+    "o%.TTT%%.%%.%%%%rrr%%..ooo",
+    "ooT..%%%%%o.%%%%rrr....ooo",
+    "oo..T%%%%%o.%%%%rrr...oooo",
+    "oooT.%%%%%%..%%%rrr...oooo",
+    "%%o%.%%%%%...%%%rrr...oooo",
+    "%%%%%%%%%%...%%%rrr...oooo",
+    "%%%%%%.T%%......rrTT..oooo",
+    "%%%%%%%TTT......rr.T..oooo",
+    "%%%%%%%.TT%%%...rrr...oooo",
+    "%%%%%%%TTT%%%...rrr...oooo",
+    "...%%%%T...%%T..rrr....ooo",
+    "%%%%%%%%..%%o%%%rrr....ooo",
+    "%%%%%%%%%%%oo%..rrr....ooo",
+    "o%%%%%%%%%ooo%%%rrrT...ooo",
+    "ooo%%%%%%%ooo%%%rrrT...ooo",
+    "oo%%%%%%%%%oo%%%rrrT...ooo",
+    "%%%%%%%%%%%%oo%%rrrT..TTT.",
+    "%%%%%%%%%%%%ooo%rr%TTTTTTT",
+    "%%%%%%%%%%o%%%%rrrT%%%%%T.",
+    "%%%%%%%%%%oo%%%rrr%%%%%%%.",
+    "%%%%%%.%%%%oo.rrrToo%%%%%%",
+    "%%%%%%%%%%%%o.rrrT%%%%%%%%",
+    "%%%%.%%%%%%%.Trrr%%%%%%%%%",
+    "%%%%%%%%%%%%TTrrr%%%%%%%%%",
+    "%%%%%%%%%%%%%Trrr%%%%%%%%%",
+    "%%%%%%%%%%%%%%rrr%%%%%%%%%",
+    "%%%%%%%%.%%%%Trrr%%%%%%%%%",
+    "%%%%%%%%%%%%%.rrr.%%%%%%%%",
+    "%%%%%%%%%%%%%.rrrT%%...%%%",
+    "%%%%%%%oo%%%%%rrr%%%%%%%%%",
+    "%%%%%%ooooooo%rrr%%%%%%%o%",
+    "%%%%%oooooooo%rrr%%%%oooo%",
+    "%%%%%%ooooooo%rr%%%%%%%ooo",
+    "%%..%%%%%%%o%rrr%%%%%%%ooo",
+    "%%TT%%%%%%%%%rrr%%%%%%%ooo",
+    "..TT%%%%%%%%rrr%%%%%%%%%o%",
+    ".TTT%%%%%%%%rrr%%%.+++%%o%",
+    "...%%%%%%%%%rr%%%%%+++wwwo",
+    "..%%%%%%.%%rrr%%%%%%%%%ooo",
+    ".%%%%%%%%%%rrr%%%%%%%%%ooo",
+    "%%%%.%%%%%%rrr%%%%%....ooo",
+    "%%%%%%%%%%%rrr%%%%.....ooo",
+    "%%%%%%.o%%%rrr%%%%.....TTo",
+    "%%%%%%ooo%%rrr%%......TT..",
+    "%%%%%%oo%%%rrr%%.....TTooo",
+    "o%%%%%%%%%%rrr%%%....Toooo",
+    "o%%%%ooo%%%rr%%%%..%....o.",
+    "%%%oooooo%rrr%%%%%%%%%%%T.",
+    "%%ooooooo%rrr%%%%%%%.%%%%T",
+    "%%%%%%ooo%rrr%%%%%%%%%%%%%",
+    "%%%%%%ooo%rr%%%%...TT%%%%%",
+    "%%%%%%oo%rrr%%%%%%%%%%%%%%",
+    "o%%%oooo%rrr%%%%%%%%%%%%%%",
+    "o%%%oooo%rrr%%%%%%%%%%%%%%",
+    "%%...%oo%rrr.%%%%%%%.%%%%%",
+    "T....Too%rr%%%%%T.%%.T...%",
+    "TT...TTTrrr%%%%TT..%%....%",
+    "oooo...%rrr%%%%%...%%T....",
+    ".ooo%%%%rrr%%%%%%TT%%%.%..",
+    "..oooo%%rr%ooooo%%%%%%%%%.",
+    "T...oo%rrr%oooooo%.%%%%%%.",
+    "......Trrr%ooooooooo%%%%%%",
+    "o......rrr%ooo%ooooo%%%%%%",
+    "...%%%%rrr%ooo%ooooo%%%%%%",
+    "...%%%%rrr%%oo%o%%%%%%%%%%",
+    "...%%%%rrr%%%%%%%%%%%%%%%%",
+    ".T.....rrr%%%%%%...%%%.%%%",
+    ".TT....rrr%%%%%%%%%%%%%%%%",
+    "TTTTT..rrr%%...%%%%%%TT...",
+    ".TTTT..rrr%%%%%%%%%%.TTT..",
+    "..TTT..rrr%%%%%%%%%.....TT",
+    "..TTT.rrrrr%%%%%%%...ooooT",
+    "oooo.%rrrrr%%%%%%%..oooooT",
+    "ooo..rrrrrr%%%%%%ooooo....",
+    "oo...rrrrr%%%%%%ooooo.....",
+    "ooo..rrrrrT%%%%%%oooo..%..",
+    ".oo..rrrrrT%%%%%%%%T..%%o%",
+    "....%rrrrrT.%%%%%%%%%%%%o%",
+    "T...%rrrrrT.%%%%%%%%%%%%%%",
+    "TT..%rrrrrT.%%%%%%%%%%o%%%",
+    "TT.o%rrrrrTTTT.%T.%%%%%%%%",
+    "%%oo%rrrrrT....TTTT%%%%%%%",
+    "%ooo%rrrrr....TTTT..TT%%%%",
+    "%ooo%rrrrr%...T%%%..TT%%%%",
+    "%ooo.rrrrrr%..T%%o..TTT%%%",
+    "oooo%rrrrrr%oo..%%oo.TT.%%",
+    "oooo%%rrrrr%oooo%.oooT...%",
+    "ooo%%%rrrrr%oooooooooT...%",
+    "oo%%%%rrrrr%%%oooooooT...%",
+    "oo%%%%rrrrr%%%%oooooo%..%%",
+    "ooooo%rrrrrr%%%oooo%.%...%",
+    "ooooo..rrrrr%%%%ooo%%TTTT.",
+    "ooooT..rrrrr%%%%ooooo...T.",
+    "oooo%..rrrrr%%%%oooooo%%%%",
+    "oooo%%%rrrrrr%%%oooooo%...",
+    "%%ooo%o%rrrrr%%%%oooooo%%%",
+    "%%ooooo%rrrrr%%%%oooooo%%%",
+    "%%%oooo%rrrrr%%%%ooooo%%%%",
+    "...%%oo%rrrrrr%%%%oooo%%%%",
+    "%%.%oooo%rrrrr%%%oo%%%%%%%",
+    "%%.%oooo%rrrrr%%oo%%%%%%%%",
+    "%%%%oooo%rrrrr%%%%%%%%%%%%",
+    "%%%%oooo%rrrrrr%%%%%%%%%%%",
+    "%%%%ooooo%rrrrr......%%%%%",
+    "%%%Tooooo%rrrrr.......%%%%",
+    "%%%oooooo%rrrrr........%%%",
+    "%%%ooo+++%rrrrr.........%%",
+    "%%%%%o+++wwwrrrr........%%",
+    "%%o%%%%%%%%rrrrrT.........",
+    "ooooo%%%%%%rrrrrTTT%%%%%TT",
+    "oooooo%%%%%rrrrr%%%%.%%%%T",
+    "oooooo%%%%%rrrrr%%%%.%%%%%",
+    "%%oo%%%%%%%rrrrrr%%%.%%%%.",
+    "%%%%%%%%%%%rrrrrr%%%%%%%%.",
+    "%%%%%%%%.%%%rrrrr%%%%%%%%.",
+    "%%%%%%%%.%%%rrrrr%%%%%%%%.",
+    "%%%%%%%%.%%%rrrrr%%%%%%%%.",
+    "%%%%%%%%%%%%rrrrr%%%%%%%%%",
+    "%%%%%%TT%%%%rrrrr%%%%%%%..",
+    "%%%%%TT....%rrrrrr%%%%%%%.",
+    "%%%%TT.....%%rrrrr%%%%.%..",
+    "o%%%%T.....%%rrrrr%%%%%%%.",
+    "oo%%%%....%%%rrrrr%%%%%%%%",
+    "o%%%%%%...%%%rrrrrr%%%%%%%",
+    "%%%%%%.%%%o%%%rrrrr%%%.%%%",
+    "%%%%%%%%%%o%%%rrrrr%%%%%%%",
+    "%%%%%%%%%oo..%rrrrr%%%%%%%",
+    "%%%%%%%%%oo%%%rrrrr%%%%%%%",
+    "%%%%.%%%%%%%%%rrrrrr%%%%%%",
+    "%%%%.%%o%%%%o%rrrrrr%%%ooo",
+    "%%%%%%%o%%%%%%%rrrrr%%%%%o",
+    "%%%%%%%%%%%%%%%%rrr%%%%%%%",
+    "%%%%%oo%%%%%%%%%rrr%%%%%%%",
+    "%%%%ooo%%%%%%%%%rrr%%%%%%%",
+    ".%%%ooo%%%%%%%%%rrr%%%%%%%",
+    ".%%%%o%%%%%%%%%%rrr%%%%%%%",
+    ".%%%%%%%%%%%oo%%rrr%%%oooo",
+    ".%%%%%%%%%%%ooo%%rr%%%%ooo",
+    ".%%%%%%%%%%%%%%%.rr%%%%ooo",
+    "T%.%%%%%%%%%%%%TTrrr%%%%oo",
+    ".%.%%%%%.%%%%TTTTrrr%%.%o%",
+    "%%%%%%%%%%%%%TTTTrrr%%%%%%",
+    "%%.T%%.%%%%%%TTTTrrr%%%%%%",
+    "%%TT%%%%%%%%ooTTTrrr%..%%%",
+    "%%%%%%%%%...o....rrr....%%",
+    "%%%%%%%%%%%%.....rrrTTT.%%",
+    "%%%%.%%%%%%%.....rrrTTT.%%",
+    "%%%%%%%%%%%%.....rrrTTT.%%",
+    ".%%%%%%%%%%%oo%..rrrTTTT.%",
+    "%%%%%%%o%%%%ooo..rrrTTT%%%",
+    "%%%%%oooooooToo..rrrT%%%%%",
+    "%%%%oooooooo.ooTTrrr%%%%%%",
+    "%%%%ooooooooooTTTrrr%%%%%%",
+    "%%%%%oo%%oooo.TTTrrr%%%%%%",
+    "%%%%.o%%%%%TTTTTTrrr%%%%.%",
+    "%%%%%%%%%%%TTTTTTrrr%%%%%%",
+    "%%%%%%.%%%....TT%rr%%%%ooo",
+    "%%%%%%%%%%%...TT%rr%oooooo",
+    "%%%%%%%%%%%....Trrr%oooooo",
+    "%%%%%TT%%%%...TTrrr%oooooo",
+    "%%%%%.TT%%......rrr%oooooo",
+    "%%%%%.TT%.......rrr%oooooo",
+    "oooo%%..........rr%oo%%%%%",
+    "oooo%%......o..rrr%oo%%%%%",
+    "oooo%%.....ooTTrrr%oo%%%.%",
+    "%ooo%%%..oo..o%rrr%ooo%%%%",
+    "%%oo%%%%%%%ooo%rrr%%+++%%%",
+    "%%%%oooo%%%ooo%rr%%%+++www",
+    "%%%%ooooo%%oo%rrr%%%%%%%%%",
+    "%%%%ooooo%%oo%rrr%%%%%%%%%",
+    "%%%%oooooo%oo%rrr%%%%%...T",
+    "TT%%.oooooooo%rrr%%%%%%%%T",
+    "TT%%%%oooooo%%rrr%%%%%%%%T",
+    "..%%%%ooooo%%%rr%%%%%%%%TT",
+    "...%%%.%%%%%%rrr%%%%%%%ooo",
+    "..%%%%%%%%%%%rrr.%%%%%%ooo",
+    "..%%%%o%%%.%%rrr.%%%..%ooo",
+    "..%ooooo%%.%%rrr.%%%%%%ooo",
+    "..%%%oo%%%.%Trrr..%%%%%%%T",
+    "...%%%%%%%%%%rrrT.%%%%%%%T",
+    "...%%%%%%%%%%rrr.%%%%%.%%T",
+    "..T%%%%%%%%%%rr%%%%%%%%%%%",
+    "...%%%%%%%%%rrr%%%%%%%%%%%",
+    "...%%%%%%%%%rrr%%%%%%%%%%%",
+    "T..%.%%%%%%Trrr%%%.%%%%%%%",
+    "T.%%%%%%%%%%rrr%%%%%%%..%%",
+    "%%%%%%.%%%%%rr%%%%%TTT..%%",
+    "%%%%%%%%%%%rrr%%%%TTTTTT%%",
+    "..%%%%%%%%%rrr%%%%TTTTTT%%",
+    "%%%%%%%%%%%rrr%%%.TTT.TTTT",
+    "%%%%....%%%rrr%%%......TTT",
+    "%%%%.%%%%%%rr%%%%%....%%TT",
+    "%%%%%%%%.%rrr%.%%%.%%%%%%T",
+    "%%%%%%%%%%rrr%.%%%%%%%%%%%",
+    "o%%%%%%%.%rr%%...%%%%%%%%%",
+    "o%%TT....rrr%%%%%%%%%%%%%%",
+    "%%....T..rrr%%%%%%%%%%%%%%",
+    "%%....TTrrr%%%%%%%%%%%%%%%",
+    "%%.ooooTrrr%%%%%%%%%%%%%%%",
+    "%%ooooo%rrr%%%%%%%%%%%%%%%",
+    "%%oooooTrrr%%%%%%%%%%%%%%%",
+    "%%ooooTTrrr%%%%%%%%%%%%%%%",
+    "%%%%%TT.rr.%%TT%.%%%%%%%%%",
+    "%%%%%TTTrr.%TTTT%%%%%%%%%%",
+    "%%%%TTTrrr.%TTTT%%%%%%%%o%",
+    "%%%%.T.rrrTT.TTT%%%%%%%%o%",
+    "%%%%%%%rrr%.T....%%..%%%o%",
+    "%%%%%%%rrr%T..........%%%%",
+    "%%%%%%%rrr%......TTT...%%%",
+    "%%%%%%%rrr%%.....TT.....%%",
+    "%%%%%%%rr%%%............T%",
+    "%%%%%%rrr%%%TTTT..T.....T%",
+    "%%...%rrr%%TTT..T......TTT",
+    "%%%%%%rrr%%%T%%TT......TTT",
+    "%%%%%%rrr%%%%%%%.T.....TT%",
+    "%%%%%%rrr%%%%%%%oo....T.T%",
+    "%%%%%.rrr.%%%%ooooo...TTT%",
+    "oo%%%.rrr%%%%%oo%%oo.TTTT%",
+    "oo%%%Trrr%%ooo%%%%oo%TTTTT",
+    "oo%%%.rrr%%%oo%%%%%%.TTTTT",
+    "%%.%T.rrr%%%.%%%%%%..TTTTT",
+    "%%%%T.rrr%%%%%%%%%%...TTT%",
+    "%%%%%.rrr%%%%%%%%%%%.TTT%%",
+    "%%%%%.rrr.%%%%%%%%%%%T..%%",
+    "%%%%..rrr.%%%%%%%%%%%%.%.%",
+    "%%%%o%rrr...%%%%%%%%%%%%%%",
+    "%%%%+++rr..TT%.%%T%%%%%%%%",
+    "%%%%+++www.T%%%%%T%%%%%%%%",
+    "%%%%%..rrr%%%%%%%%%%%%%%%%",
+    "%%%%%o%rrr%%%%%%%%%%%%%%%%",
+    "%%%%%oo%rr%%%%%%%%%%%%%%%%",
+    "..%%%%o%rr%%%%%%%%%%%%%%%%",
+    "..%%%%o%rr%%%%%%%%.%%%%%%%",
+    "..%%%%%rrr%%%%%%%%%%%%%%%.",
+    "...%%%%rrr%%%%%%%%%%%%%%%.",
+    "%....%%rrr%%%%%%%%%%%%%%%.",
+    "%%.TTo%rrr%%%%%%%%%%%%%%%.",
+    "%%...o%rrr%%%%%%%%%%%%%%%%",
+    "%%...o%rrr..%%%%..%%%%%%%%",
+    "%%TToo%rrrTT%%%%%%%%%%%%%%",
+    "%%..ooo%rrr%.%T%%%%%%%%%%%",
+    "%%...oo%rrr%%%%%%%%%%%%%%%",
+    "%%.%%%oo.rr%%%%%%%%%%%%%%%",
+    "%%.%%%oo%rrr%%%%%%%%%%%%%%",
+    "%%%...%%%rrr%%%%%%%%%%%%%%",
+    "%%%%%%.%%%rr%oo%%%%%%%%%%%",
+    ".%%%%%.%%%rrr%oo%%%%%%%%%%",
+    "%%%%%%%%%%rrr%oooo%%%%%%%%",
+    "%%%%.%%%%%rrr%oo%%%%.%%%%%",
+    "%%%%%%%%..%rr%oo%%%%.%%%%%"
+  ],
+  "parts": [
+    {
+      "enemy": "frogtank",
+      "x": 13,
+      "y": 258,
+      "fire": [],
+      "beat": "teach"
+    },
+    {
+      "enemy": "frogtank",
+      "x": 7,
+      "y": 232,
+      "beat": "danger"
+    },
+    {
+      "enemy": "duckboat",
+      "x": 10.546300220470037,
+      "y": 229,
+      "fire": ["wave"]
+    },
+    {
+      "enemy": "duckboat",
+      "x": 5,
+      "y": 215,
+      "fire": ["wave"]
+    },
+    {
+      "enemy": "duckboat",
+      "x": 20,
+      "y": 214
+    },
+    {
+      "enemy": "frogtank",
+      "x": 18,
+      "y": 208
+    },
+    {
+      "enemy": "duckboat",
+      "x": 8,
+      "y": 200,
+      "fire": ["wave"]
+    },
+    {
+      "enemy": "lanternbarge",
+      "x": 13.38550063979805,
+      "y": 143.5
+    },
+    {
+      "enemy": "frogtank",
+      "x": 12.501124124455053,
+      "y": 139
+    },
+    {
+      "enemy": "lanternbarge",
+      "x": 11.540648246205823,
+      "y": 134.5
+    },
+    {
+      "enemy": "frogtank",
+      "x": 10.366673757513416,
+      "y": 130
+    },
+    {
+      "enemy": "lanternbarge",
+      "x": 9.352643818533956,
+      "y": 125.5
+    },
+    {
+      "enemy": "frogtank",
+      "x": 8.234233962552118,
+      "y": 121
+    },
+    {
+      "enemy": "frogtank",
+      "x": 6,
+      "y": 69
+    },
+    {
+      "enemy": "frogtank",
+      "x": 19,
+      "y": 68
+    },
+    {
+      "enemy": "lanternbarge",
+      "x": 15.640494192774474,
+      "y": 63
+    },
+    {
+      "enemy": "duckboat",
+      "x": 4,
+      "y": 60,
+      "fire": ["wave"]
+    },
+    {
+      "enemy": "duckboat",
+      "x": 22,
+      "y": 60
+    },
+    {
+      "enemy": "frogtank",
+      "x": 19.5,
+      "y": 71.5,
+      "feather": true
+    }
+  ],
+  "movers": [
+    {
+      "id": "raft-1",
+      "look": "lilyraft",
+      "rect": [1.8, 1.4],
+      "path": [
+        [5, 183],
+        [12, 181]
+      ],
+      "period": 9,
+      "row": 196,
+      "carries": [
+        {
+          "enemy": "frogtank",
+          "dx": 0,
+          "dy": 0,
+          "fire": ["burst", "ring6"]
+        }
+      ]
+    },
+    {
+      "id": "raft-2",
+      "look": "lilyraft",
+      "rect": [1.8, 1.4],
+      "path": [
+        [20, 176],
+        [13, 174]
+      ],
+      "period": 9,
+      "row": 189,
+      "carries": [
+        {
+          "enemy": "frogtank",
+          "dx": 0,
+          "dy": 0,
+          "fire": ["burst", "ring6"]
+        }
+      ]
+    },
+    {
+      "id": "raft-3",
+      "look": "lilyraft",
+      "rect": [1.8, 1.4],
+      "path": [
+        [8, 166],
+        [18, 164]
+      ],
+      "period": 9,
+      "row": 179,
+      "carries": [
+        {
+          "enemy": "frogtank",
+          "dx": 0,
+          "dy": 0,
+          "fire": ["burst", "ring6"]
+        }
+      ]
+    },
+    {
+      "id": "raft-4",
+      "look": "lilyraft",
+      "rect": [1.8, 1.4],
+      "path": [
+        [18, 53],
+        [8, 51]
+      ],
+      "period": 9,
+      "row": 66,
+      "carries": [
+        {
+          "enemy": "frogtank",
+          "dx": 0,
+          "dy": 0,
+          "fire": ["burst", "ring6"]
+        }
+      ]
+    }
+  ],
+  "hazards": [
+    {
+      "kind": "fog",
+      "row": 234,
+      "until": 188
+    },
+    {
+      "kind": "fog",
+      "row": 96,
+      "until": 46
+    }
+  ],
+  "waves": [
+    {
+      "row": 261,
+      "formation": "v",
+      "enemy": "moth",
+      "count": 5,
+      "from": 13,
+      "move": {
+        "kind": "line",
+        "angle": 90,
+        "speed": 3.5
+      },
+      "fire": []
+    },
+    {
+      "row": 249,
+      "formation": "line",
+      "enemy": "moth",
+      "count": 5,
+      "from": -1,
+      "move": {
+        "kind": "swoop",
+        "to": [12, 10],
+        "speed": 6
+      }
+    },
+    {
+      "row": 241,
+      "enemy": "cache",
+      "from": 18,
+      "move": {
+        "kind": "hover",
+        "to": [18, 5],
+        "hold": 3,
+        "leave": "up"
+      }
+    },
+    {
+      "row": 236,
+      "formation": "column",
+      "enemy": "moth",
+      "count": 4,
+      "from": 6,
+      "move": {
+        "kind": "sine",
+        "amp": 3,
+        "freq": 0.4,
+        "speed": 3
+      }
+    },
+    {
+      "row": 222,
+      "formation": "pincer",
+      "enemy": "hopkite",
+      "count": 6,
+      "move": {
+        "kind": "swoop",
+        "to": [13, 11],
+        "speed": 7
+      }
+    },
+    {
+      "row": 203,
+      "formation": "v",
+      "enemy": "moth",
+      "count": 7,
+      "from": 13,
+      "leader": "redglider",
+      "move": {
+        "kind": "line",
+        "angle": 90,
+        "speed": 4
+      }
+    },
+    {
+      "row": 193,
+      "formation": "line",
+      "enemy": "moth",
+      "count": 6,
+      "from": 25,
+      "move": {
+        "kind": "swoop",
+        "to": [10, 12],
+        "speed": 6
+      }
+    },
+    {
+      "row": 176,
+      "formation": "ring",
+      "enemy": "moth",
+      "count": 6,
+      "from": 13,
+      "move": {
+        "kind": "orbit",
+        "to": [13, 6],
+        "r": 3,
+        "spin": 90,
+        "hold": 5,
+        "leave": "up"
+      },
+      "beat": "mix"
+    },
+    {
+      "row": 166,
+      "formation": "snake",
+      "enemy": "moth",
+      "count": 6,
+      "from": 2,
+      "move": {
+        "kind": "path",
+        "points": [
+          [2, -1],
+          [8, 8],
+          [18, 6],
+          [22, 14],
+          [26, 16]
+        ],
+        "speed": 5.5
+      }
+    },
+    {
+      "row": 156,
+      "enemy": "cache",
+      "from": 6,
+      "move": {
+        "kind": "hover",
+        "to": [6, 5],
+        "hold": 3,
+        "leave": "up"
+      }
+    },
+    {
+      "row": 138,
+      "formation": "line",
+      "enemy": "moth",
+      "count": 5,
+      "from": -1,
+      "move": {
+        "kind": "swoop",
+        "to": [6, 12],
+        "speed": 6
+      }
+    },
+    {
+      "row": 128,
+      "formation": "line",
+      "enemy": "moth",
+      "count": 5,
+      "from": 25,
+      "move": {
+        "kind": "swoop",
+        "to": [18, 12],
+        "speed": 6
+      }
+    },
+    {
+      "row": 118,
+      "formation": "box",
+      "enemy": "hopkite",
+      "count": 4,
+      "from": 13,
+      "move": {
+        "kind": "line",
+        "angle": 90,
+        "speed": 4
+      },
+      "fire": []
+    },
+    {
+      "row": 98,
+      "id": "g1",
+      "formation": "wall",
+      "enemy": "moth",
+      "count": 6,
+      "from": 13,
+      "move": {
+        "kind": "line",
+        "angle": 90,
+        "speed": 4.5
+      }
+    },
+    {
+      "after": "g1",
+      "wait": 0.5,
+      "id": "g2",
+      "formation": "v",
+      "enemy": "moth",
+      "count": 7,
+      "from": 13,
+      "leader": "redglider",
+      "move": {
+        "kind": "line",
+        "angle": 90,
+        "speed": 4.5
+      }
+    },
+    {
+      "after": "g2",
+      "wait": 0.5,
+      "id": "g3",
+      "formation": "pincer",
+      "enemy": "moth",
+      "count": 6,
+      "move": {
+        "kind": "dive",
+        "speed": 8
+      }
+    },
+    {
+      "after": "g3",
+      "wait": 0.5,
+      "formation": "stack",
+      "enemy": "redglider",
+      "count": 4,
+      "from": 8,
+      "move": {
+        "kind": "line",
+        "angle": 95,
+        "speed": 4.5
+      }
+    },
+    {
+      "row": 63,
+      "formation": "column",
+      "enemy": "moth",
+      "count": 5,
+      "from": 13,
+      "move": {
+        "kind": "sine",
+        "amp": 4,
+        "freq": 0.3,
+        "speed": 3.2
+      }
+    },
+    {
+      "row": 53,
+      "formation": "v",
+      "enemy": "moth",
+      "count": 5,
+      "from": 13,
+      "move": {
+        "kind": "line",
+        "angle": 90,
+        "speed": 4
+      },
+      "mirror": true
+    },
+    {
+      "row": 43,
+      "enemy": "cache",
+      "from": 18,
+      "move": {
+        "kind": "hover",
+        "to": [18, 5],
+        "hold": 3,
+        "leave": "up"
+      }
+    },
+    {
+      "row": 36,
+      "formation": "ring",
+      "enemy": "moth",
+      "count": 6,
+      "from": 13,
+      "move": {
+        "kind": "orbit",
+        "to": [13, 6],
+        "r": 3,
+        "spin": -90,
+        "hold": 5,
+        "leave": "up"
+      }
+    },
+    {
+      "row": 28,
+      "formation": "line",
+      "enemy": "hopkite",
+      "count": 6,
+      "from": 8,
+      "move": {
+        "kind": "sine",
+        "amp": 2,
+        "freq": 0.4,
+        "speed": 4
+      },
+      "fire": []
+    }
+  ],
+  "checkpoints": [183, 103],
+  "forks": [],
+  "setpieces": [
+    {
+      "kind": "convoy",
+      "row": 146,
+      "until": 111
+    },
+    {
+      "kind": "gauntlet",
+      "row": 98,
+      "until": 78
+    }
+  ]
+}

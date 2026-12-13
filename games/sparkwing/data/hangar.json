@@ -1,0 +1,74 @@
+{
+  "colours": [
+    {
+      "id": "sunset",
+      "look": "sparkwing",
+      "name": "col.sunset",
+      "unlock": {
+        "start": true
+      }
+    },
+    {
+      "id": "mint",
+      "look": "sparkwing-mint",
+      "name": "col.mint",
+      "unlock": {
+        "rank": "a",
+        "stage": "harbour"
+      }
+    },
+    {
+      "id": "sky",
+      "look": "sparkwing-sky",
+      "name": "col.sky",
+      "unlock": {
+        "rank": "a",
+        "stage": "canyon"
+      }
+    },
+    {
+      "id": "berry",
+      "look": "sparkwing-berry",
+      "name": "col.berry",
+      "unlock": {
+        "rank": "a",
+        "stage": "marsh"
+      }
+    },
+    {
+      "id": "plum",
+      "look": "sparkwing-plum",
+      "name": "col.plum",
+      "unlock": {
+        "rank": "a",
+        "stage": "frost"
+      }
+    },
+    {
+      "id": "lemon",
+      "look": "sparkwing-lemon",
+      "name": "col.lemon",
+      "unlock": {
+        "rank": "a",
+        "stage": "gears"
+      }
+    },
+    {
+      "id": "snow",
+      "look": "sparkwing-snow",
+      "name": "col.snow",
+      "unlock": {
+        "rank": "a",
+        "stage": "tower"
+      }
+    },
+    {
+      "id": "gold",
+      "look": "sparkwing-gold",
+      "name": "col.gold",
+      "unlock": {
+        "bonus": true
+      }
+    }
+  ]
+}

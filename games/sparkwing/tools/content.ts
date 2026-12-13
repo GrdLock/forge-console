@@ -187,7 +187,7 @@ export const BACKGROUNDS = {
       {
         kind: "high-clouds",
         color: "#ffffff",
-        factor: 1.55,
+        factor: 1.5,
         seed: 5,
         alpha: 0.55,
         speed: 0.6,
@@ -202,7 +202,7 @@ export const BACKGROUNDS = {
       {
         kind: "high-clouds",
         color: "#fff2e0",
-        factor: 1.6,
+        factor: 1.5,
         seed: 9,
         alpha: 0.35,
         speed: 0.5,
@@ -233,7 +233,7 @@ export const BACKGROUNDS = {
       {
         kind: "high-clouds",
         color: "#f4faff",
-        factor: 1.55,
+        factor: 1.5,
         seed: 16,
         alpha: 0.6,
         speed: 0.7,
@@ -281,7 +281,7 @@ export const BACKGROUNDS = {
       {
         kind: "high-clouds",
         color: "#ffe0d0",
-        factor: 1.6,
+        factor: 1.5,
         seed: 24,
         alpha: 0.5,
         speed: 0.8,
@@ -313,7 +313,7 @@ export const BACKGROUNDS = {
       {
         kind: "high-clouds",
         color: "#b8a8e0",
-        factor: 1.6,
+        factor: 1.5,
         seed: 27,
         alpha: 0.45,
         speed: 1.2,
@@ -344,7 +344,7 @@ export const BACKGROUNDS = {
       {
         kind: "high-clouds",
         color: "#ffffff",
-        factor: 1.55,
+        factor: 1.5,
         seed: 31,
         alpha: 0.6,
         speed: 0.6,

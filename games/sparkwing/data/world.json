@@ -1,0 +1,45 @@
+{
+  "title": "game.title",
+  "stages": ["harbour", "canyon", "marsh", "frost", "gears", "tower"],
+  "titleScene": {
+    "stage": "harbour",
+    "row": 170
+  },
+  "callsigns": [
+    "cs.ace",
+    "cs.breeze",
+    "cs.comet",
+    "cs.dash",
+    "cs.echo",
+    "cs.flicker",
+    "cs.gusty",
+    "cs.hopper",
+    "cs.jet",
+    "cs.kestrel",
+    "cs.loop",
+    "cs.mango"
+  ],
+  "map": {
+    "harbour": [300, 560],
+    "canyon": [460, 430],
+    "marsh": [330, 290],
+    "frost": [560, 190],
+    "gears": [800, 280],
+    "tower": [900, 450]
+  },
+  "mapScene": {
+    "stage": "harbour",
+    "row": 100
+  },
+  "credits": [
+    "cr.title",
+    "cr.made",
+    "cr.zuzu",
+    "cr.nana",
+    "cr.gristle",
+    "cr.bolts",
+    "cr.art",
+    "cr.sound",
+    "cr.thanks"
+  ]
+}
