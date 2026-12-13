@@ -343,6 +343,7 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
     if (bot) return;
     screen = "results";
     cursor = 0;
+    bannerT = 0;
     sound("medal");
   }
 
@@ -1696,7 +1697,10 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
   }
 
   // ---- the bot test interface --------------------------------------------------------------------
-  const test: GameUnderTest & { warp(to: number, budget?: number): boolean } = {
+  const test: GameUnderTest & {
+    warp(to: number, budget?: number): boolean;
+    fly(seconds: number): string;
+  } = {
     levels: () => [...order, "game"],
     start(level: string, options: StartOptions & { route?: number }) {
       bot = true;
@@ -1728,6 +1732,21 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
         this.step(this.pilot());
       }
       return false;
+    },
+    /**
+     * Tools only (`games:walk` and the screen pictures): the pilot flies ordinary play (not the
+     * bot's) for up to `seconds`, stopping as soon as another screen comes up. Returns the screen.
+     */
+    fly(seconds: number): string {
+      for (let i = 0; i < seconds * 60; i++) {
+        if (bot || screen !== "play" || !sim) break;
+        pilot ??= createPilot(sim);
+        tick++;
+        bannerT = Math.max(0, bannerT - 1 / 60);
+        pad.update(intentToPad(pilot.intent()));
+        stepPlay();
+      }
+      return screen;
     },
     step(p: PadState) {
       if (!bot || !sim) return;
