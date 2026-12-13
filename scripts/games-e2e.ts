@@ -187,12 +187,33 @@ try {
   check("kid: the game shows no error", page.error === "none", page);
 
   // --- B (J) goes back inside a package game; Select (Right Shift) always leaves -------------------
+  // The game must be running before a key means anything: a tap on a title the loop has not
+  // reached yet waits and lands together with the next one, and B on the title leaves the game.
+  // So wait until the page is drawing (its image is not a blank frame), tap A as a person does,
+  // and wait for the screen to change before tapping B.
+  const imageSize = async () =>
+    (
+      await pageFor("forge-game://")
+        ?.screenshot()
+        .catch(() => undefined)
+    )?.length ?? 0;
+  const titleSize = await (async () => {
+    let size = 0;
+    await waitFor("the title to be drawn", async () => (size = await imageSize()) > 30000);
+    return size;
+  })();
   await pageFor("forge-game://")
-    ?.keyboard.press("Space")
+    ?.keyboard.press("Space", { delay: 120 })
     .catch(() => undefined);
-  await sleep(1500);
+  const left = await waitFor(
+    "A to leave the title",
+    async () => Math.abs((await imageSize()) - titleSize) > titleSize * 0.05,
+    10000,
+  );
+  check("kid: A (Space) leaves the title", left, { titleSize });
+  await sleep(1000);
   await pageFor("forge-game://")
-    ?.keyboard.press("KeyJ")
+    ?.keyboard.press("KeyJ", { delay: 120 })
     .catch(() => undefined);
   await sleep(1500);
   check("kid: B (J) goes back in the game and doesn't close it", await hasPage("forge-game://"));
