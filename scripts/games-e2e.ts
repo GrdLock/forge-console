@@ -531,6 +531,98 @@ try {
   await ipc({ type: "play.stop", playId: ta.data?.playId });
   await inPage("/shell/ui/", "window.forge.game.close()");
 
+  // --- the shooter: the same wall, then its opening on the page by name ---------------------------
+  await ipc({ type: "mode.enterAdult", pin: "1234" });
+  check(
+    "adult: Sparkwing is listed as a built-in package",
+    ((await ipc({ type: "games.list" })).data?.games as { id: string; builtin: boolean }[]).some(
+      (g) => g.id === "builtin-sparkwing" && g.builtin,
+    ),
+  );
+  await ipc({ type: "mode.enterKid" });
+  const sDenied = await ipc({ type: "game.play", id: "builtin-sparkwing" });
+  check(
+    "kid: playing Sparkwing is 'not found' before approval",
+    !sDenied.ok && sDenied.code === "not-found",
+    sDenied,
+  );
+  await ipc({ type: "mode.enterAdult", pin: "1234" });
+  check(
+    "adult approves Sparkwing",
+    (await ipc({ type: "approvals.set", kind: "games", id: "builtin-sparkwing", approved: true }))
+      .ok,
+  );
+  await ipc({ type: "mode.enterKid" });
+  const splay = await ipc({ type: "game.play", id: "builtin-sparkwing" });
+  check("kid: Sparkwing plays once approved", splay.ok && splay.data?.kind === "package", splay);
+  const sId = splay.data?.playId as string;
+  await inPage("/shell/ui/", `window.forge.game.open(${JSON.stringify(sId)})`);
+  check(
+    "kid: Sparkwing's page has a canvas",
+    await waitFor("Sparkwing to draw", async () =>
+      inPage<boolean>("forge-game://", "document.querySelectorAll('#stage canvas').length > 0"),
+    ),
+  );
+  await sleep(2500);
+  await shot("kid-sparkwing-title");
+  const spage = await inPage<Record<string, unknown>>(
+    "forge-game://",
+    `({
+      testHook: typeof window.__forge !== "undefined" || typeof window.forgeGameTest !== "undefined",
+      error: getComputedStyle(document.querySelector("#errors")).display,
+    })`,
+  );
+  check("kid: no test hook in Sparkwing's page", spage.testHook === false, spage);
+  check("kid: Sparkwing shows no error", spage.error === "none", spage);
+  await ttap("Space", 1200); // the title: New game
+  await ttap("KeyJ", 1200, 0); // skip the story with B
+  await ttap("Space", 2500); // the stage intro
+  await gt()?.keyboard.down("Space"); // fire while flying about
+  for (const k of ["ArrowLeft", "ArrowUp", "ArrowRight"]) {
+    await gt()?.keyboard.down(k);
+    await sleep(900);
+    await gt()?.keyboard.up(k);
+  }
+  await gt()?.keyboard.up("Space");
+  await shot("kid-sparkwing-play");
+  await ttap("Enter", 700); // pause
+  await shot("kid-sparkwing-pause");
+  check("kid: Sparkwing pauses and stays up", await hasPage("forge-game://"));
+  await ttap("KeyJ", 600); // B keeps flying
+  check("kid: B inside Sparkwing doesn't close it", await hasPage("forge-game://"));
+  await gt()
+    ?.keyboard.press("ShiftRight")
+    .catch(() => undefined);
+  check(
+    "kid: Select (Right Shift) leaves Sparkwing from any screen",
+    await waitFor("Sparkwing to close", async () => !(await hasPage("forge-game://")), 10000),
+  );
+  await ipc({ type: "play.stop", playId: sId });
+  await ipc({ type: "mode.enterAdult", pin: "1234" });
+  const sa = await ipc({ type: "game.play", id: "builtin-sparkwing" });
+  await inPage("/shell/ui/", `window.forge.game.open(${JSON.stringify(sa.data?.playId)})`);
+  await waitFor(
+    "the adult Sparkwing page",
+    async () =>
+      (await inPage<unknown>("forge-game://", "typeof window.__forge !== 'undefined'")) === true,
+  );
+  const sreached: string[] = [await tScreen()];
+  for (const [key, delay] of [
+    ["Space", 70],
+    ["KeyJ", 0],
+  ] as const) {
+    await ttap(key, 900, delay);
+    sreached.push(await tScreen());
+  }
+  check(
+    "adult: Sparkwing's title and story reach the stage intro with no scene fault",
+    sreached.join(" ") === "title:0 story:0 intro:0",
+    sreached,
+  );
+  await shot("adult-sparkwing");
+  await ipc({ type: "play.stop", playId: sa.data?.playId });
+  await inPage("/shell/ui/", "window.forge.game.close()");
+
   // --- the time limit stops package play ----------------------------------------------------------
   const used = ((await ipc({ type: "state" })).data?.time as { usedMinutes: number }).usedMinutes;
   const limit = Math.ceil(used) + 3;
