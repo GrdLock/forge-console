@@ -14,6 +14,7 @@ import {
   type FrameScene,
   type LevelScene,
   SCENE_CAPS,
+  type BulletGroup,
   type SceneEffect,
   type SceneSprite,
   type SceneText,
@@ -40,6 +41,8 @@ export interface Checked<T> {
 
 /** The highest tile code a top-down level may use (the adventure's tile table). */
 export const TOP_TILE_MAX = 63;
+/** The highest tile code an aerial level may use (the shooter's tile table). */
+export const AERIAL_TILE_MAX = 47;
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const BOUND = 5000;
@@ -76,15 +79,18 @@ export function checkLevelScene(raw: unknown, vocab: SceneVocabulary): Checked<L
   if (music !== null && !(typeof music === "string" && vocab.music.has(music))) {
     faults.push("unknown music");
   }
-  if (view !== undefined && view !== "side" && view !== "top") faults.push("unknown view");
+  if (view !== undefined && view !== "side" && view !== "top" && view !== "aerial")
+    faults.push("unknown view");
   // a top view has its own, smaller set of tile codes
   if (view === "top" && !(tiles as number[]).every((t) => t <= TOP_TILE_MAX))
     faults.push("tile code over the top-down maximum");
+  if (view === "aerial" && !(tiles as number[]).every((t) => t <= AERIAL_TILE_MAX))
+    faults.push("tile code over the aerial maximum");
   if (faults.length) return { scene: null, faults };
   return {
     scene: {
       type: "level",
-      ...(view === "top" ? { view: "top" as const } : {}),
+      ...(view === "top" || view === "aerial" ? { view: view as "top" | "aerial" } : {}),
       width: w,
       height: h,
       tiles: tiles as number[],
@@ -221,10 +227,50 @@ export function checkFrameScene(raw: unknown, vocab: SceneVocabulary): Checked<F
       opt(s.alpha, (v) => num(v, 0, 1)) &&
       opt(s.z, (v) => num(v, -10, 10)) &&
       opt(s.tint, isHex) &&
-      opt(s.t, (v) => num(v, 0, 1e6));
+      opt(s.t, (v) => num(v, 0, 1e6)) &&
+      opt(s.flash, (v) => num(v, 0, 1)) &&
+      opt(s.lift, (v) => num(v, 0, 6));
     if (!ok) fault("sprite with an unknown look or bad values");
     return ok;
   });
+
+  // bullets: a few groups of one look each, positions inside the world and under the cap in all
+  let bulletBudget = SCENE_CAPS.bullets;
+  const bullets: BulletGroup[] = [];
+  if (raw.bullets !== undefined) {
+    for (const g of capped<unknown>("bulletGroups", raw.bullets)) {
+      const ok =
+        isRecord(g) &&
+        typeof g.look === "string" &&
+        vocab.looks.has(g.look) &&
+        Array.isArray(g.xy) &&
+        g.xy.length % 2 === 0 &&
+        (g.xy as unknown[]).every((v) => num(v, -4, SCENE_CAPS.levelSide + 4)) &&
+        opt(
+          g.ang,
+          (a) =>
+            Array.isArray(a) &&
+            a.length * 2 === (g.xy as unknown[]).length &&
+            a.every((v) => num(v, -50, 50)),
+        );
+      if (!ok) {
+        fault("bullet group with an unknown look or bad positions");
+        continue;
+      }
+      const xy = g.xy as number[];
+      const n = xy.length / 2;
+      if (n > bulletBudget) fault("too many bullets");
+      const keep = Math.min(n, bulletBudget);
+      bulletBudget -= keep;
+      const ang = g.ang as number[] | undefined;
+      if (keep > 0)
+        bullets.push({
+          look: g.look as string,
+          xy: keep === n ? xy : xy.slice(0, keep * 2),
+          ...(ang ? { ang: keep === n ? ang : ang.slice(0, keep) } : {}),
+        });
+    }
+  }
 
   const effects = capped<SceneEffect>("effects", raw.effects).filter((e) => {
     const ok =
@@ -260,6 +306,7 @@ export function checkFrameScene(raw: unknown, vocab: SceneVocabulary): Checked<F
       tick: num(raw.tick, 0, 1e9) ? (raw.tick as number) : 0,
       camera,
       sprites,
+      ...(bullets.length ? { bullets } : {}),
       tileEdits,
       texts: common.texts,
       hud: common.hud,

@@ -245,6 +245,56 @@
       "file": "sounds/creak.wav",
       "volume": 0.6,
       "source": "forge-made"
+    },
+    "shot": {
+      "file": "sounds/shot.wav",
+      "volume": 0.35,
+      "source": "forge-made"
+    },
+    "zap": {
+      "file": "sounds/zap.wav",
+      "volume": 0.5,
+      "source": "forge-made"
+    },
+    "boom": {
+      "file": "sounds/boom.wav",
+      "volume": 0.6,
+      "source": "forge-made"
+    },
+    "boom-big": {
+      "file": "sounds/boom-big.wav",
+      "volume": 0.7,
+      "source": "forge-made"
+    },
+    "bomb": {
+      "file": "sounds/bomb.wav",
+      "volume": 0.7,
+      "source": "forge-made"
+    },
+    "powerup": {
+      "file": "sounds/powerup.wav",
+      "volume": 0.6,
+      "source": "forge-made"
+    },
+    "medal": {
+      "file": "sounds/medal.wav",
+      "volume": 0.6,
+      "source": "forge-made"
+    },
+    "extend": {
+      "file": "sounds/extend.wav",
+      "volume": 0.6,
+      "source": "forge-made"
+    },
+    "warn": {
+      "file": "sounds/warn.wav",
+      "volume": 0.5,
+      "source": "forge-made"
+    },
+    "graze": {
+      "file": "sounds/graze.wav",
+      "volume": 0.4,
+      "source": "forge-made"
     }
   },
   "music": {
@@ -273,6 +323,46 @@
     "amb-sea": {
       "file": "music/amb-sea.wav",
       "volume": 0.5,
+      "source": "forge-made"
+    },
+    "sky-title": {
+      "file": "music/sky-title.wav",
+      "volume": 0.55,
+      "source": "forge-made"
+    },
+    "sky-harbour": {
+      "file": "music/sky-harbour.wav",
+      "volume": 0.55,
+      "source": "forge-made"
+    },
+    "sky-canyon": {
+      "file": "music/sky-canyon.wav",
+      "volume": 0.55,
+      "source": "forge-made"
+    },
+    "sky-marsh": {
+      "file": "music/sky-marsh.wav",
+      "volume": 0.55,
+      "source": "forge-made"
+    },
+    "sky-frost": {
+      "file": "music/sky-frost.wav",
+      "volume": 0.55,
+      "source": "forge-made"
+    },
+    "sky-gears": {
+      "file": "music/sky-gears.wav",
+      "volume": 0.55,
+      "source": "forge-made"
+    },
+    "sky-storm": {
+      "file": "music/sky-storm.wav",
+      "volume": 0.55,
+      "source": "forge-made"
+    },
+    "sky-boss": {
+      "file": "music/sky-boss.wav",
+      "volume": 0.55,
       "source": "forge-made"
     }
   }

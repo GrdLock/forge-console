@@ -21,8 +21,11 @@ export interface LevelScene {
   readonly music: string | null;
   /** A dark level: the page dims everything except a light around `overlay.light`. */
   readonly dark: boolean;
-  /** How the tiles are seen: from the side (the default; a platformer) or from above (an adventure). */
-  readonly view?: "side" | "top";
+  /**
+   * How the tiles are seen: from the side (the default; a platformer), from above (an adventure)
+   * or from high in the sky (a shooter's aerial view, with its own tile codes).
+   */
+  readonly view?: "side" | "top" | "aerial";
 }
 
 export interface SceneSprite {
@@ -40,6 +43,18 @@ export interface SceneSprite {
   readonly tint?: string;
   /** Seconds into the animation, so every sprite wiggles on its own beat. */
   readonly t?: number;
+  /** A white hit flash over the sprite, 0 (none) to 1. */
+  readonly flash?: number;
+  /** Height above the ground in tiles (0 to 6): the page draws its shadow on the ground, offset by it. */
+  readonly lift?: number;
+}
+
+/** Many small things of one look (bullets, shots, sparks): positions as a flat `[x, y, x, y, …]` list in world tiles. */
+export interface BulletGroup {
+  readonly look: string;
+  readonly xy: readonly number[];
+  /** Optional turn of each one in radians (one per position), for things that point the way they fly. */
+  readonly ang?: readonly number[];
 }
 
 export const TEXT_ANCHORS = ["l", "c", "r"] as const;
@@ -83,6 +98,13 @@ export const EFFECT_NAMES = [
   "leaves",
   "ripple",
   "gust",
+  "boom",
+  "boom-big",
+  "spark",
+  "shock",
+  "gears",
+  "smoke",
+  "streak",
 ] as const;
 export type EffectName = (typeof EFFECT_NAMES)[number];
 export interface SceneEffect {
@@ -102,6 +124,8 @@ export interface FrameScene {
     readonly shake: number;
   };
   readonly sprites: readonly SceneSprite[];
+  /** Bullets and other small things drawn in bulk, above the sprites. */
+  readonly bullets?: readonly BulletGroup[];
   readonly tileEdits: readonly { readonly x: number; readonly y: number; readonly code: number }[];
   readonly texts: readonly SceneText[];
   readonly hud: readonly HudIcon[];
@@ -142,6 +166,9 @@ export const SCENE_CAPS = {
   sounds: 16,
   hud: 32,
   lights: 16,
+  bulletGroups: 16,
+  /** Bullet positions in all groups together. */
+  bullets: 1600,
   tileEdits: 256,
   levelTiles: 200 * 100,
   /** The widest (or tallest) level. */

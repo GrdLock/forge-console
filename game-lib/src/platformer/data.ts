@@ -84,7 +84,18 @@ export const BACKGROUND_KINDS = [
   "foreground",
   /** Top-down levels: the land far below a cloud island, seen from above (fields, a river, woods). */
   "valley",
+  /** Aerial levels (a shooter): soft cloud shadows sliding over the ground. */
+  "cloud-shadows",
+  /** Aerial levels: banks of mist low over the ground. */
+  "mist",
+  /** Aerial levels: wisps of cloud above everything, passing faster than the ground. */
+  "high-clouds",
+  /** Aerial levels: the sea far below, seen through open sky. */
+  "sea-far",
 ] as const;
+
+/** Where an aerial level's layer sits: under the ground (seen through open sky), low over it, or high above the planes. */
+export const LAYER_PLACES = ["under", "low", "high"] as const;
 
 export const FOREGROUND_SHAPES = ["grass", "reeds", "icicles", "cloudfront", "leaves"] as const;
 
@@ -109,6 +120,8 @@ const backgroundSchema = z
             alpha: z.number().min(0).max(1).optional(),
             /** For a foreground: what it is. */
             shape: z.enum(FOREGROUND_SHAPES).optional(),
+            /** Aerial levels only: which depth the layer is drawn at (default under). */
+            place: z.enum(LAYER_PLACES).optional(),
           })
           .strict()
           .refine((l) => l.kind === "foreground" || l.factor <= 1, {

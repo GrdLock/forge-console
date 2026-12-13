@@ -86,7 +86,7 @@ describe("the scene boundary (safety layer 4)", () => {
       frame({
         sounds: ["jump", "ring-a-bell"],
         effects: [
-          { name: "boom", x: 0, y: 0 },
+          { name: "kaboom", x: 0, y: 0 },
           { name: "pop", x: 0, y: 0 },
         ],
       }),
@@ -235,6 +235,109 @@ describe("the scene boundary (safety layer 4)", () => {
         vocab,
       );
       expect(r.scene?.effects).toHaveLength(3);
+    });
+  });
+
+  describe("the shooter's additions (session 13b)", () => {
+    const level = (over: Record<string, unknown> = {}) => ({
+      type: "level",
+      width: 4,
+      height: 2,
+      tiles: [0, 1, 2, 47, 3, 4, 5, 6],
+      theme: "meadow",
+      background: "sky",
+      music: null,
+      dark: false,
+      ...over,
+    });
+
+    it("takes an aerial view with codes up to its maximum", () => {
+      const r = checkLevelScene(level({ view: "aerial" }), vocab);
+      expect(r.faults).toEqual([]);
+      expect(r.scene?.view).toBe("aerial");
+    });
+
+    it("refuses an aerial code over the maximum and an unknown view", () => {
+      expect(
+        checkLevelScene(level({ view: "aerial", tiles: [0, 1, 2, 48, 3, 4, 5, 6] }), vocab).scene,
+      ).toBeNull();
+      expect(checkLevelScene(level({ view: "sideways" }), vocab).scene).toBeNull();
+    });
+
+    it("leaves side and top levels as they were", () => {
+      expect(checkLevelScene(level(), vocab).scene?.view).toBeUndefined();
+      expect(checkLevelScene(level({ view: "top" }), vocab).scene?.view).toBe("top");
+    });
+
+    it("passes bullets of known looks", () => {
+      const r = checkFrameScene(frame({ bullets: [{ look: "spark", xy: [1, 2, 3, 4] }] }), vocab);
+      expect(r.faults).toEqual([]);
+      expect(r.scene?.bullets).toEqual([{ look: "spark", xy: [1, 2, 3, 4] }]);
+    });
+
+    it("drops and counts bad bullet groups", () => {
+      for (const g of [
+        { look: "nope", xy: [1, 2] },
+        { look: "spark", xy: [1, 2, 3] },
+        { look: "spark", xy: [1, Number.NaN] },
+        { look: "spark", xy: [1, 9999] },
+        { look: "spark", xy: ["1", "2"] },
+        { look: "spark" },
+        { look: "spark", xy: [1, 2], ang: [1, 2] },
+        { look: "spark", xy: [1, 2], ang: [99] },
+        "spark",
+      ]) {
+        const r = checkFrameScene(frame({ bullets: [g] }), vocab);
+        expect(r.scene?.bullets).toBeUndefined();
+        expect(r.faults).toHaveLength(1);
+      }
+    });
+
+    it("passes a turn per bullet", () => {
+      const r = checkFrameScene(
+        frame({ bullets: [{ look: "spark", xy: [1, 2, 3, 4], ang: [0, 1.5] }] }),
+        vocab,
+      );
+      expect(r.faults).toEqual([]);
+      expect(r.scene?.bullets?.[0]?.ang).toEqual([0, 1.5]);
+    });
+
+    it("caps bullet groups and positions, counting what it drops", () => {
+      const many = Array.from({ length: 20 }, () => ({ look: "spark", xy: [1, 1] }));
+      const r = checkFrameScene(frame({ bullets: many }), vocab);
+      expect(r.scene?.bullets).toHaveLength(16);
+      expect(r.faults).toContain("too many bulletGroups");
+      const xy = Array.from({ length: 2000 * 2 }, () => 1);
+      const r2 = checkFrameScene(frame({ bullets: [{ look: "spark", xy }] }), vocab);
+      expect(r2.scene?.bullets?.[0]?.xy).toHaveLength(1600 * 2);
+      expect(r2.faults).toContain("too many bullets");
+    });
+
+    it("checks a sprite's flash and lift", () => {
+      const sp = (over: Record<string, unknown>) => ({
+        id: "a",
+        look: "lumi",
+        x: 1,
+        y: 1,
+        ...over,
+      });
+      const ok = checkFrameScene(frame({ sprites: [sp({ flash: 0.5, lift: 3 })] }), vocab);
+      expect(ok.faults).toEqual([]);
+      for (const over of [{ flash: 2 }, { flash: -0.1 }, { lift: 7 }, { lift: "high" }]) {
+        const r = checkFrameScene(frame({ sprites: [sp(over)] }), vocab);
+        expect(r.scene?.sprites).toEqual([]);
+        expect(r.faults).toHaveLength(1);
+      }
+    });
+
+    it("accepts the shooter's effects", () => {
+      const names = ["boom", "boom-big", "spark", "shock", "gears", "smoke", "streak"];
+      const r = checkFrameScene(
+        frame({ effects: names.map((name) => ({ name, x: 1, y: 1 })) }),
+        vocab,
+      );
+      expect(r.scene?.effects).toHaveLength(7);
+      expect(r.faults).toEqual([]);
     });
   });
 });

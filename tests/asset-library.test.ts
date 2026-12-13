@@ -108,4 +108,20 @@ describe("asset library", () => {
       }, 0);
     expect(size(LIBRARY)).toBeLessThan(25 * 1024 * 1024);
   });
+
+  it("keeps the shooter's made-by-script loops small and seamless (session 13b)", () => {
+    const loops = Object.entries(manifest.music).filter(([n]) => n.startsWith("sky-"));
+    expect(loops).toHaveLength(8);
+    let total = 0;
+    for (const [name, entry] of loops) {
+      const wav = readFileSync(join(LIBRARY, entry.file));
+      total += wav.length;
+      expect(wav.toString("ascii", 0, 4), name).toBe("RIFF");
+      const samples = (wav.length - 44) / 2;
+      const at = (i: number) => wav.readInt16LE(44 + i * 2) / 32768;
+      // the last sample runs on into the first: no click where the loop joins
+      expect(Math.abs(at(samples - 1) - at(0)), name).toBeLessThan(0.35);
+    }
+    expect(total).toBeLessThan(4 * 1024 * 1024);
+  });
 });
