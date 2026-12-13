@@ -19,3 +19,5 @@ Replace the `games/` line's "(session 11: `lumi/`, a 2D platformer)" with "(`lum
 ## 3. Commands, "Game packages"
 
 `pnpm games:fps [game]` and `pnpm games:shots [game] [levels…]` pick the 2D or the 3D dev page by the game's dimension (the 3D page is on port 5187, `FORGE_3D_PORT`; the PixiJS one on 5186). The 3D page: `pnpm play:3d`, then `http://localhost:5173/?game=whizzwood` (`&assist=1`, `&test=1`, `&debug=1`, `&seed=N`).
+
+Add to the same Commands bullet (after `pnpm games:e2e`): `pnpm games:walk [whizzwood|lumi]` plays the real dev page with real key presses through every screen (title, story skip and read-through, every menu, a race with pause and quit) and fails on any scene fault or if the host stops (not in `pnpm check`; the kid-mode `games:e2e` also goes title → story → menus → race). A track's `scatter` entry can take `clear` (metres kept off the sight lines across bends).
