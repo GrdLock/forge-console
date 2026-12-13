@@ -26,6 +26,12 @@ const plain = args.filter(
     (tierIndex < 0 || i !== tierIndex + 1),
 );
 const game = plain[0] ?? "lumi";
+const manifest = readGameFolder(resolve("games", game)).manifest as {
+  dimension: string;
+  family?: string;
+};
+/** An adventure is shot room by room: wherever the pilot has just walked into a new room. */
+const byRoom = manifest.family === "adventure";
 const only = plain.slice(1);
 
 type Forge = {
@@ -87,28 +93,40 @@ async function planner(): Promise<{
       call("start", [level, { seed: 1, assist: true }]);
       const pads: PadState[] = [];
       const at: number[] = [];
-      for (let n = 0; n < 60 * 400 && at.length < marks.length; n++) {
+      let room = "";
+      const visited = new Set<string>();
+      for (let n = 0; n < 60 * 400 && (byRoom || at.length < marks.length); n++) {
         const st = call("status") as { progress: number; outcome: string };
-        while (
-          at.length < marks.length &&
-          (st.progress >= marks[at.length]! || st.outcome !== "playing")
-        )
-          at.push(pads.length);
+        if (byRoom) {
+          const f = call("facts") as { area: string; x: number; y: number };
+          const here = `${f.area}:${String(Math.floor(f.x / 20))},${String(Math.floor(f.y / 11))}`;
+          if (here !== room && f.area) {
+            room = here;
+            if (!visited.has(here)) {
+              visited.add(here);
+              at.push(pads.length + 40); // a moment in, so the hero is off the doorway
+            }
+          }
+        } else
+          while (
+            at.length < marks.length &&
+            (st.progress >= marks[at.length]! || st.outcome !== "playing")
+          )
+            at.push(pads.length);
         if (st.outcome !== "playing") break;
         const pad = (call("pilot") as PadState | undefined) ?? NO_BUTTONS;
         pads.push(pad);
         call("step", [pad]);
       }
-      while (at.length < marks.length) at.push(pads.length);
-      return { pads, at };
+      if (!byRoom) while (at.length < marks.length) at.push(pads.length);
+      return { pads, at: at.map((a) => Math.min(a, pads.length)) };
     },
   };
 }
 
 const plans = await planner();
 // the manifest's dimension says which dev page draws the game
-const dimension = (readGameFolder(resolve("games", game)).manifest as { dimension: string })
-  .dimension;
+const dimension = manifest.dimension;
 const page2d = await (dimension === "3d" ? open3dPage() : open2dPage());
 const browser = await chromium.launch();
 mkdirSync(".forge/shots", { recursive: true });
@@ -122,6 +140,31 @@ try {
   )) as string[];
   for (const level of levels.filter((l) => !only.length || only.includes(l))) {
     const { pads, at } = plans.plan(level);
+    if (byRoom) {
+      // one replay, stopping at each room the pilot entered
+      await page.evaluate(async (l) => {
+        const f = (globalThis as never as { __forge: Forge }).__forge;
+        f.host.pause();
+        await f.test("start", [l, { seed: 1, assist: true }]);
+      }, level);
+      let done = 0;
+      for (const [i, frame] of at.entries()) {
+        const batch = pads.slice(done, frame);
+        done = frame;
+        await page.evaluate(async (b) => {
+          const f = (globalThis as never as { __forge: Forge }).__forge;
+          for (let k = 0; k < b.length; k += 120)
+            await Promise.all(b.slice(k, k + 120).map((p) => f.test("step", [p])));
+          f.host.resume();
+        }, batch);
+        await page.waitForTimeout(500);
+        const file = `.forge/shots/${game}-${level}-${String(i + 1).padStart(2, "0")}.png`;
+        await page.screenshot({ path: file });
+        console.log(file);
+        await page.evaluate(() => (globalThis as never as { __forge: Forge }).__forge.host.pause());
+      }
+      continue;
+    }
     for (const [i, frame] of at.entries()) {
       // from the start each time, paused, so the page's own loop adds no frames the plan
       // doesn't have; then the planned moves a batch at a time, and the page runs on to draw
