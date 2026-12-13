@@ -43,7 +43,7 @@ function shade(hex: string, t: number): string {
 }
 
 /** Draws one repeat (P x P) of a layer; things near an edge are drawn again across it. */
-function drawLayer(g: Graphics, layer: Layer): void {
+export function drawLayer(g: Graphics, layer: Layer): void {
   const r = rand((layer.seed ?? 1) + 11);
   const c = layer.color;
   const alpha = layer.alpha ?? 1;

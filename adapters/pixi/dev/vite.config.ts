@@ -1,4 +1,5 @@
 /** The 2D game page: `pnpm play:2d` from the repo root. Kept in dev/ so Vitest ignores it. */
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import { buildBundle } from "@forge/game-lib/build";
@@ -13,6 +14,23 @@ function gamePackages(): Plugin {
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const url = new URL(req.url ?? "/", "http://x");
+        // raw JSON files of a game folder, for the look page (/api/raw/<id>/<path>)
+        if (url.pathname.startsWith("/api/raw/")) {
+          const [id, ...rest] = decodeURIComponent(url.pathname.slice("/api/raw/".length)).split(
+            "/",
+          );
+          const dir = id && /^[a-z0-9-]+$/.test(id) ? resolve(root, "games", id) : null;
+          const path = rest.join("/");
+          if (!dir || !/^[a-z0-9/_.-]+\.json$/.test(path) || path.includes("..")) {
+            res.statusCode = 404;
+            res.end("{}");
+            return;
+          }
+          res.setHeader("content-type", "application/json");
+          res.setHeader("cache-control", "no-store");
+          res.end(readFileSync(resolve(dir, path), "utf8"));
+          return;
+        }
         if (!url.pathname.startsWith("/api/games")) return next();
         res.setHeader("content-type", "application/json");
         res.setHeader("cache-control", "no-store");
@@ -47,6 +65,14 @@ function gamePackages(): Plugin {
 
 export default defineConfig({
   root: import.meta.dirname,
+  build: {
+    rollupOptions: {
+      input: {
+        main: resolve(import.meta.dirname, "index.html"),
+        looks: resolve(import.meta.dirname, "looks.html"),
+      },
+    },
+  },
   plugins: [gamePackages()],
   worker: { format: "es" },
   // The built-in asset library, served at /library.

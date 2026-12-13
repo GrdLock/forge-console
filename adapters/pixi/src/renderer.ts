@@ -16,7 +16,10 @@ import type {
   TilesFile,
 } from "@forge/game-lib";
 import { type AudioSource, type GameAudio, createAudio } from "./audio.ts";
+import { AerialSky } from "./aerial-backdrop.ts";
+import { AerialTileLayer } from "./aerial.ts";
 import { Backdrop } from "./background.ts";
+import { BulletLayer } from "./bullets.ts";
 import { Effects } from "./effects.ts";
 import { LookView, TILE_PX, buildLook, type LookTemplate } from "./looks.ts";
 import { TileLayer } from "./tiles.ts";
@@ -32,7 +35,7 @@ export interface PixiRenderer {
   readonly canvas: HTMLCanvasElement;
   readonly audio: GameAudio;
   /** Draw-time numbers for the dev overlay. */
-  readonly stats: { sprites: number; drawn: number };
+  readonly stats: { sprites: number; drawn: number; bullets: number };
   destroy(): void;
 }
 
@@ -54,6 +57,30 @@ interface Live {
   tint: string;
   seen: number;
   shadow?: Graphics;
+  /** An aerial sprite's shadow on the ground (by `lift`). */
+  ground?: LookView;
+  /** A white silhouette over the sprite for a hit flash. */
+  flash?: LookView;
+}
+
+/** A look with every shape in one colour and no eyes: a shadow or a flash. */
+function silhouette(look: Look, color: string): Look {
+  return {
+    ...look,
+    shadow: false,
+    parts: look.parts.map((part) => ({
+      ...part,
+      shapes: part.shapes.map((sh) => {
+        if (sh.t === "eye") return { t: "circle" as const, x: sh.x, y: sh.y, r: sh.r, fill: color };
+        if (sh.t === "line") return { ...sh, color };
+        return {
+          ...sh,
+          ...(sh.fill ? { fill: color } : {}),
+          ...(sh.stroke ? { stroke: { ...sh.stroke, color } } : {}),
+        };
+      }),
+    })),
+  };
 }
 
 export async function createPixiRenderer(options: PixiRendererOptions): Promise<PixiRenderer> {
@@ -76,6 +103,19 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
   host.appendChild(app.canvas);
 
   const backdrop = new Backdrop();
+  const aerialSky = new AerialSky(app.renderer);
+  aerialSky.under.visible = aerialSky.high.visible = false;
+  // high clouds never hide the action completely
+  aerialSky.high.alpha = 0.8;
+  const bullets = new BulletLayer(app.renderer, looks);
+  bullets.root.zIndex = 6;
+  /** Aerial levels: shadows of things in the air, on the ground under the low layers. */
+  const groundShadows = new Container();
+  groundShadows.zIndex = -0.7;
+  groundShadows.alpha = 0.26;
+  /** Aerial levels: the low layers (mist, cloud shadows) between the ground and the planes. */
+  const lowHolder = new Container();
+  lowHolder.zIndex = -0.5;
   const topBackdrop = new TopBackdrop(app.renderer);
   topBackdrop.root.visible = false;
   const world = new Container();
@@ -88,7 +128,8 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
   const hudIcons = new Container();
   const textLayer = new Container();
   const shade = new Graphics();
-  let tiles: TileLayer | TopTileLayer | null = null;
+  let tiles: TileLayer | TopTileLayer | AerialTileLayer | null = null;
+  let aerial = false;
   const glow = new Graphics();
   let topView = false;
   glow.blendMode = "add";
@@ -120,7 +161,9 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
   app.stage.addChild(
     backdrop.root,
     topBackdrop.root,
+    aerialSky.under,
     world,
+    aerialSky.high,
     backdrop.front,
     dark,
     darkSprite,
@@ -130,9 +173,23 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
   );
   hudLayer.addChild(hudIcons, textLayer);
   world.addChild(spriteLayer, effects.root, worldText);
+  spriteLayer.addChild(groundShadows, lowHolder, bullets.root);
+  lowHolder.addChild(aerialSky.low);
 
-  const stats = { sprites: 0, drawn: 0 };
+  const stats = { sprites: 0, drawn: 0, bullets: 0 };
   const templates = new Map<string, LookTemplate>();
+  const silhouettes = new Map<string, LookTemplate>();
+  function silhouetteFor(name: string, color: string): LookTemplate | null {
+    const look: Look | undefined = looks[name];
+    if (!look) return null;
+    const key = `${name}|${color}`;
+    let t = silhouettes.get(key);
+    if (!t) {
+      t = buildLook(silhouette(look, color), color);
+      silhouettes.set(key, t);
+    }
+    return t;
+  }
   const live = new Map<string, Live>();
   let frameNo = 0;
   let seconds = 0;
@@ -153,18 +210,31 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
 
   // ---- level ---------------------------------------------------------------------------------
   function showLevel(scene: LevelScene): void {
-    for (const l of live.values()) l.view.destroy();
+    for (const l of live.values()) {
+      l.view.destroy();
+      l.ground?.destroy();
+    }
     live.clear();
+    bullets.clear();
     effects.clear();
     tiles?.solid.destroy({ children: true });
     tiles?.water.destroy({ children: true });
     const theme = themes[scene.theme] ?? Object.values(themes)[0];
     topView = scene.view === "top";
-    backdrop.root.visible = !topView;
-    backdrop.front.visible = !topView;
+    aerial = scene.view === "aerial";
+    backdrop.root.visible = !topView && !aerial;
+    backdrop.front.visible = !topView && !aerial;
     topBackdrop.root.visible = topView;
+    aerialSky.under.visible = aerialSky.high.visible = aerial;
+    lowHolder.visible = groundShadows.visible = aerial;
     if (topView) topBackdrop.set(backgrounds[scene.background]);
-    if (topView) {
+    if (aerial) {
+      aerialSky.set(backgrounds[scene.background]);
+      tiles = new AerialTileLayer(scene.width, scene.height, scene.tiles, theme?.styles ?? {});
+      world.addChildAt(tiles.solid, 0);
+      world.addChildAt(tiles.water, 1);
+      app.renderer.background.color = backgrounds[scene.background]?.sky[1] ?? "#0e0b18";
+    } else if (topView) {
       tiles = new TopTileLayer(scene.width, scene.height, scene.tiles, theme?.styles ?? {});
       // water's shimmer sits under the sprites in a top view: swimming is wading
       world.addChildAt(tiles.solid, 0);
@@ -176,8 +246,8 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
       world.addChild(tiles.water);
     }
     world.addChild(worldText);
-    if (!topView) app.renderer.background.color = 0x7fd0ff;
-    backdrop.set(backgrounds[scene.background]);
+    if (!topView && !aerial) app.renderer.background.color = 0x7fd0ff;
+    if (!aerial) backdrop.set(backgrounds[scene.background]);
     audio.music(scene.music);
     darkLevel = scene.dark;
     levelHeight = scene.height;
@@ -302,12 +372,49 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
       r.alpha = s.alpha ?? 1;
       r.zIndex = s.z ?? 0;
       r.visible = true;
-      l.view.update(s.state ?? "idle", s.t ?? seconds);
+      const state = s.state ?? "idle";
+      const at = s.t ?? seconds;
+      l.view.update(state, at);
+      // a hit flash: a white silhouette over the sprite
+      if (s.flash && s.flash > 0.01) {
+        if (!l.flash) {
+          const t = silhouetteFor(s.look, "#ffffff");
+          if (t) {
+            l.flash = new LookView(t);
+            r.addChild(l.flash.root);
+          }
+        }
+        if (l.flash) {
+          l.flash.root.visible = true;
+          l.flash.root.alpha = s.flash;
+          l.flash.update(state, at);
+        }
+      } else if (l.flash) l.flash.root.visible = false;
+      // a shadow on the ground, further off the higher it flies
+      if (aerial && s.lift && s.lift > 0) {
+        if (!l.ground) {
+          const t = silhouetteFor(s.look, "#120a24");
+          if (t) {
+            l.ground = new LookView(t);
+            groundShadows.addChild(l.ground.root);
+          }
+        }
+        if (l.ground) {
+          const g = l.ground.root;
+          g.visible = true;
+          g.position.set((s.x + s.lift * 0.32) * TILE_PX, (s.y + s.lift * 0.55) * TILE_PX);
+          g.rotation = r.rotation;
+          g.scale.set(r.scale.x * 0.9, r.scale.y * 0.9);
+          g.alpha = s.alpha ?? 1;
+          l.ground.update(state, at);
+        }
+      } else if (l.ground) l.ground.root.visible = false;
       drawn++;
     }
     for (const [id, l] of live) {
       if (l.seen !== frameNo) {
         l.view.destroy();
+        l.ground?.destroy();
         live.delete(id);
       }
     }
@@ -399,11 +506,19 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
       Math.max(0, levelHeight - 18 / zoom),
     );
     if (topView) topBackdrop.update(frame.camera.x, frame.camera.y, seconds, zoom);
+    if (aerial) {
+      aerialSky.update(frame.camera.x, frame.camera.y, seconds, zoom);
+      // the low layers live in screen space inside the world's sprite layer
+      lowHolder.scale.set(1 / zoom);
+      lowHolder.position.set(-world.position.x / zoom, -world.position.y / zoom);
+    }
     if (tiles) {
       for (const e of frame.tileEdits) tiles.setTile(e.x, e.y, e.code);
       tiles.update(frame.camera.x, frame.camera.y, seconds);
     }
     drawSprites(frame.sprites);
+    bullets.draw(frame.bullets);
+    stats.bullets = bullets.drawn;
     for (const e of frame.effects) effects.spawn(e);
     effects.update(dt);
     drawTexts(frame.texts, zoom);
@@ -420,6 +535,7 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
     stats,
     destroy() {
       audio.stop();
+      bullets.destroy();
       app.destroy(true, { children: true });
     },
   };
