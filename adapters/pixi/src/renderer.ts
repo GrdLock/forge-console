@@ -21,6 +21,7 @@ import { Effects } from "./effects.ts";
 import { LookView, TILE_PX, buildLook, type LookTemplate } from "./looks.ts";
 import { TileLayer } from "./tiles.ts";
 import { TopTileLayer } from "./topdown.ts";
+import { TopBackdrop } from "./top-backdrop.ts";
 
 export const WIDTH = 1280;
 export const HEIGHT = 720;
@@ -75,6 +76,8 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
   host.appendChild(app.canvas);
 
   const backdrop = new Backdrop();
+  const topBackdrop = new TopBackdrop(app.renderer);
+  topBackdrop.root.visible = false;
   const world = new Container();
   const spriteLayer = new Container();
   spriteLayer.sortableChildren = true;
@@ -114,7 +117,17 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
     return Texture.from(canvas);
   })();
   const lightSprites: Sprite[] = [];
-  app.stage.addChild(backdrop.root, world, backdrop.front, dark, darkSprite, glow, hudLayer, shade);
+  app.stage.addChild(
+    backdrop.root,
+    topBackdrop.root,
+    world,
+    backdrop.front,
+    dark,
+    darkSprite,
+    glow,
+    hudLayer,
+    shade,
+  );
   hudLayer.addChild(hudIcons, textLayer);
   world.addChild(spriteLayer, effects.root, worldText);
 
@@ -149,6 +162,8 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
     topView = scene.view === "top";
     backdrop.root.visible = !topView;
     backdrop.front.visible = !topView;
+    topBackdrop.root.visible = topView;
+    if (topView) topBackdrop.set(backgrounds[scene.background]);
     if (topView) {
       tiles = new TopTileLayer(scene.width, scene.height, scene.tiles, theme?.styles ?? {});
       // water's shimmer sits under the sprites in a top view: swimming is wading
@@ -383,6 +398,7 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
       zoom,
       Math.max(0, levelHeight - 18 / zoom),
     );
+    if (topView) topBackdrop.update(frame.camera.x, frame.camera.y, seconds, zoom);
     if (tiles) {
       for (const e of frame.tileEdits) tiles.setTile(e.x, e.y, e.code);
       tiles.update(frame.camera.x, frame.camera.y, seconds);

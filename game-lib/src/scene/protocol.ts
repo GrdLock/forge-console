@@ -140,7 +140,7 @@ export const SCENE_CAPS = {
   texts: 64,
   effects: 32,
   sounds: 16,
-  hud: 16,
+  hud: 32,
   lights: 16,
   tileEdits: 256,
   levelTiles: 200 * 100,

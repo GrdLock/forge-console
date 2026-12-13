@@ -24,7 +24,25 @@ export const tileStyleSchema = z
     /** A strip along the top (grass, snow, sand), drawn where there is no tile above. */
     top: color.optional(),
     pattern: z
-      .enum(["none", "bricks", "dots", "crystals", "waves", "stripes", "clouds"])
+      .enum([
+        "none",
+        "bricks",
+        "dots",
+        "crystals",
+        "waves",
+        "stripes",
+        "clouds",
+        // top-down floors and walls (the adventure): what grows or lies on a floor, a thatched house,
+        // open sky under a cloud island
+        "roots",
+        "moss",
+        "shells",
+        "kelp",
+        "flowers",
+        "pebbles",
+        "frost",
+        "thatch",
+      ])
       .optional(),
     accent: color.optional(),
     /** Top-down levels: the colour of a block's front face. */
@@ -64,6 +82,8 @@ export const BACKGROUND_KINDS = [
   "far-trees",
   /** In front of the play area, along the bottom of the screen only, partly see-through. */
   "foreground",
+  /** Top-down levels: the land far below a cloud island, seen from above (fields, a river, woods). */
+  "valley",
 ] as const;
 
 export const FOREGROUND_SHAPES = ["grass", "reeds", "icicles", "cloudfront", "leaves"] as const;

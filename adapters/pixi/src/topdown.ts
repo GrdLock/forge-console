@@ -1,8 +1,12 @@
 /**
- * Draws a top-down level's tiles (the adventure family): 16 by 16 chunks drawn once, walls as
- * blocks with a front face, grass with tufts, water with a shoreline and a shimmer that moves.
- * Every look here is made from a few colours a theme may override per tile code (`fill`,
- * `edge`, `accent`, `front`), so a package cannot draw anything it was not given.
+ * Draws a top-down level's tiles (the adventure family) in a three-quarter view: 16 by 16 chunks
+ * drawn once. Floors vary tile by tile (seeded, so they never flicker): flagstones and grout,
+ * planks, tufts, ripples, with soft edges where two floors meet and a theme's dressing (roots,
+ * moss, shells, kelp, flowers, pebbles, frost, crystals) lying flat on them. Walls have a top and
+ * a front face and cast a shadow on the floor; a theme can make its walls thatched houses or open
+ * sky (a cloud island's edge). Water has a bank, foam and a moving shimmer; pits have a rim and
+ * depth. Every look is made from a few colours a theme may override per tile code (`fill`,
+ * `edge`, `accent`, `front`, `pattern`), so a package cannot draw anything it was not given.
  */
 import { Container, Graphics } from "pixi.js";
 import type { TileStyle } from "@forge/game-lib";
@@ -56,8 +60,9 @@ interface Pal {
   edge: string;
   accent: string;
   front: string;
+  pattern: string;
 }
-const DEFAULTS: Readonly<Record<number, Pal>> = {
+const DEFAULTS: Readonly<Record<number, Omit<Pal, "pattern">>> = {
   0: { fill: "#0e0b18", edge: "#0e0b18", accent: "#0e0b18", front: "#0e0b18" },
   1: { fill: "#6fbf5a", edge: "#5aa84a", accent: "#8fd87a", front: "#4c9440" },
   2: { fill: "#dcbb7e", edge: "#c8a266", accent: "#b88a50", front: "#a07840" },
@@ -96,6 +101,31 @@ function hash(x: number, y: number, n = 0): number {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
+/** Smooth noise over a few tiles: big soft patches of a lighter or darker tone. */
+function patch(x: number, y: number, size: number, n = 0): number {
+  const gx = Math.floor(x / size);
+  const gy = Math.floor(y / size);
+  const fx = (x / size - gx) * (x / size - gx) * (3 - 2 * (x / size - gx));
+  const fy = (y / size - gy) * (y / size - gy) * (3 - 2 * (y / size - gy));
+  const a = hash(gx, gy, n);
+  const b = hash(gx + 1, gy, n);
+  const c = hash(gx, gy + 1, n);
+  const d = hash(gx + 1, gy + 1, n);
+  return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+}
+
+function mix(hex: string, to: string, t: number): string {
+  const a = parseInt(hex.slice(1, 7), 16);
+  const b = parseInt(to.slice(1, 7), 16);
+  const ch = (s: number) => {
+    const x = (a >> s) & 255;
+    const y = (b >> s) & 255;
+    return Math.round(x + (y - x) * t);
+  };
+  return `#${[16, 8, 0].map((s) => ch(s).toString(16).padStart(2, "0")).join("")}`;
+}
+const lighter = (hex: string, t: number) => mix(hex, "#ffffff", t);
+const darker = (hex: string, t: number) => mix(hex, "#000000", t);
 
 const isWallish = (c: number) =>
   c === C.WALL ||
@@ -106,7 +136,8 @@ const isWallish = (c: number) =>
   c === C.SHUTTER;
 const isWater = (c: number) =>
   c === C.DEEP || c === C.SHALLOW || c === C.TIDE_HIGH || c === C.BRIDGE;
-const isDeepish = (c: number) => c === C.DEEP || c === C.TIDE_HIGH;
+const isFloor = (c: number) =>
+  (c >= C.GRASS && c <= C.ICE) || c === C.OPEN || c === C.STAIRS || c === C.TIDE_LOW;
 
 export class TopTileLayer {
   /** Everything drawn once per chunk. */
@@ -117,9 +148,13 @@ export class TopTileLayer {
   private readonly chunksX: number;
   private readonly chunksY: number;
   private readonly chunks: Graphics[] = [];
+  /** Each chunk is drawn into a texture while it is on screen: one quad a frame instead of thousands of shapes. */
+  private readonly holders: Container[] = [];
+  private readonly cached = new Set<number>();
   private readonly shimmer = new Graphics();
   private readonly dirty = new Set<number>();
   private lastShimmer = -1;
+  private readonly pals = new Map<number, Pal>();
 
   constructor(
     readonly width: number,
@@ -132,11 +167,19 @@ export class TopTileLayer {
     this.chunksY = Math.ceil(height / CHUNK);
     for (let i = 0; i < this.chunksX * this.chunksY; i++) {
       const g = new Graphics();
-      this.solid.addChild(g);
+      const holder = new Container();
+      holder.addChild(g);
+      this.solid.addChild(holder);
+      this.holders.push(holder);
       this.chunks.push(g);
       this.dirty.add(i);
     }
     this.water.addChild(this.shimmer);
+  }
+
+  /** True when this theme shows open sky (a cloud island's edge) for a tile code. */
+  isSky(code: number): boolean {
+    return this.pal(code).pattern === "clouds";
   }
 
   private at(x: number, y: number): number {
@@ -145,15 +188,25 @@ export class TopTileLayer {
   }
 
   private pal(code: number): Pal {
+    const hit = this.pals.get(code);
+    if (hit) return hit;
     const base = DEFAULTS[code] ?? DEFAULTS[code - 1] ?? DEFAULTS[4]!;
-    const s = this.styles[String(code)] as (TileStyle & { front?: string }) | undefined;
-    if (!s) return base;
-    return {
-      fill: s.fill ?? base.fill,
-      edge: s.edge ?? base.edge,
-      accent: s.accent ?? base.accent,
-      front: s.front ?? base.front,
+    const s = this.styles[String(code)];
+    const p: Pal = {
+      fill: s?.fill ?? base.fill,
+      edge: s?.edge ?? base.edge,
+      accent: s?.accent ?? base.accent,
+      front: s?.front ?? base.front,
+      pattern: s?.pattern ?? "none",
     };
+    this.pals.set(code, p);
+    return p;
+  }
+
+  /** A tile the eye reads as open sky in this theme. */
+  private sky(x: number, y: number): boolean {
+    const c = this.at(x, y);
+    return (c === C.VOID || c === C.WALL || c === C.PIT) && this.isSky(c);
   }
 
   /** The floor to show under a tile that stands on one (a tree, a bush, a boulder). */
@@ -196,10 +249,19 @@ export class TopTileLayer {
       for (let cx = 0; cx < this.chunksX; cx++) {
         const i = cy * this.chunksX + cx;
         const show = cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1;
-        this.chunks[i]!.visible = show;
+        const holder = this.holders[i]!;
+        holder.visible = show;
         if (show && this.dirty.has(i)) {
           this.dirty.delete(i);
           this.drawChunk(cx, cy);
+          if (this.cached.has(i)) holder.updateCacheTexture();
+        }
+        if (show && !this.cached.has(i)) {
+          holder.cacheAsTexture({ resolution: 2, antialias: true });
+          this.cached.add(i);
+        } else if (!show && this.cached.has(i)) {
+          holder.cacheAsTexture(false);
+          this.cached.delete(i);
         }
       }
     const step = Math.floor(timeSec * 5);
@@ -220,13 +282,29 @@ export class TopTileLayer {
         const c = this.tiles[y * this.width + x]!;
         if (c !== C.DEEP && c !== C.SHALLOW && c !== C.TIDE_HIGH) continue;
         const ph = t * 1.4 + hash(x, y) * 6.28;
-        const a = 0.15 + 0.2 * Math.max(0, Math.sin(ph));
+        const a = 0.12 + 0.22 * Math.max(0, Math.sin(ph));
         const ox = hash(x, y, 2) * 0.5 * K;
         const oy = (0.25 + hash(x, y, 3) * 0.5) * K;
         const w = (0.28 + 0.2 * Math.sin(ph * 0.7)) * K;
         g.moveTo(x * K + ox, y * K + oy)
-          .lineTo(x * K + ox + w, y * K + oy)
+          .quadraticCurveTo(x * K + ox + w / 2, y * K + oy - 3, x * K + ox + w, y * K + oy)
           .stroke({ color: "#ffffff", width: 2, alpha: a });
+        // foam along a shore breathes in and out
+        for (const [dx, dy] of [
+          [0, -1],
+          [0, 1],
+          [-1, 0],
+          [1, 0],
+        ] as const) {
+          const n = this.at(x + dx, y + dy);
+          if (isWater(n) || n === C.VOID || this.sky(x + dx, y + dy)) continue;
+          const push = 3 + 2.5 * Math.sin(t * 2 + x * 0.9 + y * 1.3);
+          const fx = x * K + (dx === 1 ? K - push : dx === -1 ? push : K / 2);
+          const fy = y * K + (dy === 1 ? K - push : dy === -1 ? push : K / 2);
+          if (dx === 0) g.moveTo(x * K + 2, fy).lineTo(x * K + K - 2, fy);
+          else g.moveTo(fx, y * K + 2).lineTo(fx, y * K + K - 2);
+          g.stroke({ color: "#ffffff", width: 2, alpha: 0.35 });
+        }
       }
   }
 
@@ -235,82 +313,379 @@ export class TopTileLayer {
     const g = this.chunks[cy * this.chunksX + cx]!.clear();
     const x0 = cx * CHUNK;
     const y0 = cy * CHUNK;
-    for (let y = y0; y < Math.min(this.height, y0 + CHUNK); y++)
-      for (let x = x0; x < Math.min(this.width, x0 + CHUNK); x++) {
+    const x1 = Math.min(this.width, x0 + CHUNK);
+    const y1 = Math.min(this.height, y0 + CHUNK);
+    for (let y = y0; y < y1; y++)
+      for (let x = x0; x < x1; x++) {
         const code = this.tiles[y * this.width + x]!;
-        if (code === C.VOID) continue;
+        if (code === C.VOID && !this.isSky(C.VOID)) continue;
         this.drawTile(g, x, y, code);
       }
+    // shadows and cliff faces fall across tiles, so they go on top of the floors of this chunk
+    for (let y = y0; y < y1; y++)
+      for (let x = x0; x < x1; x++) this.drawCast(g, x, y, this.tiles[y * this.width + x]!);
   }
 
+  /** What one tile throws onto its neighbours: a wall's shadow, a bank above water. */
+  private drawCast(g: Graphics, x: number, y: number, code: number): void {
+    const px = x * K;
+    const py = y * K;
+    const groundish = isFloor(code) || code === C.PIT || isWater(code) || code === C.SPIKES;
+    if (!groundish || this.sky(x, y)) return;
+    const north = this.at(x, y - 1);
+    if ((isWallish(north) && !this.sky(x, y - 1)) || north === C.TREE || north === C.HEDGE) {
+      g.rect(px, py, K, K * 0.22).fill({ color: "#000000", alpha: 0.22 });
+      g.rect(px, py + K * 0.22, K, K * 0.16).fill({ color: "#000000", alpha: 0.1 });
+    }
+    const west = this.at(x - 1, y);
+    if (isWallish(west) && !this.sky(x - 1, y))
+      g.rect(px, py, K * 0.12, K).fill({ color: "#000000", alpha: 0.1 });
+  }
+
+  /** The look of a floor: tone, texture, soft edges, and what the theme leaves lying on it. */
   private ground(g: Graphics, x: number, y: number, code: number): void {
     const p = this.pal(code);
     const px = x * K;
     const py = y * K;
-    g.rect(px, py, K, K).fill(p.fill);
     const h = hash(x, y);
-    if (code === C.GRASS) {
-      if ((x + y) % 2 === 0) g.rect(px, py, K, K).fill({ color: p.edge, alpha: 0.12 });
-      for (let i = 0; i < 3; i++) {
-        const tx = px + hash(x, y, i + 1) * (K - 8) + 4;
-        const ty = py + hash(x, y, i + 7) * (K - 10) + 8;
-        g.moveTo(tx, ty)
-          .lineTo(tx - 2, ty - 5)
-          .stroke({ color: p.accent, width: 2, alpha: 0.9 });
-        g.moveTo(tx + 3, ty)
-          .lineTo(tx + 4, ty - 6)
-          .stroke({ color: p.accent, width: 2, alpha: 0.9 });
+    // a soft patch of tone over several tiles, and a little per tile, so no floor is one flat colour
+    const tone = patch(x, y, 4.5, code) - 0.5;
+    const base = tone > 0 ? lighter(p.fill, tone * 0.16) : darker(p.fill, -tone * 0.14);
+    g.rect(px, py, K, K).fill(base);
+    switch (code) {
+      case C.GRASS: {
+        if (patch(x, y, 3, 9) > 0.62)
+          g.circle(px + K * 0.5, py + K * 0.5, K * 0.55).fill({ color: p.accent, alpha: 0.12 });
+        for (let i = 0; i < 3; i++) {
+          const tx = px + hash(x, y, i + 1) * (K - 8) + 4;
+          const ty = py + hash(x, y, i + 7) * (K - 10) + 8;
+          g.moveTo(tx, ty)
+            .lineTo(tx - 2, ty - 5)
+            .moveTo(tx + 3, ty)
+            .lineTo(tx + 4, ty - 6)
+            .stroke({ color: i ? p.accent : p.edge, width: 2, alpha: 0.85 });
+        }
+        if (h > 0.93) this.flower(g, px + 8 + hash(x, y, 30) * 24, py + 8 + hash(x, y, 31) * 24, h);
+        break;
       }
-      if (h > 0.9) g.circle(px + h * 30 + 5, py + 20, 2.5).fill("#ffffff");
-    } else if (code === C.PATH || code === C.TIDE_LOW) {
-      for (let i = 0; i < 3; i++)
-        g.ellipse(
-          px + hash(x, y, i + 1) * (K - 10) + 5,
-          py + hash(x, y, i + 4) * (K - 10) + 5,
-          3,
-          2,
-        ).fill({
-          color: p.accent,
-          alpha: 0.7,
-        });
-    } else if (code === C.SAND) {
-      for (let i = 0; i < 5; i++)
-        g.circle(px + hash(x, y, i + 1) * K, py + hash(x, y, i + 9) * K, 1.2).fill({
-          color: p.accent,
-          alpha: 0.8,
-        });
-    } else if (code === C.STONE || code === C.OPEN || code === C.STAIRS) {
-      g.rect(px + 0.5, py + 0.5, K - 1, K - 1).stroke({ color: p.edge, width: 1, alpha: 0.7 });
-      g.rect(px + 4, py + 4, K * 0.35, 2).fill({ color: p.accent, alpha: 0.5 });
-      if (code === C.STAIRS)
-        for (let i = 1; i < 4; i++)
-          g.moveTo(px, py + (i * K) / 4)
-            .lineTo(px + K, py + (i * K) / 4)
-            .stroke({ color: p.edge, width: 2, alpha: 0.8 });
-    } else if (code === C.WOOD) {
-      for (let i = 1; i < 4; i++)
-        g.moveTo(px, py + (i * K) / 4)
-          .lineTo(px + K, py + (i * K) / 4)
-          .stroke({ color: p.edge, width: 1.5, alpha: 0.8 });
-      const off = hash(x, y) * K;
-      g.moveTo(px + off, py)
-        .lineTo(px + off, py + K / 4)
-        .stroke({ color: p.edge, width: 1.5, alpha: 0.8 });
-    } else if (code === C.SNOW) {
-      for (let i = 0; i < 4; i++)
-        g.circle(px + hash(x, y, i + 1) * K, py + hash(x, y, i + 5) * K, 1.4).fill({
-          color: p.accent,
-          alpha: 0.9,
-        });
-      g.rect(px, py + K - 4, K, 4).fill({ color: p.edge, alpha: 0.3 });
-    } else if (code === C.ICE) {
-      g.moveTo(px + 6, py + K - 6)
-        .lineTo(px + K - 8, py + 8)
-        .stroke({ color: p.accent, width: 3, alpha: 0.7 });
-      g.moveTo(px + 14, py + K - 4)
-        .lineTo(px + K - 4, py + 14)
-        .stroke({ color: p.accent, width: 2, alpha: 0.5 });
-      g.rect(px + 0.5, py + 0.5, K - 1, K - 1).stroke({ color: p.edge, width: 1, alpha: 0.5 });
+      case C.PATH:
+      case C.TIDE_LOW: {
+        for (let i = 0; i < 3; i++)
+          g.ellipse(
+            px + hash(x, y, i + 1) * (K - 10) + 5,
+            py + hash(x, y, i + 4) * (K - 10) + 5,
+            3 + hash(x, y, i + 20) * 1.5,
+            2,
+          ).fill({ color: p.accent, alpha: 0.6 });
+        this.softEdges(g, x, y, code);
+        break;
+      }
+      case C.SAND: {
+        const r = hash(x, y, 11);
+        g.moveTo(px + 2, py + K * (0.3 + r * 0.2))
+          .quadraticCurveTo(
+            px + K / 2,
+            py + K * (0.2 + r * 0.2),
+            px + K - 2,
+            py + K * (0.32 + r * 0.2),
+          )
+          .stroke({ color: p.edge, width: 1.5, alpha: 0.55 });
+        g.moveTo(px + 4, py + K * (0.7 + r * 0.15))
+          .quadraticCurveTo(
+            px + K / 2,
+            py + K * (0.6 + r * 0.15),
+            px + K - 4,
+            py + K * (0.72 + r * 0.15),
+          )
+          .stroke({ color: p.edge, width: 1.5, alpha: 0.4 });
+        for (let i = 0; i < 4; i++)
+          g.circle(px + hash(x, y, i + 1) * K, py + hash(x, y, i + 9) * K, 1.2).fill({
+            color: p.accent,
+            alpha: 0.8,
+          });
+        this.softEdges(g, x, y, code);
+        break;
+      }
+      case C.STONE:
+      case C.OPEN:
+      case C.STAIRS: {
+        if (p.pattern === "roots") this.earth(g, x, y, p);
+        else this.flagstones(g, x, y, p);
+        if (code === C.STAIRS)
+          for (let i = 0; i < 4; i++) {
+            g.rect(px + 2, py + (i * K) / 4, K - 4, K / 4 - 2).fill(
+              lighter(p.fill, 0.08 - i * 0.04),
+            );
+            g.rect(px + 2, py + ((i + 1) * K) / 4 - 3, K - 4, 3).fill({
+              color: p.front,
+              alpha: 0.8,
+            });
+          }
+        break;
+      }
+      case C.WOOD: {
+        for (let i = 0; i < 4; i++) {
+          const ty = py + (i * K) / 4;
+          const plank = hash(x, y, 40 + i) - 0.5;
+          g.rect(px, ty, K, K / 4).fill(
+            plank > 0 ? lighter(base, plank * 0.18) : darker(base, -plank * 0.18),
+          );
+          g.rect(px, ty + K / 4 - 1.5, K, 1.5).fill({ color: p.edge, alpha: 0.9 });
+          const joint = ((i * 17 + x * 23) % 40) + 0.5;
+          if ((x + i) % 3 === 0)
+            g.rect(px + joint, ty, 1.5, K / 4).fill({ color: p.edge, alpha: 0.8 });
+          g.moveTo(px + 4 + hash(x, y, 50 + i) * 10, ty + 4)
+            .lineTo(px + 18 + hash(x, y, 60 + i) * 16, ty + 5)
+            .stroke({ color: p.edge, width: 1, alpha: 0.35 });
+        }
+        break;
+      }
+      case C.SNOW: {
+        if (patch(x, y, 3, 5) > 0.6)
+          g.ellipse(px + K / 2, py + K / 2, K * 0.6, K * 0.35).fill({
+            color: "#ffffff",
+            alpha: 0.4,
+          });
+        for (let i = 0; i < 4; i++)
+          g.circle(px + hash(x, y, i + 1) * K, py + hash(x, y, i + 5) * K, 1.4).fill({
+            color: i % 2 ? p.edge : p.accent,
+            alpha: 0.9,
+          });
+        this.softEdges(g, x, y, code);
+        break;
+      }
+      case C.ICE: {
+        g.rect(px + 1, py + 1, K - 2, K - 2).fill({ color: p.accent, alpha: 0.12 });
+        g.moveTo(px + 6, py + K - 6)
+          .lineTo(px + K - 8, py + 8)
+          .stroke({ color: p.accent, width: 3, alpha: 0.7 });
+        g.moveTo(px + 14, py + K - 4)
+          .lineTo(px + K - 4, py + 14)
+          .stroke({ color: p.accent, width: 2, alpha: 0.45 });
+        if (h > 0.7)
+          g.moveTo(px + 10, py + 12)
+            .lineTo(px + 18, py + 20)
+            .lineTo(px + 15, py + 28)
+            .stroke({ color: p.edge, width: 1, alpha: 0.6 });
+        break;
+      }
+    }
+    this.dressing(g, x, y, p);
+    this.islandEdge(g, x, y, p);
+  }
+
+  /** Flagstones: one, two or four stones a tile, each its own tone, with grout and the odd crack. */
+  private flagstones(g: Graphics, x: number, y: number, p: Pal): void {
+    const px = x * K;
+    const py = y * K;
+    g.rect(px, py, K, K).fill(mix(p.fill, p.edge, 0.65));
+    const r = hash(x, y, 3);
+    const v = r < 0.35 ? 0 : r < 0.6 ? 1 : r < 0.82 ? 2 : 3;
+    const stones: [number, number, number, number][] =
+      v === 0
+        ? [[0, 0, 1, 1]]
+        : v === 1
+          ? [
+              [0, 0, 1, 0.5],
+              [0, 0.5, 1, 0.5],
+            ]
+          : v === 2
+            ? [
+                [0, 0, 0.55, 1],
+                [0.55, 0, 0.45, 1],
+              ]
+            : [
+                [0, 0, 0.5, 0.5],
+                [0.5, 0, 0.5, 0.5],
+                [0, 0.5, 0.5, 0.5],
+                [0.5, 0.5, 0.5, 0.5],
+              ];
+    stones.forEach(([sx, sy, sw, sh], i) => {
+      const t = hash(x, y, 70 + i) - 0.5 + (patch(x, y, 5, 4) - 0.5) * 0.8;
+      const c = t > 0 ? lighter(p.fill, t * 0.2) : darker(p.fill, -t * 0.18);
+      g.roundRect(px + sx * K + 1.5, py + sy * K + 1.5, sw * K - 3, sh * K - 3, 4).fill(c);
+      g.rect(px + sx * K + 3, py + sy * K + 2.5, sw * K - 6, 2).fill({
+        color: p.accent,
+        alpha: 0.35,
+      });
+    });
+    if (hash(x, y, 80) > 0.95)
+      g.moveTo(px + 8 + hash(x, y, 81) * 10, py + 6)
+        .lineTo(px + 16 + hash(x, y, 82) * 8, py + 18)
+        .lineTo(px + 12 + hash(x, y, 83) * 14, py + 30)
+        .stroke({ color: darker(p.edge, 0.25), width: 1.5, alpha: 0.7 });
+  }
+
+  /** Packed earth: soft lumps of tone and a few stones pressed in, no grid at all. */
+  private earth(g: Graphics, x: number, y: number, p: Pal): void {
+    const px = x * K;
+    const py = y * K;
+    for (let i = 0; i < 3; i++) {
+      const t = hash(x, y, 600 + i) - 0.5;
+      g.ellipse(
+        px + hash(x, y, 603 + i) * K,
+        py + hash(x, y, 606 + i) * K,
+        8 + hash(x, y, 609 + i) * 10,
+        5 + hash(x, y, 612 + i) * 6,
+      ).fill({ color: t > 0 ? p.accent : p.edge, alpha: 0.28 });
+    }
+    if (hash(x, y, 620) > 0.7)
+      g.ellipse(px + 10 + hash(x, y, 621) * 20, py + 10 + hash(x, y, 622) * 20, 4, 3)
+        .fill(mix(p.fill, "#9a9488", 0.5))
+        .stroke({ color: p.edge, width: 1, alpha: 0.6 });
+  }
+
+  /** A small flower lying in the grass. */
+  private flower(g: Graphics, fx: number, fy: number, h: number): void {
+    const color = h > 0.975 ? "#ffd84a" : h > 0.955 ? "#ff9ec4" : "#ffffff";
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      g.circle(fx + Math.cos(a) * 2.6, fy + Math.sin(a) * 2.6, 2).fill(color);
+    }
+    g.circle(fx, fy, 1.5).fill("#f2b33a");
+  }
+
+  /** Where this floor meets grass, the grass creeps over the edge in soft bumps. */
+  private softEdges(g: Graphics, x: number, y: number, code: number): void {
+    const px = x * K;
+    const py = y * K;
+    for (const [dx, dy] of [
+      [0, -1],
+      [0, 1],
+      [-1, 0],
+      [1, 0],
+    ] as const) {
+      const n = this.at(x + dx, y + dy);
+      if (n === code || !(n === C.GRASS || (code === C.PATH && n === C.SAND))) continue;
+      const q = this.pal(n);
+      for (let i = 0; i < 4; i++) {
+        const along = (i + 0.5 + (hash(x, y, 90 + i) - 0.5) * 0.6) * (K / 4);
+        const r = 3.5 + hash(x, y, 95 + i) * 3;
+        const bx = dx === 0 ? px + along : dx < 0 ? px : px + K;
+        const by = dy === 0 ? py + along : dy < 0 ? py : py + K;
+        g.circle(bx, by, r).fill(q.fill);
+      }
+    }
+  }
+
+  /** What a theme leaves on its floors: decoration only, drawn flat; nothing here blocks or hides. */
+  private dressing(g: Graphics, x: number, y: number, p: Pal): void {
+    const px = x * K;
+    const py = y * K;
+    const h = hash(x, y, 200);
+    const ox = px + 6 + hash(x, y, 201) * (K - 12);
+    const oy = py + 6 + hash(x, y, 202) * (K - 12);
+    switch (p.pattern) {
+      case "roots":
+        if (h < 0.18)
+          g.moveTo(px, oy)
+            .bezierCurveTo(px + K * 0.3, oy - 8, px + K * 0.6, oy + 10, px + K, oy - 2)
+            .stroke({ color: darker(p.edge, 0.3), width: 3, alpha: 0.65 })
+            .moveTo(px + K * 0.45, oy + 2)
+            .lineTo(px + K * 0.55, oy + 10)
+            .stroke({ color: darker(p.edge, 0.3), width: 2, alpha: 0.55 });
+        else if (h < 0.26) g.ellipse(ox, oy, 4, 3).fill({ color: p.accent, alpha: 0.6 });
+        break;
+      case "moss":
+        if (patch(x, y, 2.5, 33) > 0.6)
+          for (let i = 0; i < 4; i++)
+            g.circle(
+              px + hash(x, y, 210 + i) * K,
+              py + hash(x, y, 215 + i) * K,
+              4 + hash(x, y, 220 + i) * 5,
+            ).fill({ color: "#5d9a48", alpha: 0.45 });
+        break;
+      case "shells":
+        if (h < 0.07) {
+          g.moveTo(ox - 5, oy + 3)
+            .quadraticCurveTo(ox, oy - 7, ox + 5, oy + 3)
+            .closePath()
+            .fill("#ffe2d0")
+            .stroke({ color: "#e0a890", width: 1 });
+          g.moveTo(ox, oy + 3)
+            .lineTo(ox, oy - 3)
+            .stroke({ color: "#e0a890", width: 1 });
+        } else if (h < 0.1) {
+          for (let i = 0; i < 5; i++) {
+            const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+            g.moveTo(ox, oy)
+              .lineTo(ox + Math.cos(a) * 6, oy + Math.sin(a) * 6)
+              .stroke({ color: "#f08a5a", width: 3 });
+          }
+        } else if (h < 0.18) g.circle(ox, oy, 1.8).fill({ color: "#ffffff", alpha: 0.8 });
+        break;
+      case "kelp":
+        if (h < 0.12)
+          for (let i = 0; i < 3; i++)
+            g.moveTo(ox + i * 4 - 4, oy + 8)
+              .quadraticCurveTo(ox + i * 4 + 3, oy, ox + i * 4 - 2, oy - 9)
+              .stroke({ color: i === 1 ? "#4fb48a" : "#2f8a6a", width: 2.5, alpha: 0.75 });
+        else if (h < 0.18) this.crystal(g, ox, oy, "#7fe0f0", 0.75);
+        break;
+      case "crystals":
+        if (h < 0.1) this.crystal(g, ox, oy, p.accent, 1);
+        break;
+      case "flowers":
+        if (h < 0.1) this.flower(g, ox, oy, 0.9 + hash(x, y, 230) * 0.1);
+        break;
+      case "pebbles":
+        if (h < 0.22)
+          for (let i = 0; i < 3; i++)
+            g.ellipse(ox + i * 5 - 5, oy + (i % 2) * 3, 3, 2.2).fill({
+              color: i % 2 ? p.accent : darker(p.edge, 0.15),
+              alpha: 0.85,
+            });
+        break;
+      case "frost":
+        if (h < 0.15)
+          for (let i = 0; i < 3; i++) {
+            const a = (i / 3) * Math.PI;
+            g.moveTo(ox - Math.cos(a) * 5, oy - Math.sin(a) * 5)
+              .lineTo(ox + Math.cos(a) * 5, oy + Math.sin(a) * 5)
+              .stroke({ color: "#ffffff", width: 1.5, alpha: 0.8 });
+          }
+        break;
+    }
+  }
+
+  private crystal(g: Graphics, cx: number, cy: number, color: string, alpha: number): void {
+    g.poly([cx - 3, cy + 4, cx - 1, cy - 7, cx + 2, cy + 4]).fill({ color, alpha });
+    g.poly([cx + 1, cy + 4, cx + 4, cy - 3, cx + 6, cy + 4]).fill({
+      color: lighter(color, 0.3),
+      alpha,
+    });
+  }
+
+  /** A floor beside open sky: a lip of light along the island's edge. */
+  private islandEdge(g: Graphics, x: number, y: number, p: Pal): void {
+    const px = x * K;
+    const py = y * K;
+    if (this.sky(x, y - 1)) g.rect(px, py, K, 3).fill({ color: "#ffffff", alpha: 0.5 });
+    if (this.sky(x - 1, y)) g.rect(px, py, 3, K).fill({ color: "#ffffff", alpha: 0.35 });
+    if (this.sky(x + 1, y)) g.rect(px + K - 3, py, 3, K).fill({ color: p.edge, alpha: 0.6 });
+    // a crossing between two islands is a little rope bridge
+    const ew = this.sky(x - 1, y) && this.sky(x + 1, y);
+    const ns = this.sky(x, y - 1) && this.sky(x, y + 1);
+    if (ew || ns) {
+      const wood = "#b98a52";
+      const dark = "#7a5630";
+      if (ew) {
+        g.rect(px, py + 4, K, K - 8).fill(dark);
+        for (let i = 0; i < 5; i++)
+          g.rect(px + 1 + i * 8, py + 5, 6, K - 10).fill(lighter(wood, hash(x, y, 300 + i) * 0.15));
+        g.rect(px, py + 3, K, 2)
+          .fill("#e8d8b0")
+          .rect(px, py + K - 5, K, 2)
+          .fill("#e8d8b0");
+      } else {
+        g.rect(px + 4, py, K - 8, K).fill(dark);
+        for (let i = 0; i < 5; i++)
+          g.rect(px + 5, py + 1 + i * 8, K - 10, 6).fill(lighter(wood, hash(x, y, 300 + i) * 0.15));
+        g.rect(px + 3, py, 2, K)
+          .fill("#e8d8b0")
+          .rect(px + K - 5, py, 2, K)
+          .fill("#e8d8b0");
+      }
     }
   }
 
@@ -318,58 +693,41 @@ export class TopTileLayer {
     const px = x * K;
     const py = y * K;
     const p = this.pal(code);
-    if (code <= C.ICE || code === C.OPEN || code === C.STAIRS) {
+    if (isFloor(code)) {
       this.ground(g, x, y, code);
-      // a floor in the shadow of a wall to the north
-      if (isWallish(this.at(x, y - 1)) || this.at(x, y - 1) === C.TREE)
-        g.rect(px, py, K, K * 0.28).fill({ color: "#000000", alpha: 0.18 });
+      return;
+    }
+    if ((code === C.VOID || code === C.WALL || code === C.PIT) && this.isSky(code)) {
+      this.drawSky(g, x, y);
       return;
     }
     switch (code) {
       case C.WALL:
-      case C.CRACKED: {
-        const below = isWallish(this.at(x, y + 1));
-        const faceH = below ? 0 : K * 0.3;
-        g.rect(px, py, K, K - faceH).fill(p.fill);
-        if (faceH) g.rect(px, py + K - faceH, K, faceH).fill(p.front);
-        g.rect(px + 1, py + 1, K - 2, K - faceH - 2).stroke({
-          color: p.accent,
-          width: 1.5,
-          alpha: 0.55,
-        });
-        if (!isWallish(this.at(x, y - 1)))
-          g.rect(px, py, K, 3).fill({ color: p.accent, alpha: 0.7 });
-        g.rect(px, py + K - 1, K, 1).fill({ color: p.edge, alpha: 0.8 });
-        if (code === C.CRACKED) {
-          g.moveTo(px + 8, py + 4)
-            .lineTo(px + 17, py + 14)
-            .lineTo(px + 12, py + 22)
-            .lineTo(px + 24, py + 30)
-            .stroke({ color: "#2a2c38", width: 2.5 });
-          g.moveTo(px + 26, py + 6)
-            .lineTo(px + 22, py + 14)
-            .stroke({ color: "#2a2c38", width: 2 });
-        }
+      case C.CRACKED:
+        if (p.pattern === "thatch" && code === C.WALL) this.drawHouse(g, x, y, p);
+        else this.drawWall(g, x, y, code, p);
         break;
-      }
       case C.TREE: {
         this.ground(g, x, y, this.floorOf(x, y));
-        g.ellipse(px + K / 2, py + K - 4, K * 0.38, 6).fill({ color: "#000000", alpha: 0.2 });
+        g.ellipse(px + K / 2, py + K - 4, K * 0.42, 6).fill({ color: "#000000", alpha: 0.22 });
         g.rect(px + K / 2 - 4, py + K * 0.5, 8, K * 0.46).fill(p.front);
         g.circle(px + K / 2, py + K * 0.38, K * 0.5).fill(p.edge);
         g.circle(px + K / 2 - 2, py + K * 0.34, K * 0.46).fill(p.fill);
+        g.circle(px + K / 2 + 6, py + K * 0.44, K * 0.22).fill({ color: p.edge, alpha: 0.5 });
         g.circle(px + K / 2 - 8, py + K * 0.26, K * 0.16).fill({ color: p.accent, alpha: 0.8 });
+        if (hash(x, y, 5) > 0.8) g.circle(px + K / 2 + 5, py + K * 0.3, 2.5).fill("#e8524a");
         break;
       }
       case C.HEDGE: {
         this.ground(g, x, y, this.floorOf(x, y));
-        g.roundRect(px + 1, py + 2, K - 2, K - 4, 9)
+        g.roundRect(px + 1, py + 6, K - 2, K - 6, 8).fill(darker(p.edge, 0.15));
+        g.roundRect(px + 1, py + 1, K - 2, K - 8, 9)
           .fill(p.fill)
           .stroke({ color: p.edge, width: 2 });
         for (let i = 0; i < 4; i++)
           g.circle(
             px + 6 + hash(x, y, i) * (K - 12),
-            py + 6 + hash(x, y, i + 4) * (K - 14),
+            py + 6 + hash(x, y, i + 4) * (K - 18),
             2.4,
           ).fill({ color: p.accent, alpha: 0.8 });
         break;
@@ -380,32 +738,31 @@ export class TopTileLayer {
         g.circle(px + K / 2, py + K * 0.55, K * 0.36).fill(p.edge);
         g.circle(px + K / 2 - 1, py + K * 0.52, K * 0.33).fill(p.fill);
         g.circle(px + K * 0.4, py + K * 0.42, 4).fill({ color: p.accent, alpha: 0.9 });
+        g.circle(px + K * 0.6, py + K * 0.58, 3).fill({ color: p.accent, alpha: 0.6 });
         break;
       }
       case C.BOULDER: {
         this.ground(g, x, y, this.floorOf(x, y));
-        g.ellipse(px + K / 2, py + K - 5, K * 0.4, 6).fill({ color: "#000000", alpha: 0.22 });
-        g.roundRect(px + 4, py + 6, K - 8, K - 12, 12)
-          .fill(p.fill)
-          .stroke({ color: p.edge, width: 2 });
-        g.ellipse(px + K * 0.4, py + K * 0.34, 6, 3.5).fill({ color: p.accent, alpha: 0.8 });
+        g.ellipse(px + K / 2, py + K - 5, K * 0.42, 6).fill({ color: "#000000", alpha: 0.24 });
+        g.roundRect(px + 4, py + 10, K - 8, K - 14, 12).fill(p.edge);
+        g.roundRect(px + 4, py + 5, K - 8, K - 14, 12).fill(p.fill);
+        g.ellipse(px + K * 0.4, py + K * 0.3, 6, 3.5).fill({ color: p.accent, alpha: 0.8 });
         break;
       }
-      case C.PIT: {
-        g.rect(px, py, K, K).fill(p.edge);
-        g.rect(px + 3, py + 3, K - 6, K - 6).fill(p.fill);
-        g.rect(px + 8, py + 8, K - 16, K - 16).fill({ color: p.accent, alpha: 0.35 });
+      case C.PIT:
+        this.drawPit(g, x, y, p);
         break;
-      }
       case C.LEDGE_S:
       case C.LEDGE_N:
       case C.LEDGE_W:
       case C.LEDGE_E: {
         this.ground(g, x, y, C.GRASS);
         const gp = this.pal(C.GRASS);
-        const lip = { fill: gp.front, w: 7 };
-        if (code === C.LEDGE_S) g.rect(px, py + K - lip.w, K, lip.w).fill(lip.fill);
-        else if (code === C.LEDGE_N) g.rect(px, py, K, lip.w).fill(lip.fill);
+        const lip = { fill: gp.front, w: 9 };
+        if (code === C.LEDGE_S) {
+          g.rect(px, py + K - lip.w, K, lip.w).fill(lip.fill);
+          g.rect(px, py + K - lip.w, K, 2).fill({ color: gp.accent, alpha: 0.7 });
+        } else if (code === C.LEDGE_N) g.rect(px, py, K, lip.w).fill(lip.fill);
         else if (code === C.LEDGE_W) g.rect(px, py, lip.w, K).fill(lip.fill);
         else g.rect(px + K - lip.w, py, lip.w, K).fill(lip.fill);
         const ax = code === C.LEDGE_W ? -1 : code === C.LEDGE_E ? 1 : 0;
@@ -442,6 +799,10 @@ export class TopTileLayer {
       }
       case C.CLOD: {
         this.ground(g, x, y, this.floorOf(x, y));
+        g.ellipse(px + K / 2, py + K * 0.66, K * 0.42, K * 0.24).fill({
+          color: "#000000",
+          alpha: 0.2,
+        });
         g.ellipse(px + K / 2, py + K * 0.62, K * 0.4, K * 0.3).fill(p.edge);
         g.ellipse(px + K / 2, py + K * 0.55, K * 0.36, K * 0.26).fill(p.fill);
         g.circle(px + K * 0.38, py + K * 0.48, 3).fill({ color: p.accent, alpha: 0.9 });
@@ -451,7 +812,7 @@ export class TopTileLayer {
         break;
       }
       case C.LADDER: {
-        g.rect(px, py, K, K).fill(this.pal(C.PIT).fill);
+        this.drawPit(g, x, y, this.pal(C.PIT));
         g.rect(px + 8, py, 4, K).fill(p.edge);
         g.rect(px + K - 12, py, 4, K).fill(p.edge);
         for (let i = 0; i < 4; i++) g.rect(px + 8, py + 4 + i * 9, K - 16, 3).fill(p.fill);
@@ -494,6 +855,10 @@ export class TopTileLayer {
         g.rect(px + 1, py + 1, K - 2, K - 2)
           .fill(p.fill)
           .stroke({ color: p.edge, width: 2 });
+        for (let i = 1; i < 4; i++)
+          g.moveTo(px + 3, py + (i * K) / 4)
+            .lineTo(px + K - 3, py + (i * K) / 4)
+            .stroke({ color: p.edge, width: 1, alpha: 0.5 });
         g.moveTo(px + K / 2, py + 3)
           .lineTo(px + K / 2, py + K - 3)
           .stroke({ color: p.edge, width: 2 });
@@ -512,6 +877,218 @@ export class TopTileLayer {
     }
   }
 
+  /**
+   * A wall in three-quarter view: its top, and where the floor is in front of it (to the south)
+   * a front face of stone courses with a dark foot.
+   */
+  private drawWall(g: Graphics, x: number, y: number, code: number, p: Pal): void {
+    const px = x * K;
+    const py = y * K;
+    const below = this.at(x, y + 1);
+    const face = !isWallish(below) || this.sky(x, y + 1);
+    const faceH = face ? K * 0.55 : 0;
+    const capH = K - faceH;
+    // the top: a slightly textured cap with a lit rim where it ends
+    const t = hash(x, y, 7) - 0.5;
+    g.rect(px, py, K, capH).fill(t > 0 ? lighter(p.fill, t * 0.1) : darker(p.fill, -t * 0.1));
+    g.rect(
+      px + 4 + hash(x, y, 8) * 14,
+      py + 4 + hash(x, y, 9) * Math.max(1, capH - 10),
+      10,
+      3,
+    ).fill({
+      color: p.accent,
+      alpha: 0.35,
+    });
+    const up = this.at(x, y - 1);
+    if (!isWallish(up) || this.sky(x, y - 1))
+      g.rect(px, py, K, 3).fill({ color: p.accent, alpha: 0.85 });
+    if (!isWallish(this.at(x - 1, y)))
+      g.rect(px, py, 2.5, capH).fill({ color: p.accent, alpha: 0.6 });
+    if (!isWallish(this.at(x + 1, y)))
+      g.rect(px + K - 2.5, py, 2.5, capH).fill({ color: p.edge, alpha: 0.8 });
+    if (face) {
+      const fy = py + capH;
+      g.rect(px, fy, K, faceH).fill(p.front);
+      g.rect(px, fy, K, 3).fill({ color: darker(p.front, 0.35), alpha: 0.9 });
+      // courses of stone on the face
+      const rows = 2;
+      for (let r = 0; r < rows; r++) {
+        const ry = fy + 3 + (r * (faceH - 3)) / rows;
+        const rh = (faceH - 3) / rows;
+        g.rect(px, ry + rh - 1.5, K, 1.5).fill({ color: darker(p.front, 0.3), alpha: 0.8 });
+        const off = (r + y) % 2 ? K / 2 : K / 4;
+        g.rect(px + off, ry, 1.5, rh).fill({ color: darker(p.front, 0.3), alpha: 0.8 });
+        g.rect(px + 2, ry + 1, K - 4, 2).fill({ color: lighter(p.front, 0.15), alpha: 0.5 });
+      }
+      g.rect(px, py + K - 3, K, 3).fill({ color: "#000000", alpha: 0.25 });
+    }
+    if (code === C.CRACKED) {
+      const cy = face ? py + capH + 2 : py + 4;
+      g.moveTo(px + 8, cy)
+        .lineTo(px + 17, cy + (face ? 8 : 10))
+        .lineTo(px + 12, cy + (face ? 13 : 18))
+        .lineTo(px + 24, cy + (face ? 18 : 26))
+        .stroke({ color: "#2a2c38", width: 2.5 });
+      g.moveTo(px + 26, cy + 2)
+        .lineTo(px + 22, cy + 10)
+        .stroke({ color: "#2a2c38", width: 2 });
+    }
+  }
+
+  /** A thatched house: the roof over every wall tile, and a front wall with windows on the last row. */
+  private drawHouse(g: Graphics, x: number, y: number, p: Pal): void {
+    const px = x * K;
+    const py = y * K;
+    const isHouse = (c: number) => c === C.WALL;
+    const front = !isHouse(this.at(x, y + 1));
+    const top = !isHouse(this.at(x, y - 1));
+    const left = !isHouse(this.at(x - 1, y));
+    const right = !isHouse(this.at(x + 1, y));
+    // a door gap next to this tile, in the front row
+    const doorLeft = front && isFloor(this.at(x - 1, y)) && isHouse(this.at(x - 1, y - 1));
+    const doorRight = front && isFloor(this.at(x + 1, y)) && isHouse(this.at(x + 1, y - 1));
+    if (front) {
+      // the front wall: plaster between timber, a window, the eave's shadow at the top
+      const wall = p.front;
+      g.rect(px, py, K, K).fill(wall);
+      g.rect(px, py, K, 7).fill({ color: "#000000", alpha: 0.28 });
+      g.rect(px, py + K - 5, K, 5).fill(darker(p.edge, 0.2));
+      if (left) g.rect(px, py, 4, K).fill(p.edge);
+      if (right) g.rect(px + K - 4, py, 4, K).fill(p.edge);
+      if (!doorLeft && !doorRight && hash(x, y, 12) > 0.25) {
+        g.roundRect(px + 10, py + 11, K - 20, K - 22, 3)
+          .fill("#5a7fa8")
+          .stroke({ color: p.edge, width: 3 });
+        g.moveTo(px + K / 2, py + 12)
+          .lineTo(px + K / 2, py + K - 12)
+          .stroke({ color: p.edge, width: 2 });
+        g.moveTo(px + 11, py + K / 2)
+          .lineTo(px + K - 11, py + K / 2)
+          .stroke({ color: p.edge, width: 2 });
+        g.rect(px + 12, py + 13, 5, 4).fill({ color: "#ffffff", alpha: 0.6 });
+        g.rect(px + 8, py + K - 11, K - 16, 4).fill("#8a5a2e");
+        g.circle(px + 13, py + K - 12, 2.5)
+          .fill("#ff6f8a")
+          .circle(px + K - 13, py + K - 12, 2.5)
+          .fill("#ffd24a");
+      } else if (doorLeft || doorRight) {
+        g.rect(doorLeft ? px : px + K - 6, py + 4, 6, K - 9).fill(p.edge);
+      }
+      return;
+    }
+    // the roof: straw in rows, a ridge along the top, darker at the eave
+    g.rect(px, py, K, K).fill(p.fill);
+    for (let i = 0; i < 5; i++) {
+      const ry = py + 3 + i * 8;
+      g.rect(px, ry + 5, K, 3).fill({ color: p.edge, alpha: 0.35 });
+      for (let j = 0; j < 6; j++) {
+        const sx = px + j * 7 + ((i + y) % 2) * 3 + hash(x, y, i * 7 + j) * 2;
+        g.moveTo(sx, ry)
+          .lineTo(sx + 1.5, ry + 7)
+          .stroke({ color: p.accent, width: 1.2, alpha: 0.7 });
+      }
+    }
+    if (top) {
+      g.rect(px, py, K, 6).fill(p.edge);
+      g.rect(px, py + 1, K, 2).fill({ color: p.accent, alpha: 0.7 });
+    }
+    if (left) g.rect(px, py, 4, K).fill({ color: p.edge, alpha: 0.8 });
+    if (right) g.rect(px + K - 4, py, 4, K).fill({ color: darker(p.edge, 0.2), alpha: 0.9 });
+    if (!isHouse(this.at(x, y + 2)) && isHouse(this.at(x, y + 1)))
+      g.rect(px, py + K - 5, K, 5).fill({ color: darker(p.edge, 0.25), alpha: 0.9 });
+  }
+
+  /** A hole in the floor: a rim, a dark fall into the depth, and the far wall's face lit at the top. */
+  private drawPit(g: Graphics, x: number, y: number, p: Pal): void {
+    const px = x * K;
+    const py = y * K;
+    const isPit = (c: number) => c === C.PIT || c === C.LADDER;
+    g.rect(px, py, K, K).fill(p.fill);
+    const northOpen = !isPit(this.at(x, y - 1));
+    if (northOpen) {
+      // the far wall of the hole, fading into the dark
+      g.rect(px, py, K, K * 0.5).fill(p.front === p.fill ? lighter(p.fill, 0.12) : p.front);
+      g.rect(px, py + K * 0.3, K, K * 0.2).fill({ color: p.fill, alpha: 0.5 });
+      g.rect(px, py, K, 3).fill({ color: lighter(p.accent, 0.3), alpha: 0.9 });
+    }
+    // the dark deepens away from the lip: a soft shade under the far wall, none further down
+    else if (!isPit(this.at(x, y - 2)))
+      g.rect(px, py, K, K * 0.45).fill({ color: "#000000", alpha: 0.12 });
+    if (!isPit(this.at(x - 1, y))) g.rect(px, py, 3, K).fill({ color: p.accent, alpha: 0.6 });
+    if (!isPit(this.at(x + 1, y)))
+      g.rect(px + K - 3, py, 3, K).fill({ color: p.accent, alpha: 0.4 });
+    if (!isPit(this.at(x, y + 1)))
+      g.rect(px, py + K - 4, K, 4).fill({ color: lighter(p.accent, 0.2), alpha: 0.75 });
+  }
+
+  /**
+   * Open sky: nothing is drawn, so the backdrop (the valley far below) shows; where an island is
+   * above, its rocky underside hangs down, and cloud wisps soften every edge.
+   */
+  private drawSky(g: Graphics, x: number, y: number): void {
+    const px = x * K;
+    const py = y * K;
+    const solidAbove = !this.sky(x, y - 1) && this.at(x, y - 1) !== C.VOID;
+    if (solidAbove) {
+      const rock = this.pal(C.WALL).front;
+      const depth = K * (0.55 + hash(x, y, 400) * 0.25);
+      g.poly([
+        px,
+        py,
+        px + K,
+        py,
+        px + K,
+        py + depth * (0.7 + hash(x + 1, y, 401) * 0.3),
+        px + K * 0.5,
+        py + depth,
+        px,
+        py + depth * (0.7 + hash(x, y, 401) * 0.3),
+      ]).fill(rock);
+      g.rect(px, py, K, 4).fill(darker(rock, 0.3));
+      g.moveTo(px, py + depth * 0.4)
+        .lineTo(px + K, py + depth * 0.45)
+        .stroke({ color: darker(rock, 0.25), width: 1.5, alpha: 0.7 });
+      if (hash(x, y, 402) > 0.5)
+        g.moveTo(px + 10 + hash(x, y, 403) * 20, py + 4)
+          .quadraticCurveTo(
+            px + 14,
+            py + depth * 0.7,
+            px + 8 + hash(x, y, 404) * 24,
+            py + depth + 6,
+          )
+          .stroke({ color: "#5e8a46", width: 2, alpha: 0.8 });
+    }
+    for (const [dx, dy] of [
+      [0, -1],
+      [0, 1],
+      [-1, 0],
+      [1, 0],
+    ] as const) {
+      if (this.sky(x + dx, y + dy) || this.at(x + dx, y + dy) === C.VOID) continue;
+      if (dy === -1 && solidAbove) {
+        // wisps under the cliff
+        for (let i = 0; i < 2; i++)
+          g.circle(
+            px + 8 + i * 22 + hash(x, y, 410 + i) * 6,
+            py + K * 0.85,
+            7 + hash(x, y, 412 + i) * 4,
+          ).fill({
+            color: "#ffffff",
+            alpha: 0.5,
+          });
+        continue;
+      }
+      for (let i = 0; i < 3; i++) {
+        const along = (i + 0.5) * (K / 3) + (hash(x, y, 420 + i) - 0.5) * 6;
+        const r = 6 + hash(x, y, 425 + i) * 4;
+        const cx = dx === 0 ? px + along : dx < 0 ? px + 3 : px + K - 3;
+        const cy = dy === 0 ? py + along : dy < 0 ? py + 3 : py + K - 3;
+        g.circle(cx, cy, r).fill({ color: "#ffffff", alpha: 0.55 });
+      }
+    }
+  }
+
   private drawWater(g: Graphics, x: number, y: number, code: number): void {
     const px = x * K;
     const py = y * K;
@@ -519,30 +1096,69 @@ export class TopTileLayer {
     const shallow = this.pal(C.SHALLOW);
     const tide = this.pal(C.TIDE_HIGH);
     const base = code === C.SHALLOW ? shallow : code === C.TIDE_HIGH ? tide : deep;
-    g.rect(px, py, K, K).fill(base.fill);
-    if (code === C.DEEP || code === C.TIDE_HIGH)
-      g.rect(px + 2, py + 2, K - 4, K - 4).fill({ color: base.edge, alpha: 0.35 });
-    // a shoreline where water meets land
-    for (const [dx, dy, rx, ry, rw, rh] of [
-      [0, -1, 0, 0, K, 4],
-      [0, 1, 0, K - 4, K, 4],
-      [-1, 0, 0, 0, 4, K],
-      [1, 0, K - 4, 0, 4, K],
+    const t = patch(x, y, 3, 19) - 0.5;
+    g.rect(px, py, K, K).fill(t > 0 ? lighter(base.fill, t * 0.12) : darker(base.fill, -t * 0.12));
+    // near a shore the water is lighter, further out it deepens
+    let shore = 0;
+    for (const [dx, dy] of [
+      [0, -1],
+      [0, 1],
+      [-1, 0],
+      [1, 0],
     ] as const) {
       const n = this.at(x + dx, y + dy);
-      if (!isWater(n) && n !== C.VOID && n !== C.PIT)
-        g.rect(px + rx, py + ry, rw, rh).fill({ color: "#ffffff", alpha: 0.55 });
+      if (!isWater(n) && n !== C.VOID && n !== C.PIT && !this.sky(x + dx, y + dy)) {
+        shore++;
+        const band = { color: base.accent, alpha: 0.35 };
+        if (dy === -1) {
+          // the bank: the land's edge drops into the water
+          g.rect(px, py, K, 7).fill(darker(this.pal(this.floorOf(x, y - 1)).front, 0.05));
+          g.rect(px, py + 7, K, 6).fill(band);
+        } else if (dy === 1) g.rect(px, py + K - 7, K, 7).fill(band);
+        else if (dx === -1) g.rect(px, py, 7, K).fill(band);
+        else g.rect(px + K - 7, py, 7, K).fill(band);
+        // foam: a soft wavy line hugging the shore, and now and then a bubble
+        const off = dy === -1 ? 14 : 5;
+        const w = (i: number) => off + Math.sin(x * 2.1 + y * 1.7 + i * 1.9) * 2;
+        if (dx === 0) {
+          const fy = (i: number) => (dy < 0 ? py + w(i) : py + K - w(i));
+          g.moveTo(px, fy(0))
+            .quadraticCurveTo(px + K / 2, fy(1), px + K, fy(2))
+            .stroke({ color: "#ffffff", width: 3, alpha: 0.5 });
+        } else {
+          const fx = (i: number) => (dx < 0 ? px + w(i) : px + K - w(i));
+          g.moveTo(fx(0), py)
+            .quadraticCurveTo(fx(1), py + K / 2, fx(2), py + K)
+            .stroke({ color: "#ffffff", width: 3, alpha: 0.5 });
+        }
+        if (hash(x, y, 500 + dx * 3 + dy) > 0.6) {
+          const along = 8 + hash(x, y, 503) * (K - 16);
+          const fx = dx === 0 ? px + along : dx < 0 ? px + off + 5 : px + K - off - 5;
+          const fy = dy === 0 ? py + along : dy < 0 ? py + off + 5 : py + K - off - 5;
+          g.circle(fx, fy, 2).fill({ color: "#ffffff", alpha: 0.55 });
+        }
+      }
     }
+    if (shore === 0 && code !== C.SHALLOW)
+      g.rect(px, py, K, K).fill({ color: base.front, alpha: 0.18 });
+    if (hash(x, y, 510) > 0.8)
+      g.circle(px + 8 + hash(x, y, 511) * 24, py + 10 + hash(x, y, 512) * 20, 4).stroke({
+        color: base.accent,
+        width: 1.2,
+        alpha: 0.5,
+      });
     if (code === C.BRIDGE) {
       const p = this.pal(C.BRIDGE);
+      g.rect(px + 2, py + 3, K - 4, K).fill({ color: "#000000", alpha: 0.2 });
       g.rect(px + 2, py, K - 4, K).fill(p.fill);
       for (let i = 0; i < 4; i++)
-        g.moveTo(px + 2, py + 4 + i * 10)
-          .lineTo(px + K - 2, py + 4 + i * 10)
+        g.rect(px + 3, py + 1 + i * 10, K - 6, 8).fill(lighter(p.fill, hash(x, y, 520 + i) * 0.15));
+      for (let i = 0; i < 4; i++)
+        g.moveTo(px + 2, py + 9.5 + i * 10)
+          .lineTo(px + K - 2, py + 9.5 + i * 10)
           .stroke({ color: p.edge, width: 2 });
       g.rect(px + 2, py, 3, K).fill(p.front);
       g.rect(px + K - 5, py, 3, K).fill(p.front);
     }
-    void isDeepish;
   }
 }
