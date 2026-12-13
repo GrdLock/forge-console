@@ -11,7 +11,7 @@
  * manifest.json. Re-running rebuilds the same library.
  */
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { type Document, type Node, NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
@@ -225,6 +225,21 @@ async function main(): Promise<void> {
   const packs = process.argv[2];
   if (!packs) throw new Error("usage: node scripts/import-assets.ts <packs folder>");
   const out = resolve(import.meta.dirname, "../assets/library");
+  // entries made for Forge (scripts/make-sounds.ts) are not in the packs: keep them, and write
+  // their files again below
+  const kept: Record<"models" | "sounds" | "music", Record<string, { source?: string }>> = {
+    models: {},
+    sounds: {},
+    music: {},
+  };
+  try {
+    const old = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8")) as typeof kept;
+    for (const kind of Object.keys(kept) as (keyof typeof kept)[])
+      for (const [name, entry] of Object.entries(old[kind] ?? {}))
+        if (entry.source === "forge-made") kept[kind][name] = entry;
+  } catch {
+    // no manifest yet
+  }
   for (const dir of ["models", "sounds", "music"]) {
     rmSync(join(out, dir), { recursive: true, force: true });
     mkdirSync(join(out, dir), { recursive: true });
@@ -283,6 +298,10 @@ async function main(): Promise<void> {
     };
     console.log(`${file} ${(statSync(join(out, file)).size / 1024).toFixed(0)} KB`);
   }
+  execFileSync("node", [join(import.meta.dirname, "make-sounds.ts")], { stdio: "inherit" });
+  Object.assign(manifest.models, kept.models);
+  Object.assign(manifest.sounds, kept.sounds);
+  Object.assign(manifest.music, kept.music);
   writeFileSync(join(out, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
