@@ -453,6 +453,61 @@ The title shows the start area behind it, the hero and a drifting look (`map-cor
 
 Text keys the adventure needs are the `ui.*` ones in `REQUIRED_UI` (`adventure/area-check.ts`; the check names any missing), among them `ui.map`, `ui.map-hint`, `ui.journal`, `ui.journal-empty`, `ui.quest-finished`, `ui.new-sure`, `ui.yes` and `ui.no`, plus your own for names, talk and signs. The looks are in `REQUIRED_LOOKS`, including `map-room` (a rounded tile filled with `$tint`).
 
+## Vertical shooters (`family: "shooter"`, `dimension: "2d"`, library `1.3`)
+
+A shooter is data plus one line of code: `export default defineShooter({ craft: "sparkwing", intro: "intro", ending: "ending" });`. The library supplies the craft (eight-way movement, auto-fire on A, a bomb on B, a barrel roll on X, focus on L, wingmates' formation on R), the upward scroll, waves and formations, bullet patterns, ground and moving terrain, hazards, bosses, score and chains, the screens, the save, helper mode and the bot. You supply the stages, enemies, patterns, weapons, bosses, story, hangar colours and words.
+
+**Make the shooter the request asks for.** The built-in one (a dragonfly plane chasing clockwork toys over islands) is one answer to one request; its data is an example, not a skeleton. Pick the craft, the world, each stage's place and idea, the foes and the bosses from the request, and write your own names, layouts and words.
+
+The scene is the 2D level scene with `view: "aerial"`: land seen from high above, a 24 by 18 tile playfield between two side panels that hold the HUD. Bullets go in the frame's compact `bullets` groups; enemies, bosses and the craft are sprites with a `lift` (their height, which places their shadow on the ground).
+
+### Files
+
+| File | Schema | What |
+| --- | --- | --- |
+| `data/world.json` | `shooter.world` | The `stages` in order, optional `bonus`, the `map` (stage select positions), the title's stage, the 12 callsign text keys for the high-score table |
+| `data/stages/<id>.json` | `shooter.stage` | One per stage; the file name is the stage id |
+| `data/enemies.json`, `patterns.json`, `weapons.json`, `bosses.json` | | Foes (hit points, armour, fire, drops, ground or air), bullet patterns, the craft's weapons, bosses |
+| `data/story.json` | `shooter.story` | Story sequences (`intro`, `after-<stage>`, `ending`) of panels with words, a speaker and a stage to show behind |
+| `data/hangar.json`, `tuning.json` | | Craft colours and how each one unlocks; speeds, pips, bombs, roll (all optional) |
+| `data/tiles.json`, `backgrounds.json`, `looks.json` | | Tile themes, backdrops (`under`, `low` and `high` layers) and art |
+
+### A stage
+
+A stage is one tall level that scrolls up: at most 28 tiles wide and 400 tall. Rows count from the top; the camera starts at the bottom and rises at the stage's `speed` (keys by row, default 1.25 tiles a second, up to 2.5 for a canyon run). A wave spawns when the top of the view reaches its `row`. The scroll stops for the boss.
+
+Tile characters: `' '` open sky (the `under` backdrop shows through), `~` deep sea, `-` shallows, `:` sand, `.` grass, `T` forest, `=` road, `,` dirt, `r` river, `w` dock, `#` cliff, `M` mesa, `^` crag, `*` snow, `i` ice, `%` marsh, `o` pond, `_` deck, `+` roof, `H` girder, `c` cloud. Only cliff, crag and girder are walls the craft can't fly through; legend characters can't be `H`, `M` or `T`.
+
+What a stage holds: `waves` (an `enemy`, a `formation` and a `count`, a `move` script, optional `fire`, a `leader`, a `beat`), ground `parts` fixed in the world, `movers` (moving terrain on a path, with `carries` riding on it; a wave can `ride` one too), `hazards`, `checkpoints`, `setpieces`, `forks` (two ways through), a `medal` (a secret revealed by a bomb, a shot at a part with `feather: true`, or a fork, and hinted by a crack, a bell or a glint), `boss`, `start` (power, weapon and bombs when the stage is tested alone), `ranks` (score for S, A and B), `music` and `bossMusic`.
+
+- Motions: `line`, `path`, `swoop`, `sine`, `hover`, `dive`, `orbit`, `snake`, `ground`, `ride`, `turn`.
+- Formations: `single`, `v`, `line`, `column`, `wall`, `ring`, `pincer`, `snake`, `stack`, `box`, `spiral`.
+- Pattern kinds: `aimed`, `ring`, `spiral`, `wall`, `wave`, `rain`, `bloom`, `lance`, `burst`. A curving bullet turns for at most 2.5 s, then flies straight.
+- Hazards: `vent`, `beam`, `fall`, `lightning`, `whirl` (pulls the craft), `fog`.
+- Bosses: kinds `carrier`, `burrower`, `shell`, `floe`, `spinner`, `tower`, `gunship`, each with parts (`core`, `armour`, `shell`, `gun`, `arm`) and `phases` (from a share of the core's hit points, a `mode` of `guns`, `launch`, `burrow`, `shell`, `floe` or `spin`). A boss `tests` one signature. No phase is skipped and none ends before 8 s, however hard the craft hits.
+
+### What the build and the bot hold you to
+
+`checkShooter` checks every cross-reference (enemies, patterns, looks, text keys, story panels, music), that every row has a gap of at least three tiles (with movers at their worst) and both ways of a fork can be flown, that nothing fires in the stage's first 6 s, that the boss tests the stage's signature, that the feather can be found, and that each declared set piece is real: a `canyon` is 40 rows with at most 12 open tiles, a `big-ship` a mover with six riders that crosses the set piece's rows, `floes` three solid movers with riders, a `convoy` six ground parts or a ground wave of six, a `climb` 20 rows of girders and a `gauntlet` three waves back to back.
+
+Each stage has a `challenge` (1 to 5) and a `signature`: `formation`, `walls`, `bomb`, `floes`, `roll`, `remix`, `ground`, `fog`, `homing`, `lance`, `wingmates`, `chain` or `pattern`. Its beats come in order: **teach** (the idea with no bullets on screen), **danger**, **mix**; the signature is used at least four times, counting once more if the boss tests it. The bot flies every stage with and without the assist, and the depth report holds it to its band:
+
+| Challenge | Seconds | Waves | Enemy kinds | Pattern kinds | Set pieces | Checkpoints | Calm stretches | Peak bullets | Hits at most |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 150–260 | 14 | 4 | 3 | 1 | 2 | 2 | 25–60 | 6 |
+| 2 | 170–280 | 18 | 5 | 4 | 1 | 2 | 3 | 40–90 | 7 |
+| 3 | 190–300 | 22 | 6 | 5 | 2 | 2 | 4 | 60–140 | 8 |
+| 4 | 200–320 | 26 | 7 | 6 | 2 | 3 | 5 | 80–200 | 9 |
+| 5 | 210–340 | 30 | 8 | 7 | 2 | 3 | 6 | 100–300 | 10 |
+
+A calm stretch is at least 4 s with no enemy bullet on screen. Each stage brings at least 40% enemy kinds the stage before it didn't have. The **curve**: the whole game (`start("game")`, every stage in order from a fresh save, each stage's declared start power no more than the pilot carried in) takes the pilot 18 to 32 minutes (1080 to 1920 s), challenges never drop, and each stage's peak is at least 70% of the one before. A shortfall is a `flat` finding and blocks a built-in game.
+
+### Rules of the world and screens
+
+Each life has a shield of 3 pips; a hit takes a pip and two seconds of blink. **Continues are unlimited**: Keep going? (on Yes) goes back to the last checkpoint with full lives and keeps the score. **Helper mode** (pause menu, off for a new save, offered once after the third continue in a stage and never turned on by itself): 5 pips, slower bullets, the hitbox always shown and a bomb that goes off by itself to save the last pip. Foes pop into springs, gears and stars.
+
+Screens: the title (the title stage scrolling behind, Continue when there is a save; New game over a save asks first, No is the default), story panels, the stage intro, play, pause (Keep flying, helper on and off, back to the last checkpoint, back to the title), Keep going?, the results (score, foes beaten, best chain, the feather, no-hit, continues and a rank), a callsign for a new high score, stage select, high scores, the hangar (colours unlocked by ranks and medals) and the ending with credits. Every screen goes back with B and shows a button hint. The text keys it needs are `REQUIRED_UI` and the looks `REQUIRED_LOOKS` (`shooter/stage-check.ts`; the check names any missing).
+
 ## Saves
 
 At most 4 KB of JSON: numbers, booleans and short ids (`^[a-z0-9._:-]{1,40}$`), keys short ids, nested at most 3 levels. Kept per game and per mode. A save that breaks any rule is a fresh start, never a partial one. The platformer keeps its own (levels done, lanterns, dewdrops spent, owned cosmetics, helper mode, map node).
@@ -474,5 +529,5 @@ The platformer has a **helper mode** (more hearts, slower enemies) the player tu
 
 1. `pnpm games:build` is clean (shape, hashes, data schemas, static code check).
 2. Every key your data and look names exists in `text.json`.
-3. `pnpm games:test` passes: every level finishes, no scene faults, no `flat` findings (each level meets its challenge band).
+3. `pnpm games:test` passes: every level, chapter or stage finishes, no scene faults, no `flat` findings (each meets its challenge band).
 4. Title, description and every text are fine for a child.
