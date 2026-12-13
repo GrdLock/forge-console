@@ -245,7 +245,14 @@ export class Hazards {
         case "whirl": {
           const cx = (h.x[0] ?? terrain.width / 2) - terrain.offX;
           const cy = (h.y ?? h.row) - terrain.top;
-          out.push({ look: "whirl", x: cx, y: cy, rot: t * 2.5, alpha: 0.8, z: -1 });
+          out.push({
+            look: "whirl",
+            x: cx,
+            y: cy,
+            rot: (t * 2.5) % (Math.PI * 2),
+            alpha: 0.8,
+            z: -1,
+          });
           break;
         }
         case "fog":

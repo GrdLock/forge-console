@@ -657,6 +657,8 @@ export class StageSim implements FireHost, BossHost {
       if (f.beaten === f.members.length && f.members.length > 1 && !f.bonus) {
         f.bonus = true;
         this.score.add(this.tuning.formationBonus * Math.ceil(f.members.length / 3), true);
+        // a boss's own formation wiped while a chain of 5 or more is going: the chain idea
+        if (e.fromBoss && this.boss && this.score.chain >= 5) this.boss.use("chain");
         this.effect("sparkle", e.x, e.y);
         this.sound("medal");
         // a whole formation gives a star or two

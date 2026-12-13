@@ -611,6 +611,14 @@ describe("shooter: screens, continues and the save", { timeout: 60_000 }, () => 
     look();
     for (const k of all) expect(fx.text[k] ?? null, k).not.toBeNull();
   });
+  it("a story panel left open a long time still sends a typed count the scene allows", () => {
+    const d = driver();
+    d.idle(2);
+    d.press("a");
+    d.idle(60 * 40);
+    const typed = (d.frame()?.texts ?? []).map((t) => t.chars ?? 0);
+    expect(Math.max(...typed)).toBeLessThanOrEqual(2000);
+  });
   it("a continue goes back to the checkpoint, keeps the score and counts it", () => {
     const d = driver();
     d.idle(2);

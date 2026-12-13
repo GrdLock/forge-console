@@ -855,7 +855,9 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
       ...(args ? { args } : {}),
       ...(color ? { color } : {}),
       ...(alpha !== undefined ? { alpha } : {}),
-      ...(extra?.chars !== undefined ? { chars: Math.max(0, Math.floor(extra.chars)) } : {}),
+      ...(extra?.chars !== undefined
+        ? { chars: Math.min(2000, Math.max(0, Math.floor(extra.chars))) }
+        : {}),
       ...(extra?.wrap !== undefined ? { wrap: extra.wrap } : {}),
     });
   };
@@ -1088,6 +1090,7 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
     // items
     const small = new Map<string, number[]>();
     s.items.forEach((it, i) => {
+      if (it.y < -1 || it.y > 19) return;
       const look = ITEM_LOOK[it.kind];
       if (SMALL_ITEMS.has(it.kind)) {
         const list = small.get(look) ?? [];
@@ -1179,6 +1182,10 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
     // bullets: shots, then the enemies' (above), grouped by look
     const groups = new Map<string, { xy: number[]; ang: number[] }>();
     const put = (look: string, x: number, y: number, a: number) => {
+      // only what can be seen: a bullet just past the edges is still flying, but isn't drawn
+      const fx = x - cam.x - 4;
+      const fy = y - cam.y;
+      if (fx < -1 || fx > 25 || fy < -1 || fy > 19) return;
       let g = groups.get(look);
       if (!g) {
         g = { xy: [], ang: [] };
@@ -1747,6 +1754,7 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
         callsigns: cat.world.callsigns.length,
         lies: run?.lies.length ?? 0,
         saveBytes: saveBytes(save),
+        screen,
         score: sim?.score.score ?? 0,
         boss: sim?.boss ? `${sim.boss.mode} ${sim.boss.share.toFixed(2)}` : "",
         bombs: sim?.craft.bombs ?? 0,
