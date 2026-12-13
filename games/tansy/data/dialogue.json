@@ -550,5 +550,50 @@
         "say": "d.sign-whirl.0"
       }
     }
+  },
+  "sign-margin": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-margin.0"
+      }
+    }
+  },
+  "sign-margin-door": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-margin-door.0"
+      }
+    }
+  },
+  "sign-margin-bells": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-margin-bells.0"
+      }
+    }
+  },
+  "sign-margin-seals": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-margin-seals.0"
+      }
+    }
+  },
+  "sign-margin-race": {
+    "start": "n0",
+    "nodes": {
+      "n0": {
+        "speaker": "hero",
+        "say": "d.sign-margin-race.0"
+      }
+    }
   }
 }

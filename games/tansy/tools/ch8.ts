@@ -14,6 +14,9 @@ import {
   pinwheel,
   post,
   put,
+  RH,
+  RW,
+  rng,
   room,
   sign,
   sprout,
@@ -58,7 +61,6 @@ pop = fill(pop, 18, 6, 1, 1, "#");
 pop = put(pop, [[18, 5, "%"]]);
 
 let combo1 = sky();
-combo1 = fill(combo1, 16, 4, 1, 1, "#");
 combo1 = fill(combo1, 16, 6, 1, 1, "#");
 combo1 = fill(combo1, 14, 1, 1, 2, "#");
 combo1 = fill(combo1, 14, 3, 5, 1, "#");
@@ -76,11 +78,12 @@ boss = put(boss, [
   [16, 8, "R"],
 ]);
 
-export const EDGE: AreaSpec = {
+const EDGE_SPEC: AreaSpec = {
   id: "edge",
   title: "area.edge",
   kind: "dungeon",
   theme: "edge",
+  background: "valley",
   music: "amb-wind",
   floor: "stone",
   grid: [
@@ -163,7 +166,7 @@ export const EDGE: AreaSpec = {
     enemy("combo1", 8, 7, "snapper"),
     pinwheel("combo1", 15, 1, ["g-combo1"]),
     gate("g-combo1", "combo1", 18, 4, 1, 3),
-    chest("combo1", 17, 2, [{ petal: true }]),
+    chest("combo1", 17, 2, [{ berries: 40 }]),
     sprout("combo2", 3, 5, "e", 4),
     post("combo2", 10, 5),
     post("combo2", 17, 5),
@@ -273,3 +276,63 @@ export const EDGE: AreaSpec = {
     reward: [{ corner: true }, { heal: true }, { set: "ending" }],
   },
 };
+
+/**
+ * Cloud islands: each room loses seeded bites of its outer floor to the open sky, so the rooms
+ * read as islands over the valley. Never on the lanes between doorways, never on or beside a part.
+ */
+function islands(spec: AreaSpec): AreaSpec {
+  const rooms: AreaSpec["rooms"] = {};
+  for (const [id, rm] of Object.entries(spec.rooms)) {
+    const keep = new Set<string>();
+    const hold = (x: number, y: number) => {
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) keep.add(`${x + dx},${y + dy}`);
+    };
+    for (const part of spec.parts ?? []) {
+      if (part.room !== id) continue;
+      hold(part.x, part.y);
+      for (const e of (part.enemies as { x: number; y: number }[] | undefined) ?? [])
+        hold(e.x, e.y);
+      if (typeof part.w === "number" && typeof part.h === "number")
+        for (let y = part.y; y < part.y + part.h; y++)
+          for (let x = part.x; x < part.x + part.w; x++) if (part.kind !== "challenge") hold(x, y);
+    }
+    const r = rng([...id].reduce((n, c) => n * 31 + c.charCodeAt(0), 7));
+    const out = rm.rows.map((row) => row.split(""));
+    const bite = (x: number, y: number) => {
+      if (x < 1 || y < 1 || x > RW - 2 || y > RH - 2) return;
+      if ((y >= 3 && y <= 7 && (x <= 3 || x >= RW - 4)) || (x >= 8 && x <= 11)) return;
+      if (keep.has(`${x},${y}`) || out[y]![x] !== "_") return;
+      out[y]![x] = "#";
+    };
+    const boss = id === "boss";
+    // the four corners: a stepped bite
+    for (const [cx, cy, sx, sy] of [
+      [1, 1, 1, 1],
+      [RW - 2, 1, -1, 1],
+      [1, RH - 2, 1, -1],
+      [RW - 2, RH - 2, -1, -1],
+    ] as const) {
+      const a = 1 + Math.floor(r() * (boss ? 2 : 4));
+      for (let i = 0; i < a; i++) {
+        const depth = Math.max(1, Math.floor((a - i) * (0.6 + r() * 0.5)));
+        for (let j = 0; j < Math.min(depth, 2); j++) bite(cx + sx * i, cy + sy * j);
+      }
+    }
+    // notches along the top and bottom edges
+    if (!boss)
+      for (const y of [1, RH - 2]) {
+        let x = 3 + Math.floor(r() * 3);
+        while (x < RW - 3) {
+          const len = 1 + Math.floor(r() * 3);
+          if (r() < 0.6) for (let i = 0; i < len; i++) bite(x + i, y);
+          x += len + 2 + Math.floor(r() * 3);
+        }
+      }
+    rooms[id] = { ...rm, rows: out.map((row) => row.join("")) };
+  }
+  return { ...spec, rooms };
+}
+
+export const EDGE: AreaSpec = islands(EDGE_SPEC);

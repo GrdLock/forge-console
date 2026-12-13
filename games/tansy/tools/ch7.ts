@@ -46,6 +46,11 @@ let slope = snowBox();
 slope = fill(slope, 1, 4, 18, 1, "T");
 slope = fill(slope, 1, 6, 18, 1, "T");
 slope = fill(slope, 2, 5, 16, 1, "i");
+// a gap up to the sign, and one down to the far bank where the petal is
+slope = put(slope, [
+  [1, 4, ";"],
+  [18, 6, ";"],
+]);
 
 let posts = snowBox();
 posts = fill(posts, 6, 1, 4, 9, "o");

@@ -163,5 +163,11 @@
   "d.sign-pop2.0": "A sign: A cracked wall in the way. Pop-pod time.",
   "d.sign-grow2.0": "A sign: Water the sprout and a bridge grows. Then hop across.",
   "d.sign-line2.0": "A sign: Posts on both banks again. Burr line!",
-  "d.sign-whirl.0": "A sign: Whirl is angry because it has no home. Be gentle but brave."
+  "d.sign-whirl.0": "A sign: Whirl is angry because it has no home. Be gentle but brave.",
+  "area.margin": "The Margin",
+  "d.sign-margin.0": "A sign: The edge of the map itself. Three ways in, one prize. Good luck, explorer!",
+  "d.sign-margin-door.0": "A door shaped like the map. Sixteen empty corners... Find them all and it opens.",
+  "d.sign-margin-bells.0": "A sign: Ring them bottom right, bottom left, top right, then top left.",
+  "d.sign-margin-seals.0": "A sign: Three seals keep the prize. One waits at the end of each way.",
+  "d.sign-margin-race.0": "A sign: Hit the knob, then run! The gate will not wait."
 }

@@ -141,7 +141,7 @@ export const SALTREED: AreaSpec = {
         { enemy: "thistle", x: 16, y: 8 },
       ],
       ["g-pool"],
-      [{ petal: true }],
+      [{ berries: 30 }],
     ),
     corner("cove", 2, 8),
     // the rocks

@@ -26,6 +26,8 @@ export interface AreaSpec {
   kind: "overworld" | "dungeon" | "interior";
   theme: string;
   music: string | null;
+  /** The backdrop seen through open sky (a theme whose walls are clouds). */
+  background?: string;
   dark?: boolean;
   floor?: "grass" | "path" | "sand" | "stone" | "wood" | "snow";
   /** Room ids on a grid; "" is empty. */
@@ -105,6 +107,14 @@ export function build(spec: AreaSpec): Json {
     if (!p) throw new Error(`${spec.id}: no room ${room}`);
     return [p[0] * RW + x, p[1] * RH + y];
   };
+  // scattered scenery never lands on a thing to pick up or open: clear it back to the floor
+  const SCENERY = new Set(["T", "B", "R", "h"]);
+  for (const q of spec.parts ?? []) {
+    if (!["petal", "corner", "berries", "key", "item", "chest"].includes(q.kind as string))
+      continue;
+    const [px, py] = g(q.room, q.x, q.y);
+    if (SCENERY.has(grid[py]![px]!)) grid[py]![px] = spec.rooms[q.room]!.floor ?? ".";
+  }
   const parts = (spec.parts ?? []).map(({ room, x, y, ...rest }) => {
     const [gx, gy] = g(room, x, y);
     const [ox, oy] = [gx - x, gy - y];
@@ -149,7 +159,7 @@ export function build(spec: AreaSpec): Json {
     title: spec.title,
     kind: spec.kind,
     theme: spec.theme,
-    background: "none",
+    background: spec.background ?? "none",
     music: spec.music,
     ...(spec.dark ? { dark: true } : {}),
     ...(spec.floor ? { floor: spec.floor } : {}),

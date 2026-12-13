@@ -78,6 +78,9 @@
     },
     "data/areas/edge.json": {
       "schema": "adventure.area"
+    },
+    "data/areas/margin.json": {
+      "schema": "adventure.area"
     }
   },
   "assets": {},

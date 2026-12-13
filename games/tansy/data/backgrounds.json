@@ -2,5 +2,33 @@
   "none": {
     "sky": ["#000000", "#000000"],
     "layers": []
+  },
+  "valley": {
+    "sky": ["#8fc0ee", "#cfe6fa"],
+    "layers": [
+      {
+        "kind": "valley",
+        "color": "#7fae6a",
+        "factor": 0.12,
+        "seed": 4,
+        "alpha": 0.55
+      },
+      {
+        "kind": "cloudbank",
+        "color": "#eef6ff",
+        "factor": 0.25,
+        "seed": 7,
+        "alpha": 0.45,
+        "speed": 0.3
+      },
+      {
+        "kind": "clouds",
+        "color": "#ffffff",
+        "factor": 0.55,
+        "seed": 11,
+        "alpha": 0.85,
+        "speed": 0.8
+      }
+    ]
   }
 }

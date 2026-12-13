@@ -190,7 +190,7 @@
       "opens": ["g-pool"],
       "give": [
         {
-          "petal": true
+          "berries": 30
         }
       ],
       "x": 22,

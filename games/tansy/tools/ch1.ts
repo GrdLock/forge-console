@@ -221,6 +221,8 @@ export const THIMBLEWICK: AreaSpec = {
 // ---- the hall --------------------------------------------------------------------------------
 let hall = box("#", "'");
 hall = fill(hall, 4, 1, 12, 2, "_");
+// the map-shaped door to the Margin, the bonus, in the corner
+hall = put(hall, [[17, 1, "s"]]);
 
 export const HALL: AreaSpec = {
   id: "hall",
@@ -235,9 +237,14 @@ export const HALL: AreaSpec = {
     sign("hall", 10, 1, "sign-map"),
     chest("hall", 16, 8, [{ berries: 20 }]),
     corner("hall", 3, 8),
+    sign("hall", 15, 1, "sign-margin-door"),
+    gate("g-margin", "hall", 17, 1, 1, 1, "door", undefined, { not: { corners: 16 } }),
   ],
-  entries: { in: ["hall", 10, 7, "n"] },
-  exits: [{ room: "hall", x: 9, y: 9, w: 2, to: ["thimblewick", "hall"] }],
+  entries: { in: ["hall", 10, 7, "n"], margin: ["hall", 17, 2, "s"] },
+  exits: [
+    { room: "hall", x: 9, y: 9, w: 2, to: ["thimblewick", "hall"] },
+    { room: "hall", x: 17, y: 1, to: ["margin", "in"], when: { corners: 16 } },
+  ],
 };
 
 void RH;

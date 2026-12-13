@@ -392,40 +392,70 @@ function theme(over: Record<string, Style>): { styles: Record<string, Style> } {
 }
 export const TILES = {
   village: theme({
-    "1": { fill: "#74c45a", edge: "#5eaa48", accent: "#98de80", front: "#4c9440" },
-    "2": { fill: "#e0c086", edge: "#c8a266", accent: "#b88a50" },
-    "8": { fill: "#8a8fa0", edge: "#585c70", accent: "#a4a9bb", front: "#656a80" },
+    "1": {
+      fill: "#74c45a",
+      edge: "#5eaa48",
+      accent: "#98de80",
+      front: "#4c9440",
+      pattern: "flowers",
+    },
+    "2": { fill: "#e0c086", edge: "#c8a266", accent: "#b88a50", pattern: "pebbles" },
+    "8": {
+      fill: "#d8a64c",
+      edge: "#8a5a2c",
+      accent: "#f2cc78",
+      front: "#f1e2c2",
+      pattern: "thatch",
+    },
     "9": { fill: "#2f8a47", edge: "#256c38", accent: "#4fae62", front: "#6b4a2b" },
   }),
   burrow: theme({
     "1": { fill: "#6a5a3c", edge: "#564830", accent: "#8a7650", front: "#40341f" },
-    "2": { fill: "#7a6444", edge: "#604e34", accent: "#947a54" },
-    "4": { fill: "#6e6044", edge: "#584c34", accent: "#8b7a56", front: "#40361f" },
-    "8": { fill: "#4e3a28", edge: "#34261a", accent: "#6a5038", front: "#2e2014" },
+    "2": { fill: "#7a6444", edge: "#604e34", accent: "#947a54", pattern: "roots" },
+    "4": {
+      fill: "#8a7350",
+      edge: "#4a3a24",
+      accent: "#a68e64",
+      front: "#40361f",
+      pattern: "roots",
+    },
+    "8": { fill: "#5e4a30", edge: "#2a1e12", accent: "#8f7650", front: "#3c2b1a" },
     "0": { fill: "#120d09", edge: "#120d09", accent: "#120d09", front: "#120d09" },
     "14": { fill: "#0c0805", edge: "#050302", accent: "#1c140c", front: "#050302" },
   }),
   meadow: theme({
-    "1": { fill: "#9bd45a", edge: "#84be48", accent: "#c8ec78", front: "#68a038" },
-    "2": { fill: "#e3c682", edge: "#cbae68", accent: "#b9954e" },
+    "1": {
+      fill: "#9bd45a",
+      edge: "#84be48",
+      accent: "#c8ec78",
+      front: "#68a038",
+      pattern: "flowers",
+    },
+    "2": { fill: "#e3c682", edge: "#cbae68", accent: "#b9954e", pattern: "pebbles" },
     "19": { fill: "#3a86cf", edge: "#2f72b4", accent: "#68b0f0", front: "#245a96" },
     "20": { fill: "#7ec8ee", edge: "#62b0d8", accent: "#b4e4f8", front: "#4a94bc" },
   }),
   quarry: theme({
     "1": { fill: "#9aa066", edge: "#828850", accent: "#b8be80", front: "#6a7040" },
-    "4": { fill: "#a89c88", edge: "#8e8270", accent: "#c4b9a4", front: "#7a6e5c" },
+    "4": {
+      fill: "#b4a890",
+      edge: "#7a6e5c",
+      accent: "#d0c6b0",
+      front: "#7a6e5c",
+      pattern: "pebbles",
+    },
     "8": { fill: "#8a7f72", edge: "#5a5046", accent: "#aa9e90", front: "#6c6256" },
     "0": { fill: "#14110d", edge: "#14110d", accent: "#14110d", front: "#14110d" },
   }),
   shore: theme({
     "1": { fill: "#8ecb6c", edge: "#76b258", accent: "#b0e08c", front: "#5c9440" },
-    "3": { fill: "#f0dca4", edge: "#dcc88a", accent: "#caae6e" },
+    "3": { fill: "#f0dca4", edge: "#dcc88a", accent: "#caae6e", pattern: "shells" },
     "19": { fill: "#2a9ec4", edge: "#2288ac", accent: "#5cc8e8", front: "#1a6f8c" },
     "20": { fill: "#74d4e0", edge: "#58bccc", accent: "#b8f0f4", front: "#3f94a4" },
     "35": { fill: "#2a9ec4", edge: "#2288ac", accent: "#5cc8e8", front: "#1a6f8c" },
   }),
   grotto: theme({
-    "4": { fill: "#4a7c88", edge: "#3a6670", accent: "#6ca2b0", front: "#2c525c" },
+    "4": { fill: "#4f8490", edge: "#2c525c", accent: "#74aab8", front: "#2c525c", pattern: "kelp" },
     "8": { fill: "#2c4e60", edge: "#1c3444", accent: "#46788c", front: "#1c3444" },
     "19": { fill: "#1c5a86", edge: "#164a70", accent: "#3a86b8", front: "#103a58" },
     "20": { fill: "#3a98b0", edge: "#2c8098", accent: "#74c8d8", front: "#1f6a7c" },
@@ -434,10 +464,18 @@ export const TILES = {
   }),
   pines: theme({
     "1": { fill: "#a8c8a0", edge: "#90b088", accent: "#c8e4c0", front: "#6c9468" },
-    "6": { fill: "#f2f7fc", edge: "#d8e6f2", accent: "#ffffff", front: "#bcd0e4" },
+    "6": {
+      fill: "#f2f7fc",
+      edge: "#d8e6f2",
+      accent: "#ffffff",
+      front: "#bcd0e4",
+      pattern: "frost",
+    },
     "7": { fill: "#b4e2f6", edge: "#88c8e4", accent: "#e8fbff", front: "#68a4c4" },
     "8": { fill: "#7a8498", edge: "#4e566a", accent: "#98a2b6", front: "#5c657a" },
     "9": { fill: "#2a6a4e", edge: "#1e5038", accent: "#46906a", front: "#5a4028" },
+    // a snowy chasm: blue shadow falling away under a white lip
+    "14": { fill: "#3a4a66", edge: "#26324a", accent: "#e8f0fa", front: "#8ea2bc" },
   }),
   spire: theme({
     "4": { fill: "#8090a0", edge: "#667688", accent: "#a2b2c2", front: "#4e5c6c" },
@@ -446,11 +484,35 @@ export const TILES = {
     "0": { fill: "#101820", edge: "#101820", accent: "#101820", front: "#101820" },
   }),
   edge: theme({
-    "1": { fill: "#e8eef8", edge: "#cdd9ec", accent: "#ffffff", front: "#a8b8d4" },
-    "4": { fill: "#f4f6fc", edge: "#d8e0f0", accent: "#ffffff", front: "#b4c0dc" },
-    "8": { fill: "#c8d4ec", edge: "#9fb0d4", accent: "#e4ecfa", front: "#8498c0" },
-    "0": { fill: "#9cc4f0", edge: "#9cc4f0", accent: "#9cc4f0", front: "#9cc4f0" },
-    "14": { fill: "#7aa8e0", edge: "#6694d0", accent: "#a6c6f0", front: "#5080c0" },
+    "1": {
+      fill: "#a6d48a",
+      edge: "#84b86c",
+      accent: "#cdeeb0",
+      front: "#6a9a58",
+      pattern: "flowers",
+    },
+    "4": { fill: "#d9d4c4", edge: "#a8a090", accent: "#f2eee2", front: "#8a7f6c", pattern: "moss" },
+    "8": {
+      fill: "#9cc4f0",
+      edge: "#9cc4f0",
+      accent: "#e4ecfa",
+      front: "#8a7a64",
+      pattern: "clouds",
+    },
+    "0": {
+      fill: "#9cc4f0",
+      edge: "#9cc4f0",
+      accent: "#9cc4f0",
+      front: "#8a7a64",
+      pattern: "clouds",
+    },
+    "14": {
+      fill: "#7aa8e0",
+      edge: "#6694d0",
+      accent: "#a6c6f0",
+      front: "#8a7a64",
+      pattern: "clouds",
+    },
   }),
   margin: theme({
     "1": { fill: "#efe2b8", edge: "#d8c898", accent: "#fff4d0", front: "#bba878" },
@@ -461,7 +523,18 @@ export const TILES = {
   }),
 };
 
-export const BACKGROUNDS = { none: { sky: ["#000000", "#000000"], layers: [] } };
+export const BACKGROUNDS = {
+  none: { sky: ["#000000", "#000000"], layers: [] },
+  // the Torn Edge: the valley far below, clouds drifting between
+  valley: {
+    sky: ["#8fc0ee", "#cfe6fa"],
+    layers: [
+      { kind: "valley", color: "#7fae6a", factor: 0.12, seed: 4, alpha: 0.55 },
+      { kind: "cloudbank", color: "#eef6ff", factor: 0.25, seed: 7, alpha: 0.45, speed: 0.3 },
+      { kind: "clouds", color: "#ffffff", factor: 0.55, seed: 11, alpha: 0.85, speed: 0.8 },
+    ],
+  },
+};
 
 // ---- story ------------------------------------------------------------------------------------
 export const STORY = {
