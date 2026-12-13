@@ -115,7 +115,7 @@ export const BURROW: AreaSpec = {
     // wells: the first sprout bridge to a key
     sign("wells", 9, 3, "sign-sprout"),
     sprout("wells", 12, 5, "e", 3),
-    chest("wells", 17, 2, [{ give: "small-key" }]),
+    chest("wells", 17, 2, [{ give: "small-key" }, { set: "map-burrow" }]),
     enemy("wells", 6, 4, "mudbug"),
     berries("wells", 17, 8, 3),
     // roots: a second water to cross, beetles about

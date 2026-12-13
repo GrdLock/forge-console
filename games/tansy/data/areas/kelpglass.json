@@ -53,6 +53,9 @@
       "give": [
         {
           "give": "burr"
+        },
+        {
+          "set": "map-kelpglass"
         }
       ],
       "x": 16,

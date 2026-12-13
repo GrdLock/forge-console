@@ -137,6 +137,9 @@
       "give": [
         {
           "give": "small-key"
+        },
+        {
+          "set": "map-burrow"
         }
       ],
       "x": 37,

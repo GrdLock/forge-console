@@ -63,6 +63,9 @@
       "give": [
         {
           "berries": 30
+        },
+        {
+          "set": "map-edge"
         }
       ],
       "x": 16,
@@ -220,7 +223,7 @@
     {
       "kind": "pinwheel",
       "opens": ["g-yard"],
-      "x": 17,
+      "x": 18,
       "y": 13
     },
     {

@@ -117,7 +117,7 @@ const EDGE_SPEC: AreaSpec = {
     waystone("in", 4, 7),
     sign("in", 4, 3, "sign-edge"),
     torch("in", 15, 2),
-    chest("in", 16, 7, [{ berries: 30 }]),
+    chest("in", 16, 7, [{ berries: 30 }, { set: "map-edge" }]),
     // a room for each tool
     sign("gust", 3, 3, "sign-fan2"),
     pinwheel("gust", 15, 5, ["g-gust"]),
@@ -153,7 +153,7 @@ const EDGE_SPEC: AreaSpec = {
       [],
       [{ petal: true }],
     ),
-    pinwheel("yard", 17, 2, ["g-yard"]),
+    pinwheel("yard", 18, 2, ["g-yard"]),
     post("yard", 10, 5),
     post("yard", 17, 5),
     gate("g-yard", "yard", 18, 4, 1, 3),

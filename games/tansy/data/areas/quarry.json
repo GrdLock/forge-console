@@ -124,6 +124,9 @@
       "give": [
         {
           "give": "small-key"
+        },
+        {
+          "set": "map-quarry"
         }
       ],
       "x": 76,

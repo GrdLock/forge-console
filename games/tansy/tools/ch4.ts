@@ -130,7 +130,7 @@ export const QUARRY: AreaSpec = {
     torch("pods", 17, 2),
     enemy("pods", 8, 2, "mudbug"),
     // the quiet room with a cracked wall
-    chest("crack", 16, 2, [{ give: "small-key" }]),
+    chest("crack", 16, 2, [{ give: "small-key" }, { set: "map-quarry" }]),
     enemy("crack", 8, 8, "snapper"),
     // the gallery: a second block and plate, and shells to pop
     chest("gallery", 16, 8, [{ petal: true }]),

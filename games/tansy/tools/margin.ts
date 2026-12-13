@@ -139,7 +139,7 @@ export const MARGIN: AreaSpec = {
     waystone("in", 4, 7),
     sign("in", 4, 3, "sign-margin"),
     torch("in", 15, 2),
-    chest("in", 16, 8, [{ berries: 20 }]),
+    chest("in", 16, 8, [{ berries: 20 }, { set: "map-margin" }]),
     enemy("in", 13, 5, "wisp"),
     // the top way
     enemy("ice", 1, 8, "snowrunt"),

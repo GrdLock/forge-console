@@ -98,7 +98,7 @@ export const KELPGLASS: AreaSpec = {
     waystone("in", 4, 7),
     torch("in", 3, 2),
     torch("in", 15, 8),
-    chest("in", 16, 3, [{ give: "burr" }]),
+    chest("in", 16, 3, [{ give: "burr" }, { set: "map-kelpglass" }]),
     enemy("in", 12, 6, "mudbug"),
     // the puddle
     sign("puddle", 2, 3, "sign-burr"),

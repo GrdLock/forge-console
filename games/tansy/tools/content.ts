@@ -41,6 +41,15 @@ Object.assign(TEXT, {
   "ui.corners": "Map pieces {0} of {1}",
   "ui.the-end": "The End",
   "ui.end-stats": "Petals {0}   Map pieces {1}",
+  "ui.map": "The map ({btn:y})",
+  "ui.map-hint": "{btn:l} {btn:r} another place",
+  "ui.journal": "Journal",
+  "ui.journal-empty": "Nothing to do yet. Go and explore!",
+  "ui.quest-finished": "All done!",
+  "ui.new-sure": "Start a new game? The game you saved will be gone.",
+  "ui.yes": "Yes, start again",
+  "ui.no": "No, keep it",
+  "ui.got-map": "A map page! The whole place is on your map now.",
 });
 
 // ---- items ------------------------------------------------------------------------------------
@@ -542,6 +551,7 @@ export const STORY = {
     intro: [
       {
         look: "tansy",
+        area: "thimblewick",
         text: t(
           "story.intro.1",
           "In the village of Thimblewick, every path stays where it belongs, thanks to the Great Map.",
@@ -549,6 +559,7 @@ export const STORY = {
       },
       {
         look: "whirl",
+        area: "hall",
         text: t(
           "story.intro.2",
           "On Tansy's very first day as the mapmaker's apprentice, a sulky wind burst through the hall!",
@@ -556,6 +567,7 @@ export const STORY = {
       },
       {
         look: "map-corner",
+        area: "hall",
         text: t(
           "story.intro.3",
           "Whirl tore the Great Map into pieces and blew them far away. Now the paths are wandering!",
@@ -565,6 +577,7 @@ export const STORY = {
     piece1: [
       {
         look: "map-corner",
+        area: "burrow",
         text: t(
           "story.p1.1",
           "One piece found! The roots under the willow grow quiet and the paths there stop wandering.",
@@ -574,24 +587,28 @@ export const STORY = {
     piece2: [
       {
         look: "map-corner",
+        area: "mossmere",
         text: t("story.p2.1", "Two pieces! The old mill and the meadows are back in their places."),
       },
     ],
     piece3: [
       {
         look: "map-corner",
+        area: "saltreed",
         text: t("story.p3.1", "Three pieces! The shore tide keeps its time again."),
       },
     ],
     piece4: [
       {
         look: "map-corner",
+        area: "edge",
         text: t("story.p4.1", "Four pieces! But a torn edge shows a way up into the clouds..."),
       },
     ],
     ending: [
       {
         look: "whirl",
+        area: "edge",
         text: t(
           "story.end.1",
           "Whirl was never being mean. The wind just had no place on the map.",
@@ -599,6 +616,7 @@ export const STORY = {
       },
       {
         look: "tansy",
+        area: "edge",
         text: t(
           "story.end.2",
           "So Tansy drew the wind a home in the sky above the valley, with a little swirl of its own.",
@@ -606,6 +624,7 @@ export const STORY = {
       },
       {
         look: "whirl",
+        area: "thimblewick",
         text: t(
           "story.end.3",
           "The paths settled and the village windmill began to turn. Thank you, Tansy.",

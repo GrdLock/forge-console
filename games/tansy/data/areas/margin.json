@@ -63,6 +63,9 @@
       "give": [
         {
           "berries": 20
+        },
+        {
+          "set": "map-margin"
         }
       ],
       "x": 16,

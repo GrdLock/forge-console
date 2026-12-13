@@ -2515,6 +2515,27 @@ looks["panel"] = {
     },
   ],
 };
+// one room on the map screen: the runtime tints it (seen, or known from a map page)
+looks["map-room"] = {
+  size: [0.5, 0.5],
+  tint: "#cfe8a8",
+  parts: [
+    {
+      shapes: [
+        {
+          t: "rect",
+          x: -0.5,
+          y: -1,
+          w: 1,
+          h: 1,
+          r: 0.08,
+          fill: "$tint",
+          stroke: { color: "#3a2f22", width: 0.05 },
+        },
+      ],
+    },
+  ],
+};
 looks["panel-hi"] = {
   size: [0.5, 0.5],
   parts: [
