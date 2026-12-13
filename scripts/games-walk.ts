@@ -460,6 +460,54 @@ async function walkShooter(): Promise<void> {
     }
     await page.context().close();
   }
+  await walkShooterRun();
+}
+
+/**
+ * The shooter's later screens on the real page: Keep going? (the craft left to be hit), then the
+ * whole story flown by the pilot (`fly`, a tools-only test call, in short hops so the page's
+ * watchdog never waits), every results screen, story, stage intro, the callsign for a new high
+ * score, the ending and the credits, each pictured the first time it comes up.
+ */
+async function walkShooterRun(): Promise<void> {
+  const t = "the whole run";
+  const page = await open(t);
+  const fly = (seconds: number) =>
+    page.evaluate(
+      (s) =>
+        (globalThis as never as { __forge: Forge }).__forge.test("fly", [s]) as Promise<string>,
+      seconds,
+    );
+  await press(page, t, "Space", 500); // New game
+  await press(page, t, "KeyJ", 500, 0); // skip the story
+  await until(page, t, "Space", "play", 3);
+  // sit still and don't fire until the shield and every life are gone
+  for (let i = 0; i < 200 && (await state(page)).screen === "play"; i++)
+    await hold(page, t, [i % 2 ? "ArrowLeft" : "ArrowRight"], 900);
+  await expectScreen(page, t, "keep");
+  await shot(page, "keep-going");
+  await press(page, t, "Space", 1500); // Yes: back to the checkpoint
+  await expectScreen(page, t, ["play", "intro", "offer"]);
+  const pictured = new Set<string>(["keep"]);
+  for (let hop = 0; hop < 900; hop++) {
+    const s = (await state(page)).screen;
+    if (s === "title" && pictured.has("credits")) break;
+    if (s === "play") {
+      await fly(15);
+      await page.waitForTimeout(80);
+      continue;
+    }
+    if (!pictured.has(s)) {
+      pictured.add(s);
+      await page.waitForTimeout(1200);
+      await shot(page, `run-${s}`);
+    }
+    // the callsign: take the one offered; everything else goes on with A
+    await press(page, t, "Space", s === "credits" ? 1500 : 600);
+  }
+  for (const s of ["results", "story", "intro", "callsign", "credits"])
+    if (!pictured.has(s)) problems.push(`${t}: never reached the ${s} screen`);
+  await page.context().close();
 }
 
 const buildTimes: { name: string; workerMs: number; pageMs: number }[] = [];
