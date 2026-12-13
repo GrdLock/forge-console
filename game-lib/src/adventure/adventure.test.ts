@@ -69,3 +69,21 @@ describe("the adventure library on a small fixture", () => {
     expect(Object.keys(FIXTURE_FILES).length).toBeGreaterThan(5);
   });
 });
+
+describe("the adventure save", () => {
+  it("stays under 4 KB with everything Tansy has opened, seen and flagged, and then some", async () => {
+    const { newProgress } = await import("./logic.ts");
+    const { saveFromProgress, cleanSave } = await import("./save.ts");
+    const p = newProgress();
+    for (let i = 0; i < 30; i++) p.items.add(`item-number-${String(i)}`);
+    for (let i = 0; i < 60; i++) p.flags.add(`some-flag-name-${String(i)}`);
+    for (let a = 0; a < 10; a++) {
+      p.opened[`area-name-${String(a)}`] = new Set(Array.from({ length: 60 }, (_, i) => i));
+      p.seen[`area-name-${String(a)}`] = new Set(Array.from({ length: 30 }, (_, i) => i));
+    }
+    for (let i = 0; i < 8; i++) p.visited.add(`area-name-${String(i)}`);
+    const save = cleanSave(null, "a", "b");
+    saveFromProgress(save, p);
+    expect(JSON.stringify(save).length).toBeLessThan(4096);
+  });
+});
