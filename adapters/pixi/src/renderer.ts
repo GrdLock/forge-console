@@ -4,7 +4,7 @@
  * nothing of any game: looks, tile themes, backgrounds, text and sound are all by name.
  */
 import "pixi.js/unsafe-eval"; // Pixi without eval, so the page can forbid it
-import { Application, BlurFilter, Container, Graphics, Text } from "pixi.js";
+import { Application, Container, Graphics, RenderTexture, Sprite, Text, Texture } from "pixi.js";
 import type {
   Bundle,
   Look,
@@ -89,8 +89,32 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
   const glow = new Graphics();
   let topView = false;
   glow.blendMode = "add";
-  const blur = new BlurFilter({ strength: 14, quality: 3 });
-  app.stage.addChild(backdrop.root, world, backdrop.front, dark, glow, hudLayer, shade);
+  // Top-down darkness: a half-size texture the dark is drawn on and soft light sprites erase from,
+  // so no polygon is rebuilt each frame and the light edges are smooth.
+  const DARK_W = WIDTH / 2;
+  const DARK_H = HEIGHT / 2;
+  const darkTexture = RenderTexture.create({ width: DARK_W, height: DARK_H });
+  const darkSprite = new Sprite(darkTexture);
+  darkSprite.scale.set(2);
+  darkSprite.visible = false;
+  const darkScene = new Container();
+  const darkBase = new Graphics().rect(0, 0, DARK_W, DARK_H).fill({ color: "#080614" });
+  darkScene.addChild(darkBase);
+  const lightTexture = (() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 128;
+    const g = canvas.getContext("2d")!;
+    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, "rgba(255,255,255,1)");
+    grad.addColorStop(0.45, "rgba(255,255,255,0.9)");
+    grad.addColorStop(0.75, "rgba(255,255,255,0.4)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    return Texture.from(canvas);
+  })();
+  const lightSprites: Sprite[] = [];
+  app.stage.addChild(backdrop.root, world, backdrop.front, dark, darkSprite, glow, hudLayer, shade);
   hudLayer.addChild(hudIcons, textLayer);
   world.addChild(spriteLayer, effects.root, worldText);
 
@@ -141,7 +165,6 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
     backdrop.set(backgrounds[scene.background]);
     audio.music(scene.music);
     darkLevel = scene.dark;
-    dark.filters = scene.dark && topView ? [blur] : [];
     levelHeight = scene.height;
   }
   let darkLevel = false;
@@ -286,7 +309,37 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
       shade.rect(0, 0, WIDTH, HEIGHT).fill({ color: "#1a1030", alpha: Math.min(0.9, o.dim) });
     dark.clear();
     glow.clear();
-    if (darkLevel) {
+    darkSprite.visible = darkLevel && topView;
+    if (darkLevel && topView) {
+      const lights = o.lights ?? (o.light ? [o.light] : []);
+      const cam = world.position;
+      const sc = world.scale.x;
+      darkBase.alpha = 0.88;
+      while (lightSprites.length < lights.length) {
+        const sp = new Sprite(lightTexture);
+        sp.anchor.set(0.5);
+        sp.blendMode = "erase";
+        lightSprites.push(sp);
+        darkScene.addChild(sp);
+      }
+      lightSprites.forEach((sp, i) => {
+        const l = lights[i];
+        sp.visible = !!l;
+        if (!l) return;
+        const flick =
+          "flicker" in l && l.flicker
+            ? 1 - l.flicker * 0.18 * (0.5 + 0.5 * Math.sin(seconds * 19 + l.x * 3.1 + l.y))
+            : 1;
+        const rr = l.r * TILE_PX * sc * flick;
+        sp.position.set((l.x * TILE_PX * sc + cam.x) / 2, (l.y * TILE_PX * sc + cam.y) / 2);
+        sp.width = sp.height = rr * 1.1;
+        const sx = l.x * TILE_PX * sc + cam.x;
+        const sy = l.y * TILE_PX * sc + cam.y;
+        glow.circle(sx, sy, rr * 0.75).fill({ color: "#ffb24d", alpha: 0.07 });
+        glow.circle(sx, sy, rr * 0.4).fill({ color: "#ffd9a0", alpha: 0.06 });
+      });
+      app.renderer.render({ container: darkScene, target: darkTexture, clear: true });
+    } else if (darkLevel) {
       const lights = o.lights ?? (o.light ? [o.light] : []);
       const cam = world.position;
       const sc = world.scale.x;
