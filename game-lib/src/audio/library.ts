@@ -25,7 +25,14 @@ export const BUILTIN_SOUNDS = [
   "win",
 ] as const;
 
-export const BUILTIN_MUSIC = ["amb-cave", "amb-sea", "amb-wind", "forest-walk", "happy-tune", "surf-rock"] as const;
+export const BUILTIN_MUSIC = [
+  "amb-cave",
+  "amb-sea",
+  "amb-wind",
+  "forest-walk",
+  "happy-tune",
+  "surf-rock",
+] as const;
 
 /** The built-in glTF models (assets/library/models/), named `lib:<name>` in a 3D scene. */
 export const BUILTIN_MODELS = [

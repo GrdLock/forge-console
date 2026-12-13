@@ -126,6 +126,7 @@ export function createWorkerCore(env: WorkerEnv): WorkerCore {
       data: msg.data,
       schemas: msg.schemas,
       textKeys: new Set(msg.textKeys),
+      textLengths: msg.textLengths ?? {},
       save: msg.save,
       seed: msg.seed,
       assist: msg.assist,

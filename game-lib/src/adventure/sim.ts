@@ -18,7 +18,7 @@ import {
   worldTiles,
 } from "./logic.ts";
 import { type ParsedArea, type PartRt, type Room, roomAt } from "./parse.ts";
-import { LEDGE_DIR, T, isBlocking, isHarmful, isLedge, isPegUp, lineSees } from "./tiles.ts";
+import { LEDGE_DIR, T, isBlocking, isHarmful, isLedge, lineSees } from "./tiles.ts";
 
 export const DX = [0, 1, 0, -1] as const;
 export const DY = [-1, 0, 1, 0] as const;
@@ -167,6 +167,8 @@ export interface SimOptions {
   readonly seed: number;
   readonly invulnerable: boolean;
   readonly helper: boolean;
+  /** Where to begin (the world's start when left out). */
+  readonly start?: { readonly area: string; readonly entry: string };
 }
 
 interface RunPart {
@@ -235,12 +237,11 @@ export function createSim(opts: SimOptions) {
   let toolIdx = 0;
   let respawn = { area: "", x: 0, y: 0 };
   let safe = { x: 0, y: 0 };
-  let safeT = 0;
   let fadeT = 0;
   let pending: { area: string; entry: string } | null = null;
   let swingHits = new Set<number>();
   let shake = 0;
-  let enterFlash = 0;
+  const enterFlash = 0;
   let challengeActive = -1;
   let tideWarn = false;
   let stuckT = 0;
@@ -1960,7 +1961,7 @@ export function createSim(opts: SimOptions) {
   void stuckT;
 
   // ---- the outside --------------------------------------------------------------------------
-  loadArea(cat.world.start.area, cat.world.start.entry);
+  loadArea(opts.start?.area ?? cat.world.start.area, opts.start?.entry ?? cat.world.start.entry);
   hero.maxHp = maxHpNow();
   hero.hp = hero.maxHp;
 
@@ -2046,6 +2047,13 @@ export function createSim(opts: SimOptions) {
     drainTileEdits,
     drainEdits: () => didEdit.splice(0),
     loadArea,
+    openById(id: string) {
+      const part = area.partById.get(id);
+      if (part) openPart(part);
+    },
+    go(a: string, e: string) {
+      pending = { area: a, entry: e };
+    },
     setHelper(on: boolean) {
       helper = on;
       hero.maxHp = maxHpNow();
@@ -2061,6 +2069,13 @@ export function createSim(opts: SimOptions) {
     hasKind,
     maxHp: maxHpNow,
     shutters: shutterOn,
+    catalog: cat,
+    get statics() {
+      return statics;
+    },
+    get tempOpenParts() {
+      return tempOpen;
+    },
   };
 }
 

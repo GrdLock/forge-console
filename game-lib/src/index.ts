@@ -33,3 +33,6 @@ export * from "./looks/paint.ts";
 export { createRacingRuntime } from "./racing/runtime.ts";
 export type { RacingDefinition } from "./racing/runtime.ts";
 export * from "./racing/camera-clear.ts";
+export { createAdventureRuntime } from "./adventure/runtime.ts";
+export type { AdventureDefinition } from "./adventure/runtime.ts";
+export * as adventure from "./adventure/index.ts";

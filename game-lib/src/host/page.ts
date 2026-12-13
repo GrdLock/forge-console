@@ -310,6 +310,9 @@ export function createGameHost(options: GameHostOptions): GameHost {
       Object.entries(bundle.manifest.data).map(([p, d]) => [p, d.schema]),
     ),
     textKeys: Object.keys(bundle.text),
+    textLengths: Object.fromEntries(
+      Object.entries(bundle.text).map(([k, v]) => [k, Math.min(2000, String(v).length)]),
+    ),
     save: options.saved,
     seed: options.seed,
     assist: options.assist ?? { invulnerable: false },

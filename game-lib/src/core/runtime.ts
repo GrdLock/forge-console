@@ -26,6 +26,8 @@ export interface RuntimeContext {
   readonly data: Readonly<Record<string, unknown>>;
   readonly schemas: Readonly<Record<string, string>>;
   readonly textKeys: ReadonlySet<string>;
+  /** Characters in each text, by key (for a line typing in). */
+  readonly textLengths?: Readonly<Record<string, number>>;
   /** The last save, or null. Not yet checked: the runtime cleans it. */
   readonly save: unknown;
   readonly seed: number;

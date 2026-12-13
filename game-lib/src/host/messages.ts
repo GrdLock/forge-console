@@ -26,6 +26,8 @@ export interface StartMessage {
   readonly schemas: Readonly<Record<string, string>>;
   /** The text keys only: the worker never needs the words. */
   readonly textKeys: readonly string[];
+  /** How many characters each text has (a line typing in needs to know when it is whole). */
+  readonly textLengths?: Readonly<Record<string, number>>;
   readonly save: unknown;
   readonly seed: number;
   readonly assist: AssistSettings;
@@ -149,6 +151,7 @@ export function parsePageMessage(raw: unknown): PageMessage | null {
             data: raw.data,
             schemas: raw.schemas,
             textKeys: raw.textKeys,
+            ...(isRecord(raw.textLengths) ? { textLengths: cleanLengths(raw.textLengths) } : {}),
             save: raw.save ?? null,
             seed: raw.seed,
             assist: { invulnerable: (raw.assist as Record<string, unknown>).invulnerable === true },
@@ -172,4 +175,11 @@ export function parsePageMessage(raw: unknown): PageMessage | null {
     default:
       return null;
   }
+}
+
+function cleanLengths(raw: Record<string, unknown>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw).slice(0, 2000))
+    if (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 2000) out[k] = v;
+  return out;
 }

@@ -3,6 +3,7 @@
  * can do is something exported from here (safety layer 3). Games are mostly data; the code a
  * game writes is the few lines that say which kind of game it is and what extra rules it has.
  */
+import type { AdventureDefinition } from "./adventure/runtime.ts";
 import type { PlatformerDefinition } from "./platformer/runtime.ts";
 import type { RacingDefinition } from "./racing/runtime.ts";
 
@@ -39,6 +40,25 @@ export interface RacingOptions {
 export function defineRacing(options: RacingOptions = {}): RacingDefinition {
   const def: RacingDefinition = {
     family: "racing",
+    ...(options.intro !== undefined ? { intro: String(options.intro) } : {}),
+    ...(options.ending !== undefined ? { ending: String(options.ending) } : {}),
+  };
+  return Object.freeze(def);
+}
+
+export interface AdventureOptions {
+  /** The look id of the hero; `<id>-up` and `<id>-side` face the other ways. */
+  readonly hero: string;
+  /** Names of story sequences (in `story.json`) played at the first start and after the finale. */
+  readonly intro?: string;
+  readonly ending?: string;
+}
+
+/** Declares a top-down 2D adventure made of the package's areas, items, enemies, npcs and dialogue. */
+export function defineAdventure(options: AdventureOptions): AdventureDefinition {
+  const def: AdventureDefinition = {
+    family: "adventure",
+    hero: String(options.hero),
     ...(options.intro !== undefined ? { intro: String(options.intro) } : {}),
     ...(options.ending !== undefined ? { ending: String(options.ending) } : {}),
   };

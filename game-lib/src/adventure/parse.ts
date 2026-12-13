@@ -34,8 +34,16 @@ export interface ParsedArea {
   readonly problems: readonly string[];
 }
 
+const FLOOR_CODES: Readonly<Record<string, number>> = {
+  grass: T.GRASS,
+  path: T.PATH,
+  sand: T.SAND,
+  stone: T.STONE,
+  wood: T.WOOD,
+  snow: T.SNOW,
+};
 const defaultFloor = (kind: AreaData["kind"]): string =>
-  kind === "overworld" ? "." : kind === "dungeon" ? "_" : "'";
+  kind === "overworld" ? "grass" : kind === "dungeon" ? "stone" : "wood";
 
 export function parseArea(id: string, data: AreaData): ParsedArea {
   const problems: string[] = [];
@@ -43,7 +51,7 @@ export function parseArea(id: string, data: AreaData): ParsedArea {
   const height = rows.length;
   const width = rows.reduce((m, r) => Math.max(m, r.length), 0);
   const floorChar = data.floor ?? defaultFloor(data.kind);
-  const floor = TILE_CHARS[floorChar] ?? T.GRASS;
+  const floor = FLOOR_CODES[floorChar] ?? T.GRASS;
   const tiles = new Uint8Array(width * height);
   const parts: PartRt[] = [];
   const used = new Set<string>();

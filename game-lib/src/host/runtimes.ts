@@ -1,9 +1,11 @@
 /** The game families the worker can run: family name to the factory that makes a game. */
 import type { RuntimeFactory } from "../core/runtime.ts";
+import { createAdventureRuntime } from "../adventure/runtime.ts";
 import { createPlatformerRuntime } from "../platformer/runtime.ts";
 import { createRacingRuntime } from "../racing/runtime.ts";
 
 export const RUNTIMES: Record<string, RuntimeFactory> = {
   platformer: createPlatformerRuntime,
   racing: createRacingRuntime,
+  adventure: createAdventureRuntime,
 };

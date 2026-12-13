@@ -435,7 +435,7 @@ export const areaSchema = z
     music: id.nullable().optional(),
     dark: z.boolean().optional(),
     /** The tile under legend characters and under parts (`.` grass, `_` stone, `'` wood...). */
-    floor: z.string().length(1).optional(),
+    floor: z.enum(["grass", "path", "sand", "stone", "wood", "snow"]).optional(),
     /** Default room size in tiles. */
     room: z.tuple([int(8, 40), int(6, 24)]).optional(),
     rooms: z

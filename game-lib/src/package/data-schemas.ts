@@ -16,6 +16,18 @@ import {
   tuningSchema as racingTuningSchema,
 } from "../racing/data.ts";
 import {
+  adventureStorySchema,
+  areaSchema,
+  dialogueFileSchema,
+  enemiesFileSchema,
+  itemsFileSchema as adventureItemsSchema,
+  npcsFileSchema,
+  questsFileSchema,
+  shopFileSchema,
+  tuningSchema as adventureTuningSchema,
+  worldSchema,
+} from "../adventure/data.ts";
+import {
   backgroundsFileSchema,
   levelSchema,
   shopSchema,
@@ -43,4 +55,14 @@ export const DATA_SCHEMAS: Record<string, ZodType> = {
   "racing.items": itemsSchema,
   "racing.tuning": racingTuningSchema,
   "racing.story": racingStorySchema,
+  "adventure.world": worldSchema,
+  "adventure.area": areaSchema,
+  "adventure.items": adventureItemsSchema,
+  "adventure.enemies": enemiesFileSchema,
+  "adventure.npcs": npcsFileSchema,
+  "adventure.dialogue": dialogueFileSchema,
+  "adventure.quests": questsFileSchema,
+  "adventure.shop": shopFileSchema,
+  "adventure.story": adventureStorySchema,
+  "adventure.tuning": adventureTuningSchema,
 };
