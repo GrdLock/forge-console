@@ -1,0 +1,428 @@
+/**
+ * The surface painters: each kind of surface (asphalt, grass, brick, fur...) is painted once as a
+ * small, tileable grey-level image with a matching normal map baked from its brightness, the way
+ * Dead Hours does it: grain, stains, cracks and a few shapes, then a Sobel filter. Colour comes
+ * from the vertex tints, so the textures are near white and the game keeps its own colours. Pure
+ * (plain arrays, a seeded generator, no engine or canvas), so it runs and is tested in Node, and
+ * the same seed always paints the same pixels.
+ */
+import { SURFACE_KINDS, type SurfaceKind } from "./lib.ts";
+import { clamp, rng as makeRng } from "./vec.ts";
+
+type Rng = () => number;
+
+export interface PaintedSurface {
+  readonly kind: SurfaceKind;
+  readonly size: number;
+  /** RGBA bytes, `size` x `size`, tileable. */
+  readonly color: Uint8Array;
+  /** RGBA bytes of a tangent-space normal map, or null when bumps are not wanted. */
+  readonly normal: Uint8Array | null;
+}
+
+/** The sizes a painter accepts (the look tiers pick one). */
+export const TEXTURE_SIZES = [64, 128, 256, 512] as const;
+
+/** How the world meets a kind: metres a tile covers, on the world and on a model's own scale. */
+export interface KindSpec {
+  readonly tile: number;
+  readonly modelTile: number;
+  /** Normal map strength (a Sobel gain). */
+  readonly bump: number;
+  /** How far the grain moves the brightness either way, around 0.9. */
+  readonly amp: number;
+}
+
+export const KIND_SPECS: Readonly<Record<SurfaceKind, KindSpec>> = {
+  asphalt: { tile: 7, modelTile: 1, bump: 2.4, amp: 0.9 },
+  dirt: { tile: 6, modelTile: 1, bump: 2.6, amp: 0.9 },
+  grass: { tile: 8, modelTile: 1.4, bump: 2.2, amp: 1.15 },
+  sand: { tile: 7, modelTile: 1, bump: 1.6, amp: 0.7 },
+  snow: { tile: 9, modelTile: 1.4, bump: 0.9, amp: 0.45 },
+  rock: { tile: 6, modelTile: 1.2, bump: 3.2, amp: 1 },
+  wood: { tile: 4, modelTile: 1.2, bump: 2.2, amp: 0.9 },
+  brick: { tile: 4, modelTile: 1.6, bump: 3.2, amp: 0.9 },
+  metal: { tile: 3, modelTile: 1, bump: 1.2, amp: 0.7 },
+  painted: { tile: 3, modelTile: 1.4, bump: 0.7, amp: 0.55 },
+  fabric: { tile: 2, modelTile: 0.7, bump: 1.6, amp: 0.7 },
+  water: { tile: 10, modelTile: 2, bump: 0.8, amp: 0.6 },
+};
+
+/** The id a mesh stores for a kind (0 is "none"). */
+export const kindId = (k: SurfaceKind): number => SURFACE_KINDS.indexOf(k) + 1;
+export const kindOfId = (id: number): SurfaceKind | null => SURFACE_KINDS[id - 1] ?? null;
+
+// ---- tileable building blocks -------------------------------------------------------------------
+
+const smooth = (t: number): number => t * t * (3 - 2 * t);
+
+/** Value noise that repeats every `n` pixels, with `cx` x `cy` lattice cells (0 to 1). */
+function noise(n: number, cx: number, cy: number, rng: Rng): Float32Array {
+  const grid = new Float32Array(cx * cy);
+  for (let i = 0; i < grid.length; i++) grid[i] = rng();
+  const out = new Float32Array(n * n);
+  const sx = cx / n;
+  const sy = cy / n;
+  for (let y = 0; y < n; y++) {
+    const fy = y * sy;
+    const y0 = Math.floor(fy);
+    const ty = smooth(fy - y0);
+    const r0 = (y0 % cy) * cx;
+    const r1 = ((y0 + 1) % cy) * cx;
+    for (let x = 0; x < n; x++) {
+      const fx = x * sx;
+      const x0 = Math.floor(fx);
+      const tx = smooth(fx - x0);
+      const x1 = (x0 + 1) % cx;
+      const a = grid[r0 + (x0 % cx)]!;
+      const b = grid[r0 + x1]!;
+      const c = grid[r1 + (x0 % cx)]!;
+      const d = grid[r1 + x1]!;
+      out[y * n + x] = a + (b - a) * tx + (c - a + (a - b - c + d) * tx) * ty;
+    }
+  }
+  return out;
+}
+
+/** Layered noise (0 to about 1), each layer twice as fine and `gain` as strong. */
+function fbm(n: number, cells: number, octaves: number, rng: Rng, gain = 0.5): Float32Array {
+  const out = new Float32Array(n * n);
+  let amp = 1;
+  let total = 0;
+  for (let o = 0; o < octaves; o++) {
+    const layer = noise(n, cells << o, cells << o, rng);
+    for (let i = 0; i < out.length; i++) out[i]! += layer[i]! * amp;
+    total += amp;
+    amp *= gain;
+  }
+  for (let i = 0; i < out.length; i++) out[i]! /= total;
+  return out;
+}
+
+const wrap = (v: number, n: number): number => ((v % n) + n) % n;
+
+/** Per-pixel grain, plus or minus `amount`. */
+function grain(L: Float32Array, rng: Rng, amount: number): void {
+  for (let i = 0; i < L.length; i++) L[i]! += (rng() - 0.5) * 2 * amount;
+}
+
+/** Soft round spots (stains, pebbles, chips) that wrap round the edges. */
+function blobs(
+  L: Float32Array,
+  n: number,
+  rng: Rng,
+  count: number,
+  rMin: number,
+  rMax: number,
+  amp: number,
+  hard = 0.5,
+): void {
+  for (let b = 0; b < count; b++) {
+    const cx = rng() * n;
+    const cy = rng() * n;
+    const r = rMin + rng() * (rMax - rMin);
+    const a = (rng() < 0.5 ? -1 : 1) * amp * (0.5 + rng() * 0.5);
+    const ri = Math.ceil(r);
+    for (let dy = -ri; dy <= ri; dy++) {
+      for (let dx = -ri; dx <= ri; dx++) {
+        const d = Math.hypot(dx, dy) / r;
+        if (d >= 1) continue;
+        const f = d < hard ? 1 : 1 - (d - hard) / (1 - hard);
+        L[wrap(Math.floor(cy) + dy, n) * n + wrap(Math.floor(cx) + dx, n)]! += a * f;
+      }
+    }
+  }
+}
+
+/** A wandering thin line (a crack, a scratch), wrapping round the edges. */
+function crack(
+  L: Float32Array,
+  n: number,
+  rng: Rng,
+  length: number,
+  amp: number,
+  heading = rng() * Math.PI * 2,
+  wander = 0.5,
+): void {
+  let x = rng() * n;
+  let y = rng() * n;
+  let h = heading;
+  for (let i = 0; i < length; i++) {
+    h += (rng() - 0.5) * wander;
+    x += Math.cos(h);
+    y += Math.sin(h);
+    const xi = wrap(Math.floor(x), n);
+    const yi = wrap(Math.floor(y), n);
+    L[yi * n + xi]! += amp;
+    L[yi * n + wrap(xi + 1, n)]! += amp * 0.4;
+    L[wrap(yi + 1, n) * n + xi]! += amp * 0.4;
+  }
+}
+
+/** Short strokes (blades, hairs). */
+function strokes(
+  L: Float32Array,
+  n: number,
+  rng: Rng,
+  count: number,
+  lenMin: number,
+  lenMax: number,
+  amp: number,
+  tilt: number,
+  heading: number,
+): void {
+  for (let s = 0; s < count; s++) {
+    let x = rng() * n;
+    let y = rng() * n;
+    const len = lenMin + rng() * (lenMax - lenMin);
+    const h = heading + (rng() - 0.5) * tilt;
+    const a = (rng() < 0.5 ? -1 : 1) * amp * (0.4 + rng() * 0.6);
+    for (let i = 0; i < len; i++) {
+      L[wrap(Math.floor(y), n) * n + wrap(Math.floor(x), n)]! += a * (1 - i / len);
+      x += Math.cos(h);
+      y += Math.sin(h);
+    }
+  }
+}
+
+function addNoise(L: Float32Array, field: Float32Array, amp: number, centre = 0.5): void {
+  for (let i = 0; i < L.length; i++) L[i]! += (field[i]! - centre) * amp;
+}
+
+// ---- the kinds ------------------------------------------------------------------------------------
+
+type Painter = (n: number, rng: Rng) => Float32Array;
+const base = (n: number): Float32Array => new Float32Array(n * n).fill(0.5);
+
+const PAINTERS: Readonly<Record<SurfaceKind, Painter>> = {
+  asphalt(n, rng) {
+    const L = base(n);
+    addNoise(L, fbm(n, 3, 3, rng), 0.55);
+    grain(L, rng, 0.2);
+    blobs(L, n, rng, Math.round(n * 1.2), 0.8, 1.8, 0.22, 0.7);
+    blobs(L, n, rng, Math.round(n / 10), n / 14, n / 7, 0.09, 0.2);
+    for (let i = 0; i < 4; i++) crack(L, n, rng, n * 0.7, -0.3, undefined, 0.6);
+    return L;
+  },
+  dirt(n, rng) {
+    const L = base(n);
+    addNoise(L, fbm(n, 4, 3, rng), 0.7);
+    grain(L, rng, 0.13);
+    blobs(L, n, rng, Math.round(n * 0.5), 1.5, n / 28 + 2, 0.24, 0.55);
+    blobs(L, n, rng, Math.round(n / 14), n / 18, n / 8, 0.1, 0.2);
+    return L;
+  },
+  grass(n, rng) {
+    const L = base(n);
+    addNoise(L, fbm(n, 5, 3, rng), 0.5);
+    grain(L, rng, 0.06);
+    strokes(L, n, rng, n * 9, 3, Math.max(5, n / 24), 0.2, 0.7, -Math.PI / 2);
+    blobs(L, n, rng, Math.round(n / 8), n / 20, n / 9, 0.1, 0.1);
+    return L;
+  },
+  sand(n, rng) {
+    const L = base(n);
+    const warp = fbm(n, 3, 2, rng);
+    const freq = Math.max(3, Math.round(n / 28));
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const w = warp[y * n + x]!;
+        L[y * n + x]! +=
+          Math.sin(((x * 2 + y) / n) * freq * Math.PI * 2 + w * 5) * 0.13 + (w - 0.5) * 0.25;
+      }
+    }
+    grain(L, rng, 0.11);
+    blobs(L, n, rng, Math.round(n / 3), 0.6, 1.4, 0.18, 0.8);
+    return L;
+  },
+  snow(n, rng) {
+    const L = base(n);
+    L.fill(0.58);
+    addNoise(L, fbm(n, 3, 3, rng), 0.28);
+    blobs(L, n, rng, Math.round(n / 14), n / 16, n / 7, 0.06, 0.05);
+    grain(L, rng, 0.04);
+    for (let i = 0; i < n * 0.5; i++) L[Math.floor(rng() * L.length)]! = 1.1;
+    return L;
+  },
+  rock(n, rng) {
+    const L = base(n);
+    const f = fbm(n, 4, 4, rng, 0.55);
+    for (let i = 0; i < L.length; i++) L[i]! += (1 - Math.abs(f[i]! * 2 - 1) - 0.7) * 0.9;
+    for (let y = 0; y < n; y++) {
+      const band = Math.sin((y / n) * Math.PI * 2 * 6) * 0.05;
+      for (let x = 0; x < n; x++) L[y * n + x]! += band;
+    }
+    grain(L, rng, 0.07);
+    for (let i = 0; i < 7; i++) crack(L, n, rng, n * 0.55, -0.32, undefined, 0.9);
+    blobs(L, n, rng, Math.round(n / 8), n / 30, n / 12, 0.12, 0.3);
+    return L;
+  },
+  wood(n, rng) {
+    const L = base(n);
+    const planks = 4;
+    const ph = n / planks;
+    const streak = noise(n, 3, 40, rng);
+    const fine = noise(n, 6, 96, rng);
+    for (let p = 0; p < planks; p++) {
+      const tone = (rng() - 0.5) * 0.2;
+      const joint = Math.floor(rng() * n);
+      for (let y = Math.floor(p * ph); y < Math.floor((p + 1) * ph); y++) {
+        const edge = Math.min(y - p * ph, (p + 1) * ph - y);
+        for (let x = 0; x < n; x++) {
+          const i = y * n + x;
+          let v = tone + (streak[i]! - 0.5) * 0.42 + (fine[i]! - 0.5) * 0.22;
+          if (edge < 1.6) v -= 0.4;
+          if (Math.abs(wrap(x - joint, n)) < 1.5) v -= 0.4;
+          L[i]! += v;
+        }
+      }
+    }
+    grain(L, rng, 0.04);
+    blobs(L, n, rng, 3, n / 40, n / 22, -0.25, 0.4);
+    return L;
+  },
+  brick(n, rng) {
+    const L = base(n);
+    const rows = 8;
+    const per = 4;
+    const bh = n / rows;
+    const bw = n / per;
+    const mortar = Math.max(2, Math.round(n / 80));
+    const fine = fbm(n, 6, 2, rng);
+    for (let r = 0; r < rows; r++) {
+      const off = r % 2 === 0 ? 0 : bw / 2;
+      for (let b = 0; b <= per; b++) {
+        const tone = (rng() - 0.5) * 0.26;
+        const x0 = Math.floor(b * bw - off);
+        for (let y = Math.floor(r * bh); y < Math.floor((r + 1) * bh); y++) {
+          for (let x = x0; x < Math.floor(x0 + bw); x++) {
+            const xx = wrap(x, n);
+            const inY = y - r * bh;
+            const inX = x - x0;
+            const edge = inY < mortar || inX < mortar;
+            L[y * n + xx]! = edge ? 0.16 : 0.5 + tone + (fine[y * n + xx]! - 0.5) * 0.3;
+          }
+        }
+      }
+    }
+    grain(L, rng, 0.07);
+    blobs(L, n, rng, Math.round(n / 10), 1.5, 4, 0.1, 0.4);
+    return L;
+  },
+  metal(n, rng) {
+    const L = base(n);
+    const brushed = noise(n, 2, n >> 1, rng);
+    addNoise(L, brushed, 0.34);
+    addNoise(L, noise(n, 2, 3, rng), 0.3);
+    grain(L, rng, 0.04);
+    for (let i = 0; i < 16; i++) crack(L, n, rng, n * 0.25, (rng() < 0.5 ? -1 : 1) * 0.16, 0, 0.05);
+    return L;
+  },
+  painted(n, rng) {
+    const L = base(n);
+    L.fill(0.6);
+    addNoise(L, fbm(n, 3, 3, rng), 0.2);
+    grain(L, rng, 0.07);
+    blobs(L, n, rng, Math.round(n / 7), 0.9, 2.6, -0.28, 0.6);
+    blobs(L, n, rng, 6, n / 22, n / 11, -0.08, 0.1);
+    for (let i = 0; i < 5; i++) crack(L, n, rng, n * 0.2, -0.22, undefined, 0.4);
+    return L;
+  },
+  fabric(n, rng) {
+    const L = base(n);
+    const weave = Math.max(8, Math.round(n / 14));
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const a = Math.sin((x / n) * weave * Math.PI * 2);
+        const b = Math.sin((y / n) * weave * Math.PI * 2);
+        L[y * n + x]! += (a * b > 0 ? 0.09 : -0.09) + (a + b) * 0.03;
+      }
+    }
+    addNoise(L, fbm(n, 4, 3, rng), 0.25);
+    grain(L, rng, 0.1);
+    strokes(L, n, rng, n * 5, 3, 7, 0.16, 1.6, Math.PI / 3);
+    return L;
+  },
+  water(n, rng) {
+    const L = base(n);
+    const a = fbm(n, 4, 3, rng);
+    const b = fbm(n, 5, 2, rng);
+    for (let i = 0; i < L.length; i++) {
+      const c = 1 - Math.abs(a[i]! * 2 - 1);
+      const d = 1 - Math.abs(b[i]! * 2 - 1);
+      L[i]! += c * c * 0.7 + d * d * 0.35 - 0.45;
+    }
+    grain(L, rng, 0.02);
+    return L;
+  },
+};
+
+/** A stable number for a string, to seed each kind's painter. */
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/**
+ * Paints one surface kind: a tileable near-white colour image and, when `bump` is true, a normal
+ * map baked from its brightness. The same kind, size and seed always give the same pixels.
+ */
+export function paintSurface(
+  kind: SurfaceKind,
+  size: number,
+  options: { seed?: number; bump?: boolean; grain?: number } = {},
+): PaintedSurface {
+  if (!(TEXTURE_SIZES as readonly number[]).includes(size))
+    throw new Error(`texture size ${size} is not one of ${TEXTURE_SIZES.join(", ")}`);
+  const spec = KIND_SPECS[kind];
+  const rng = makeRng(hash(kind) ^ ((options.seed ?? 0) * 2654435761));
+  const L = PAINTERS[kind](size, rng);
+  const strength = options.grain ?? 1;
+  const color = new Uint8Array(size * size * 4);
+  for (let i = 0; i < L.length; i++) {
+    // around 0.9, so that a tint keeps its colour and the grain only darkens and lightens it
+    const v = clamp(0.9 + (L[i]! - 0.5) * spec.amp * 0.62 * strength, 0.2, 1);
+    const b = Math.round(v * 255);
+    color[i * 4] = b;
+    color[i * 4 + 1] = b;
+    color[i * 4 + 2] = b;
+    color[i * 4 + 3] = 255;
+  }
+  return {
+    kind,
+    size,
+    color,
+    normal: options.bump === false ? null : bake(L, size, spec.bump * strength),
+  };
+}
+
+/** A normal map from a brightness field by a wrapping Sobel filter. */
+export function bake(L: Float32Array, n: number, strength: number): Uint8Array {
+  const out = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) {
+    const ym = wrap(y - 1, n) * n;
+    const y0 = y * n;
+    const yp = wrap(y + 1, n) * n;
+    for (let x = 0; x < n; x++) {
+      const xm = wrap(x - 1, n);
+      const xp = wrap(x + 1, n);
+      const dx =
+        L[ym + xp]! + 2 * L[y0 + xp]! + L[yp + xp]! - L[ym + xm]! - 2 * L[y0 + xm]! - L[yp + xm]!;
+      const dy =
+        L[yp + xm]! + 2 * L[yp + x]! + L[yp + xp]! - L[ym + xm]! - 2 * L[ym + x]! - L[ym + xp]!;
+      let nx = -dx * strength * 0.25;
+      let ny = -dy * strength * 0.25;
+      const nz = 1;
+      const l = Math.hypot(nx, ny, nz);
+      nx /= l;
+      ny /= l;
+      const i = (y0 + x) * 4;
+      out[i] = Math.round((nx * 0.5 + 0.5) * 255);
+      out[i + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+      out[i + 2] = Math.round(((nz / l) * 0.5 + 0.5) * 255);
+      out[i + 3] = 255;
+    }
+  }
+  return out;
+}
