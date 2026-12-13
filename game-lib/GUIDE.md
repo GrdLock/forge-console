@@ -84,7 +84,7 @@ The game's worker sends scenes; the page checks every one. Anything not allowed 
 - **Sounds and music**: only the package's own assets or the built-in library:
   - sounds: `boing ding fall gate-open go hurt jump lap-bell lose pickup pop sparkle swoosh win`
   - music: `forest-walk happy-tune surf-rock`
-- Numbers are finite and bounded; per-frame caps (1000 sprites, 64 texts, 32 effects, 16 sounds, 16 HUD icons).
+- Numbers are finite and bounded; per-frame caps (1000 sprites, 64 texts, 32 effects, 16 sounds, 32 HUD icons).
 - Effects: `dust sparkle pop confetti splash flash puff rain snow drip`.
 - Colours are `#rrggbb` (or `$tint` inside a look).
 
@@ -423,7 +423,19 @@ A tool is an item with a `tool` kind: `dash` (roll through), `grow` (water on a 
 
 ### What the build and the bot hold you to
 
-`checkAdventure` checks every cross-reference (items, areas, entries, dialogue, text keys, looks), that doorways meet, that no chest or key is out of order, and that parts stand on floor. The bot plays each **chapter** (an area on the main path, from its entrance to its goal) and the **whole game** from a new save, like a person: it works out the next objective from what it holds, walks there, fights, solves puzzles and reads the story. A softlock (no progress for a while), a crash, an unwinnable chapter or an unsafe start is a finding that blocks a built-in game. The depth report holds each chapter to its challenge (`challenge` 1 to 5 on the chapter area) in rooms seen, kinds of puzzle, uses of its signature idea and seconds played; the bands for challenge 3, 4 and 5 are 7, 8 and 9 rooms; 4, 5 and 5 puzzle kinds; 2, 3 and 3 signature uses; 90, 120 and 150 seconds.
+`checkAdventure` checks every cross-reference (items, areas, entries, dialogue, text keys, looks), that doorways meet, that no chest or key is out of order, and that parts stand on floor. The bot plays each **chapter** (an area on the main path, from its entrance to its goal) and the **whole game** from a new save, like a person: it works out the next objective from what it holds, walks there, fights, solves puzzles and reads the story. A softlock (no progress for a while), a crash, an unwinnable chapter or an unsafe start is a finding that blocks a built-in game. The depth report holds each chapter to its challenge (`challenge` 1 to 5 on the chapter area) in rooms seen, kinds of puzzle met in the chapter’s own areas, uses of its signature idea and seconds played:
+
+| Challenge | Rooms | Puzzle kinds | Signature uses | Seconds |
+| --- | --- | --- | --- | --- |
+| 1 | 4 | 2 | 1 | 30 |
+| 2 | 6 | 3 | 2 | 60 |
+| 3 | 7 | 4 | 2 | 90 |
+| 4 | 8 | 5 | 3 | 120 |
+| 5 | 9 | 5 | 3 | 150 |
+
+The **curve** holds the whole game together: the chapters in play order (the bonus left out) never drop in challenge, each brings at least one kind of puzzle the game has not used before, the finale uses at least four tools, and the whole game takes the pilot 10 to 25 minutes. A **collect everything** run per area (`start("collect:<area>")`: the hero holds everything the finished game gives) must pick up every chest, petal, corner, key, item and berry patch the area holds, so a secret is never out of reach. A shortfall in a band or the curve is a `flat` finding; a piece left in a collect run fails the test.
+
+Heart petals: four make a heart. Count them across the whole game (parts, quest rewards and the shop) so they come out in fours; the built-in game has 20 (five extra hearts, eight in all) and 16 lost corners, which open its bonus area.
 
 ### Rules of the world
 
