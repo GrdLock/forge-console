@@ -416,10 +416,10 @@ export const ENEMIES = {
   // the Starlight Run
   starbell: {
     look: "starbell",
-    hp: 8,
+    hp: 22,
     score: 1000,
     size: 0.6,
-    fire: ["bloom-big"],
+    fire: ["bloom-big", "spiral-short"],
     drops: [stars(4)],
   },
   // what drops the power-ups and helpers: a little cache balloon
@@ -946,10 +946,10 @@ export const BOSSES = {
         look: "engine-part",
         x: 0,
         y: 0,
-        hp: 900,
+        hp: 600,
         size: 1,
         role: "core",
-        fire: ["spiral-boss"],
+        fire: ["ring14"],
       },
       {
         id: "plate-1",
@@ -989,7 +989,7 @@ export const BOSSES = {
         hp: 40,
         size: 0.6,
         role: "gun",
-        fire: ["aim5"],
+        fire: ["aim3"],
       },
     ],
     phases: [
@@ -997,17 +997,15 @@ export const BOSSES = {
         at: 1,
         mode: "launch",
         launch: [
-          wave("v", "glider", 7, { kind: "swoop", to: [12, 12], speed: 6.5 }),
-          wave("snake", "rivet", 6, {
-            kind: "path",
-            points: [
-              [2, 0],
-              [12, 10],
-              [22, 6],
-              [26, 12],
-            ],
-            speed: 6,
+          wave("ring", "glider", 6, {
+            kind: "orbit",
+            to: [12, 9],
+            r: 2.6,
+            spin: 70,
+            hold: 6,
+            leave: "up",
           }),
+          wave("v", "glider", 5, { kind: "hover", to: [12, 9], hold: 5, leave: "up" }),
         ],
       },
       { at: 0.55, mode: "guns" },

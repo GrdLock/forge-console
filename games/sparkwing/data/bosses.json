@@ -624,10 +624,10 @@
         "look": "engine-part",
         "x": 0,
         "y": 0,
-        "hp": 900,
+        "hp": 600,
         "size": 1,
         "role": "core",
-        "fire": ["spiral-boss"]
+        "fire": ["ring14"]
       },
       {
         "id": "plate-1",
@@ -667,7 +667,7 @@
         "hp": 40,
         "size": 0.6,
         "role": "gun",
-        "fire": ["aim5"]
+        "fire": ["aim3"]
       }
     ],
     "phases": [
@@ -677,29 +677,28 @@
         "launch": [
           {
             "row": 0,
-            "formation": "v",
+            "formation": "ring",
             "enemy": "glider",
-            "count": 7,
+            "count": 6,
             "move": {
-              "kind": "swoop",
-              "to": [12, 12],
-              "speed": 6.5
+              "kind": "orbit",
+              "to": [12, 9],
+              "r": 2.6,
+              "spin": 70,
+              "hold": 6,
+              "leave": "up"
             }
           },
           {
             "row": 0,
-            "formation": "snake",
-            "enemy": "rivet",
-            "count": 6,
+            "formation": "v",
+            "enemy": "glider",
+            "count": 5,
             "move": {
-              "kind": "path",
-              "points": [
-                [2, 0],
-                [12, 10],
-                [22, 6],
-                [26, 12]
-              ],
-              "speed": 6
+              "kind": "hover",
+              "to": [12, 9],
+              "hold": 5,
+              "leave": "up"
             }
           }
         ]

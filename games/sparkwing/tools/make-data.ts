@@ -14,6 +14,7 @@ import { frost } from "./frost.ts";
 import { gears } from "./gears.ts";
 import { harbour } from "./harbour.ts";
 import { marsh } from "./marsh.ts";
+import { starlight } from "./starlight.ts";
 import { tower } from "./tower.ts";
 import { LOOKS } from "./looks.ts";
 import { BONUS, STAGES, STORY, TEXT, WORLD } from "./text.ts";
@@ -38,6 +39,7 @@ const BUILT: Record<string, () => Record<string, unknown>> = {
   frost,
   gears,
   tower,
+  starlight,
 };
 const story = STAGES.filter((s) => BUILT[s]);
 const bonus = BUILT[BONUS] ? BONUS : undefined;

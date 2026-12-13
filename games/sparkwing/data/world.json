@@ -1,6 +1,7 @@
 {
   "title": "game.title",
   "stages": ["harbour", "canyon", "marsh", "frost", "gears", "tower"],
+  "bonus": "starlight",
   "titleScene": {
     "stage": "harbour",
     "row": 170
@@ -25,7 +26,8 @@
     "marsh": [330, 290],
     "frost": [560, 190],
     "gears": [800, 280],
-    "tower": [900, 450]
+    "tower": [900, 450],
+    "starlight": [700, 520]
   },
   "mapScene": {
     "stage": "harbour",

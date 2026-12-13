@@ -63,6 +63,9 @@
     },
     "data/stages/tower.json": {
       "schema": "shooter.stage"
+    },
+    "data/stages/starlight.json": {
+      "schema": "shooter.stage"
     }
   },
   "assets": {},

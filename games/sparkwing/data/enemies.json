@@ -383,10 +383,10 @@
   },
   "starbell": {
     "look": "starbell",
-    "hp": 8,
+    "hp": 22,
     "score": 1000,
     "size": 0.6,
-    "fire": ["bloom-big"],
+    "fire": ["bloom-big", "spiral-short"],
     "drops": [
       {
         "item": "star",
