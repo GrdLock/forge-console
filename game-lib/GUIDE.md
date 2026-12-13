@@ -2,7 +2,7 @@
 
 This guide is for the AI that writes game packages (and for anyone reading one). A game is **data plus a few lines of code** on top of this library. The library holds the systems; you choose and tune them. Everything here is checked: if a rule below is broken the package is refused before it is stored or played.
 
-Status: library version `1.0`. The first family is the **2D platformer** (reference game: `games/lumi/`, *Lumi and the Lost Lanterns*). Racing (3D) and the top-down adventure come in sessions 12 and 13; this guide grows with each.
+Status: library version `1.0`. The first family is the **2D platformer** (reference game: `games/lumi/`, *Lumi and the Lost Lanterns*). Racing (3D, reference game `games/whizzwood/`) and the top-down adventure (reference game `games/tansy/`) have their own sections below.
 
 ## A package is a folder
 
@@ -388,6 +388,48 @@ Light comes from the environment you already give: `sky` and `ambient` set the h
 **Quality tiers.** The device starts at Medium and drops to Low by itself if the frame time's 95th percentile goes over 33.3 ms. Low has no shadows, bump maps or bloom and paints smaller textures; Medium has one small sun shadow (the player and the nearest rivals, drawn every second frame) and a half-size bloom that only runs while something glowing is on screen; High (for a PC) paints 512 px textures with bigger shadows and more lamp lights. A game does nothing about tiers, but it should look right at Low: do not hide anything important in a shadow or a bump.
 
 Keep it cheap: scenery and props in a few models and many instances, not hundreds of distinct models; lamps few and glowing parts small.
+
+## Top-down adventures (`family: "adventure"`, `dimension: "2d"`)
+
+An adventure is data plus one line of code: `export default defineAdventure({ hero: "tansy", intro: "intro", ending: "ending" });`. The library supplies walking in eight directions, the stick, rolling, enemies, bosses, puzzles, dialogue, quests, a shop, the map and pause screens, helper mode, the save and the bot. You supply the world: areas (rooms of tiles and the parts in them), items and tools, enemies, people and their talk, quests, story and text.
+
+**Make the adventure the request asks for.** The built-in one (a small animal with a stick and a lost map) is one answer to one request; its data is an example, not a skeleton. Pick the hero, the world, the one thing each area is about, the tools the hero finds and the goal from the request, and write your own names, rooms and words.
+
+The scene is the 2D level scene with `view: "top"`: tile codes are the adventure's, text is by key, art by `looks.json` id. Lumi's side view is unchanged.
+
+### Files
+
+| File | Schema | What |
+| --- | --- | --- |
+| `data/world.json` | `adventure.world` | `start` (area and entry), starting `items`, the `chapters` in order (area ids; the last is the finale), optional `bonus`, `corners` (the total of lost map corners), `goal` |
+| `data/areas/<id>.json` | `adventure.area` | One per area; the file name is the area id |
+| `data/items.json`, `enemies.json`, `npcs.json`, `dialogue.json`, `quests.json`, `shop.json`, `story.json` | | Things, foes, people, talk trees, quests, the shop, story panels |
+| `data/tuning.json` | `adventure.tuning` | Speeds, hearts, swing and roll feel (all optional) |
+| `data/tiles.json`, `backgrounds.json`, `looks.json` | | Tile themes, backdrops and art, as in the platformer |
+
+### An area
+
+`kind` is `overworld`, `dungeon` or `interior`; `dark: true` darkens it and lights come from torches and the hero. An area is cut into **rooms** (one screen, 20 by 11 tiles by default; the camera snaps from room to room). Draw the tiles in `rows` (one string per row, characters below) or with `layout` pieces, name the characters in `legend`, then place `parts`. At most 400 by 120 tiles and 20,000 tiles in all, and at most 60 rooms.
+
+Tile characters: `.` and `,` grass, `:` path, `_` stone floor, `'` wood, `;` sand, `i` ice, `#` wall, `T` tree, `h` hedge, `%` cracked rock (a pod or the bomb-like pods break it), `B` bush (cut with the stick), `R` rock, `o` pit, `v` water, `^ < >` ledges, `~` deep water, `-` and `=` bridges and shallows, `x` flowers, `&` snow tree, `s` snow, `l` lamp post, `[` `]` crystal pegs (up and down), `u` a tide tile (sand at low tide, water at high; an area's `tide: { low, high }` seconds sets the rhythm). The edge of a room is wall except where a doorway is carved; an exit on a floor tile needs the floor carved by hand.
+
+Parts (each has `kind`, `x`, `y`, and an optional `when` condition, `id` and `opens`): `chest` (what it `gives`, locked by a `key`/`bigkey` if you say so), `key`, `crack`, `item`, `petal` (a heart petal: four make a heart), `corner` (a piece of the lost map), `berries`, `gate` (opened by a plate, switch, crystal, sequence, challenge, key or boss), `plate`, `switch` (can be timed), `crystal`, `sequence` (bells to ring in order), `pinwheel` (a gust opens it), `sprout` (grow it into a bridge or a ladder), `post` (a line to pull on), `torch`, `block` (push puzzle), `waystone` (where a dizzy hero wakes), `sign`, `npc`, `enemy`, `scrap` (a hint), `roller`, `challenge` (a rectangle that spawns foes when entered and opens gates when they are beaten) and `boss`.
+
+Conditions: `has`, `flag`, `count`, `berries`, `quest`, `boss`, `visited`, `petals`, `corners`, `all`, `any`, `not`. Effects: `give`, `take`, `set`, `clear`, `add`, `quest`, `heal`, `shop`, `story`, `open`, `goto`, `petal`, `corner`. The same language runs dialogue, quests, gates and the bot.
+
+### Tools and bosses
+
+A tool is an item with a `tool` kind: `dash` (roll through), `grow` (water on a sprout), `pop` (pods), `line` (the burr line pulls the hero to a post), `gust` (spins a pinwheel), `sling`, `light`. A boss has a `kind` (`bud`, `shell`, `deep`, `vane`, `storm`), `phases` (each says which tool breaks it), `hearts`, and a `reward` of effects (an `{set:"ending"}` reward ends the game with the `ending` story).
+
+### What the build and the bot hold you to
+
+`checkAdventure` checks every cross-reference (items, areas, entries, dialogue, text keys, looks), that doorways meet, that no chest or key is out of order, and that parts stand on floor. The bot plays each **chapter** (an area on the main path, from its entrance to its goal) and the **whole game** from a new save, like a person: it works out the next objective from what it holds, walks there, fights, solves puzzles and reads the story. A softlock (no progress for a while), a crash, an unwinnable chapter or an unsafe start is a finding that blocks a built-in game. The depth report holds each chapter to its challenge (`challenge` 1 to 5 on the chapter area) in rooms seen, kinds of puzzle, uses of its signature idea and seconds played; the bands for challenge 3, 4 and 5 are 7, 8 and 9 rooms; 4, 5 and 5 puzzle kinds; 2, 3 and 3 signature uses; 90, 120 and 150 seconds.
+
+### Rules of the world
+
+There is **no game over**: at zero hearts the hero is dizzy and wakes at the last waystone with full hearts, keeping everything. Combat is gentle. **Helper mode** (off for a new save, on the pause menu, offered once after three dizzy spells in one area and never switched on by itself) adds hearts, slows foes and drifts a hint light toward the next objective. Keyboard hints name the key in use. Every screen has a way back (B on a pad, Esc leaves the game on a keyboard, Select on a pad).
+
+Text keys the adventure needs are the `ui.*` ones the library draws (`ui.paused`, `ui.resume`, `ui.items`, `ui.helper-on`, `ui.helper-off`, `ui.back-title`) plus your own for names, talk and signs.
 
 ## Saves
 
