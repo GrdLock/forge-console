@@ -3,8 +3,24 @@ import { NO_BUTTONS } from "../core/input.ts";
 import { tinyBundle, tinyFolder } from "../testing-bundle.ts";
 import { type GameApi, type WorkerPort, HOST_LIMITS, createGameHost } from "./page.ts";
 
-async function setup(over: { testBridge?: boolean } = {}) {
-  const bundle = await tinyBundle();
+async function setup(
+  over: { testBridge?: boolean; debug?: (line: string) => void; onShowLevel?: () => void } = {},
+) {
+  const bundle = await tinyBundle({
+    manifest: {
+      ...tinyFolder().manifest,
+      data: {
+        "data/looks.json": { schema: "looks" },
+        "data/tiles.json": { schema: "tiles" },
+        "data/backgrounds.json": { schema: "backgrounds" },
+      },
+    },
+    data: {
+      ...tinyFolder().data,
+      "data/tiles.json": { meadow: { styles: { "1": { fill: "#9a6b43", edge: "#5e3d22" } } } },
+      "data/backgrounds.json": { sky: { sky: ["#8fd8ff", "#e6f8ff"], layers: [] } },
+    },
+  });
   let t = 0;
   let timer: (() => void) | null = null;
   const sent: Record<string, unknown>[] = [];
@@ -29,7 +45,10 @@ async function setup(over: { testBridge?: boolean } = {}) {
     worker,
     bundle,
     renderer: {
-      showLevel: (s: unknown) => levels.push(s),
+      showLevel: (s: unknown) => {
+        levels.push(s);
+        over.onShowLevel?.();
+      },
       showFrame: (f: unknown) => frames.push(f as never),
     },
     api,
@@ -47,6 +66,7 @@ async function setup(over: { testBridge?: boolean } = {}) {
     testBridge: over.testBridge ?? false,
     seed: 3,
     saved: null,
+    ...(over.debug ? { debug: over.debug } : {}),
   });
   const fromWorker = (data: unknown) => worker.onmessage?.({ data });
   const goodFrame = (extra: Record<string, unknown> = {}) => ({
@@ -81,6 +101,17 @@ async function setup(over: { testBridge?: boolean } = {}) {
       t += ms;
       timer?.();
     },
+    /** Moves the clock without the watchdog's timer firing (the page's main thread is busy). */
+    block: (ms: number) => {
+      t += ms;
+    },
+    /** Runs the watchdog every `every` ms for `total` ms, as a page with a timer that fast would. */
+    run: (total: number, every = 100) => {
+      for (let done = 0; done < total && host.running; done += every) {
+        t += every;
+        timer?.();
+      }
+    },
     setVisible: (v: boolean) => (visible = v),
     terminated: () => terminated,
   };
@@ -104,7 +135,7 @@ describe("the page host", () => {
     expect(s.frames[0]?.texts[0]?.text).toBe("Hello");
   });
 
-  it("32. input sent and unanswered for 500 ms while visible ends the game with 'this game stopped'", async () => {
+  it("32. input sent and unanswered for the silence limit while visible ends the game with 'this game stopped'", async () => {
     const s = await setup();
     s.fromWorker({ type: "ready" });
     s.host.sendInput(NO_BUTTONS);
@@ -114,6 +145,100 @@ describe("the page host", () => {
     expect(s.host.running).toBe(false);
     expect(s.terminated()).toBe(1);
     expect(s.calls.at(-1)).toBe("exit:error:This game stopped.");
+  });
+
+  const goodLevel = {
+    type: "level",
+    scene: {
+      type: "level",
+      width: 2,
+      height: 1,
+      tiles: [0, 1],
+      theme: "meadow",
+      background: "sky",
+      music: null,
+    },
+  };
+
+  describe("a new level and the watchdog", () => {
+    it("a step that only changes level (no frame) answers the input, at a low input rate", async () => {
+      for (const hz of [1, 2, 5]) {
+        const s = await setup();
+        s.fromWorker({ type: "ready" });
+        for (let i = 0; i < 12; i++) {
+          s.host.sendInput(NO_BUTTONS);
+          s.fromWorker(goodLevel);
+          s.run(1000 / hz);
+        }
+        expect(s.host.running, `${hz} Hz`).toBe(true);
+        expect(s.host.stopReason).toBeNull();
+      }
+    });
+
+    it("a long build of the level on the page's own thread is not the worker's silence", async () => {
+      const s = await setup({ onShowLevel: () => s.block(3000) });
+      s.fromWorker({ type: "ready" });
+      s.host.sendInput(NO_BUTTONS);
+      s.fromWorker(goodLevel); // the page is busy for 3 s in showLevel ...
+      s.advance(100); // ... and its watchdog timer runs before the worker's frame is handled
+      expect(s.host.running).toBe(true);
+      s.fromWorker(s.goodFrame());
+      expect(s.levels).toHaveLength(1);
+      expect(s.host.running).toBe(true);
+      // and the next input, answered promptly, is judged afresh
+      s.host.sendInput(NO_BUTTONS);
+      s.advance(100);
+      expect(s.host.running).toBe(true);
+    });
+
+    it("a page that was busy when the check came forgives the wait, a few times", async () => {
+      const s = await setup();
+      s.fromWorker({ type: "ready" });
+      s.host.sendInput(NO_BUTTONS);
+      s.block(2600); // the main thread was blocked; the worker's frame is still in the queue
+      s.advance(100);
+      expect(s.host.running).toBe(true);
+      s.fromWorker(s.goodFrame());
+      s.run(3000);
+      expect(s.host.running).toBe(true);
+    });
+
+    it("a worker that truly stops answering is still stopped, on time and with a throttled timer", async () => {
+      const quick = await setup();
+      quick.fromWorker({ type: "ready" });
+      quick.host.sendInput(NO_BUTTONS);
+      quick.run(HOST_LIMITS.silenceMs + 300);
+      expect(quick.host.running).toBe(false);
+      expect(quick.calls.at(-1)).toBe("exit:error:This game stopped.");
+
+      const lines: string[] = [];
+      const slow = await setup({ debug: (l) => lines.push(l) });
+      slow.fromWorker({ type: "ready" });
+      slow.host.sendInput(NO_BUTTONS);
+      slow.run(30000, 1000); // a hidden pane's timer: once a second
+      expect(slow.host.running).toBe(false);
+      expect(slow.host.stopReason).toMatch(/silence: no frame for \d+ ms/);
+      expect(lines.join("\n")).toMatch(/game stopped: silence.*recent: .*input 1/);
+    });
+
+    it("names why a stopped worker stopped, in the dev log", async () => {
+      const lines: string[] = [];
+      const s = await setup({ debug: (l) => lines.push(l) });
+      s.fromWorker({ type: "ready" });
+      s.fromWorker({ type: "stopped", reason: "slow", ms: 777 });
+      expect(s.host.stopReason).toMatch(/a step took 777 ms/);
+      expect(lines.at(-1)).toMatch(/game stopped: the worker stopped itself/);
+      const t = await setup({ debug: (l) => lines.push(l) });
+      t.worker.onerror?.({ message: "boom" });
+      expect(t.host.stopReason).toMatch(/worker error: boom/);
+    });
+
+    it("records how long each level took to build", async () => {
+      const s = await setup({ onShowLevel: () => s.block(250) });
+      s.fromWorker({ type: "ready" });
+      s.fromWorker({ ...goodLevel, ms: 80 });
+      expect(s.host.levels).toEqual([{ workerMs: 80, pageMs: 250 }]);
+    });
   });
 
   it("a page that sends no input (its frame loop is stalled) is never stopped", async () => {

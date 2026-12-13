@@ -73,7 +73,7 @@ What the code may do is checked by a static scan (kid mode and adult mode alike)
 - no template literals, no regular-expression literals, no `import()`;
 - **every string literal must be a text key from `text.json` or a short id** matching `^[a-z0-9._:-]{1,40}$`. So you can't build sentences in code.
 
-The code runs in a worker under SES with a fixed 60 Hz step, deterministic for a seed (no clock, no `Math.random`: the library gives a seeded random). A step over 8 ms 30 times in a row, or once over 250 ms, stops the game.
+The code runs in a worker under SES with a fixed 60 Hz step, deterministic for a seed (no clock, no `Math.random`: the library gives a seeded random). A step over 8 ms 30 times in a row, or once over 250 ms, stops the game. (The one step that sends a new level, a race or a world is allowed 4 s and is not counted, since building it happens once; every other step must stay small.)
 
 ## What may reach the screen (the scene boundary)
 

@@ -43,7 +43,12 @@ export type PageMessage =
 
 export type WorkerMessage =
   | { readonly type: "ready" }
-  | { readonly type: "level"; readonly scene: LevelScene | LevelScene3D }
+  | {
+      readonly type: "level";
+      readonly scene: LevelScene | LevelScene3D;
+      /** How long the worker's step took, building this level (for the dev log). */
+      readonly ms?: number;
+    }
   | {
       readonly type: "frame";
       readonly seq: number;
@@ -52,7 +57,12 @@ export type WorkerMessage =
     }
   | { readonly type: "save"; readonly data: unknown }
   | { readonly type: "exit"; readonly reason: "quit" }
-  | { readonly type: "stopped"; readonly reason: "error" | "slow" }
+  | {
+      readonly type: "stopped";
+      readonly reason: "error" | "slow";
+      /** The step time that stopped a slow game (for the dev log). */
+      readonly ms?: number;
+    }
   | {
       readonly type: "testResult";
       readonly id: number;
@@ -71,7 +81,11 @@ export function parseWorkerMessage(raw: unknown): WorkerMessage | null {
       return { type: "ready" };
     case "level":
       return isRecord(raw.scene)
-        ? { type: "level", scene: raw.scene as unknown as LevelScene | LevelScene3D }
+        ? {
+            type: "level",
+            scene: raw.scene as unknown as LevelScene | LevelScene3D,
+            ...(typeof raw.ms === "number" ? { ms: raw.ms } : {}),
+          }
         : null;
     case "frame":
       return isRecord(raw.scene) && typeof raw.seq === "number"
@@ -89,7 +103,11 @@ export function parseWorkerMessage(raw: unknown): WorkerMessage | null {
     case "exit":
       return { type: "exit", reason: "quit" };
     case "stopped":
-      return { type: "stopped", reason: raw.reason === "slow" ? "slow" : "error" };
+      return {
+        type: "stopped",
+        reason: raw.reason === "slow" ? "slow" : "error",
+        ...(typeof raw.ms === "number" ? { ms: raw.ms } : {}),
+      };
     case "testResult":
       return typeof raw.id === "number"
         ? {

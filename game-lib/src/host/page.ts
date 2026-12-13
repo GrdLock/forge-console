@@ -46,8 +46,16 @@ export interface Clock {
 }
 
 export const HOST_LIMITS = {
-  /** No frame for this long while visible: the worker is dead or stuck. */
-  silenceMs: 500,
+  /**
+   * No frame for this long while visible: the worker is dead or stuck. A frame normally comes
+   * within milliseconds; the step that builds a new world (a race, a level) can take a few
+   * hundred on a slow CPU, so this leaves room for that and still catches a stuck game fast.
+   */
+  silenceMs: 2000,
+  /** The watchdog's own timer firing this much later than due means the page was busy or throttled. */
+  lagMs: 200,
+  /** A busy page forgives the debt this many checks in a row; after that the silence counts. */
+  forgiveChecks: 3,
   /** More faults than this in a play ends it. */
   maxFaults: 600,
 } as const;
@@ -64,6 +72,8 @@ export interface GameHostOptions {
   readonly seed: number;
   readonly saved: unknown;
   readonly assist?: AssistSettings;
+  /** Dev log: why a game stopped, and how long each level took to build. Never shown to a player. */
+  readonly debug?: (line: string) => void;
   /** Called once per second or so with the worker's step timing, for the dev overlay. */
   readonly onStats?: (stats: HostStats) => void;
   /** The input the player is using now, so hints name the right key or button. */
@@ -84,6 +94,10 @@ export interface GameHost {
   stop(): void;
   readonly faults: number;
   readonly running: boolean;
+  /** Why the game stopped, in words for a developer; null while it runs or after a quit. */
+  readonly stopReason: string | null;
+  /** How long each new world took: in the worker's step, and in the page's renderer (ms). */
+  readonly levels: readonly { readonly workerMs: number; readonly pageMs: number }[];
 }
 
 /** What a package may show: its own names plus the built-in library's. */
@@ -124,9 +138,19 @@ export function createGameHost(options: GameHostOptions): GameHost {
   let stats = { mean: 0, max: 0 };
   const pending = new Map<number, { resolve(v: unknown): void; reject(e: Error): void }>();
 
-  const fail = (message: string) => {
+  let stopReason: string | null = null;
+  const levels: { workerMs: number; pageMs: number }[] = [];
+  /** The last messages each way, newest last, so a stop can say what led to it. */
+  const recent: string[] = [];
+  const note = (line: string) => {
+    recent.push(`${(clock.now() / 1000).toFixed(2)}s ${line}`);
+    if (recent.length > 12) recent.shift();
+  };
+  const fail = (message: string, why = "unknown") => {
     if (!running) return;
     running = false;
+    stopReason = `${why}; faults ${faults}; recent: ${recent.join(" | ")}`;
+    options.debug?.(`game stopped: ${stopReason}`);
     clock.clearInterval(watchdog);
     worker.terminate();
     for (const p of pending.values()) p.reject(new Error("the game stopped"));
@@ -135,26 +159,55 @@ export function createGameHost(options: GameHostOptions): GameHost {
   };
   const count = (n: number) => {
     faults += n;
-    if (faults > HOST_LIMITS.maxFaults) fail("This game stopped.");
+    if (faults > HOST_LIMITS.maxFaults)
+      fail("This game stopped.", `more than ${HOST_LIMITS.maxFaults} faults`);
   };
 
+  let lastCheck = clock.now();
+  let forgiven = 0;
   const watchdog = clock.setInterval(() => {
+    const now = clock.now();
+    const lag = now - lastCheck - 100;
+    lastCheck = now;
     // Judge the worker, not the page: only a message the worker was sent and never answered
     // counts. A page that sends nothing (its frame loop is throttled or paused) never trips this.
     if (!running || !ready || paused || !options.visible()) {
       owedSince = null;
+      forgiven = 0;
       return;
     }
-    if (owedSince !== null && clock.now() - owedSince > HOST_LIMITS.silenceMs) {
-      fail("This game stopped.");
+    if (owedSince === null) {
+      forgiven = 0;
+      return;
     }
+    if (now - owedSince <= HOST_LIMITS.silenceMs) return;
+    // This check came late: the page itself was busy (building a world) or its timers are
+    // throttled, so the worker's answer may be sitting unread in the queue. Start the debt over
+    // a few times; a worker that is truly stuck is still stopped when the checks come on time
+    // or after `forgiveChecks` late ones.
+    if (lag > HOST_LIMITS.lagMs && forgiven < HOST_LIMITS.forgiveChecks) {
+      forgiven++;
+      owedSince = now;
+      return;
+    }
+    fail(
+      "This game stopped.",
+      `silence: no frame for ${Math.round(now - owedSince)} ms after an input (watchdog lag ${Math.round(lag)} ms, ${forgiven} forgiven)`,
+    );
   }, 100);
 
-  worker.onerror = () => fail("This game stopped.");
+  worker.onerror = (event) => {
+    const e = event as { message?: unknown } | null;
+    fail(
+      "This game stopped.",
+      `worker error${typeof e?.message === "string" ? `: ${e.message}` : ""}`,
+    );
+  };
   worker.onmessage = (event) => {
     if (!running) return;
     const msg = parseWorkerMessage(event.data);
     if (!msg) return count(1);
+    note(`worker ${msg.type}`);
     switch (msg.type) {
       case "ready":
         ready = true;
@@ -163,6 +216,7 @@ export function createGameHost(options: GameHostOptions): GameHost {
       case "level": {
         // A scene of the other dimension is a fault, whatever the game says it is.
         if (is3d !== (msg.scene.type === "level3d")) return count(1);
+        const began = clock.now();
         if (is3d) {
           const checked = checkLevelScene3d(msg.scene, vocab);
           count(checked.faults.length);
@@ -172,6 +226,16 @@ export function createGameHost(options: GameHostOptions): GameHost {
           count(checked.faults.length);
           if (checked.scene) (renderer as SceneRenderer).showLevel(checked.scene);
         }
+        // The level is the worker's answer to the input that started it (a step that only changes
+        // level posts no frame), and the page's own time building it is not the worker's silence.
+        const done = clock.now();
+        owedSince = null; // a new world is an answer to the input that asked for it
+
+        levels.push({ workerMs: msg.ms ?? 0, pageMs: Math.round(done - began) });
+        if (levels.length > 60) levels.shift();
+        options.debug?.(
+          `level built: worker ${msg.ms ?? "?"} ms, page ${Math.round(done - began)} ms`,
+        );
         break;
       }
       case "frame": {
@@ -216,7 +280,12 @@ export function createGameHost(options: GameHostOptions): GameHost {
         api.exit("quit");
         break;
       case "stopped":
-        fail("This game stopped.");
+        fail(
+          "This game stopped.",
+          msg.reason === "slow"
+            ? `the worker stopped itself: a step took ${msg.ms ?? "?"} ms`
+            : "the worker stopped itself: the game's code threw",
+        );
         break;
       case "testResult": {
         const p = pending.get(msg.id);
@@ -254,6 +323,7 @@ export function createGameHost(options: GameHostOptions): GameHost {
     sendInput(pad) {
       if (!running) return;
       owedSince ??= clock.now();
+      note(`input ${seq + 1}`);
       worker.postMessage({ type: "input", seq: ++seq, pad });
     },
     pause() {
@@ -284,6 +354,12 @@ export function createGameHost(options: GameHostOptions): GameHost {
     },
     get running() {
       return running;
+    },
+    get stopReason() {
+      return stopReason;
+    },
+    get levels() {
+      return levels;
     },
   };
 }

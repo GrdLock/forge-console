@@ -54,6 +54,7 @@ const page = await runPackagePage({
   seed: Number(params.get("seed") ?? 1),
   assist: params.get("assist") === "1",
   testBridge: params.get("test") === "1",
+  debug: (line) => console.warn(line),
   api: {
     ready() {},
     save(data) {

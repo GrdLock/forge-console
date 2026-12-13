@@ -26,6 +26,8 @@ export interface PackagePageOptions {
   readonly testBridge?: boolean;
   /** Called when the host says the game has stopped (a worker failure, say). */
   readonly onStopped?: (message: string) => void;
+  /** Dev log lines: why a game stopped, how long a level took to build. Never shown to a player. */
+  readonly debug?: (line: string) => void;
 }
 
 export interface PackagePage {
@@ -72,6 +74,7 @@ export async function runPackagePage(options: PackagePageOptions): Promise<Packa
     saved: options.saved,
     assist: { invulnerable: options.assist === true },
     inputKind: () => pads.kind,
+    ...(options.debug ? { debug: options.debug } : {}),
     onStats: (s) => {
       info.faults = s.faults;
       info.stepMs = s.stepMs;

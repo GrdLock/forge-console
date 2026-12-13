@@ -21,6 +21,12 @@ export const BUDGET = {
   overrunsInARow: 30,
   /** One step over this stops the game at once. */
   hardStopMs: 250,
+  /**
+   * The step that starts a race, a level or a track builds the whole new world (roads, scenery,
+   * a scene of thousands of numbers), once: it gets this long, and is not counted as an overrun.
+   * A slow handheld CPU, a cold compartment or a throttled page takes several times a PC's time.
+   */
+  levelStepMs: 4000,
   /** Steps the worker will catch up per message. */
   maxCatchUp: 4,
 } as const;
@@ -80,9 +86,9 @@ export function createWorkerCore(env: WorkerEnv): WorkerCore {
   let total = 0;
   let max = 0;
 
-  const stop = (reason: "error" | "slow") => {
+  const stop = (reason: "error" | "slow", ms?: number) => {
     stopped = true;
-    env.post({ type: "stopped", reason });
+    env.post({ type: "stopped", reason, ...(ms === undefined ? {} : { ms: Math.round(ms) }) });
   };
 
   function start(msg: StartMessage): void {
@@ -143,14 +149,24 @@ export function createWorkerCore(env: WorkerEnv): WorkerCore {
       const ms = env.now() - t0;
       ran++;
       carry -= STEP;
-      steps++;
-      total += ms;
-      max = Math.max(max, ms);
-      if (ms > BUDGET.hardStopMs) return stop("slow");
-      overruns = ms > BUDGET.stepMs ? overruns + 1 : 0;
-      if (overruns >= BUDGET.overrunsInARow) return stop("slow");
+      const builds = out.scenes.some((sc) => sc.type === "level" || sc.type === "level3d");
+      if (builds) {
+        // a one-off build of a new world: not a slow step, and carry-over from it is dropped so
+        // the game does not rush to catch up on the time it took
+        carry = 0;
+        last = env.now();
+        if (ms > BUDGET.levelStepMs) return stop("slow", ms);
+      } else {
+        steps++;
+        total += ms;
+        max = Math.max(max, ms);
+        if (ms > BUDGET.hardStopMs) return stop("slow", ms);
+        overruns = ms > BUDGET.stepMs ? overruns + 1 : 0;
+        if (overruns >= BUDGET.overrunsInARow) return stop("slow", ms);
+      }
       for (const scene of out.scenes) {
-        if (scene.type === "level" || scene.type === "level3d") env.post({ type: "level", scene });
+        if (scene.type === "level" || scene.type === "level3d")
+          env.post({ type: "level", scene, ms: Math.round(ms) });
         else
           frame = {
             type: "frame",

@@ -6,7 +6,11 @@ import { BUDGET, type WorkerEnv, createWorkerCore } from "./worker-core.ts";
 import type { WorkerMessage } from "./messages.ts";
 
 /** A fake clock the test moves by hand, and a runtime whose steps cost what the test says. */
-function setup(stepCost: () => number, sources: Record<string, string> = {}) {
+function setup(
+  stepCost: () => number,
+  sources: Record<string, string> = {},
+  levelOn: (n: number) => boolean = () => false,
+) {
   let t = 0;
   const posted: WorkerMessage[] = [];
   const stepsRun: number[] = [];
@@ -18,7 +22,10 @@ function setup(stepCost: () => number, sources: Record<string, string> = {}) {
         stepsRun.push(1);
         t += stepCost();
         return {
-          scenes: [{ type: "frame", tick: stepsRun.length } as never],
+          scenes: [
+            ...(levelOn(stepsRun.length) ? [{ type: "level3d" } as never] : []),
+            { type: "frame", tick: stepsRun.length } as never,
+          ],
           ...(stepsRun.length === 1 ? { save: { n: 1 } } : {}),
         };
       },
@@ -149,7 +156,7 @@ describe("the worker core", () => {
       i++
     )
       w.frame(i);
-    expect(w.posted.at(-1)).toEqual({ type: "stopped", reason: "slow" });
+    expect(w.posted.at(-1)).toMatchObject({ type: "stopped", reason: "slow" });
     expect(w.stepsRun.length).toBe(BUDGET.overrunsInARow);
     // Once stopped, it never steps again.
     const n = w.stepsRun.length;
@@ -165,11 +172,48 @@ describe("the worker core", () => {
     expect(w.posted.some((m) => m.type === "stopped")).toBe(false);
   });
 
+  it("the step that builds a new world may take longer than an ordinary step, and is not an overrun", () => {
+    // step 3 builds a level and costs 1.5 s (a slow CPU); the others cost 1 ms
+    const s = setup(
+      () => (s.stepsRun.length === 3 ? 1500 : 1),
+      {},
+      (n) => n === 3,
+    );
+    s.start();
+    for (let i = 1; i <= 12; i++) s.frame(i);
+    expect(s.posted.some((m) => m.type === "stopped")).toBe(false);
+    const level = s.posted.find((m) => m.type === "level");
+    expect(level).toMatchObject({ type: "level", ms: 1500 });
+    // the time it took is not played back as catch-up, and is not in the step statistics
+    expect(s.stepsRun.length).toBeLessThanOrEqual(13);
+    const last = [...s.posted].reverse().find((m) => m.type === "frame");
+    expect(last).toMatchObject({ stepMs: { max: 1 } });
+  });
+
+  it("a level build over its own limit stops the worker, and an ordinary slow step still does", () => {
+    const build = setup(
+      () => BUDGET.levelStepMs + 1,
+      {},
+      () => true,
+    );
+    build.start();
+    build.frame(1);
+    expect(build.posted.at(-1)).toMatchObject({ type: "stopped", reason: "slow" });
+    const plain = setup(() => BUDGET.hardStopMs + 1);
+    plain.start();
+    plain.frame(1);
+    expect(plain.posted.at(-1)).toMatchObject({
+      type: "stopped",
+      reason: "slow",
+      ms: BUDGET.hardStopMs + 1,
+    });
+  });
+
   it("30. one step over 250 ms stops it at once", () => {
     const w = setup(() => BUDGET.hardStopMs + 1);
     w.start();
     w.frame(1);
-    expect(w.posted.at(-1)).toEqual({ type: "stopped", reason: "slow" });
+    expect(w.posted.at(-1)).toMatchObject({ type: "stopped", reason: "slow" });
     expect(w.stepsRun.length).toBe(1);
   });
 
