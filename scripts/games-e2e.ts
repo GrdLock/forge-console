@@ -433,6 +433,104 @@ try {
   await ipc({ type: "play.stop", playId: wa.data?.playId });
   await inPage("/shell/ui/", "window.forge.game.close()");
 
+  // --- the top-down adventure: the same wall, then its opening on the page by name -----------------------
+  await ipc({ type: "mode.enterAdult", pin: "1234" });
+  check(
+    "adult: Tansy is listed as a built-in package",
+    ((await ipc({ type: "games.list" })).data?.games as { id: string; builtin: boolean }[]).some(
+      (g) => g.id === "builtin-tansy" && g.builtin,
+    ),
+  );
+  await ipc({ type: "mode.enterKid" });
+  const tDenied = await ipc({ type: "game.play", id: "builtin-tansy" });
+  check(
+    "kid: playing Tansy is 'not found' before approval",
+    !tDenied.ok && tDenied.code === "not-found",
+    tDenied,
+  );
+  await ipc({ type: "mode.enterAdult", pin: "1234" });
+  check(
+    "adult approves Tansy",
+    (await ipc({ type: "approvals.set", kind: "games", id: "builtin-tansy", approved: true })).ok,
+  );
+  await ipc({ type: "mode.enterKid" });
+  const tplay = await ipc({ type: "game.play", id: "builtin-tansy" });
+  check("kid: Tansy plays once approved", tplay.ok && tplay.data?.kind === "package", tplay);
+  const tId = tplay.data?.playId as string;
+  await inPage("/shell/ui/", `window.forge.game.open(${JSON.stringify(tId)})`);
+  check(
+    "kid: Tansy's page has a canvas",
+    await waitFor("Tansy to draw", async () =>
+      inPage<boolean>("forge-game://", "document.querySelectorAll('#stage canvas').length > 0"),
+    ),
+  );
+  await sleep(2500);
+  await shot("kid-tansy-title");
+  const tpage = await inPage<Record<string, unknown>>(
+    "forge-game://",
+    `({
+      testHook: typeof window.__forge !== "undefined" || typeof window.forgeGameTest !== "undefined",
+      error: getComputedStyle(document.querySelector("#errors")).display,
+    })`,
+  );
+  check("kid: no test hook in Tansy's page", tpage.testHook === false, tpage);
+  check("kid: Tansy shows no error", tpage.error === "none", tpage);
+  const gt = () => pageFor("forge-game://");
+  const ttap = async (key: string, wait = 500, delay = 70) => {
+    await gt()?.keyboard.press(key, { delay });
+    await sleep(wait);
+  };
+  await ttap("Space", 1200); // the title: A
+  await ttap("KeyJ", 1500, 0); // skip the story with a quick tap of B
+  await shot("kid-tansy-play");
+  for (const k of ["ArrowRight", "ArrowDown", "ArrowLeft"]) {
+    await gt()?.keyboard.down(k);
+    await sleep(900);
+    await gt()?.keyboard.up(k);
+  }
+  await ttap("Enter", 700); // pause
+  await shot("kid-tansy-pause");
+  check("kid: Tansy pauses and stays up", await hasPage("forge-game://"));
+  await ttap("KeyJ", 600); // B resumes
+  check("kid: B inside Tansy doesn't close it", await hasPage("forge-game://"));
+  await gt()
+    ?.keyboard.press("ShiftRight")
+    .catch(() => undefined);
+  check(
+    "kid: Select (Right Shift) leaves Tansy from any screen",
+    await waitFor("Tansy to close", async () => !(await hasPage("forge-game://")), 10000),
+  );
+  await ipc({ type: "play.stop", playId: tId });
+  await ipc({ type: "mode.enterAdult", pin: "1234" });
+  const ta = await ipc({ type: "game.play", id: "builtin-tansy" });
+  await inPage("/shell/ui/", `window.forge.game.open(${JSON.stringify(ta.data?.playId)})`);
+  await waitFor(
+    "the adult Tansy page",
+    async () =>
+      (await inPage<unknown>("forge-game://", "typeof window.__forge !== 'undefined'")) === true,
+  );
+  const tScreen = () =>
+    inPage<string>(
+      "forge-game://",
+      "window.__forge.test('facts', []).then((f) => f.screen + ':' + window.__forge.info.faults)",
+    );
+  const treached: string[] = [await tScreen()];
+  for (const [key, delay] of [
+    ["Space", 70],
+    ["KeyJ", 0],
+  ] as const) {
+    await ttap(key, 900, delay);
+    treached.push(await tScreen());
+  }
+  check(
+    "adult: Tansy's title and story reach play with no scene fault",
+    treached.join(" ") === "title:0 story:0 play:0",
+    treached,
+  );
+  await shot("adult-tansy");
+  await ipc({ type: "play.stop", playId: ta.data?.playId });
+  await inPage("/shell/ui/", "window.forge.game.close()");
+
   // --- the time limit stops package play ----------------------------------------------------------
   const used = ((await ipc({ type: "state" })).data?.time as { usedMinutes: number }).usedMinutes;
   const limit = Math.ceil(used) + 3;
