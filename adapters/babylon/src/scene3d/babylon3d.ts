@@ -7,6 +7,8 @@ import "@babylonjs/core/Meshes/thinInstanceMesh.js";
 import "@babylonjs/core/Materials/standardMaterial.js";
 import "@babylonjs/core/Engines/Extensions/engine.dynamicTexture.js";
 import "@babylonjs/core/Particles/solidParticleSystem.js";
+import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent.js";
+import "@babylonjs/core/Layers/effectLayerSceneComponent.js";
 import "@babylonjs/loaders/glTF/index.js";
 
 export type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine.js";
@@ -17,8 +19,17 @@ export { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector.j
 export { FreeCamera } from "@babylonjs/core/Cameras/freeCamera.js";
 export { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight.js";
 export { DirectionalLight } from "@babylonjs/core/Lights/directionalLight.js";
+export { PointLight } from "@babylonjs/core/Lights/pointLight.js";
+export { Light } from "@babylonjs/core/Lights/light.js";
+export { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator.js";
+export { GlowLayer } from "@babylonjs/core/Layers/glowLayer.js";
+export { ImageProcessingConfiguration } from "@babylonjs/core/Materials/imageProcessingConfiguration.js";
 export { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial.js";
 export { Mesh } from "@babylonjs/core/Meshes/mesh.js";
+export { SubMesh } from "@babylonjs/core/Meshes/subMesh.js";
+export { MultiMaterial } from "@babylonjs/core/Materials/multiMaterial.js";
+export { Texture } from "@babylonjs/core/Materials/Textures/texture.js";
+export { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture.js";
 export { InstancedMesh } from "@babylonjs/core/Meshes/instancedMesh.js";
 export { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh.js";
 export { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData.js";

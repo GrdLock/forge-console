@@ -7,6 +7,7 @@
 import { type Bundle, checkFrameScene3d } from "@forge/game-lib";
 import { vocabularyFor } from "@forge/game-lib/host";
 import { runPackagePage3d } from "../src/browser.ts";
+import { tierOf } from "../src/scene3d/quality.ts";
 import { createTools3d, sleep } from "./tools3d.ts";
 
 const params = new URLSearchParams(location.search);
@@ -56,6 +57,14 @@ const page = await runPackagePage3d({
   assist: params.get("assist") === "1",
   testBridge: params.get("test") === "1",
   debug: (line) => console.warn(line),
+  // ?x={"bloom":false} overrides tier settings (tuning only)
+  ...(params.get("x") ? { settings: JSON.parse(params.get("x")!) } : {}),
+  // ?tier=low|medium|high fixes the look; ?tier=auto starts at Medium and steps down by itself
+  ...(params.get("tier") === "auto"
+    ? { autoTier: true }
+    : tierOf(params.get("tier"))
+      ? { tier: tierOf(params.get("tier"))! }
+      : {}),
   api: {
     ready() {},
     save(data) {

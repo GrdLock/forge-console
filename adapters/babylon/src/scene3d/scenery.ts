@@ -5,13 +5,14 @@
  * 30,000-instance level costs a few dozen draw calls. Package models are merged into one mesh
  * (their moving parts at rest); library glTF models bring their own meshes and materials.
  */
-import { Matrix, type Mesh, type Scene } from "./babylon3d.ts";
-import { type Materials, makeMesh } from "./build.ts";
+import { type AbstractMesh, Matrix, Mesh, type Scene, SubMesh } from "./babylon3d.ts";
+import { type Materials, makeLitMesh, makeMesh } from "./build.ts";
 import type { LibModel, ModelCache } from "./models.ts";
 import type { ModelsFile, SceneryBatch } from "./lib.ts";
 import { isEmpty } from "./mesh-data.ts";
 import { flattenModel } from "./primitives.ts";
 import { chunkScenery } from "./scatter.ts";
+import type { Fixture, LookRig } from "./lighting.ts";
 
 interface Chunk {
   readonly meshes: Mesh[];
@@ -19,7 +20,37 @@ interface Chunk {
   readonly cy: number;
   readonly cz: number;
   readonly radius: number;
+  /** Casts the sun's shadow (a tall model), so it is kept in small chunks. */
+  readonly casts: boolean;
   enabled: boolean;
+}
+
+/** Tall scenery is kept in chunks this big (metres), so the sun's shadow draws only those near. */
+const CAST_CELL = 48;
+
+/** Where a glowing model's light is (the middle of its glow parts), its colour and size. */
+function glowCentre(
+  positions: readonly number[],
+  colors: readonly number[],
+  size: readonly [number, number, number],
+): { c: [number, number, number]; color: [number, number, number]; size: number } {
+  const n = positions.length / 3;
+  const c: [number, number, number] = [0, 0, 0];
+  const col: [number, number, number] = [0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    c[0] += positions[i * 3]!;
+    c[1] += positions[i * 3 + 1]!;
+    c[2] += positions[i * 3 + 2]!;
+    col[0] += colors[i * 4]!;
+    col[1] += colors[i * 4 + 1]!;
+    col[2] += colors[i * 4 + 2]!;
+  }
+  const k = n > 0 ? 1 / n : 0;
+  return {
+    c: [c[0] * k, c[1] * k, c[2] * k],
+    color: [col[0] * k, col[1] * k, col[2] * k],
+    size: Math.max(size[0] * 2, size[1], size[2] * 2),
+  };
 }
 
 export class Scenery {
@@ -29,12 +60,19 @@ export class Scenery {
   /** Instances drawn after the last update. */
   instances = 0;
   private total = 0;
+  /** Glowing scenery (lamps, crystals): where a lamp light may stand. */
+  readonly fixtures: Fixture[] = [];
+  private readonly glowOf = new Map<
+    string,
+    { c: [number, number, number]; color: [number, number, number]; size: number }
+  >();
 
   constructor(
     private readonly scene: Scene,
     private readonly materials: Materials,
     private readonly models: ModelsFile,
     private readonly cache: ModelCache,
+    private readonly rig: LookRig | null = null,
     private readonly cell = 160,
   ) {}
 
@@ -78,11 +116,15 @@ export class Scenery {
       if (def) {
         const flat = flattenModel(def, undefined, undefined);
         if (!isEmpty(flat.lit))
-          meshes.push(makeMesh(this.scene, `scenery-${model}`, flat.lit, this.materials.lit));
-        if (!isEmpty(flat.glow))
+          meshes.push(
+            makeLitMesh(this.scene, `scenery-${model}`, flat.lit, this.materials, "model"),
+          );
+        if (!isEmpty(flat.glow)) {
           meshes.push(
             makeMesh(this.scene, `scenery-${model}-glow`, flat.glow, this.materials.glow),
           );
+          this.glowOf.set(model, glowCentre(flat.glow.positions, flat.glow.colors, def.size));
+        }
       }
     }
     for (const m of meshes) m.isVisible = false;
@@ -127,16 +169,42 @@ export class Scenery {
     return out;
   }
 
+  /**
+   * A copy of a base mesh for one chunk, with a geometry of its own (a thin-instanced mesh must
+   * not share one) and the base's sub-meshes and materials. Built by hand: the engine's `clone`
+   * walks every property of the source, which costs far more than all of this for the hundreds
+   * of chunks in a level.
+   */
+  private chunkMesh(base: Mesh, name: string): Mesh {
+    const mesh = new Mesh(name, this.scene);
+    base.geometry!.copy(name).applyToMesh(mesh);
+    mesh.material = base.material;
+    if (base.subMeshes.length > 1) {
+      mesh.subMeshes = [];
+      for (const s of base.subMeshes)
+        new SubMesh(
+          s.materialIndex,
+          s.verticesStart,
+          s.verticesCount,
+          s.indexStart,
+          s.indexCount,
+          mesh,
+        );
+    }
+    mesh.isPickable = false;
+    mesh.isVisible = true;
+    return mesh;
+  }
+
   private addBatch(batch: SceneryBatch): void {
     const bases = this.base(batch.model);
     if (bases.length === 0) return;
-    for (const c of chunkScenery(batch.t, this.cell)) {
+    const casts = this.castsShadow(batch.model);
+    this.addFixtures(batch);
+    for (const c of chunkScenery(batch.t, casts ? CAST_CELL : this.cell)) {
       const meshes: Mesh[] = [];
       for (const base of bases) {
-        const mesh = base.clone(`${base.name}@${c.cx},${c.cz}`, null) as Mesh;
-        // thin-instanced meshes must not share geometry (the engine draws only one of them)
-        mesh.makeGeometryUnique();
-        mesh.isVisible = true;
+        const mesh = this.chunkMesh(base, `${base.name}@${c.cx},${c.cz}`);
         const local = (base.metadata as { local?: Matrix } | null)?.local;
         let buf = c.matrices;
         if (local) {
@@ -154,6 +222,10 @@ export class Scenery {
         // the bounds of the instances, not of the one model at the origin: set last, then kept
         mesh.thinInstanceRefreshBoundingInfo(true);
         mesh.doNotSyncBoundingInfo = true;
+        if (base.name.endsWith("-glow")) {
+          mesh.metadata = base.metadata;
+          this.rig?.addGlow(mesh);
+        }
         meshes.push(mesh);
       }
       const b = c.bounds;
@@ -163,9 +235,50 @@ export class Scenery {
         cy: (b[1] + b[4]) / 2,
         cz: (b[2] + b[5]) / 2,
         radius: Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) / 2 + 25,
+        casts,
         enabled: true,
       });
       this.total += c.count;
+    }
+  }
+
+  /** A model tall enough to be worth a shadow (a tree, a house, a lamp post). */
+  private castsShadow(model: string): boolean {
+    const def = this.models[model];
+    return !!def && !this.cache.isLibrary(model) && def.size[1] >= 2.2;
+  }
+
+  /** Lamp light places for the batch's glowing model: one per instance, as many as 600 in all. */
+  private addFixtures(batch: SceneryBatch): void {
+    this.base(batch.model);
+    const g = this.glowOf.get(batch.model);
+    if (!g) return;
+    for (let i = 0; i + 4 < batch.t.length && this.fixtures.length < 600; i += 5) {
+      const [x, y, z, yaw, k] = [
+        batch.t[i]!,
+        batch.t[i + 1]!,
+        batch.t[i + 2]!,
+        batch.t[i + 3]!,
+        batch.t[i + 4]!,
+      ];
+      const cs = Math.cos(yaw);
+      const sn = Math.sin(yaw);
+      this.fixtures.push({
+        x: x + (g.c[0] * cs + g.c[2] * sn) * k,
+        y: y + g.c[1] * k,
+        z: z + (-g.c[0] * sn + g.c[2] * cs) * k,
+        color: g.color,
+        range: Math.max(9, g.size * k * 4.5),
+      });
+    }
+  }
+
+  /** Adds to `out` the meshes of tall scenery within `r` of (x, z): what the sun's shadow draws. */
+  castersNear(x: number, z: number, r: number, out: AbstractMesh[]): void {
+    for (const c of this.chunks) {
+      if (!c.casts || !c.enabled) continue;
+      if (Math.hypot(c.cx - x, c.cz - z) - c.radius > r) continue;
+      for (const m of c.meshes) if (!m.name.includes("-glow")) out.push(m);
     }
   }
 

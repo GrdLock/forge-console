@@ -20,6 +20,9 @@ import {
   Vector3,
 } from "./babylon3d.ts";
 import { type Materials, createMaterials } from "./build.ts";
+import { SurfaceTextures } from "./textures.ts";
+import { LookRig } from "./lighting.ts";
+import { TIER_SETTINGS, type Tier, TierGovernor, type TierSettings, tierOf } from "./quality.ts";
 import { type GameAudio3d, NO_AUDIO3D } from "./audio.ts";
 import { Effects } from "./effects.ts";
 import type {
@@ -36,6 +39,7 @@ import { ObjectLayer } from "./objects.ts";
 import { Overlay, type OverlayContext } from "./overlay.ts";
 import { BlobShadows, type ShadowPlace, placeShadow } from "./shadows.ts";
 import { Sky } from "./sky.ts";
+import { sunAt } from "./lib.ts";
 import { Weather } from "./weather.ts";
 import { type World, World as WorldBuilder } from "./world.ts";
 import { basisQuat, cross3, norm3 } from "./vec.ts";
@@ -51,6 +55,14 @@ export interface SceneRenderer3dOptions {
   /** Where the built-in library's models are served, and its manifest. */
   readonly library?: LibrarySource | null;
   readonly quality?: Quality;
+  /** The look tier: Low, Medium or High (default Medium, or what `quality` says). */
+  readonly tier?: Tier;
+  /** Overrides of the tier's settings (tests and tuning: `{ bloom: false }`). */
+  readonly settings?: Partial<TierSettings>;
+  /** Step down a tier by itself when the frame times go over the budget (the device's default). */
+  readonly autoTier?: boolean;
+  /** Called with the new tier when the governor steps down. */
+  readonly onTier?: (tier: Tier, why: string) => void;
   /** Run the engine's own render loop (default). Tests turn it off and call `render()`. */
   readonly autoRender?: boolean;
 }
@@ -65,6 +77,8 @@ export interface RenderStats {
   level: World["stats"] | null;
   /** Milliseconds spent in `render()` (posing, overlay and the engine's draw submit). */
   renderMs: number;
+  /** Of which the sun's shadow pass (0 when shadows are off). */
+  shadowMs: number;
 }
 
 export interface SceneRenderer3d extends SceneRenderer3D {
@@ -74,6 +88,11 @@ export interface SceneRenderer3d extends SceneRenderer3D {
   readonly camera: FreeCamera;
   readonly audio: GameAudio3d;
   readonly stats: RenderStats;
+  /** The shared surface textures (tests wait for `flush()`; tools read the paint times). */
+  readonly textures: SurfaceTextures;
+  /** The look tier now (it only goes down by itself), and a way to set it. */
+  readonly tier: Tier;
+  setTier(tier: Tier): void;
   /** The current world (null before the first level). */
   readonly world: World | null;
   /** Library models that finished loading since the last call (tests wait on this). */
@@ -120,7 +139,9 @@ export function libraryNames(...data: unknown[]): string[] {
 export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRenderer3d {
   const { engine, bundle } = options;
   const audio = options.audio ?? NO_AUDIO3D;
-  const quality = options.quality ?? "normal";
+  let tier: Tier = options.tier ?? tierOf(options.quality) ?? "medium";
+  let settings: TierSettings = { ...TIER_SETTINGS[tier], ...options.settings };
+  const governor = options.autoTier ? new TierGovernor(tier) : null;
   const models = dataBySchema<ModelsFile>(bundle, "models");
   const environments = dataBySchema<EnvironmentsFile>(bundle, "environments");
   const looks = dataBySchema<LooksFile>(bundle, "looks");
@@ -136,15 +157,25 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
   camera.inputs.clear();
   scene.activeCamera = camera;
 
-  const materials: Materials = createMaterials(scene);
+  const textures = new SurfaceTextures(scene, settings.textureSize, settings.bump);
+  const materials: Materials = createMaterials(scene, textures);
   let modelsLoaded: (() => void) | null = null;
-  const cache = new ModelCache(scene, materials, models, options.library ?? null, () => {
-    world?.refreshModels();
-    modelsLoaded?.();
-  });
+  const rig = new LookRig(scene, settings);
+  const cache = new ModelCache(
+    scene,
+    materials,
+    models,
+    options.library ?? null,
+    () => {
+      thaw();
+      world?.refreshModels();
+      modelsLoaded?.();
+    },
+    (mesh) => rig.addGlow(mesh),
+  );
   const objects = new ObjectLayer(scene, cache);
   const shadows = new BlobShadows(scene);
-  const effects = new Effects(scene, quality === "low" ? 160 : 480);
+  const effects = new Effects(scene, settings.particles);
   const overlay = new Overlay(options.overlay);
   overlay.setLooks(looks);
   for (const name of libraryNames(models, environments)) void cache.preload(name);
@@ -160,7 +191,37 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
   let seconds = 0;
   let lastNow = performance.now();
   let destroyed = false;
-  const stats: RenderStats = { objects: 0, sceneryMeshes: 0, effects: 0, level: null, renderMs: 0 };
+  // Materials are frozen once a level has settled (their shaders compiled, their lights known):
+  // the engine then skips re-deciding every sub-mesh's shader each frame, which is a large part
+  // of the CPU cost of a frame. Anything that changes them (a new level, a tier, a loaded model)
+  // thaws them for a while first.
+  let freezeIn = 0;
+  // While thawed, every mesh's shaders are made ready a few at a time, so that a chunk coming
+  // into view later does not stall on its first frame once the materials are frozen again.
+  let warmAt = 0;
+  const warm = (count: number): void => {
+    const meshes = scene.meshes;
+    for (let n = 0; n < count && warmAt < meshes.length; n++, warmAt++) {
+      const mesh = meshes[warmAt]!;
+      if (mesh.isDisposed() || !mesh.subMeshes) continue;
+      const instanced =
+        mesh.hasThinInstances || ((mesh as { instances?: unknown[] }).instances?.length ?? 0) > 0;
+      for (const sub of mesh.subMeshes) sub.getMaterial()?.isReadyForSubMesh(mesh, sub, instanced);
+    }
+  };
+  const thaw = (frames = 45): void => {
+    scene.unfreezeMaterials();
+    warmAt = 0;
+    freezeIn = frames;
+  };
+  const stats: RenderStats = {
+    objects: 0,
+    sceneryMeshes: 0,
+    effects: 0,
+    level: null,
+    renderMs: 0,
+    shadowMs: 0,
+  };
   const places: ShadowPlace[] = [];
   const tmpQ: [number, number, number, number] = [0, 0, 0, 1];
 
@@ -170,18 +231,36 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
     weather?.dispose();
     objects.clear();
     effects.clear();
+    thaw();
     env = environments[level.environment] ?? DEFAULT_ENVIRONMENT;
     const far = Math.max(600, env.fog.far * 1.35);
     camera.maxZ = far;
     cullDistance = env.fog.far * 1.1 + 30;
-    sky = new Sky(scene, env, { far });
-    weather = new Weather(scene, quality === "low" ? "none" : env.weather);
-    world = new WorldBuilder(scene, materials, cache, models, env, level);
+    sky = new Sky(scene, env, { far, sun: sunAt(env, level.look?.time) });
+    weather = new Weather(scene, settings.weather ? env.weather : "none");
+    rig.setLevel(sky.sun, env);
+    world = new WorldBuilder(scene, materials, cache, models, env, level, rig);
+    governor?.restart();
     overlay.setRoads(level.roads);
     audio.music(level.music);
     stats.level = world.stats;
     // the next frame poses the camera and everything again
     fresh = latest !== null;
+  }
+
+  /** Steps the look down to `next` (the governor's call, or a test's). */
+  function applyTier(next: Tier, why: string): void {
+    thaw();
+    tier = next;
+    settings = { ...TIER_SETTINGS[next], ...options.settings };
+    materials.setBump(settings.bump);
+    rig.setSettings(settings, world ? env : null);
+    engine.setHardwareScalingLevel(settings.scale);
+    if (!settings.weather) {
+      weather?.dispose();
+      weather = new Weather(scene, "none");
+    }
+    options.onTier?.(next, why);
   }
 
   function ensureWorld(): void {
@@ -246,8 +325,11 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
   function render(): void {
     if (destroyed) return;
     const t0 = performance.now();
-    const dt = Math.min(0.05, (t0 - lastNow) / 1000);
+    const frameMs = t0 - lastNow;
+    const dt = Math.min(0.05, frameMs / 1000);
     lastNow = t0;
+    const stepped = governor?.push(frameMs) ?? null;
+    if (stepped) applyTier(stepped, `p95 over the budget at ${stats.level ? "level" : "start"}`);
     seconds += dt;
     ensureWorld();
     const w = world!;
@@ -263,7 +345,7 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
         });
         if (p) places.push(p);
       }
-      shadows.update(places);
+      shadows.update(rig.shadowsOn ? [] : places);
       overlay.draw(
         {
           texts: latest.texts,
@@ -295,10 +377,30 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
     weather?.update(seconds, cp.x, cp.y, cp.z);
     sky?.update(cp.x, cp.y, cp.z, seconds);
     w.scenery.update(cp.x, cp.y, cp.z, cullDistance);
+    if (latest) {
+      // the sun's shadow follows what the camera looks at (the player), and what casts it is
+      // only what is near: the objects and the tall scenery
+      const c = latest.camera;
+      if (rig.shadowsOn) {
+        const list = rig.castList();
+        const reach = settings.shadowRange * 1.35;
+        objects.castersNear(c.tx, c.tz, reach, settings.shadowCasters, list);
+        w.scenery.castersNear(c.tx, c.tz, reach, list);
+        rig.commitCasters();
+      }
+      rig.update({ x: c.tx, y: c.ty, z: c.tz }, dt);
+    }
     stats.sceneryMeshes = w.scenery.instances;
     stats.effects = effects.alive;
+    if (freezeIn > 0) {
+      warm(24);
+      if (--freezeIn === 0) scene.freezeMaterials();
+    }
+    // one waiting surface is painted per frame, so a level never stalls on painting
+    textures.pump();
     scene.render();
     stats.renderMs = performance.now() - t0;
+    stats.shadowMs = rig.shadowsOn ? rig.shadowMs : 0;
   }
 
   if (options.autoRender !== false) engine.runRenderLoop(render);
@@ -311,6 +413,13 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
     camera,
     audio,
     stats,
+    textures,
+    get tier() {
+      return tier;
+    },
+    setTier(next: Tier) {
+      if (next !== tier) applyTier(next, "chosen");
+    },
     get world() {
       return world;
     },
@@ -333,6 +442,9 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
       shadows.dispose();
       effects.dispose();
       cache.dispose();
+      rig.dispose();
+      materials.dispose();
+      textures.dispose();
       scene.dispose();
     },
   };

@@ -14,8 +14,8 @@ import {
   TransformNode,
   Vector3,
 } from "./babylon3d.ts";
-import { makeMesh } from "./build.ts";
-import type { Environment } from "./lib.ts";
+import { makeMesh, untoned } from "./build.ts";
+import { type Environment, type Sun, sunAt } from "./lib.ts";
 import { cloudData, discOnSky, domeData, starData } from "./sky-geometry.ts";
 import { appendMesh, emptyMesh, transformMesh } from "./mesh-data.ts";
 import { type RGB, hexRgb, luminance, mixRgb, norm3, rng, shade } from "./vec.ts";
@@ -25,6 +25,8 @@ const c3 = (c: RGB): Color3 => new Color3(c[0], c[1], c[2]);
 export interface SkyOptions {
   /** The camera's far plane: the dome sits inside it. */
   readonly far: number;
+  /** The sun at the level's time of day (default: the environment's own). */
+  readonly sun?: Sun;
 }
 
 export class Sky {
@@ -55,18 +57,19 @@ export class Sky {
     scene.fogStart = env.fog.near;
     scene.fogEnd = env.fog.far;
 
-    const dir = norm3(env.sun.dir as unknown as [number, number, number], [0.3, -1, 0.2]);
+    const sunNow = options.sun ?? sunAt(env, undefined);
+    const dir = norm3(sunNow.dir as unknown as [number, number, number], [0.3, -1, 0.2]);
     this.sunDir = new Vector3(dir[0], dir[1], dir[2]);
     this.sun = new DirectionalLight("sun", this.sunDir, scene);
-    this.sun.diffuse = c3(hexRgb(env.sun.color));
+    this.sun.diffuse = c3(hexRgb(sunNow.color));
     this.sun.specular = Color3.Black();
-    this.sun.intensity = env.sun.intensity * 0.92;
+    this.sun.intensity = sunNow.intensity * 0.92;
     this.ambient = new HemisphericLight("ambient", new Vector3(0, 1, 0), scene);
     const amb = hexRgb(env.ambient);
     this.ambient.diffuse = c3(amb);
     this.ambient.groundColor = c3(shade(mixRgb(amb, hexRgb(env.ground.color), 0.35), 0.62));
     this.ambient.specular = Color3.Black();
-    this.ambient.intensity = 0.95;
+    this.ambient.intensity = 0.95 * sunNow.ambient;
 
     const skyMat = this.unlit("sky-mat", false);
     this.dome = makeMesh(scene, "sky", domeData(top, horizon, fog), skyMat);
@@ -80,7 +83,7 @@ export class Sky {
     const sunMesh = emptyMesh();
     const toSun: [number, number, number] = [-dir[0], -dir[1], -dir[2]];
     if (toSun[1] > -0.1) {
-      const sunCol = mixRgb(hexRgb(env.sun.color), [1, 1, 1], 0.5);
+      const sunCol = mixRgb(hexRgb(sunNow.color), [1, 1, 1], 0.5);
       appendMesh(sunMesh, discOnSky(toSun, 0.2, sunCol, 0.28, 0, 24));
       appendMesh(sunMesh, discOnSky(toSun, 0.06, sunCol, 1, 1, 20));
     }
@@ -141,6 +144,7 @@ export class Sky {
     m.backFaceCulling = true;
     m.disableDepthWrite = true;
     if (alpha) m.alpha = 0.999;
+    untoned(this.scene, m);
     this.mats.push(m);
     return m;
   }

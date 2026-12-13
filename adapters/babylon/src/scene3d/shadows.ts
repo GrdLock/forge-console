@@ -4,7 +4,7 @@
  * All the discs are thin instances of one mesh, so they are a single draw call.
  */
 import { Color3, type Mesh, type Scene, StandardMaterial } from "./babylon3d.ts";
-import { makeMesh } from "./build.ts";
+import { makeMesh, untoned } from "./build.ts";
 import { type MeshData, addIndexedTriangle, emptyMesh } from "./mesh-data.ts";
 import type { RoadIndex } from "./road-index.ts";
 import { cross3, norm3 } from "./vec.ts";
@@ -103,7 +103,7 @@ export class BlobShadows {
     mat.backFaceCulling = false;
     mat.zOffset = -4;
     mat.zOffsetUnits = -4;
-    this.mesh = makeMesh(scene, "blob-shadows", shadowDisc(), mat);
+    this.mesh = makeMesh(scene, "blob-shadows", shadowDisc(), untoned(scene, mat));
     this.mesh.hasVertexAlpha = true;
     this.mesh.alwaysSelectAsActiveMesh = true;
     this.buffer = new Float32Array(cap * 16);

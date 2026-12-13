@@ -2,6 +2,7 @@
  * A pool of camera-facing discs drawn as one mesh (a solid particle system): the effects and the
  * weather put their particles through it. Each frame: `begin`, `put` per particle, `end`.
  */
+import { untoned } from "./build.ts";
 import {
   Color3,
   Color4,
@@ -41,7 +42,7 @@ export class Billboards {
     mat.disableLighting = true;
     mat.backFaceCulling = false;
     mat.disableDepthWrite = true;
-    this.mesh.material = mat;
+    this.mesh.material = untoned(scene, mat);
     this.mesh.hasVertexAlpha = true;
     this.mesh.alwaysSelectAsActiveMesh = true;
     this.mesh.isPickable = false;

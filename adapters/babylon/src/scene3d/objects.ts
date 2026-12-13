@@ -4,7 +4,7 @@
  * a view that is not in a frame goes back to a pool for the next object of the same kind, so a
  * race of eight karts and a few hundred boxes allocates nothing after the first frames.
  */
-import { type Quaternion, type Scene, TransformNode } from "./babylon3d.ts";
+import { type AbstractMesh, type Quaternion, type Scene, TransformNode } from "./babylon3d.ts";
 import { type Object3D, STATE } from "./lib.ts";
 import {
   type Assembly,
@@ -35,6 +35,8 @@ interface View {
   /** Footprint radius of the blob shadow and where it is (for the shadow layer). */
   shadow: number;
   lastEnabled: boolean;
+  /** Every mesh of the view, for the sun's shadow (found once, after it is built). */
+  meshes: AbstractMesh[];
 }
 
 export interface ShadowSpot {
@@ -103,8 +105,44 @@ export class ObjectLayer {
       scale: 1,
       shadow: base.asm.shadow,
       lastEnabled: true,
+      meshes: root.getChildMeshes(false) as AbstractMesh[],
     };
   }
+
+  /**
+   * Adds to `out` the meshes of the nearest objects within `r` of (x, z), up to `budget` meshes
+   * in all: what the sun's shadow draws. Each mesh is a draw call, so the near ones win.
+   */
+  castersNear(x: number, z: number, r: number, budget: number, out: AbstractMesh[]): void {
+    const near = this.nearScratch;
+    let n = 0;
+    const r2 = r * r;
+    for (const v of this.live.values()) {
+      if (!v.lastEnabled) continue;
+      const p = v.root.position;
+      const d2 = (p.x - x) ** 2 + (p.z - z) ** 2;
+      if (d2 > r2) continue;
+      // insertion into a list kept nearest first (it is short, and nothing is allocated)
+      let at = n++;
+      if (at >= near.length) near.push({ v, d2 });
+      while (at > 0 && near[at - 1]!.d2 > d2) {
+        near[at]!.v = near[at - 1]!.v;
+        near[at]!.d2 = near[at - 1]!.d2;
+        at--;
+      }
+      near[at]!.v = v;
+      near[at]!.d2 = d2;
+    }
+    let left = budget;
+    for (let i = 0; i < n && left > 0; i++) {
+      for (const m of near[i]!.v.meshes) {
+        if (left-- <= 0) break;
+        out.push(m);
+      }
+    }
+  }
+
+  private readonly nearScratch: { v: View; d2: number }[] = [];
 
   private destroy(v: View): void {
     for (const a of v.attached) a.inst.dispose();

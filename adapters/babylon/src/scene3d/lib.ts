@@ -38,3 +38,17 @@ export { EDGES, SURFACES } from "../../../../game-lib/src/world3d/schema.ts";
 export type { Look, LooksFile } from "../../../../game-lib/src/looks/schema.ts";
 export { type PaintContext, paintLook } from "../../../../game-lib/src/looks/paint.ts";
 export type { SceneRenderer3D } from "@forge/game-lib/host";
+export {
+  type LevelLook,
+  type ResolvedKinds,
+  type RoadSurfaceName,
+  type SurfaceKind,
+  type Sun,
+  type WorldLook,
+  LOOK_DEFAULTS,
+  SURFACE_KINDS,
+  defaultLights,
+  darkness,
+  resolveKinds,
+  sunAt,
+} from "../../../../game-lib/src/world3d/look.ts";

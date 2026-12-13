@@ -3,13 +3,21 @@
  * the scenery, and the lookups (where the road is, how high the ground is) the rest of the
  * renderer needs. Built when a level scene arrives and thrown away when the next one does.
  */
-import { Color3, type Mesh, type Scene, type TransformNode, Quaternion } from "./babylon3d.ts";
-import { type Materials, alphaMaterial, freezeStatic, makeMesh } from "./build.ts";
-import type { Environment, LevelScene3D, ModelsFile } from "./lib.ts";
+import {
+  type Mesh,
+  type Scene,
+  type StandardMaterial,
+  type TransformNode,
+  Quaternion,
+} from "./babylon3d.ts";
+import { type Materials, freezeStatic, makeLitMesh, makeMesh } from "./build.ts";
+import { type Environment, type LevelScene3D, type ModelsFile, resolveKinds } from "./lib.ts";
 import { type Instance, type ModelCache, instantiate } from "./models.ts";
-import { type MeshData, addFacet, emptyMesh, isEmpty } from "./mesh-data.ts";
+import { type MeshData, addFacet, emptyMesh, isEmpty, setAllKinds } from "./mesh-data.ts";
+import { kindId } from "./texture-paint.ts";
 import { RoadIndex } from "./road-index.ts";
 import { buildRoadMeshes, frameAtS } from "./road-geometry.ts";
+import type { LookRig } from "./lighting.ts";
 import { Scenery } from "./scenery.ts";
 import { snapScenery } from "./scatter.ts";
 import { type Terrain, buildTerrain } from "./terrain.ts";
@@ -40,6 +48,7 @@ export class World {
     models: ModelsFile,
     readonly env: Environment,
     readonly level: LevelScene3D,
+    private readonly rig: LookRig | null = null,
   ) {
     const t0 = performance.now();
     this.terrain = buildTerrain(level.roads, env);
@@ -50,22 +59,37 @@ export class World {
       this.meshes.push(m);
       return m;
     };
-    keep(makeMesh(scene, "ground", this.terrain.mesh, materials.lit));
+    const kinds = resolveKinds(env, level.look);
+    setAllKinds(this.terrain.mesh, kindId(kinds.ground));
+    rig?.receive(keep(makeLitMesh(scene, "ground", this.terrain.mesh, materials)));
     let vertices = this.terrain.mesh.positions.length / 3;
     let triangles = this.terrain.mesh.indices.length / 3;
 
-    const roads = buildRoadMeshes(level.roads, level.parts, env, {
-      heightAt: ground.heightAt,
-      colorAt: ground.colorAt,
-      shoulder: ground.cell * 1.5,
-    });
+    const roads = buildRoadMeshes(
+      level.roads,
+      level.parts,
+      env,
+      {
+        heightAt: ground.heightAt,
+        colorAt: ground.colorAt,
+        shoulder: ground.cell * 1.5,
+      },
+      level.look,
+    );
     const add = (name: string, data: MeshData, mat: Mesh["material"]): void => {
       if (isEmpty(data)) return;
       vertices += data.positions.length / 3;
       triangles += data.indices.length / 3;
-      keep(makeMesh(scene, name, data, mat as never));
+      const m = keep(makeMesh(scene, name, data, mat as never));
+      // boost pads and marks bloom; a whole glowing floor (road-glow) would only wash out
+      if (name === "road-decal-glow") rig?.addGlow(m);
+      else if (name === "road-decal") rig?.receive(m);
     };
-    add("road", roads.lit, materials.lit);
+    if (!isEmpty(roads.lit)) {
+      vertices += roads.lit.positions.length / 3;
+      triangles += roads.lit.indices.length / 3;
+      rig?.receive(keep(makeLitMesh(scene, "road", roads.lit, materials)));
+    }
     add("road-glow", roads.glow, materials.glow);
     add("road-decal", roads.decal, materials.decal);
     add("road-decal-glow", roads.decalGlow, materials.decalGlow);
@@ -86,13 +110,13 @@ export class World {
         c,
         [0, 1, 0],
       );
-      const mesh = makeMesh(
-        scene,
-        "water",
-        water,
-        alphaMaterial(scene, "water-mat", new Color3(c[0], c[1], c[2]), env.water.alpha),
-      );
-      this.extras.push(mesh.material!);
+      // the water takes the "water" surface (ripples that scroll with the world), tinted by its colour
+      setAllKinds(water, kindId("water"));
+      const mesh = makeLitMesh(scene, "water", water, materials);
+      const surface = (mesh.material as StandardMaterial).clone("water-mat");
+      surface.alpha = env.water.alpha;
+      mesh.material = surface;
+      this.extras.push(surface);
       freezeStatic(mesh);
       this.meshes.push(mesh);
     }
@@ -100,7 +124,7 @@ export class World {
     // track parts that name a model (an arch, a sign, a grandstand) stand where the part is
     this.placeParts(level);
 
-    this.scenery = new Scenery(scene, materials, models, cache);
+    this.scenery = new Scenery(scene, materials, models, cache, rig);
     const index = this.index;
     const onRoad = (x: number, y: number, z: number): boolean => {
       const hit = index.nearest(x, y, z, 12);
@@ -109,6 +133,7 @@ export class World {
     this.scenery.build(
       level.scenery.map((b) => ({ model: b.model, t: snapScenery(b.t, ground.heightAt, onRoad) })),
     );
+    rig?.setFixtures(this.scenery.fixtures);
     this.stats = {
       roadSamples: level.roads.reduce((a, r) => a + r.n, 0),
       sceneryInstances: this.scenery.totalInstances,

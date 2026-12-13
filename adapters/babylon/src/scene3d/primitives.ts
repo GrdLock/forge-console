@@ -5,13 +5,15 @@
  * glowing mesh, and the moving parts (those with a role) kept apart around their own centres.
  * Pure: arrays in, arrays out.
  */
-import type { Model, ModelPart } from "./lib.ts";
+import type { Model, ModelPart, SurfaceKind } from "./lib.ts";
+import { kindId } from "./texture-paint.ts";
 import {
   type MeshData,
   addFacet,
   appendMesh,
   emptyMesh,
   eulerMatrix,
+  setAllKinds,
   transformMesh,
 } from "./mesh-data.ts";
 import { type RGB, type V3, hexRgb } from "./vec.ts";
@@ -206,7 +208,12 @@ const dims = (size: readonly number[]): [number, number, number] => {
 };
 
 /** The geometry of one part around its own centre (rotation applied, position not). */
-export function partGeometry(part: ModelPart, tint: RGB, tint2: RGB): MeshData {
+export function partGeometry(
+  part: ModelPart,
+  tint: RGB,
+  tint2: RGB,
+  surface: SurfaceKind | "none" = "none",
+): MeshData {
   const m = emptyMesh();
   const color = partColor(part.c, tint, tint2);
   const size = part.size ?? [1, 1, 1];
@@ -305,12 +312,20 @@ export function partGeometry(part: ModelPart, tint: RGB, tint2: RGB): MeshData {
     }
   }
   if (part.r) transformMesh(m, eulerMatrix(part.r[0], part.r[1], part.r[2]));
+  // what it is made of: the part's own, else the model's, and nothing for a glowing part
+  const kind = part.glow ? "none" : (part.surface ?? surface);
+  if (kind !== "none") setAllKinds(m, kindId(kind));
   return m;
 }
 
 /** A part moved to its place in the model. */
-export function partInPlace(part: ModelPart, tint: RGB, tint2: RGB): MeshData {
-  const m = partGeometry(part, tint, tint2);
+export function partInPlace(
+  part: ModelPart,
+  tint: RGB,
+  tint2: RGB,
+  surface: SurfaceKind | "none" = "none",
+): MeshData {
+  const m = partGeometry(part, tint, tint2, surface);
   return transformMesh(m, null, part.p ?? [0, 0, 0]);
 }
 
@@ -361,10 +376,10 @@ export function buildModel(
         centre: part.p ?? [0, 0, 0],
         radius: partRadius(part),
         glow: part.glow === true,
-        mesh: partGeometry(part, t1, t2),
+        mesh: partGeometry(part, t1, t2, model.surface ?? "painted"),
       });
     } else {
-      appendMesh(part.glow ? glow : lit, partInPlace(part, t1, t2));
+      appendMesh(part.glow ? glow : lit, partInPlace(part, t1, t2, model.surface ?? "painted"));
     }
   }
   return { lit, glow, moving };
@@ -380,6 +395,7 @@ export function flattenModel(
   const t2 = hexRgb(tint2 ?? model.tint2 ?? "#ffffff");
   const lit = emptyMesh();
   const glow = emptyMesh();
-  for (const part of model.parts) appendMesh(part.glow ? glow : lit, partInPlace(part, t1, t2));
+  for (const part of model.parts)
+    appendMesh(part.glow ? glow : lit, partInPlace(part, t1, t2, model.surface ?? "painted"));
   return { lit, glow };
 }

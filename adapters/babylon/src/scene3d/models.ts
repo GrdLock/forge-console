@@ -16,7 +16,7 @@ import {
   type Scene,
   TransformNode,
 } from "./babylon3d.ts";
-import { type Materials, makeMesh } from "./build.ts";
+import { type Materials, makeLitMesh, makeMesh } from "./build.ts";
 import type { Model, ModelsFile } from "./lib.ts";
 import { isEmpty } from "./mesh-data.ts";
 import { type ModelBuild, type MovingPart, buildModel } from "./primitives.ts";
@@ -149,6 +149,8 @@ export class ModelCache {
     private readonly models: ModelsFile,
     private readonly library: LibrarySource | null,
     private readonly onLoaded: () => void = () => {},
+    /** Called with every glowing source mesh built (the look rig blooms them). */
+    private readonly onGlow: (mesh: Mesh) => void = () => {},
   ) {}
 
   isLibrary(id: string): boolean {
@@ -201,19 +203,18 @@ export class ModelCache {
     const build: ModelBuild = buildModel(model, tint, tint2);
     const lit = isEmpty(build.lit)
       ? null
-      : makeMesh(this.scene, `${id}-lit`, build.lit, this.materials.lit);
+      : makeLitMesh(this.scene, `${id}-lit`, build.lit, this.materials, "model");
     const glow = isEmpty(build.glow)
       ? null
       : makeMesh(this.scene, `${id}-glow`, build.glow, this.materials.glow);
     for (const m of [lit, glow]) if (m) m.isVisible = false;
+    if (glow) this.onGlow(glow);
     const movers = build.moving.map((part) => {
-      const mesh = makeMesh(
-        this.scene,
-        `${id}-${part.role}`,
-        part.mesh,
-        part.glow ? this.materials.glow : this.materials.lit,
-      );
+      const mesh = part.glow
+        ? makeMesh(this.scene, `${id}-${part.role}`, part.mesh, this.materials.glow)
+        : makeLitMesh(this.scene, `${id}-${part.role}`, part.mesh, this.materials, "model");
       mesh.isVisible = false;
+      if (part.glow) this.onGlow(mesh);
       return { part, mesh };
     });
     return {

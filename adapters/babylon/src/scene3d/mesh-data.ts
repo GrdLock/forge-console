@@ -14,9 +14,35 @@ export interface MeshData {
   /** r, g, b, a per vertex. */
   colors: number[];
   indices: number[];
+  /**
+   * The surface kind of each vertex (0 none, else `kindId`), filled in as facets are added; it
+   * may be shorter than the vertices, and a missing entry means none.
+   */
+  kinds: number[];
+  /** The kind the next facets get. */
+  kind: number;
 }
 
-export const emptyMesh = (): MeshData => ({ positions: [], normals: [], colors: [], indices: [] });
+export const emptyMesh = (): MeshData => ({
+  positions: [],
+  normals: [],
+  colors: [],
+  indices: [],
+  kinds: [],
+  kind: 0,
+});
+
+/** Brings `kinds` up to the vertex count (the vertices pushed without a kind are of none). */
+function padKinds(m: MeshData): void {
+  const n = m.positions.length / 3;
+  while (m.kinds.length < n) m.kinds.push(0);
+}
+
+/** Gives every vertex of a mesh one surface kind (a mesh of one kind, such as the ground). */
+export function setAllKinds(m: MeshData, kind: number): void {
+  m.kinds = new Array<number>(m.positions.length / 3).fill(kind);
+  m.kind = kind;
+}
 
 export const vertexCount = (m: MeshData): number => m.positions.length / 3;
 export const triangleCount = (m: MeshData): number => m.indices.length / 3;
@@ -25,6 +51,8 @@ export const isEmpty = (m: MeshData): boolean => m.indices.length === 0;
 /** Adds `src` to `dst` (optionally moved by `offset`). */
 export function appendMesh(dst: MeshData, src: MeshData, offset: V3 = [0, 0, 0]): void {
   const base = dst.positions.length / 3;
+  padKinds(dst);
+  for (let i = 0; i < src.positions.length / 3; i++) dst.kinds.push(src.kinds[i] ?? 0);
   for (let i = 0; i < src.positions.length; i += 3) {
     dst.positions.push(
       src.positions[i]! + offset[0],
@@ -154,7 +182,9 @@ export function addFacet(
   const normal = norm3(outward);
   const base = m.positions.length / 3;
   const order = flip ? [...pts].reverse() : pts;
+  padKinds(m);
   for (const p of order) {
+    m.kinds.push(m.kind);
     m.positions.push(p[0], p[1], p[2]);
     m.normals.push(normal[0], normal[1], normal[2]);
     m.colors.push(color[0], color[1], color[2], alpha);

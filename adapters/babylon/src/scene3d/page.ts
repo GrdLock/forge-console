@@ -10,6 +10,7 @@ import { createPadReader } from "../input/pad-reader.ts";
 import { type LibraryManifest } from "../library/manifest.ts";
 import { createAudio3d } from "./audio.ts";
 import { type Quality, type SceneRenderer3d, createSceneRenderer3d } from "./renderer.ts";
+import type { Tier, TierSettings } from "./quality.ts";
 import { OVERLAY_H, OVERLAY_W } from "./overlay-layout.ts";
 import type { OverlayContext } from "./overlay.ts";
 
@@ -31,6 +32,12 @@ export interface PackagePage3dOptions {
   readonly debug?: (line: string) => void;
   /** `low` for weak GPUs (fewer particles, no weather), `high` for the best look. */
   readonly quality?: Quality;
+  /** Overrides of the tier's settings, for tuning (the dev page's `?x=` parameter). */
+  readonly settings?: Partial<TierSettings>;
+  /** The look tier to start at (default Medium). */
+  readonly tier?: Tier;
+  /** Step down by itself when frames take too long (the device's setting). */
+  readonly autoTier?: boolean;
 }
 
 export interface PackagePage3d {
@@ -98,6 +105,10 @@ export async function runPackagePage3d(options: PackagePage3dOptions): Promise<P
     audio,
     library: { baseUrl: libraryUrl, manifest },
     ...(options.quality ? { quality: options.quality } : {}),
+    ...(options.tier ? { tier: options.tier } : {}),
+    ...(options.settings ? { settings: options.settings } : {}),
+    ...(options.autoTier ? { autoTier: true } : {}),
+    onTier: (t, why) => options.debug?.(`look tier now ${t} (${why})`),
   });
   const pads = createPadReader();
   pads.onGesture(() => audio.unlock());

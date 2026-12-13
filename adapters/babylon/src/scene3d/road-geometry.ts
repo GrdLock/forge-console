@@ -8,6 +8,8 @@
  */
 import { type Environment, PART, ROAD_FLAGS, type RoadScene, type ScenePart } from "./lib.ts";
 import { type MeshData, addFacet, emptyMesh } from "./mesh-data.ts";
+import { kindId } from "./texture-paint.ts";
+import { type LevelLook, type ResolvedKinds, type SurfaceKind, resolveKinds } from "./lib.ts";
 import {
   type RGB,
   type V3,
@@ -166,7 +168,11 @@ export function orientedBox(
 
 const EDGE = { none: 0, kerb: 1, wall: 2, fence: 3, rail: 4, hedge: 5, cliff: 6 } as const;
 
+/** The id a mesh stores for a kind name (0: no surface). */
+const K = (name: SurfaceKind | "none"): number => (name === "none" ? 0 : kindId(name));
+
 interface Ctx {
+  readonly kinds: ResolvedKinds;
   readonly lit: MeshData;
   readonly glow: MeshData;
   readonly decal: MeshData;
@@ -195,8 +201,10 @@ export function buildRoadMeshes(
   parts: readonly ScenePart[],
   env: Environment,
   ground: Ground,
+  look?: LevelLook,
 ): RoadMeshes {
   const ctx: Ctx = {
+    kinds: resolveKinds(env, look),
     lit: emptyMesh(),
     glow: emptyMesh(),
     decal: emptyMesh(),
@@ -262,25 +270,33 @@ function quad(
   const main = shade(base, stripe * dark);
   const plank = surf === 6 ? shade(base, (q & 1) === 0 ? 0.92 : 1.04 * dark) : main;
   const dash = isRoad && q % 6 < 3;
-  const bands: { col: RGB; mesh: MeshData }[] = [
-    { col: shade(base, 0.86 * dark), mesh: target },
+  // what the road is made of, and (on asphalt) the worn paint of its lines
+  const surfKind = K(ctx.kinds.road[SURFACE_NAMES[surf] ?? "road"] ?? "none");
+  const lineKind = isRoad ? K("painted") : surfKind;
+  const bands: { col: RGB; mesh: MeshData; kind: number }[] = [
+    { col: shade(base, 0.86 * dark), mesh: target, kind: surfKind },
     isRoad
-      ? { col: shade([0.96, 0.96, 0.94], dark), mesh: ctx.lit }
-      : { col: shade(base, 0.8 * dark), mesh: target },
-    { col: plank, mesh: target },
-    { col: dash ? shade([0.93, 0.93, 0.9], dark) : plank, mesh: target },
-    { col: plank, mesh: target },
+      ? { col: shade([0.96, 0.96, 0.94], dark), mesh: ctx.lit, kind: lineKind }
+      : { col: shade(base, 0.8 * dark), mesh: target, kind: surfKind },
+    { col: plank, mesh: target, kind: surfKind },
+    {
+      col: dash ? shade([0.93, 0.93, 0.9], dark) : plank,
+      mesh: target,
+      kind: dash ? lineKind : surfKind,
+    },
+    { col: plank, mesh: target, kind: surfKind },
     isRoad
-      ? { col: shade([0.96, 0.96, 0.94], dark), mesh: ctx.lit }
-      : { col: shade(base, 0.8 * dark), mesh: target },
-    { col: shade(base, 0.86 * dark), mesh: target },
+      ? { col: shade([0.96, 0.96, 0.94], dark), mesh: ctx.lit, kind: lineKind }
+      : { col: shade(base, 0.8 * dark), mesh: target, kind: surfKind },
+    { col: shade(base, 0.86 * dark), mesh: target, kind: surfKind },
   ];
   if (sticky) {
-    bands[1] = { col: pal.glow, mesh: ctx.glow };
-    bands[5] = { col: pal.glow, mesh: ctx.glow };
+    bands[1] = { col: pal.glow, mesh: ctx.glow, kind: 0 };
+    bands[5] = { col: pal.glow, mesh: ctx.glow, kind: 0 };
   }
   for (let b = 0; b < 7; b++) {
     const band = bands[b]!;
+    band.mesh.kind = band.kind;
     addFacet(
       band.mesh,
       [
@@ -295,6 +311,7 @@ function quad(
   }
 
   // ---- thickness: skirts, underside, ends -----------------------------------------------------
+  ctx.lit.kind = isGlow ? 0 : surf === 0 ? K("asphalt") : surfKind;
   const thick = bridge ? 1.1 : 0.55;
   const under = shade(base, 0.5 * dark);
   for (const s of [-1, 1] as const) {
@@ -419,6 +436,7 @@ function edge(
   const { pal } = ctx;
   switch (code) {
     case EDGE.kerb: {
+      ctx.lit.kind = K(ctx.kinds.kerb);
       const c = pal.kerb[q & 1]!;
       sweep(
         ctx.lit,
@@ -440,6 +458,7 @@ function edge(
       break;
     }
     case EDGE.wall: {
+      ctx.lit.kind = K(ctx.kinds.wall);
       const c = pal.wall;
       sweep(
         ctx.lit,
@@ -462,6 +481,7 @@ function edge(
       break;
     }
     case EDGE.fence: {
+      ctx.lit.kind = K(ctx.kinds.fence);
       const c = pal.fence;
       for (const [h0, h1] of [
         [0.45, 0.62],
@@ -489,6 +509,7 @@ function edge(
       break;
     }
     case EDGE.rail: {
+      ctx.lit.kind = K("metal");
       const c = pal.rail;
       sweep(
         ctx.lit,
@@ -512,6 +533,7 @@ function edge(
       break;
     }
     case EDGE.hedge: {
+      ctx.lit.kind = K(ctx.kinds.hedge);
       const c = pal.hedge;
       sweep(
         ctx.lit,
@@ -536,6 +558,7 @@ function edge(
     }
     case EDGE.cliff: {
       // a striped lip you can see from far away, then a rock face down to the ground
+      ctx.lit.kind = K("painted");
       const stripe = (q & 1) === 0 ? hexRgb("#ff9a3c") : hexRgb("#fff3d6");
       sweep(
         ctx.lit,
@@ -557,6 +580,7 @@ function edge(
       const e = at(road, i, s * (hwI + 1.5), 0);
       const depth = Math.min(40, Math.max(4, e[1] - ctx.ground.heightAt(e[0], e[2]) + 1));
       const rock = hexRgb("#a08a72");
+      ctx.lit.kind = K("rock");
       sweep(
         ctx.lit,
         road,
@@ -630,6 +654,7 @@ function shoulder(
   const oj = outer(j, hwJ);
   if (!oi || !oj) return;
   const color = ground.colorAt((oi[0] + oj[0]) / 2, (oi[2] + oj[2]) / 2);
+  ctx.lit.kind = K(ctx.kinds.ground);
   addFacet(
     ctx.lit,
     [at(road, i, s * (hwI - 0.4), -0.08), oi, oj, at(road, j, s * (hwJ - 0.4), -0.08)],
@@ -643,6 +668,7 @@ function pillars(ctx: Ctx, road: RoadScene, i: number, hw: number): void {
   const side = norm3([road.side[k]!, 0, road.side[k + 2]!], [1, 0, 0]);
   const fwd = norm3(cross3(UP, side), [0, 0, 1]);
   const f = fwdAt(road, i);
+  ctx.lit.kind = K("rock");
   const sideH = norm3(cross3(UP, [f[0], 0, f[2]]), side);
   const fwdH = norm3(cross3(UP, sideH), fwd);
   for (const lat of [-hw * 0.55, hw * 0.55]) {
@@ -683,6 +709,7 @@ function tunnelArch(
     const H = hw * 0.9 + 3.2 + grow;
     return at(road, k, R * Math.cos(a), H * Math.sin(a));
   };
+  ctx.lit.kind = kindId("rock");
   const rock = shade(ctx.pal.ground, 1.05);
   const inner = hexRgb("#5b5468");
   const stone = hexRgb("#d8cfba");
@@ -711,6 +738,7 @@ function tunnelArch(
     );
   }
   const portal = (k: number, hw: number, face: V3) => {
+    ctx.lit.kind = kindId("brick");
     for (let a = 0; a < K; a++)
       addFacet(
         ctx.lit,
@@ -744,6 +772,7 @@ function buildPart(ctx: Ctx, road: RoadScene, part: ScenePart): void {
   const at2 = (lat: number, along: number, h: number): V3 =>
     add3(add3(add3(f.pos, mul3(f.side, lat)), mul3(f.fwd, along)), mul3(f.up, h));
   const { pal } = ctx;
+  ctx.lit.kind = K("painted");
   const flat = (m: MeshData, pts: [number, number][], col: RGB, h = 0.025): void => {
     addFacet(
       m,
@@ -820,6 +849,7 @@ function buildPart(ctx: Ctx, road: RoadScene, part: ScenePart): void {
       break;
     }
     case "ramp": {
+      ctx.lit.kind = K("wood");
       const w = Math.max(2, part.w);
       const len = Math.max(2, part.len);
       const lift = Math.min(1.1, len * 0.18);

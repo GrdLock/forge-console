@@ -1,5 +1,5 @@
 /**
- * `pnpm games:shots [game] [levels…] [--at 0.1,0.45,0.8]`: screenshots of a game's levels (2D, or 3D racing tracks) at
+ * `pnpm games:shots [game] [levels…] [--at 0.1,0.45,0.8] [--tier low|medium|high]`: screenshots of a game's levels (2D, or 3D racing tracks) at
  * 1280x720, taken where the game's own pilot has got to (a share of the way to the goal), into
  * `.forge/shots/`. For looking at levels before a playtest. Needs Playwright's Chromium.
  */
@@ -15,9 +15,16 @@ import { readGameFolder } from "./game-folder.ts";
 import { open2dPage, open3dPage } from "./page-2d.ts";
 
 const args = process.argv.slice(2);
+const tierIndex = args.indexOf("--tier");
+const tier = tierIndex >= 0 ? args[tierIndex + 1]! : "";
 const atIndex = args.indexOf("--at");
 const marks = (atIndex >= 0 ? args[atIndex + 1]! : "0.1,0.45,0.8").split(",").map(Number);
-const plain = args.filter((a, i) => !a.startsWith("--") && (atIndex < 0 || i !== atIndex + 1));
+const plain = args.filter(
+  (a, i) =>
+    !a.startsWith("--") &&
+    (atIndex < 0 || i !== atIndex + 1) &&
+    (tierIndex < 0 || i !== tierIndex + 1),
+);
 const game = plain[0] ?? "lumi";
 const only = plain.slice(1);
 
@@ -108,7 +115,7 @@ mkdirSync(".forge/shots", { recursive: true });
 try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await context.newPage();
-  await page.goto(`${page2d.url}/?game=${game}&test=1&seed=1`);
+  await page.goto(`${page2d.url}/?game=${game}&test=1&seed=1${tier ? `&tier=${tier}` : ""}`);
   await page.waitForFunction(() => "__forge" in globalThis, null, { timeout: 90000 });
   const levels = (await page.evaluate(() =>
     (globalThis as never as { __forge: Forge }).__forge.test("levels"),
@@ -132,6 +139,14 @@ try {
       if (frame === pads.length && i < at.length - 1)
         console.log(`${level}: the pilot finished before ${String(marks[i + 1])}`);
       await page.waitForTimeout(200);
+      // the surfaces are painted one a frame: have them all there before the picture
+      await page.evaluate(() => {
+        const f = (
+          globalThis as never as { __forge: { renderer?: { textures?: { flush(): void } } } }
+        ).__forge;
+        f.renderer?.textures?.flush();
+      });
+      await page.waitForTimeout(300);
       const file = `.forge/shots/${game}-${level}-${i + 1}.png`;
       await page.screenshot({ path: file });
       console.log(file);
