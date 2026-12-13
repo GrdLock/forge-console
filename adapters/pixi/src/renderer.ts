@@ -324,10 +324,13 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
       if (!tpl) continue;
       let v = hudViews[n];
       if (!v || v.look !== icon.look) {
+        // a new look takes the old one's place in the drawing order, so icons later in the list
+        // (a cursor over a panel) stay on top
+        const at = v ? hudIcons.getChildIndex(v.view.root) : hudIcons.children.length;
         v?.view.destroy();
         v = { view: new LookView(tpl), look: icon.look };
         hudViews[n] = v;
-        hudIcons.addChild(v.view.root);
+        hudIcons.addChildAt(v.view.root, Math.min(at, hudIcons.children.length));
       }
       const s = icon.scale ?? 1;
       v.view.root.visible = true;
