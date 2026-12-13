@@ -66,8 +66,11 @@ async function open(tag: string): Promise<Page> {
   if (throttle > 1) {
     // a page whose frames come few and far between, like a hidden pane or a busy handheld
     await context.addInitScript((fps: number) => {
-      window.requestAnimationFrame = (cb) =>
-        window.setTimeout(() => cb(performance.now()), 1000 / fps);
+      const w = globalThis as never as {
+        requestAnimationFrame: (cb: (t: number) => void) => unknown;
+        setTimeout: (fn: () => void, ms: number) => unknown;
+      };
+      w.requestAnimationFrame = (cb) => w.setTimeout(() => cb(performance.now()), 1000 / fps);
     }, fpsCap);
   }
   if (seedSave)
