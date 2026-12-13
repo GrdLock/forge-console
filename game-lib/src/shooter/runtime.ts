@@ -242,6 +242,7 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
 
   function startStage(): void {
     const r = run!;
+    bannerT = 0; // no word from the last stage carries over
     const id = order[r.stage]!;
     const st = stageSpec(id);
     if (r.kind === "game" && st.spec.start.power > r.power)
@@ -1346,10 +1347,10 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
     icon(c, "logo-wings", 640, 150);
     text(c, cat.world.title, 640, 132, 58, "c", undefined, "#fff4d0");
     if (screen === "confirm") {
-      icon(c, "menu-small", 640, 430);
-      text(c, "ui.confirm-new", 640, 370, 26, "c", undefined, "#ffe9b0", 1, { wrap: 300 });
+      icon(c, "menu-panel", 640, 440, 0.9);
+      text(c, "ui.confirm-new", 640, 372, 24, "c", undefined, "#ffe9b0", 1, { wrap: 270 });
       [0, 1].forEach((i) => {
-        const y = 440 + i * 54;
+        const y = 478 + i * 52;
         if (i === cursor) icon(c, "cursor", 640, y + 2, 0.7);
         text(c, i === 0 ? "ui.yes" : "ui.no", 640, y, 30, "c");
       });
