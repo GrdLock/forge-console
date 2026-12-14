@@ -153,12 +153,14 @@ export class Interior {
       const color = hexRgb(fx.color);
       const glow = makeMesh(scene, `lamp-${i}`, fittingGlow(fx.kind, color), materials.glow);
       glow.position.set(fx.x, fx.y, fx.z);
+      freezeStatic(glow);
       rig.addGlow(glow);
       const bodyData = fittingBody(fx.kind);
       let body: Mesh | null = null;
       if (!isEmpty(bodyData)) {
         body = makeLitMesh(scene, `lamp-body-${i}`, bodyData, materials, "model");
         body.position.set(fx.x, fx.y, fx.z);
+        freezeStatic(body);
       }
       this.lamps.push({
         floor: fx.floor,

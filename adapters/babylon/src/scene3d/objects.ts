@@ -208,6 +208,8 @@ export class ObjectLayer {
       if (near !== v.lastEnabled) {
         v.root.setEnabled(near);
         v.lastEnabled = near;
+        // a hidden figure's clip would still move its joints every frame: stop it until it shows
+        if (!near) for (const inst of [v.base, ...v.attached.map((a) => a.inst)]) stopClip(inst);
       }
       if (!near) continue;
       this.drawn++;
@@ -340,6 +342,13 @@ export class ObjectLayer {
     this.pool.clear();
     this.poolSize = 0;
   }
+}
+
+/** Stops an instance's clip; the next pose starts the one its state wants again. */
+function stopClip(inst: Instance): void {
+  if (!inst.clips || inst.playing === "") return;
+  inst.clips.get(inst.playing)?.stop();
+  inst.playing = "";
 }
 
 export { MOUNT_NAMES, type MountName };
