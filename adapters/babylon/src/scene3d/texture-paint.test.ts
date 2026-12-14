@@ -53,11 +53,12 @@ describe("the surface painters", () => {
     for (const kind of SURFACE_KINDS) {
       const t = paintSurface(kind, 128);
       let leaning = 0;
+      let inward = 0;
       for (let i = 0; i < t.normal!.length; i += 4) {
-        const z = t.normal![i + 2]!;
-        expect(z, kind).toBeGreaterThan(127); // never pointing into the surface
+        if (t.normal![i + 2]! <= 127) inward++; // never pointing into the surface
         if (Math.abs(t.normal![i]! - 128) > 6 || Math.abs(t.normal![i + 1]! - 128) > 6) leaning++;
       }
+      expect(inward, kind).toBe(0);
       expect(leaning, kind).toBeGreaterThan(50);
     }
   });
