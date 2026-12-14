@@ -15,6 +15,11 @@ import { isProviderId } from "../providers/index.ts";
 import { type AiService, type AiServiceConfig, createAiService } from "../service.ts";
 import { AiError, type Mode, normalizeMode } from "../types.ts";
 import type { AiResponse, AiStatus } from "./protocol.ts";
+import { designSchema } from "../make/design.ts";
+import { type Jobs, createJobs } from "../make/jobs.ts";
+import { type Maker, type MakerConfig, createMaker } from "../make/maker.ts";
+import type { BuildCheckpoint } from "../make/pipeline.ts";
+import type { Fingerprint } from "../make/variety.ts";
 
 type Message = Record<string, unknown>;
 const isRecord = (v: unknown): v is Message =>
@@ -22,6 +27,8 @@ const isRecord = (v: unknown): v is Message =>
 
 export interface AiSession {
   readonly service: AiService;
+  /** Game packages (session 14): questions, design, and builds as jobs. */
+  readonly maker?: Maker;
   readonly mode: Mode;
   /** Removes this session's keys from a text. */
   scrub(text: string): string;
@@ -29,6 +36,7 @@ export interface AiSession {
 
 export type AiResolver = (message: Message) => AiSession | Promise<AiSession>;
 export type CreateService = (config: AiServiceConfig) => AiService;
+export type CreateMaker = (config: MakerConfig) => Maker;
 
 const MAX_TEXT = 4000;
 const text = (v: unknown): v is string => typeof v === "string" && v.length <= MAX_TEXT;
@@ -36,7 +44,12 @@ const optional = (v: unknown): string | undefined =>
   typeof v === "string" && v.trim() ? v.trim() : undefined;
 
 /** A session from provider choice and keys as data. Anything malformed is no usable provider. */
-export function sessionFor(raw: unknown, mode: Mode, create: CreateService): AiSession {
+export function sessionFor(
+  raw: unknown,
+  mode: Mode,
+  create: CreateService,
+  createMakerFn: CreateMaker = createMaker,
+): AiSession {
   if (!isRecord(raw) || !isProviderId(raw.main))
     throw new AiError("provider-down", "No AI account is set up.");
   const k = isRecord(raw.keys) ? raw.keys : {};
@@ -53,20 +66,26 @@ export function sessionFor(raw: unknown, mode: Mode, create: CreateService): AiS
     ollamaHost: () => ollamaHost,
   };
   const secrets = [anthropic, openai, xai].filter((s): s is string => s !== undefined);
+  const providers = {
+    main: { id: raw.main },
+    ...(isProviderId(raw.fallback) ? { fallback: { id: raw.fallback } } : {}),
+    keys,
+  };
   return {
     mode,
-    service: create({
-      main: { id: raw.main },
-      ...(isProviderId(raw.fallback) ? { fallback: { id: raw.fallback } } : {}),
-      keys,
-    }),
+    service: create(providers),
+    maker: createMakerFn(providers),
     scrub: (t) => secrets.reduce((out, s) => out.split(s).join("[key]"), t),
   };
 }
 
 /** Mode and keys come with each message, from a parent that is allowed to say both. */
-export function trustedResolver(create: CreateService = createAiService): AiResolver {
-  return (message) => sessionFor(message.access, normalizeMode(message.mode), create);
+export function trustedResolver(
+  create: CreateService = createAiService,
+  createMakerFn?: CreateMaker,
+): AiResolver {
+  return (message) =>
+    sessionFor(message.access, normalizeMode(message.mode), create, createMakerFn);
 }
 
 /** The mode is fixed (it is the socket's) and the keys are fetched; the message decides neither. */
@@ -74,6 +93,7 @@ export function fixedResolver(
   mode: Mode,
   access: () => Promise<unknown>,
   create: CreateService = createAiService,
+  createMakerFn?: CreateMaker,
 ): AiResolver {
   return async () => {
     let raw: unknown;
@@ -82,28 +102,149 @@ export function fixedResolver(
     } catch {
       throw new AiError("provider-down", "The AI accounts could not be read.");
     }
-    return sessionFor(raw, mode, create);
+    return sessionFor(raw, mode, create, createMakerFn);
   };
 }
 
 export interface ServeOptions {
   /** Can this process reach a network at all (the launcher's offline notice)? */
   readonly status?: () => AiStatus;
+  /** The builds this server runs (one set per server). */
+  readonly jobs?: Jobs;
+}
+
+const MAKE_OPS = new Set([
+  "make.questions",
+  "make.design",
+  "make.start",
+  "make.poll",
+  "make.cancel",
+  "make.shots",
+  "make.jobs",
+]);
+const shortText = (v: unknown, max: number): v is string =>
+  typeof v === "string" && v.length <= max;
+const isId = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9-]{1,60}$/.test(v);
+
+function answersOf(v: unknown): { question: string; answer: string }[] | null {
+  if (v === undefined) return [];
+  if (!Array.isArray(v) || v.length > 3) return null;
+  const out: { question: string; answer: string }[] = [];
+  for (const a of v) {
+    if (!isRecord(a) || !shortText(a.question, 80) || !shortText(a.answer, 30)) return null;
+    out.push({ question: a.question, answer: a.answer });
+  }
+  return out;
+}
+
+/** Fingerprints are hashes only; anything else in them is dropped, and there are at most 200. */
+function fingerprintsOf(v: unknown): Fingerprint[] {
+  if (!Array.isArray(v)) return [];
+  const hashes = (x: unknown) =>
+    Array.isArray(x) ? x.filter((h): h is string => shortText(h, 16)).slice(0, 20000) : [];
+  return v.slice(0, 200).flatMap((f): Fingerprint[] => {
+    if (!isRecord(f) || !shortText(f.id, 60) || !shortText(f.family, 30)) return [];
+    const levels = isRecord(f.levels)
+      ? Object.fromEntries(
+          Object.entries(f.levels)
+            .slice(0, 30)
+            .map(([k, l]) => [k, hashes(l)]),
+        )
+      : {};
+    return [
+      {
+        id: f.id,
+        family: f.family,
+        text: hashes(f.text),
+        levels,
+        signatures: hashes(f.signatures),
+        entries: hashes(f.entries),
+      },
+    ];
+  });
 }
 
 export type AiServer = (message: unknown) => Promise<AiResponse>;
 
 export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServer {
   const bad = (): AiResponse => ({ ok: false, message: "Not a valid request." });
+  const jobs = options.jobs ?? createJobs();
+
+  /** The package ops; null when the message is not valid. */
+  async function make(message: Message, session: AiSession): Promise<unknown> {
+    const { maker, mode } = session;
+    if (!maker) throw new AiError("provider-down", "This AI service can't make game packages.");
+    const profile = shortText(message.profile, 12) ? message.profile : undefined;
+    switch (message.op) {
+      case "make.questions":
+        if (!text(message.request)) return null;
+        return maker.questions(message.request, mode, profile);
+      case "make.design": {
+        const answers = answersOf(message.answers);
+        if (!text(message.request) || !answers) return null;
+        const previous =
+          message.previous === undefined ? undefined : designSchema.safeParse(message.previous);
+        if (previous && !previous.success) return null;
+        return maker.design(message.request, mode, {
+          answers,
+          ...(profile ? { profile } : {}),
+          ...(previous?.success ? { previous: previous.data } : {}),
+        });
+      }
+      case "make.start": {
+        const design = designSchema.safeParse(message.design);
+        if (!design.success) return null;
+        const cp = message.checkpoint;
+        // a checkpoint is the shell's copy of this mode's own build; one from another mode is
+        // refused by the pipeline, and its package is checked again in full before it is ready
+        if (cp !== undefined && (!isRecord(cp) || cp.v !== 1 || cp.mode !== mode)) return null;
+        const id = jobs.start(maker, mode, {
+          design: design.data,
+          ...(text(message.request) ? { request: message.request } : {}),
+          ...(profile ? { profile } : {}),
+          ...(cp ? { checkpoint: cp as unknown as BuildCheckpoint } : {}),
+          others: fingerprintsOf(message.others),
+        });
+        return { id };
+      }
+      case "make.poll":
+        if (!isId(message.id) || typeof message.after !== "number") return null;
+        return jobs.poll(message.id, mode, Math.floor(message.after));
+      case "make.cancel":
+        if (!isId(message.id)) return null;
+        jobs.cancel(message.id, mode);
+        return { cancelled: true };
+      case "make.shots": {
+        if (!isId(message.id) || typeof message.ticket !== "number") return null;
+        const pictures =
+          Array.isArray(message.pictures) &&
+          message.pictures.length <= 8 &&
+          message.pictures.every((p) => typeof p === "string" && p.length < 4_000_000)
+            ? (message.pictures as string[])
+            : null;
+        jobs.shots(message.id, mode, message.ticket, pictures);
+        return { received: true };
+      }
+      case "make.jobs":
+        return { jobs: jobs.list(mode) };
+    }
+    return null;
+  }
 
   async function run(message: Message): Promise<AiResponse> {
     if (message.op === "status")
       return { ok: true, result: options.status?.() ?? { online: true } };
-    if (message.op !== "plan" && message.op !== "build" && message.op !== "refine") return bad();
+    const isMake = typeof message.op === "string" && MAKE_OPS.has(message.op);
+    if (!isMake && message.op !== "plan" && message.op !== "build" && message.op !== "refine")
+      return bad();
 
     let session: AiSession | undefined;
     try {
       session = await resolve(message);
+      if (isMake) {
+        const result = await make(message, session);
+        return result === null ? bad() : { ok: true, result };
+      }
       const { service, mode } = session;
       switch (message.op) {
         case "plan":
@@ -130,6 +271,7 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
           };
         }
       }
+      return bad();
     } catch (e) {
       const scrub = session?.scrub ?? ((t: string) => t);
       if (e instanceof Error && e.name === "AiError") {
