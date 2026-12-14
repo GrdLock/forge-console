@@ -12,12 +12,13 @@
  * step, and --resume picks a stopped build up from it. Keys come from .env; nothing secret is
  * printed.
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { envKeys } from "./keys.ts";
 import type { MakeEvent } from "./make/events.ts";
+import type { Fingerprint } from "./make/variety.ts";
 import { createMaker } from "./make/maker.ts";
 import type { BuildCheckpoint, BuildResult } from "./make/pipeline.ts";
 import { PROVIDER_IDS, type ProviderChoice, isProviderId } from "./providers/index.ts";
@@ -167,8 +168,18 @@ async function main(): Promise<void> {
   );
   mkdirSync(CHECKPOINTS_DIR, { recursive: true });
   console.log(`\nBuilding (checkpoint ${cpFile})`);
+  // the variety check compares the new game with every game made here before
+  const others: Fingerprint[] = [];
+  for (const name of existsSync(PACKAGES_DIR) ? readdirSync(PACKAGES_DIR) : []) {
+    const report = join(PACKAGES_DIR, name, "make-report.json");
+    if (!existsSync(report)) continue;
+    const print = (JSON.parse(readFileSync(report, "utf8")) as { fingerprint?: Fingerprint })
+      .fingerprint;
+    if (print) others.push(print);
+  }
   const result = await maker.build(design, mode, {
     profile,
+    others,
     ...(checkpoint ? { checkpoint } : {}),
     onEvent,
     onCheckpoint: (cp) => writeFileSync(cpFile, JSON.stringify(cp)),

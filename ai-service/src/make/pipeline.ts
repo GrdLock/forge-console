@@ -29,6 +29,8 @@ import type { MakeEvent, MakeEventBody } from "./events.ts";
 import { FAMILY_ADAPTERS, availableFamilies, type FamilyAdapter } from "./families/index.ts";
 import { levelFiles, levelIdOf } from "./families/types.ts";
 import { type Profile, type Step } from "./profiles.ts";
+import REFERENCE_PRINTS from "../examples/fingerprints.json" with { type: "json" };
+import { type Fingerprint, fingerprint, varietyFindings } from "./variety.ts";
 import { type BuildContext, buildTools, fixTools, foundationTools, levelTools } from "./tools.ts";
 
 /** What the pipeline needs from outside: a way to run a task, and the playtester. */
@@ -80,6 +82,8 @@ export interface BuildReport {
   readonly warnings: readonly string[];
   readonly steps: readonly StepRecord[];
   readonly cost: Cost;
+  /** The game's fingerprint (hashes only), for the variety check of games made after it. */
+  readonly fingerprint: Fingerprint;
 }
 
 export interface BuildResult {
@@ -97,6 +101,8 @@ export interface BuildOptions {
   readonly onEvent?: (event: MakeEvent) => void;
   readonly onCheckpoint?: (checkpoint: BuildCheckpoint) => void;
   readonly signal?: AbortSignal;
+  /** Fingerprints of the other games made on this console (the reference games are always in). */
+  readonly others?: readonly Fingerprint[];
 }
 
 const stamp = (deps: MakeDeps) => (deps.now ?? Date.now)();
@@ -427,7 +433,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
   for (;;) {
     cancelled();
     emit({ kind: "checking", what: "package" });
-    const checked = await wholeGame(deps, cp.draft!, design, family, mode, profile);
+    const checked = await wholeGame(deps, cp.draft!, design, family, mode, profile, options.others);
     if (checked.problems.length === 0 && checked.bundle) {
       save({ stage: "done" });
       emit({ kind: "ready" });
@@ -441,6 +447,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
           warnings: checked.warnings,
           steps: cp.steps,
           cost: cp.cost,
+          fingerprint: fingerprint(checked.bundle),
         },
       };
     }
@@ -509,6 +516,7 @@ export async function wholeGame(
   family: FamilyAdapter,
   mode: Mode,
   profile: Profile,
+  others: readonly Fingerprint[] = [],
 ): Promise<WholeGame> {
   const built = await assemble(draft, design, family);
   if (!built.bundle)
@@ -551,14 +559,18 @@ export async function wholeGame(
   }
   const facts = factsProblems(design, report.reports);
   warnings.push(...facts.warnings);
-  const problems = [...levelProblems, ...facts.problems];
+  const copies = varietyFindings(fingerprint(built.bundle), [
+    ...(REFERENCE_PRINTS as Fingerprint[]),
+    ...others,
+  ]).map((f) => f.detail);
+  const problems = [...levelProblems, ...facts.problems, ...copies];
   return {
     bundle: built.bundle,
     problems,
     warnings,
     reports: [...report.reports],
     failingLevels: failing,
-    otherProblems: facts.problems,
+    otherProblems: [...facts.problems, ...copies],
   };
 }
 

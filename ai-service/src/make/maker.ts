@@ -23,6 +23,7 @@ import {
   planOf,
 } from "./pipeline.ts";
 import type { MakeEvent } from "./events.ts";
+import type { Fingerprint } from "./variety.ts";
 import { CLAUDE_IDS, type Profile, type Step, profileFor } from "./profiles.ts";
 
 export interface MakerConfig {
@@ -82,6 +83,7 @@ export interface Maker {
       readonly onEvent?: (event: MakeEvent) => void;
       readonly onCheckpoint?: (checkpoint: BuildCheckpoint) => void;
       readonly signal?: AbortSignal;
+      readonly others?: readonly Fingerprint[];
     },
   ): Promise<BuildResult>;
 }
@@ -170,6 +172,7 @@ export function createMaker(config: MakerConfig): Maker {
         ...(options.onEvent ? { onEvent: options.onEvent } : {}),
         ...(options.onCheckpoint ? { onCheckpoint: options.onCheckpoint } : {}),
         ...(options.signal ? { signal: options.signal } : {}),
+        ...(options.others ? { others: options.others } : {}),
       });
     },
   };

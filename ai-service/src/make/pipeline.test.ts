@@ -180,6 +180,26 @@ describe("building a game package", () => {
     expect(result.report.warnings.some((w) => /flat/.test(w))).toBe(true);
   }, 120000);
 
+  it("a near copy of an earlier game goes to the fix rounds, and fails the build if it stays", async () => {
+    const scripts = { foundation: foundationScript(), level: levelScript(), fix: fixScript };
+    const first = await buildGame(scriptedDeps(scripts, inProcessPlaytester()), {
+      design: testDesign(),
+      mode: "adult",
+      profile,
+    });
+    const deps = scriptedDeps(scripts, inProcessPlaytester());
+    await expect(
+      buildGame(deps, {
+        design: testDesign(),
+        mode: "adult",
+        profile,
+        others: [{ ...first.report.fingerprint, id: "older" }],
+      }),
+    ).rejects.toThrow(/older/);
+    expect(deps.runs.filter((r) => r.step === "fix").length).toBe(profile.fixRounds);
+    expect(deps.runs.find((r) => r.step === "fix")!.prompt).toMatch(/identical to older/);
+  }, 180000);
+
   it("stops when cancelled", async () => {
     const deps = scriptedDeps({ foundation: foundationScript() }, inProcessPlaytester());
     const abort = new AbortController();
