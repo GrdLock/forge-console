@@ -9,6 +9,8 @@ import type { ImageEntry, ImagesFile } from "../looks/images.ts";
 import { IMAGE_LIMITS, decodePixels, frameCount, isPixelImage } from "../looks/images.ts";
 import type { LooksFile } from "../looks/schema.ts";
 import type { BackgroundsFile, TilesFile } from "../platformer/data.ts";
+import { type PackageModelsFile, isGltfModel } from "../models/schema.ts";
+import { GLB_LIMITS, type GlbFacts, checkGlb } from "./glb.ts";
 import { base64Bytes, readPng } from "./png.ts";
 import type { Manifest } from "./schema.ts";
 
@@ -125,5 +127,50 @@ export function artProblems(
     for (const [bgId, bg] of Object.entries(file ?? {}))
       for (const l of bg.layers ?? []) if (l.image) need(`background ${bgId}`, l.image);
   }
+  return problems;
+}
+
+/**
+ * The package check for its own 3D models (session 13d, B1): every `gltf` entry in `models.json`
+ * names a manifest asset of kind `model` that passes the GLB check, every clip it names is in the
+ * file, the triangles of all of them stay under the limit, and no model asset rides along unused.
+ */
+export function modelProblems(
+  manifest: Manifest,
+  data: Readonly<Record<string, unknown>>,
+  assets: Readonly<Record<string, string>>,
+): string[] {
+  const problems: string[] = [];
+  const facts = new Map<string, GlbFacts>();
+  let triangles = 0;
+  for (const [id, a] of Object.entries(manifest.assets)) {
+    if (a.kind !== "model") continue;
+    const b64 = assets[id];
+    if (typeof b64 !== "string") continue; // the asset check reports a missing one
+    const got = checkGlb(base64Bytes(b64));
+    if (typeof got === "string") problems.push(`model ${id} is ${got}`);
+    else {
+      facts.set(id, got);
+      triangles += got.triangles;
+    }
+  }
+  if (triangles > GLB_LIMITS.trianglesAll)
+    problems.push(`the models have over ${String(GLB_LIMITS.trianglesAll)} triangles in all`);
+  const used = new Set<string>();
+  for (const file of bySchema(manifest, data, "models") as PackageModelsFile[]) {
+    for (const [id, m] of Object.entries(file ?? {})) {
+      if (!isGltfModel(m)) continue;
+      used.add(m.gltf);
+      const asset = manifest.assets[m.gltf];
+      if (!asset) problems.push(`model ${id} names missing asset ${m.gltf}`);
+      else if (asset.kind !== "model") problems.push(`model ${id}: asset ${m.gltf} isn't a model`);
+      const f = facts.get(m.gltf);
+      if (!f) continue;
+      for (const clip of Object.values(m.animations ?? {}))
+        if (!f.animations.includes(clip)) problems.push(`model ${id} has no clip ${clip}`);
+    }
+  }
+  for (const [id, a] of Object.entries(manifest.assets))
+    if (a.kind === "model" && !used.has(id)) problems.push(`model asset ${id} is not used`);
   return problems;
 }

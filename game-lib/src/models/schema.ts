@@ -88,5 +88,60 @@ export const modelSchema = z
 export type Model = z.infer<typeof modelSchema>;
 
 const modelId = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,39}$/);
-export const modelsFileSchema = z.record(modelId, modelSchema);
-export type ModelsFile = z.infer<typeof modelsFileSchema>;
+
+/** What a package model's clips are for: the runtime asks for a role, never a clip name. */
+export const ANIMATION_ROLES = [
+  "idle",
+  "move",
+  "run",
+  "jump",
+  "hit",
+  "die",
+  "attack",
+  "open",
+  "use",
+] as const;
+export type AnimationRole = (typeof ANIMATION_ROLES)[number];
+
+/**
+ * A package's own glTF model (session 13d, B1): a `.glb` manifest asset of kind `model`, checked
+ * by `package/glb.ts` (embedded only, limited, no decoder needed). Only the 3D adapter loads it,
+ * from the bundle's bytes.
+ */
+export const gltfModelSchema = z
+  .object({
+    /** The manifest asset (kind `model`). */
+    gltf: modelId,
+    /** Half-width, height and half-length, for shadows and framing. */
+    size: z.tuple([
+      z.number().min(0.01).max(200),
+      z.number().min(0.01).max(200),
+      z.number().min(0.01).max(200),
+    ]),
+    shadow: z.number().min(0).max(20).optional(),
+    /** A factor on the file's own size. */
+    scale: z.number().min(0.001).max(1000).optional(),
+    /** Degrees about the vertical axis, so the model faces +Z. */
+    turn: z.number().min(-360).max(360).optional(),
+    /** Which of the file's clips plays for each role. */
+    animations: z.partialRecord(z.enum(ANIMATION_ROLES), z.string().min(1).max(64)).optional(),
+    mounts: z.partialRecord(z.enum(MOUNTS), vec3).optional(),
+  })
+  .strict();
+export type GltfModel = z.infer<typeof gltfModelSchema>;
+export const isGltfModel = (m: Model | GltfModel): m is GltfModel => "gltf" in m;
+
+export const modelsFileSchema = z.record(modelId, z.union([modelSchema, gltfModelSchema]));
+/** A package's `models.json`: primitive models and glTF models. */
+export type PackageModelsFile = z.infer<typeof modelsFileSchema>;
+/**
+ * The primitive models only: what the primitive builders and the racing camera read. Split a
+ * `PackageModelsFile` with `primitiveModels` before handing it on.
+ */
+export type ModelsFile = Readonly<Record<string, Model>>;
+
+export function primitiveModels(file: PackageModelsFile): ModelsFile {
+  const out: Record<string, Model> = {};
+  for (const [id, m] of Object.entries(file)) if (!isGltfModel(m)) out[id] = m;
+  return out;
+}

@@ -17,7 +17,7 @@ import {
   TransformNode,
 } from "./babylon3d.ts";
 import { type Materials, makeLitMesh, makeMesh } from "./build.ts";
-import type { Model, ModelsFile } from "./lib.ts";
+import type { GltfModel, Model, PackageModelsFile } from "./lib.ts";
 import { isEmpty } from "./mesh-data.ts";
 import { type ModelBuild, type MovingPart, buildModel } from "./primitives.ts";
 
@@ -146,41 +146,60 @@ export class ModelCache {
   constructor(
     private readonly scene: Scene,
     private readonly materials: Materials,
-    private readonly models: ModelsFile,
+    private readonly models: PackageModelsFile,
     private readonly library: LibrarySource | null,
     private readonly onLoaded: () => void = () => {},
     /** Called with every glowing source mesh built (the look rig blooms them). */
     private readonly onGlow: (mesh: Mesh) => void = () => {},
+    /** The bundle's assets (base64): a package's own glTF models load from these bytes. */
+    private readonly assets: Readonly<Record<string, string>> = {},
   ) {}
 
-  isLibrary(id: string): boolean {
-    return id.startsWith("lib:");
+  /** The package's glTF model of this id, if it is one. */
+  private gltf(id: string): GltfModel | undefined {
+    const m = this.models[id];
+    return m && "gltf" in m ? m : undefined;
   }
 
-  /** Starts loading a library model (a no-op for any other id, or if it is loading already). */
+  /** True for a model loaded from a file: a library one (`lib:`) or the package's own glTF. */
+  isLibrary(id: string): boolean {
+    return id.startsWith("lib:") || this.gltf(id) !== undefined;
+  }
+
+  /** The key a file model is loaded under: a library name, or `#` and the package's id. */
+  private fileKey(id: string): string {
+    return id.startsWith("lib:") ? id.slice(4) : `#${id}`;
+  }
+
+  /** Starts loading a file model (a no-op for any other id, or if it is loading already). */
   preload(id: string): Promise<void> {
-    if (!this.isLibrary(id) || !this.library) return Promise.resolve();
-    const name = id.slice(4);
-    let p = this.loading.get(name);
+    if (!this.isLibrary(id)) return Promise.resolve();
+    const own = this.gltf(id);
+    if (!own && !this.library) return Promise.resolve();
+    const key = this.fileKey(id);
+    let p = this.loading.get(key);
     if (!p) {
-      p = this.loadLibrary(name).then((lib) => {
-        this.loaded.set(name, lib);
+      p = (own ? this.loadPackage(id, own) : this.loadLibrary(key)).then((lib) => {
+        this.loaded.set(key, lib);
         this.version++;
         this.onLoaded();
       });
-      this.loading.set(name, p);
+      this.loading.set(key, p);
     }
     return p;
   }
 
-  /** True when `id` can be drawn properly now (a model of the package, or a loaded library one). */
+  /** True when `id` can be drawn properly now (a primitive model, or a loaded file one). */
   ready(id: string): boolean {
-    return !this.isLibrary(id) || this.loaded.has(id.slice(4));
+    return !this.isLibrary(id) || this.loaded.has(this.fileKey(id));
   }
+
+  /** Package models that failed to load (they show as a box): faults for the page. */
+  readonly failures: string[] = [];
 
   get(id: string, tint?: string, tint2?: string): Assembly {
     const lib = this.isLibrary(id);
-    const loaded = lib ? this.loaded.get(id.slice(4)) : undefined;
+    const loaded = lib ? this.loaded.get(this.fileKey(id)) : undefined;
     const pending = lib && loaded === undefined;
     if (pending) void this.preload(id);
     const key = lib ? (loaded ? id : `${id}#pending`) : `${id}|${tint ?? ""}|${tint2 ?? ""}`;
@@ -199,7 +218,8 @@ export class ModelCache {
     tint2: string | undefined,
     pending: boolean,
   ): Assembly {
-    const model = this.models[id] ?? BOX_MODEL;
+    const found = this.models[id];
+    const model: Model = found && !("gltf" in found) ? found : BOX_MODEL;
     const build: ModelBuild = buildModel(model, tint, tint2);
     const lit = isEmpty(build.lit)
       ? null
@@ -232,12 +252,13 @@ export class ModelCache {
   }
 
   private libAssembly(id: string, lib: LibModel): Assembly {
+    const own = this.gltf(id);
     return {
       id,
-      size: [1, 1, 1],
-      shadow: 0,
+      size: own?.size ?? [1, 1, 1],
+      shadow: own ? (own.shadow ?? Math.max(own.size[0], own.size[2]) * 0.95) : 0,
       mountKind: undefined,
-      mounts: {},
+      mounts: own?.mounts ?? {},
       lit: null,
       glow: null,
       movers: [],
@@ -277,6 +298,58 @@ export class ModelCache {
         clips: entry.animations ?? {},
       };
     } catch {
+      return null;
+    }
+  }
+
+  /**
+   * A package's own model, from the bundle's bytes (checked by the package check): nothing is
+   * fetched, so the page's CSP is unchanged. It stands on the origin, centred, at its own size
+   * times `scale`, turned by `turn`.
+   */
+  private async loadPackage(id: string, own: GltfModel): Promise<LibModel | null> {
+    const b64 = this.assets[own.gltf];
+    if (b64 === undefined) {
+      this.failures.push(`model ${id} has no file`);
+      return null;
+    }
+    try {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const container = await LoadAssetContainerAsync(bytes, this.scene, {
+        pluginExtension: ".glb",
+      });
+      const entry: ModelEntry = {
+        file: "",
+        source: "package",
+        ...(own.turn !== undefined ? { yaw: own.turn } : {}),
+        ...(own.animations ? { animations: own.animations } : {}),
+      };
+      const probe = container.instantiateModelsToScene((s) => `probe:${id}:${s}`, false);
+      const holder = new TransformNode(`probe-${id}`, this.scene);
+      const facing = new TransformNode(`probe-${id}-facing`, this.scene);
+      facing.parent = holder;
+      facing.rotation.y = ((own.turn ?? 0) * Math.PI) / 180;
+      for (const n of probe.rootNodes) n.parent = facing;
+      holder.computeWorldMatrix(true);
+      const { min, max } = holder.getHierarchyBoundingVectors(true);
+      for (const g of probe.animationGroups) g.dispose();
+      holder.dispose(false, false);
+      for (const n of probe.rootNodes) n.dispose();
+      const scale = own.scale ?? 1;
+      return {
+        name: id,
+        container,
+        entry,
+        scale,
+        shift: [(-(min.x + max.x) / 2) * scale, -min.y * scale, (-(min.z + max.z) / 2) * scale],
+        clips: own.animations ?? {},
+      };
+    } catch (e) {
+      this.failures.push(
+        `model ${id} could not be loaded (${e instanceof Error ? e.message : "?"})`,
+      );
       return null;
     }
   }

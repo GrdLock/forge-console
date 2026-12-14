@@ -31,9 +31,11 @@ import type {
   LevelScene3D,
   LooksFile,
   ModelsFile,
+  PackageModelsFile,
   RenderFrame3D,
   SceneRenderer3D,
 } from "./lib.ts";
+import { primitiveModels } from "./lib.ts";
 import { type LibrarySource, ModelCache } from "./models.ts";
 import { ObjectLayer } from "./objects.ts";
 import { Overlay, type OverlayContext } from "./overlay.ts";
@@ -144,7 +146,9 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
   let tier: Tier = options.tier ?? tierOf(options.quality) ?? "medium";
   let settings: TierSettings = { ...TIER_SETTINGS[tier], ...options.settings };
   const governor = options.autoTier ? new TierGovernor(tier) : null;
-  const models = dataBySchema<ModelsFile>(bundle, "models");
+  // a package's own glTF models load through the cache; everything else reads primitives only
+  const allModels = dataBySchema<PackageModelsFile>(bundle, "models");
+  const models: ModelsFile = primitiveModels(allModels);
   const environments = dataBySchema<EnvironmentsFile>(bundle, "environments");
   const looks = dataBySchema<LooksFile>(bundle, "looks");
 
@@ -166,7 +170,7 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
   const cache = new ModelCache(
     scene,
     materials,
-    models,
+    allModels,
     options.library ?? null,
     () => {
       thaw();
@@ -174,6 +178,7 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
       modelsLoaded?.();
     },
     (mesh) => rig.addGlow(mesh),
+    bundle.assets,
   );
   const objects = new ObjectLayer(scene, cache);
   const shadows = new BlobShadows(scene);
@@ -181,6 +186,7 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
   const overlay = new Overlay(options.overlay);
   overlay.setLooks(looks);
   for (const name of libraryNames(models, environments)) void cache.preload(name);
+  for (const [id, m] of Object.entries(allModels)) if ("gltf" in m) void cache.preload(id);
 
   let world: World | null = null;
   let sky: Sky | null = null;

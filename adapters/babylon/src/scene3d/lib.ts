@@ -32,7 +32,15 @@ export const STATE = Object.fromEntries(OBJECT_STATES.map((n) => [n, n])) as {
 export const PART = Object.fromEntries(PART_KINDS.map((n) => [n, n])) as {
   readonly [K in PartKind]: K;
 };
-export type { Model, ModelPart, ModelsFile, Role } from "../../../../game-lib/src/models/schema.ts";
+export type {
+  GltfModel,
+  Model,
+  ModelPart,
+  ModelsFile,
+  PackageModelsFile,
+  Role,
+} from "../../../../game-lib/src/models/schema.ts";
+export { primitiveModels } from "../../../../game-lib/src/models/schema.ts";
 export type { Environment, EnvironmentsFile } from "../../../../game-lib/src/world3d/schema.ts";
 export { EDGES, SURFACES } from "../../../../game-lib/src/world3d/schema.ts";
 export type { Look, LooksFile } from "../../../../game-lib/src/looks/schema.ts";

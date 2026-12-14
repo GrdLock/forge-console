@@ -35,3 +35,5 @@ export async function tinyBundle(over: Partial<GameFolder> = {}) {
   if (!r.bundle) throw new Error(`tiny bundle failed: ${r.errors.join("; ")}`);
   return r.bundle;
 }
+
+export { makeTestGlb } from "./package/glb-fixture.ts";
