@@ -61,6 +61,8 @@ export interface BossHost extends FireHost {
   sound(name: string): void;
   drop(item: "bomb" | "star" | "pip", x: number, y: number): void;
   readonly craftBombs: number;
+  /** The bursts for a beaten armour plate and a boss going down (`tuning.fx`; gears if not given). */
+  readonly fx?: { readonly plate: string; readonly down: string };
 }
 
 export type BossState = "enter" | "fight" | "down" | "gone";
@@ -219,7 +221,11 @@ export class Boss {
     p.broken = true;
     p.hp = 0;
     p.emitters = [];
-    this.host.effect(p.spec.role === "armour" ? "gears" : "boom", p.x, p.y);
+    this.host.effect(
+      p.spec.role === "armour" ? (this.host.fx?.plate ?? "gears") : "boom",
+      p.x,
+      p.y,
+    );
     this.host.sound("boom");
     return 500;
   }
@@ -315,7 +321,7 @@ export class Boss {
       if (Math.floor(this.downT * 5) !== Math.floor((this.downT - dt) * 5)) {
         const p = this.parts[Math.floor(this.downT * 5) % this.parts.length]!;
         this.host.effect(
-          this.downT < 2 ? "boom" : "gears",
+          this.downT < 2 ? "boom" : (this.host.fx?.down ?? "gears"),
           p.x + Math.sin(this.downT * 9) * 1.5,
           p.y,
         );

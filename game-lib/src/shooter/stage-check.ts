@@ -397,6 +397,7 @@ export function checkShooter(input: CheckInput): string[] {
   }
   if (!cat.hangar.colours.some((c) => "start" in c.unlock))
     err("hangar: no colour owned from the start");
+  if (cat.tuning.flyover) needLook(cat.tuning.flyover.look, "the strike's flyover");
   for (const [id, e] of Object.entries(cat.enemies)) {
     needLook(e.look, `enemy ${id}`);
     for (const f of e.fire) if (!cat.patterns[f]) err(`enemy ${id}: no pattern "${f}"`);
@@ -406,7 +407,7 @@ export function checkShooter(input: CheckInput): string[] {
     needLook(cat.weapons[k].look, `weapon ${k}`);
   for (const [id, b] of Object.entries(cat.bosses)) {
     needLook(b.look, `boss ${id}`);
-    needLook(b.pilot, `boss ${id}`);
+    needLook(b.crew?.look ?? b.pilot, `boss ${id}`);
     needText(b.name, `boss ${id}`);
     if (!b.parts.some((p) => p.role === "core")) err(`boss ${id}: no core part`);
     for (const p of b.parts) {

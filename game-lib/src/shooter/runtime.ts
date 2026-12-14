@@ -21,6 +21,7 @@ import {
   type SceneSprite,
   type SceneText,
 } from "../scene/protocol.ts";
+import type { TextRole } from "../looks/style.ts";
 import type { TextArg } from "../text/table.ts";
 import type { ItemKind, Rank, StoryFile, Weapon } from "./data.ts";
 import { type CurveStage, type DepthInput, shooterCurve, shooterDepth } from "./depth.ts";
@@ -29,7 +30,7 @@ import { createPilot, intentToPad, type Pilot } from "./pilot.ts";
 import { MATE_SPOTS, type Intent } from "./player.ts";
 import { type ShooterSave, cleanSave, saveBytes } from "./save.ts";
 import { HIGH_ROWS, betterRank, insertHigh, makesTable, rankFor } from "./score.ts";
-import { StageSim } from "./stage.ts";
+import { StageSim, WRECK_TIME } from "./stage.ts";
 import { LANCE_WARN } from "./patterns.ts";
 
 export interface ShooterDefinition {
@@ -834,6 +835,21 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
     bullets: BulletGroup[];
     effects: SceneEffect[];
   }
+  /**
+   * Text roles (session 13d): only a game with a style file gets them, so its `style.json` says how
+   * the title, headings, menus, the HUD and the story look; without one the scenes are as before.
+   */
+  const useRoles = Object.values(ctx.schemas).includes("style2d");
+  let hudText = false;
+  const roleOf = (key: string, size: number, extra?: { chars?: number }): TextRole => {
+    if (hudText) return "hud";
+    if (extra?.chars !== undefined) return "story";
+    if (key === cat.world.title || size >= 52) return "title";
+    if (size >= 38) return "heading";
+    if (size >= 28) return "menu";
+    if (size <= 22) return "small";
+    return "body";
+  };
   const text = (
     c: Canvas,
     key: string,
@@ -847,6 +863,7 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
     extra?: { chars?: number; wrap?: number },
   ) => {
     if (!has(key) || c.texts.length >= 60) return;
+    const role = useRoles ? roleOf(key, size, extra) : undefined;
     c.texts.push({
       key,
       x,
@@ -861,6 +878,7 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
         ? { chars: Math.min(2000, Math.max(0, Math.floor(extra.chars))) }
         : {}),
       ...(extra?.wrap !== undefined ? { wrap: extra.wrap } : {}),
+      ...(role ? { role } : {}),
     });
   };
   const num = (
@@ -935,6 +953,41 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
       // a glint on a fogged turret, so nothing is ever invisible
       if (fog && (tick + e.uid * 7) % 50 < 8)
         c.sprites.push({ id: `fg${e.uid}`, look: "glint", x: W(e.x), y: Hy(e.y), z: 3 });
+    }
+    // planes falling away and boats going down
+    for (const w of s.wrecks) {
+      const k = w.t / WRECK_TIME[w.kind];
+      const shrink = w.kind === "wreck" ? 1 - 0.55 * k : 1 - 0.25 * k;
+      c.sprites.push({
+        id: id(`w${w.uid}`),
+        look: w.look,
+        x: W(w.x),
+        y: Hy(w.y) + 0.5,
+        z: w.kind === "wreck" ? 0.9 : -1.1,
+        state: "hurt",
+        t: w.t,
+        sx: shrink,
+        sy: shrink,
+        tint: "#6a6660",
+        alpha: w.kind === "wreck" ? 1 - 0.3 * k : 1 - k,
+        ...(w.rot ? { rot: w.rot } : {}),
+        ...(w.lift > 0 ? { lift: w.lift * (1 - k) } : {}),
+      });
+    }
+    // the squadron strike sweeping up over the playfield
+    const fly = cat.tuning.flyover;
+    if (fly && s.strikeT >= 0) {
+      const k = s.strikeT / fly.time;
+      c.sprites.push({
+        id: "strike",
+        look: fly.look,
+        x: W(12),
+        y: Hy(20 - 26 * k),
+        z: 6.5,
+        lift: 5,
+        state: "run",
+        t: s.strikeT,
+      });
     }
     // the boss
     const b = s.boss;
@@ -1019,17 +1072,46 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
           });
         }
       }
-      if (b.state === "down" && b.downT > 1.2)
-        c.sprites.push({
-          id: "bolt-pilot",
-          look: b.spec.pilot,
-          x: W(b.x + Math.sin(b.downT * 2) * 0.8),
-          y: Hy(b.y - (b.downT - 1.2) * 2.4),
-          z: 6,
-          lift: 4,
-          state: "happy",
-          t: b.downT,
-        });
+      const crew = b.spec.crew ?? (b.spec.pilot ? { look: b.spec.pilot, leave: "float" } : null);
+      if (crew && b.state === "down" && b.downT > 1.2) {
+        const u = b.downT - 1.2;
+        if (crew.leave === "float")
+          c.sprites.push({
+            id: "bolt-pilot",
+            look: crew.look,
+            x: W(b.x + Math.sin(b.downT * 2) * 0.8),
+            y: Hy(b.y - u * 2.4),
+            z: 6,
+            lift: 4,
+            state: "happy",
+            t: b.downT,
+          });
+        else if (crew.leave === "chute")
+          // three parachutes drifting down and away behind the falling plane
+          for (let k = 0; k < 3; k++)
+            c.sprites.push({
+              id: `crew${k}`,
+              look: crew.look,
+              x: W(b.x + (k - 1) * 2.2 + Math.sin(b.downT * 1.5 + k) * 0.4),
+              y: Hy(b.y + 1 + u * (0.9 + 0.2 * k)),
+              z: 6,
+              lift: Math.max(0, 3 - u),
+              state: "run",
+              t: b.downT + k,
+            });
+        else
+          // the crew's boat rowing away from the side of the ship
+          c.sprites.push({
+            id: "crew-boat",
+            look: crew.look,
+            x: W(b.x + 3 + u * 1.4),
+            y: Hy(b.y + 2 + u * 0.4),
+            z: 0.5,
+            state: "run",
+            t: b.downT,
+            rot: 0.5,
+          });
+      }
       // the boss's bar at the top of the playfield
       if (b.state === "fight" || b.state === "enter") {
         c.sprites.push({ id: "bossbar", look: "boss-bar", x: W(12), y: Hy(0.75), z: 7 });
@@ -1221,6 +1303,14 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
   }
 
   function hudPlay(c: Canvas): void {
+    hudText = true;
+    try {
+      hudLines(c);
+    } finally {
+      hudText = false;
+    }
+  }
+  function hudLines(c: Canvas): void {
     const s = sim!;
     const cr = s.craft;
     sidePanels(c);

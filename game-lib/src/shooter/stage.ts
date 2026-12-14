@@ -61,6 +61,29 @@ export interface SimEffect {
   readonly y: number;
 }
 
+/** A beaten plane falling away (`wreck`) or a boat going down (`sink`), drawn until it's gone. */
+export interface Wreck {
+  readonly uid: number;
+  readonly look: string;
+  readonly kind: "wreck" | "sink";
+  /** Where it went down on the ground (a sinking thing stays there as the view scrolls). */
+  readonly wx: number;
+  readonly wy: number;
+  /** Playfield tiles now. */
+  x: number;
+  y: number;
+  readonly vx: number;
+  /** Radians a second it turns as it falls. */
+  readonly spin: number;
+  rot: number;
+  readonly lift: number;
+  /** Seconds since it was beaten. */
+  t: number;
+  readonly crew: boolean;
+}
+/** Seconds a wreck falls and a boat takes to go down. */
+export const WRECK_TIME = { wreck: 1.2, sink: 2 } as const;
+
 /** What a run measured, for the results and the depth report. */
 export interface StageLog {
   waves: number;
@@ -121,6 +144,10 @@ export class StageSim implements FireHost, BossHost {
   readonly glints: { x: number; y: number }[] = [];
   readonly sounds: string[] = [];
   readonly effects: SimEffect[] = [];
+  /** Planes falling away and boats going down after they are beaten (`death: wreck | sink`). */
+  readonly wrecks: Wreck[] = [];
+  /** Seconds since the last strike, while its flyover is passing (`tuning.flyover`). */
+  strikeT = -1;
   /** The craft lost its last life this step. */
   craftOut = false;
   /** Seconds since the clear (for the results' timing). */
@@ -216,6 +243,9 @@ export class StageSim implements FireHost, BossHost {
   effect(name: string, x: number, y: number): void {
     if (this.effects.length < 24) this.effects.push({ name, x, y });
   }
+  get fx(): { readonly plate: string; readonly down: string } {
+    return this.tuning.fx;
+  }
   sound(name: string): void {
     if (!this.sounds.includes(name) && this.sounds.length < 10) this.sounds.push(name);
   }
@@ -283,6 +313,7 @@ export class StageSim implements FireHost, BossHost {
       this.clearT += DT;
       this.moveCraft(intent, true);
       this.stepItems();
+      this.stepWrecks();
       return;
     }
     if (this.phase === "out") return;
@@ -301,6 +332,7 @@ export class StageSim implements FireHost, BossHost {
     this.hazards.step(DT, this.terrain);
     this.collide();
     this.stepItems();
+    this.stepWrecks();
     this.score.tick(DT);
     if (this.score.takeExtend()) {
       this.craft.lives = Math.min(9, this.craft.lives + 1);
@@ -492,6 +524,7 @@ export class StageSim implements FireHost, BossHost {
   private bombNow(): void {
     this.log.bombs++;
     this.sound("bomb");
+    if (this.tuning.flyover) this.strikeT = 0;
     this.effect("shock", this.craft.x, this.craft.y);
     // the bullets on screen turn to score stars (some of them)
     for (let i = 0; i < this.bullets.n; i++)
@@ -641,8 +674,31 @@ export class StageSim implements FireHost, BossHost {
     this.log.beaten++;
     const pts = this.score.kill(e.spec.score);
     void pts;
-    this.effect(e.spec.death, e.x, e.y);
-    this.sound(e.spec.death === "boom-big" ? "boom-big" : "boom");
+    const death = e.spec.death;
+    if (death === "wreck" || death === "sink") {
+      if (this.wrecks.length < 24)
+        this.wrecks.push({
+          uid: e.uid,
+          look: e.spec.look,
+          kind: death,
+          // a sinking thing keeps its place on the water as the ground scrolls
+          wx: this.terrain.wx(e.x),
+          wy: this.terrain.wy(e.y),
+          x: e.x,
+          y: e.y,
+          vx: (this.rng.next() - 0.5) * 2,
+          spin: (this.rng.next() < 0.5 ? -1 : 1) * (1.5 + this.rng.next() * 2),
+          rot: e.rot,
+          lift: e.anchor === "air" ? (e.spec.lift ?? 3) : (e.spec.lift ?? 0),
+          t: 0,
+          crew: e.spec.crew,
+        });
+      this.effect(death === "wreck" ? "smoke-trail" : "water-column", e.x, e.y);
+      this.sound(death === "wreck" ? "boom" : "splash");
+    } else {
+      this.effect(death, e.x, e.y);
+      this.sound(death === "boom-big" ? "boom-big" : "boom");
+    }
     for (const d of e.spec.drops)
       if (this.rng.next() < d.chance)
         for (let k = 0; k < d.count; k++)
@@ -821,7 +877,7 @@ export class StageSim implements FireHost, BossHost {
         this.bullets.remove(i--);
     if (r !== "pip") {
       this.log.livesLost++;
-      this.effect("gears", c.x, c.y);
+      this.effect(this.tuning.fx.lost, c.x, c.y);
     }
     if (r === "out") {
       this.phase = "out";
@@ -832,6 +888,34 @@ export class StageSim implements FireHost, BossHost {
   addItem(kind: ItemKind, x: number, y: number, force = false): void {
     if (this.items.length >= ITEM_CAP && !force) return;
     this.items.push({ kind, x, y, t: 0 });
+  }
+
+  private stepWrecks(): void {
+    for (let i = this.wrecks.length - 1; i >= 0; i--) {
+      const w = this.wrecks[i]!;
+      const before = w.t;
+      w.t += DT;
+      const every = (k: number) => Math.floor(w.t / k) !== Math.floor(before / k);
+      if (w.kind === "wreck") {
+        w.x += w.vx * DT;
+        w.y += 1.6 * DT;
+        w.rot += w.spin * DT;
+        if (every(0.25)) this.effect("smoke-trail", w.x, w.y);
+        // the crew are out early, while it is still high
+        if (w.crew && before < 0.35 && w.t >= 0.35) this.effect("chute", w.x + 0.6, w.y);
+        if (w.t >= WRECK_TIME.wreck) this.effect("smoke", w.x, w.y);
+      } else {
+        w.x = this.terrain.fx(w.wx);
+        w.y = this.terrain.fy(w.wy);
+        if (every(0.5)) this.effect("ripple", w.x, w.y);
+        if (w.crew && before < 0.8 && w.t >= 0.8) this.effect("ripple", w.x + 1, w.y + 0.4);
+      }
+      if (w.t >= WRECK_TIME[w.kind] || w.y > 20) this.wrecks.splice(i, 1);
+    }
+    if (this.strikeT >= 0) {
+      this.strikeT += DT;
+      if (this.strikeT > (this.tuning.flyover?.time ?? 0)) this.strikeT = -1;
+    }
   }
 
   private stepItems(): void {

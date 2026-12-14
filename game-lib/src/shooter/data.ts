@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { AERIAL_CHARS } from "./tiles.ts";
+import { EFFECT_NAMES } from "../scene/protocol.ts";
 
 const textKey = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/);
 const id = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,39}$/);
@@ -195,7 +196,13 @@ export const enemySchema = z
     drops: z.array(dropSchema).max(4).default([]),
     /** Turn to face the way it flies. */
     face: z.boolean().default(false),
-    death: z.enum(["boom", "boom-big"]).default("boom"),
+    /**
+     * How it goes: a burst (`boom`, `boom-big`), a plane's `wreck` (it falls away turning and
+     * shrinking, trailing smoke) or a boat's `sink` (it settles into the water and is gone).
+     */
+    death: z.enum(["boom", "boom-big", "wreck", "sink"]).default("boom"),
+    /** A crewed `wreck` opens a parachute; a crewed `sink` lowers a boat that rows away. */
+    crew: z.boolean().default(false),
   })
   .strict();
 export type EnemySpec = z.infer<typeof enemySchema>;
@@ -496,8 +503,16 @@ export const bossSchema = z
     name: textKey,
     /** The body: drawn under the parts; it doesn't take hits. */
     look: id,
-    /** The clockwork pilot who floats away under an umbrella. */
-    pilot: id,
+    /** The clockwork pilot who floats away under an umbrella (older games; `crew` says more). */
+    pilot: id.optional(),
+    /**
+     * Who leaves the beaten boss, and how: floating up (as `pilot`), under parachutes (`chute`, a
+     * plane) or in a boat rowing away (`boat`, a ship). One of `pilot` and `crew` is needed.
+     */
+    crew: z
+      .object({ look: id, leave: z.enum(["float", "chute", "boat"]).default("float") })
+      .strict()
+      .optional(),
     tests: z.enum(SIGNATURES),
     /** Where its centre rests (playfield tiles) and how it sways. */
     at: z.tuple([n(2, 22), n(2, 12)]).default([12, 4.5]),
@@ -507,7 +522,10 @@ export const bossSchema = z
     /** Seconds the fight should take at most for the time bonus. */
     par: n(10, 300).default(60),
   })
-  .strict();
+  .strict()
+  .refine((b) => b.pilot !== undefined || b.crew !== undefined, {
+    message: "a boss needs a pilot or a crew",
+  });
 export type BossSpec = z.infer<typeof bossSchema>;
 export const bossesFileSchema = z.record(id, bossSchema);
 
@@ -597,6 +615,23 @@ export const tuningSchema = z
     noHitBonus: int(0, 1000000).default(20000),
     featherBonus: int(0, 1000000).default(10000),
     formationBonus: int(0, 100000).default(1000),
+    /**
+     * The bursts for a beaten armour plate, a boss going down and a life lost (session 13d).
+     * Left out, they are the gears the library has always used.
+     */
+    fx: z
+      .object({
+        plate: z.enum(EFFECT_NAMES).default("gears"),
+        down: z.enum(EFFECT_NAMES).default("gears"),
+        lost: z.enum(EFFECT_NAMES).default("gears"),
+      })
+      .strict()
+      .default({ plate: "gears", down: "gears", lost: "gears" }),
+    /** The squadron strike: a look (friendly bombers) that sweeps up over the playfield, seconds. */
+    flyover: z
+      .object({ look: id, time: n(0.5, 5).default(1.6) })
+      .strict()
+      .optional(),
   })
   .strict();
 export type Tuning = z.infer<typeof tuningSchema>;
