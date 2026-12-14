@@ -236,3 +236,59 @@ describe("provider setup", () => {
     );
   });
 });
+
+describe("pictures in a prompt (the look check)", () => {
+  const withImage: ChatRequest = {
+    system: { stable: "S", extra: "E" },
+    messages: [{ role: "user", text: "look", images: ["AAAA"] }],
+    tools: [],
+  };
+  const usage = { input_tokens: 1, output_tokens: 1 };
+
+  it("Claude gets image blocks before the text", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test fixtures: loose JSON
+    const seen: any[] = [];
+    const client = {
+      beta: {
+        messages: {
+          stream: (params: unknown) => {
+            seen.push(params);
+            return {
+              finalMessage: async () => ({ content: [], stop_reason: "end_turn", usage }),
+            };
+          },
+        },
+      },
+    } as never;
+    await claudeProvider({ apiKey: "x", client }).chat(withImage);
+    expect(seen[0].messages[0].content).toEqual([
+      { type: "image", source: { type: "base64", media_type: "image/png", data: "AAAA" } },
+      { type: "text", text: "look" },
+    ]);
+  });
+
+  it("OpenAI-compatible providers get image_url parts", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test fixtures: loose JSON
+    const seen: any[] = [];
+    const client = {
+      chat: {
+        completions: {
+          create: async (params: unknown) => (
+            seen.push(params),
+            {
+              choices: [{ finish_reason: "stop", message: { content: "ok" } }],
+              usage: { prompt_tokens: 1, completion_tokens: 1 },
+            }
+          ),
+        },
+      },
+    } as never;
+    await openAiCompatibleProvider({ id: "openai", apiKey: "x", model: "m", client }).chat(
+      withImage,
+    );
+    expect(seen[0].messages[1].content).toEqual([
+      { type: "image_url", image_url: { url: "data:image/png;base64,AAAA" } },
+      { type: "text", text: "look" },
+    ]);
+  });
+});

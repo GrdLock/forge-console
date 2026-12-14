@@ -126,4 +126,30 @@ describe("Agent SDK runner (Claude subscription)", () => {
       }),
     ).rejects.toBeInstanceOf(ProviderDownError);
   });
+
+  it("sends pictures as one streamed user message, before the text", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test fixtures: loose JSON
+    let prompt: any;
+    const query = ((params: { prompt: unknown }) => {
+      prompt = params.prompt;
+      return (async function* () {
+        yield result("success");
+      })();
+    }) as never;
+    const sdk = fakeSdk(async () => []);
+    await agentSdkRunner({ query, createServer: sdk.createServer }).run({
+      system: { stable: "S", extra: "E" },
+      prompt: "look at these",
+      images: ["AAAA"],
+      tools: [],
+      budget: BUDGET,
+    });
+    const messages = [];
+    for await (const m of prompt) messages.push(m);
+    expect(messages).toHaveLength(1);
+    expect(messages[0].message.content).toEqual([
+      { type: "image", source: { type: "base64", media_type: "image/png", data: "AAAA" } },
+      { type: "text", text: "look at these" },
+    ]);
+  });
 });

@@ -18,7 +18,12 @@ export interface ToolResult {
 }
 
 export type ChatMessage =
-  | { readonly role: "user"; readonly text: string }
+  | {
+      readonly role: "user";
+      readonly text: string;
+      /** PNG pictures as base64, sent before the text. */
+      readonly images?: readonly string[];
+    }
   | {
       readonly role: "assistant";
       readonly text: string;

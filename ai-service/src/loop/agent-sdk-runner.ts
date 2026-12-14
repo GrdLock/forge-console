@@ -7,7 +7,12 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createSdkMcpServer, query, tool } from "@anthropic-ai/claude-agent-sdk";
+import {
+  type SDKUserMessage,
+  createSdkMcpServer,
+  query,
+  tool,
+} from "@anthropic-ai/claude-agent-sdk";
 import { ProviderDownError, scrubSecrets } from "../providers/types.ts";
 import { callTool } from "../tools.ts";
 import { type Cost, NO_COST } from "../types.ts";
@@ -60,7 +65,7 @@ export function agentSdkRunner(options: AgentSdkOptions = {}): Runner {
       let detail: string | undefined;
       try {
         const messages = run({
-          prompt: req.prompt,
+          prompt: req.images?.length ? withImages(req.prompt, req.images) : req.prompt,
           options: {
             systemPrompt: `${req.system.stable}\n\n${req.system.extra}`,
             mcpServers: { [SERVER]: makeServer({ name: SERVER, tools, alwaysLoad: true }) },
@@ -128,6 +133,25 @@ export function agentSdkRunner(options: AgentSdkOptions = {}): Runner {
         log,
         ...(detail && !done ? { detail } : {}),
       };
+    },
+  };
+}
+
+/** The prompt as one streamed user message with the pictures before the text. */
+async function* withImages(text: string, images: readonly string[]): AsyncIterable<SDKUserMessage> {
+  yield {
+    type: "user",
+    parent_tool_use_id: null,
+    session_id: "",
+    message: {
+      role: "user",
+      content: [
+        ...images.map((data) => ({
+          type: "image" as const,
+          source: { type: "base64" as const, media_type: "image/png" as const, data },
+        })),
+        { type: "text" as const, text },
+      ],
     },
   };
 }

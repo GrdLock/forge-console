@@ -23,7 +23,9 @@ export function messagesRunner(provider: Provider, options: MessagesRunnerOption
         description: t.description,
         inputSchema: toolJsonSchema(t),
       }));
-      const messages: ChatMessage[] = [{ role: "user", text: req.prompt }];
+      const messages: ChatMessage[] = [
+        { role: "user", text: req.prompt, ...(req.images?.length ? { images: req.images } : {}) },
+      ];
       const log: string[] = [];
       let cost: Cost = NO_COST;
       const timeout = new AbortController();

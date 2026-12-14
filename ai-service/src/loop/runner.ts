@@ -8,6 +8,8 @@ import type { Budget, Cost, ToolDef } from "../types.ts";
 export interface RunRequest {
   readonly system: { readonly stable: string; readonly extra: string };
   readonly prompt: string;
+  /** Pictures sent with the prompt (the look check's screenshots), PNG as base64. */
+  readonly images?: readonly string[];
   readonly tools: readonly ToolDef[];
   readonly budget: Budget;
   readonly signal?: AbortSignal;

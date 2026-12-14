@@ -24,7 +24,19 @@ type Param = OpenAI.Chat.Completions.ChatCompletionMessageParam;
 function toParams(system: string, messages: readonly ChatMessage[]): Param[] {
   const out: Param[] = [{ role: "system", content: system }];
   for (const m of messages) {
-    if (m.role === "user") out.push({ role: "user", content: m.text });
+    if (m.role === "user")
+      out.push({
+        role: "user",
+        content: m.images?.length
+          ? [
+              ...m.images.map((data) => ({
+                type: "image_url" as const,
+                image_url: { url: `data:image/png;base64,${data}` },
+              })),
+              { type: "text" as const, text: m.text },
+            ]
+          : m.text,
+      });
     else if (m.role === "assistant")
       out.push({
         role: "assistant",

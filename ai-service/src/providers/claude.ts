@@ -32,7 +32,17 @@ function toParams(messages: readonly ChatMessage[]): Beta[] {
   return messages.map((m): Beta => {
     switch (m.role) {
       case "user":
-        return { role: "user", content: m.text };
+        if (!m.images?.length) return { role: "user", content: m.text };
+        return {
+          role: "user",
+          content: [
+            ...m.images.map((data) => ({
+              type: "image" as const,
+              source: { type: "base64" as const, media_type: "image/png" as const, data },
+            })),
+            { type: "text" as const, text: m.text },
+          ],
+        };
       case "assistant":
         if (m.raw !== undefined) return { role: "assistant", content: m.raw as BetaContent[] };
         return {
