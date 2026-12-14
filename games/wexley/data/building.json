@@ -42,7 +42,7 @@
           "dado": "panelling",
           "ceiling": "ceiling",
           "height": 4.6,
-          "wallTint": "#5a3a3c",
+          "wallTint": "#7a4e51",
           "light": "#1a1210",
           "ambience": "amb-hall"
         },
@@ -55,7 +55,7 @@
           "dado": "panelling",
           "ceiling": "ceiling",
           "height": 5.2,
-          "wallTint": "#6a6458",
+          "wallTint": "#8f8777",
           "light": "#141210",
           "ambience": "amb-hall"
         },
@@ -68,7 +68,7 @@
           "dado": "panelling",
           "ceiling": "ceiling",
           "height": 6,
-          "wallTint": "#2f3f36",
+          "wallTint": "#3f5549",
           "light": "#12140f",
           "ambience": "amb-hall"
         },
@@ -95,7 +95,7 @@
           "ceiling": "plaster",
           "height": 3.4,
           "floorTint": "#3a2a40",
-          "wallTint": "#4e4636",
+          "wallTint": "#695e49",
           "light": "#100e0c",
           "ambience": "amb-hall"
         },
@@ -107,7 +107,7 @@
           "wall": "plaster",
           "ceiling": "plaster",
           "height": 3.4,
-          "wallTint": "#5d564a",
+          "wallTint": "#7e7464",
           "light": "#0f0e0c",
           "ambience": "amb-hall"
         },
@@ -130,7 +130,7 @@
           "wall": "plaster",
           "ceiling": "concrete",
           "height": 3,
-          "wallTint": "#585246",
+          "wallTint": "#776f5e",
           "light": "#0c0c0b",
           "ambience": "amb-hall"
         },
@@ -143,7 +143,7 @@
           "ceiling": "ceiling",
           "height": 6,
           "floorTint": "#4a3a2a",
-          "wallTint": "#2a343a",
+          "wallTint": "#39464e",
           "light": "#0c1014",
           "ambience": "amb-hall"
         },
@@ -157,7 +157,7 @@
           "ceiling": "plaster",
           "height": 3.2,
           "floorTint": "#22303a",
-          "wallTint": "#3a3226",
+          "wallTint": "#4e4433",
           "light": "#1a140c",
           "ambience": "amb-hall",
           "safe": true
@@ -171,7 +171,7 @@
           "ceiling": "concrete",
           "height": 4,
           "floorTint": "#3a4a44",
-          "wallTint": "#3a4038",
+          "wallTint": "#4e564c",
           "light": "#0a0e0e",
           "ambience": "amb-hall"
         }
@@ -220,7 +220,7 @@
           "ceiling": "ceiling",
           "height": 4,
           "floorTint": "#4a1a1c",
-          "wallTint": "#2f3f36",
+          "wallTint": "#3f5549",
           "light": "#12140f",
           "ambience": "amb-hall"
         },
@@ -233,7 +233,7 @@
           "dado": "panelling",
           "ceiling": "ceiling",
           "height": 7,
-          "wallTint": "#4a4a3e",
+          "wallTint": "#646454",
           "light": "#0e0e0c",
           "ambience": "amb-hall"
         },
@@ -245,7 +245,7 @@
           "wall": "plaster",
           "ceiling": "concrete",
           "height": 3,
-          "wallTint": "#5a564a",
+          "wallTint": "#7a7464",
           "light": "#0c0c0b",
           "ambience": "amb-hall",
           "safe": true
@@ -259,7 +259,7 @@
           "ceiling": "plaster",
           "height": 3.4,
           "floorTint": "#3a2a40",
-          "wallTint": "#4e4636",
+          "wallTint": "#695e49",
           "light": "#100e0c",
           "ambience": "amb-hall"
         },
@@ -272,7 +272,7 @@
           "ceiling": "ceiling",
           "height": 6,
           "floorTint": "#3a2a1c",
-          "wallTint": "#3a1418",
+          "wallTint": "#4e1b20",
           "light": "#140c0c",
           "ambience": "amb-hall"
         },
@@ -297,7 +297,7 @@
           "wall": "plaster",
           "ceiling": "plaster",
           "height": 3.6,
-          "wallTint": "#5d564a",
+          "wallTint": "#7e7464",
           "light": "#0f0e0c",
           "ambience": "amb-hall"
         },
@@ -310,7 +310,7 @@
           "ceiling": "plaster",
           "height": 3.2,
           "floorTint": "#2a1a10",
-          "wallTint": "#2a2430",
+          "wallTint": "#393141",
           "light": "#120e14",
           "ambience": "amb-hall"
         }
@@ -357,7 +357,7 @@
           "wall": "brick",
           "ceiling": "concrete",
           "height": 3.6,
-          "wallTint": "#4a3a30",
+          "wallTint": "#644e41",
           "light": "#100a08",
           "ambience": "amb-hall"
         },
@@ -380,7 +380,7 @@
           "wall": "plaster",
           "ceiling": "concrete",
           "height": 3.2,
-          "wallTint": "#4a463c",
+          "wallTint": "#645e51",
           "light": "#0c0c0b",
           "ambience": "amb-hall",
           "safe": true
@@ -405,7 +405,7 @@
           "ceiling": "concrete",
           "height": 4,
           "floorTint": "#3a2c20",
-          "wallTint": "#3a2c24",
+          "wallTint": "#4e3b31",
           "light": "#140e08",
           "ambience": "amb-hall"
         }
