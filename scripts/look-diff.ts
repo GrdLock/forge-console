@@ -186,10 +186,9 @@ try {
   // the 3D page shows a loading screen until the host draws its first frame; the pictures are
   // drawn without the host, so it is taken away
   if (is3d)
-    await page.evaluate(() => {
-      for (const i of document.querySelectorAll("i[style*=forge-bounce]"))
-        i.parentElement?.remove();
-    });
+    await page.evaluate(
+      `for (const i of document.querySelectorAll("i[style*=forge-bounce]")) i.parentElement?.remove();`,
+    );
   await page.evaluate(() =>
     (globalThis as never as { __forge: { host: { pause(): void } } }).__forge.host.pause(),
   );
