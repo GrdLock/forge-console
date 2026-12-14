@@ -585,6 +585,100 @@ async function walkRacerStarts(): Promise<void> {
   await page.context().close();
 }
 
+/**
+ * Horror (`wexley`): the title, the intro (skipped with B, and read through), the night card, a
+ * walk with the torch off and on, the pause menu, then the game's own pilot keeps night 1 to
+ * dawn on the real page, and A goes on to night 2's card.
+ */
+async function walkHorror(): Promise<void> {
+  for (const way of ["skip", "read"]) {
+    const t = `story ${way}`;
+    const page = await open(t);
+    await expectScreen(page, t, "title");
+    if (way === "read") await shot(page, "title");
+    await press(page, t, "Space", 600); // New game
+    await expectScreen(page, t, "story");
+    if (way === "skip") await press(page, t, "KeyJ", 600, 0);
+    else {
+      await shot(page, "story");
+      await until(page, t, "Space", "card", 16);
+    }
+    await expectScreen(page, t, "card");
+    await shot(page, `card-${way}`);
+    await press(page, t, "Space", 2500);
+    await expectScreen(page, t, "night");
+    if (way === "skip") {
+      await page.context().close();
+      continue;
+    }
+    await shot(page, "night");
+    await hold(page, t, ["ArrowUp"], 1200);
+    await hold(page, t, ["ArrowLeft"], 700);
+    await press(page, t, "KeyJ", 400); // the torch off
+    await shot(page, "torch-off");
+    await press(page, t, "KeyJ", 400); // and on again
+    await hold(page, t, ["ArrowRight", "ArrowUp"], 900);
+    await shot(page, "torch-on");
+    await press(page, t, "Enter", 600);
+    await expectScreen(page, t, ["pause", "night"]);
+    await shot(page, "pause");
+    await press(page, t, "KeyJ", 600);
+    await expectScreen(page, t, "night");
+    // the pilot plays the rest of the night, in real time
+    await page.evaluate(() =>
+      (globalThis as never as { __forge: { pilot(on: boolean): void } }).__forge.pilot(true),
+    );
+    let screen = "night";
+    for (let i = 0; i < 400 && screen !== "dawn"; i++) {
+      await page.waitForTimeout(1000);
+      const s = await state(page);
+      screen = s.screen;
+      steps++;
+      if (s.faults > 0) problems.push(`${t}: ${s.faults} scene faults during night 1`);
+      if (!s.running) {
+        problems.push(`${t}: the game stopped during night 1: ${s.why ?? "?"}`);
+        break;
+      }
+      if (i === 40) await shot(page, "rounds");
+    }
+    await page.evaluate(() =>
+      (globalThis as never as { __forge: { pilot(on: boolean): void } }).__forge.pilot(false),
+    );
+    await expectScreen(page, t, "dawn");
+    await shot(page, "dawn");
+    await press(page, t, "Space", 800);
+    await expectScreen(page, t, "card");
+    await shot(page, "card-2");
+    await page.context().close();
+  }
+}
+
+/** The throttled horror walk: every night's start through the bot interface, then a walk. */
+async function walkHorrorStarts(): Promise<void> {
+  const t = `slow ${throttle}x, ${fpsCap} fps`;
+  const page = await open(t);
+  await expectScreen(page, t, "title");
+  const nights = (await page.evaluate(() =>
+    (globalThis as never as { __forge: Forge }).__forge.test("levels"),
+  )) as string[];
+  for (const id of nights) {
+    await page.evaluate(
+      (l) =>
+        (globalThis as never as { __forge: Forge }).__forge.test("start", [
+          l,
+          { seed: 1, assist: true },
+        ]),
+      id,
+    );
+    await page.waitForTimeout(3000 * slow);
+    await expectScreen(page, id, "night");
+    await hold(page, id, ["ArrowUp"], 1500);
+    await shot(page, `slow-${id}`);
+    await noteBuild(page, id);
+  }
+  await page.context().close();
+}
+
 /** The throttled adventure walk: the title, the story, play, then every chapter start. */
 async function walkAdventureStarts(): Promise<void> {
   const t = `slow ${throttle}x, ${fpsCap} fps`;
@@ -657,10 +751,12 @@ try {
     await warm.close();
   }
   if (throttle > 1) {
-    if (dimension === "3d") await walkRacerStarts();
+    if (family === "horror") await walkHorrorStarts();
+    else if (dimension === "3d") await walkRacerStarts();
     else if (family === "adventure" || family === "shooter") await walkAdventureStarts();
     else await walkPlatformerStarts();
-  } else if (family === "adventure") await walkAdventure();
+  } else if (family === "horror") await walkHorror();
+  else if (family === "adventure") await walkAdventure();
   else if (family === "shooter") await walkShooter();
   else if (dimension === "3d") await walkRacer();
   else await walkPlatformer();
