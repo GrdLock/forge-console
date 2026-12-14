@@ -22,6 +22,8 @@ export interface PackagePageOptions {
   readonly saved: unknown;
   readonly seed?: number;
   readonly assist?: boolean;
+  /** Play the game's gentle setting (the shell says so in kid mode). */
+  readonly gentle?: boolean;
   /** Open the bot's test interface. Only a page whose host allowed the test hook passes true. */
   readonly testBridge?: boolean;
   /** Called when the host says the game has stopped (a worker failure, say). */
@@ -46,6 +48,7 @@ export async function runPackagePage(options: PackagePageOptions): Promise<Packa
   const renderer = await createPixiRenderer({
     host: options.stage,
     bundle,
+    libraryUrl,
     audio: {
       url: (kind, name) => {
         const e = entry(kind, name);
@@ -74,6 +77,7 @@ export async function runPackagePage(options: PackagePageOptions): Promise<Packa
     seed: options.seed ?? Math.floor(Math.random() * 1e9),
     saved: options.saved,
     assist: { invulnerable: options.assist === true },
+    gentle: options.gentle === true,
     inputKind: () => pads.kind,
     ...(options.debug ? { debug: options.debug } : {}),
     onStats: (s) => {

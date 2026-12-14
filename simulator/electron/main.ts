@@ -95,6 +95,7 @@ const MIME: Record<string, string> = {
   ".ogg": "audio/ogg",
   ".mp3": "audio/mpeg",
   ".wav": "audio/wav",
+  ".ttf": "font/ttf",
   ".md": "text/plain",
 };
 
@@ -309,6 +310,8 @@ async function main(): Promise<void> {
               : new Response("Not found", { status: 404 });
           case "saved":
             return Response.json(plays.savedFor(playId));
+          case "settings":
+            return Response.json(plays.settingsFor(playId));
           case "app":
             return withCsp(await proxy(route.path + url.search));
           case "library": {

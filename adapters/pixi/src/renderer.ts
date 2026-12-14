@@ -24,6 +24,7 @@ import { BulletLayer } from "./bullets.ts";
 import { Effects } from "./effects.ts";
 import { LookView, TILE_PX, buildLook, type LookTemplate } from "./looks.ts";
 import { TileLayer } from "./tiles.ts";
+import { fontsOf, loadFonts } from "./fonts.ts";
 import { type ImageBank, loadImages } from "./images.ts";
 import { textStyle } from "./text-style.ts";
 import { DecalLayer } from "./decals.ts";
@@ -51,6 +52,8 @@ export interface PixiRendererOptions {
   readonly host: HTMLElement;
   readonly bundle: Bundle;
   readonly audio: AudioSource;
+  /** Where the built-in library is served, for the style's fonts. */
+  readonly libraryUrl?: string;
 }
 
 const hasStyle = (bundle: Bundle) =>
@@ -109,6 +112,8 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
     : null;
   const style: Style2d | null = styleRead?.success ? styleRead.data : null;
   const problems = [...images.failures];
+  // the style's fonts load before the first text is measured
+  if (options.libraryUrl) problems.push(...(await loadFonts(fontsOf(style), options.libraryUrl)));
   const lookOptions = { bank: images, eye: style?.eye ?? "cartoon" } as const;
 
   const app = new Application();

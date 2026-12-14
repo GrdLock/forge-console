@@ -25,6 +25,7 @@ const TYPES: Readonly<Record<string, string>> = {
   ".ogg": "audio/ogg",
   ".mp3": "audio/mpeg",
   ".wav": "audio/wav",
+  ".ttf": "font/ttf",
   ".md": "text/plain; charset=utf-8",
 };
 

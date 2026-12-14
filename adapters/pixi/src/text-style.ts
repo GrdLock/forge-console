@@ -1,29 +1,13 @@
 /**
  * Text styles by role (session 13d, A4). With no style file, or a role the style file doesn't
  * name, a text is drawn exactly as before: system-ui 800 with a dark outline. A role's style picks
- * a font from the built-in set, which comes only from the library (a package can't bring a font).
+ * a font from the built-in set (`fonts.ts`), which comes only from the library.
  */
-import type { FontName, Style2d, TextRole } from "@forge/game-lib";
+import type { Style2d, TextRole } from "@forge/game-lib";
 import type { TextStyleOptions } from "pixi.js";
+import { FONT_FAMILIES } from "./fonts.ts";
 
-/**
- * Each built-in font as a CSS family list: the library's font first (served from 'self' once it
- * is in `assets/library/fonts/`), then the fallback the plan names, so a game still looks plain,
- * serif or mono without the files.
- */
-export const FONT_FAMILIES: Readonly<Record<FontName, string>> = {
-  rounded: "system-ui, 'Segoe UI', sans-serif",
-  plain: "'Forge Plain', 'DejaVu Sans', 'Segoe UI', Arial, sans-serif",
-  serif: "'Forge Serif', 'DejaVu Serif', Georgia, 'Times New Roman', serif",
-  mono: "'Forge Mono', 'DejaVu Sans Mono', Consolas, 'Courier New', monospace",
-  condensed:
-    "'Forge Condensed', 'DejaVu Sans Condensed', 'Arial Narrow', 'Roboto Condensed', sans-serif",
-  stencil:
-    "'Forge Stencil', 'Forge Condensed', 'DejaVu Sans Condensed', 'Arial Narrow', sans-serif",
-  typewriter: "'Forge Typewriter', 'Forge Mono', 'DejaVu Sans Mono', 'Courier New', monospace",
-  pixel: "'Forge Pixel', 'Forge Mono', 'DejaVu Sans Mono', Consolas, monospace",
-  display: "'Forge Display', 'Forge Serif', 'DejaVu Serif', Georgia, serif",
-};
+export { FONT_FAMILIES };
 
 export interface TextLike {
   readonly role?: TextRole;
