@@ -70,6 +70,8 @@ function seeded(seed: number): () => number {
 export class Shapes {
   readonly lit = emptyMesh();
   readonly glow = emptyMesh();
+  /** Glass panes: drawn see-through, as the cases' glass is. */
+  readonly glass = emptyMesh();
   constructor(readonly rnd: () => number) {}
 
   /** A box centred at (x, y, z), w by h by d, turned by (rx, ry, rz) degrees about its centre. */
@@ -86,7 +88,8 @@ export class Shapes {
     rx = 0,
     rz = 0,
   ): this {
-    appendTurned(this.lit, boxMesh(w, h, d, color, kindId(kind)), [x, y, z], rx, ry, rz);
+    const into = kind === "glass" ? this.glass : this.lit;
+    appendTurned(into, boxMesh(w, h, d, color, kindId(kind)), [x, y, z], rx, ry, rz);
     return this;
   }
 
@@ -1467,9 +1470,10 @@ export function buildFurniture(
   pieces: readonly Piece[],
   floor: number,
   level: number,
-): { lit: MeshData; glow: MeshData } {
+): { lit: MeshData; glow: MeshData; glass: MeshData } {
   const lit = emptyMesh();
   const glow = emptyMesh();
+  const glass = emptyMesh();
   pieces.forEach((p, i) => {
     if (p.floor !== floor) return;
     const build = FURNITURE[p.kind];
@@ -1480,6 +1484,7 @@ export function buildFurniture(
     const at: V3 = [p.x, level, p.z];
     appendMesh(lit, transformMesh(s.lit, rot, at));
     appendMesh(glow, transformMesh(s.glow, rot, at));
+    appendMesh(glass, transformMesh(s.glass, rot, at));
   });
-  return { lit, glow };
+  return { lit, glow, glass };
 }

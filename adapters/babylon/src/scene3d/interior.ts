@@ -95,7 +95,7 @@ export class Interior {
         freezeStatic(glass);
         meshes.push(glass);
       }
-      // the floor's furniture: one lit mesh, and one for its lit screens and pilot lamps
+      // the floor's furniture: one lit mesh, one for its lit screens and pilot lamps, one of glass
       const fur = buildFurniture(data.furniture ?? [], i, f.level);
       if (!isEmpty(fur.lit)) {
         const m = makeLitMesh(scene, `interior-furniture-${i}`, fur.lit, materials);
@@ -107,6 +107,11 @@ export class Interior {
         const m = makeMesh(scene, `interior-furniture-glow-${i}`, fur.glow, materials.glow);
         freezeStatic(m);
         rig.addGlow(m);
+        meshes.push(m);
+      }
+      if (!isEmpty(fur.glass)) {
+        const m = makeMesh(scene, `interior-furniture-glass-${i}`, fur.glass, glassMat);
+        freezeStatic(m);
         meshes.push(m);
       }
       this.floors.push(meshes);
