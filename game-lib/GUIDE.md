@@ -528,7 +528,7 @@ Text keys the adventure needs are the `ui.*` ones in `REQUIRED_UI` (`adventure/a
 
 A shooter is data plus one line of code: `export default defineShooter({ craft: "sparkwing", intro: "intro", ending: "ending" });`. The library supplies the craft (eight-way movement, auto-fire on A, a bomb on B, a barrel roll on X, focus on L, wingmates' formation on R), the upward scroll, waves and formations, bullet patterns, ground and moving terrain, hazards, bosses, score and chains, the screens, the save, helper mode and the bot. You supply the stages, enemies, patterns, weapons, bosses, story, hangar colours and words.
 
-**Make the shooter the request asks for.** The built-in one (a dragonfly plane chasing clockwork toys over islands) is one answer to one request; its data is an example, not a skeleton. Pick the craft, the world, each stage's place and idea, the foes and the bosses from the request, and write your own names, layouts and words.
+**Make the shooter the request asks for.** The built-in one (a WWII-era fighter squadron breaking a blockade up a painted coast) is one answer to one request; its data is an example, not a skeleton. Pick the craft, the world, each stage's place and idea, the foes and the bosses from the request, and write your own names, layouts and words.
 
 The scene is the 2D level scene with `view: "aerial"`: land seen from high above, a 24 by 18 tile playfield between two side panels that hold the HUD. Bullets go in the frame's compact `bullets` groups; enemies, bosses and the craft are sprites with a `lift` (their height, which places their shadow on the ground).
 
@@ -556,6 +556,9 @@ What a stage holds: `waves` (an `enemy`, a `formation` and a `count`, a `move` s
 - Pattern kinds: `aimed`, `ring`, `spiral`, `wall`, `wave`, `rain`, `bloom`, `lance`, `burst`. A curving bullet turns for at most 2.5 s, then flies straight.
 - Hazards: `vent`, `beam`, `fall`, `lightning`, `whirl` (pulls the craft), `fog`.
 - Bosses: kinds `carrier`, `burrower`, `shell`, `floe`, `spinner`, `tower`, `gunship`, each with parts (`core`, `armour`, `shell`, `gun`, `arm`) and `phases` (from a share of the core's hit points, a `mode` of `guns`, `launch`, `burrow`, `shell`, `floe` or `spin`). A boss `tests` one signature. No phase is skipped and none ends before 8 s, however hard the craft hits.
+- How a foe goes down (`death`): `boom` and `boom-big` burst in place (the old look); `wreck` falls away turning and trailing smoke, and `sink` settles into the ground under it (water) with ripples. A wreck with `crew: true` puts out a parachute. Wrecks are drawn only: they never hit, score or use the stage's random numbers, so a stage plays the same whichever death its foes have.
+- A boss shows who flies or steers it with `pilot` (a look that floats away when it is beaten) or `crew: { look, leave }`, where `leave` is `float`, `chute` (three parachutes) or `boat` (the look rows away). Nobody is ever shown hurt: in a war game crews bail out and get away.
+- `tuning.fx` picks the bursts for an armour plate breaking (`plate`), a boss going down (`down`) and a lost life (`lost`), from the effect names (default `gears`; `debris`, `smoke` and `flak` suit a period game). `tuning.flyover: { look, time }` sends a look across the screen when a bomb goes off (a flight of the squadron, say).
 
 ### What the build and the bot hold you to
 
@@ -576,6 +579,8 @@ A calm stretch is at least 4 s with no enemy bullet on screen. Each stage brings
 ### Rules of the world and screens
 
 Each life has a shield of 3 pips; a hit takes a pip and two seconds of blink. **Continues are unlimited**: Keep going? (on Yes) goes back to the last checkpoint with full lives and keeps the score. **Helper mode** (pause menu, off for a new save, offered once after the third continue in a stage and never turned on by itself): 5 pips, slower bullets, the hitbox always shown and a bomb that goes off by itself to save the last pip. Foes pop into springs, gears and stars.
+
+**Lettering.** With a `style.json`, every text the shooter draws takes a role: the HUD is `hud`, story panels `story`, the game's title and other big words `title`, screen headings `heading`, menu rows `menu`, hints and small print `small`, everything else `body`. Without a style the text is drawn as before.
 
 Screens: the title (the title stage scrolling behind, Continue when there is a save; New game over a save asks first, No is the default), story panels, the stage intro, play, pause (Keep flying, helper on and off, back to the last checkpoint, back to the title), Keep going?, the results (score, foes beaten, best chain, the feather, no-hit, continues and a rank), a callsign for a new high score, stage select, high scores, the hangar (colours unlocked by ranks and medals) and the ending with credits. Every screen goes back with B and shows a button hint. The text keys it needs are `REQUIRED_UI` and the looks `REQUIRED_LOOKS` (`shooter/stage-check.ts`; the check names any missing).
 
