@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { buildTools, newToolState } from "../tools.ts";
 import { catSample } from "../testing/scripted.ts";
 import { ProviderDownError } from "../providers/types.ts";
-import { agentSdkRunner } from "./agent-sdk-runner.ts";
+import { agentSdkRunner, seenPlus } from "./agent-sdk-runner.ts";
+import { NO_COST } from "../types.ts";
 
 const BUDGET = { maxUsd: 1, maxSeconds: 60, maxTurns: 6 };
 
@@ -151,5 +152,19 @@ describe("Agent SDK runner (Claude subscription)", () => {
       { type: "image", source: { type: "base64", media_type: "image/png", data: "AAAA" } },
       { type: "text", text: "look at these" },
     ]);
+  });
+});
+
+describe("usage counted as the run goes", () => {
+  it("prices each reply once, so a run stopped by the clock still reports its cost", () => {
+    const usage = { input_tokens: 1000, output_tokens: 500, cache_read_input_tokens: 10000 };
+    let seen = { cost: NO_COST, ids: new Set<string>() };
+    seen = seenPlus(seen, { id: "m1", model: "claude-sonnet-5-5", usage });
+    seen = seenPlus(seen, { id: "m1", model: "claude-sonnet-5-5", usage }); // same reply, next block
+    seen = seenPlus(seen, { id: "m2", model: "claude-sonnet-5-5", usage });
+    expect(seen.cost.turns).toBe(2);
+    expect(seen.cost.outputTokens).toBe(1000);
+    expect(seen.cost.cachedInputTokens).toBe(20000);
+    expect(seen.cost.usd).toBeCloseTo(2 * ((1000 * 2 + 500 * 10 + 10000 * 0.1) / 1e6));
   });
 });

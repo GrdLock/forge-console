@@ -426,6 +426,10 @@ describe("facts", () => {
     const d = testDesign({ expect: [{ fact: "levels", op: ">=", value: 3 }] });
     expect(factsProblems(d, [report({}), report({})]).problems).toHaveLength(1);
     expect(factsProblems(d, [report({}), report({}), report({})]).problems).toEqual([]);
+    // one level dropped (a fix round can't bring it back): a warning, not a problem
+    const short = factsProblems(d, [report({}), report({})], 1);
+    expect(short.problems).toEqual([]);
+    expect(short.warnings[0]).toMatch(/left out/);
   });
   it("a fact the request implies and the game lacks is a problem", () => {
     const d = testDesign({ expect: [{ fact: "rivals", op: ">=", value: 3 }] });

@@ -257,6 +257,8 @@ export function firstDraft(design: Design, mode: Mode, family: FamilyAdapter): D
 export function factsProblems(
   design: Design,
   reports: readonly LevelReport[],
+  /** Levels left out because they never worked: a fix round can't bring them back. */
+  dropped = 0,
 ): {
   problems: string[];
   warnings: string[];
@@ -266,8 +268,13 @@ export function factsProblems(
   for (const e of design.expect) {
     if (e.fact === "levels") {
       const n = reports.length;
-      if (e.op === ">=" ? n < e.value : n !== e.value)
-        problems.push(`the request implies levels ${e.op} ${e.value}, but the game has ${n}`);
+      if (e.op === ">=" ? n < e.value : n !== e.value) {
+        const text = `the request implies levels ${e.op} ${e.value}, but the game has ${n}`;
+        // short only because levels were dropped: say so, but don't send it to a fix round
+        if (dropped > 0 && n + dropped >= e.value)
+          warnings.push(`${text} (${dropped} left out because it never worked)`);
+        else problems.push(text);
+      }
       continue;
     }
     const values = reports
@@ -458,7 +465,16 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
   for (;;) {
     cancelled();
     emit({ kind: "checking", what: "package" });
-    const checked = await wholeGame(deps, cp.draft!, design, family, mode, profile, options.others);
+    const checked = await wholeGame(
+      deps,
+      cp.draft!,
+      design,
+      family,
+      mode,
+      profile,
+      options.others,
+      cp.dropped.length,
+    );
     let lookProblems: string[] = [];
     if (checked.problems.length === 0 && checked.bundle && lookable) {
       emit({ kind: "looking" });
@@ -593,6 +609,7 @@ export async function wholeGame(
   mode: Mode,
   profile: Profile,
   others: readonly Fingerprint[] = [],
+  dropped = 0,
 ): Promise<WholeGame> {
   const built = await assemble(draft, design, family);
   if (!built.bundle)
@@ -633,7 +650,7 @@ export async function wholeGame(
       if (f.kind === "flat" && !profile.flatBlocks)
         warnings.push(`level ${r.level}: flat: ${f.detail}`);
   }
-  const facts = factsProblems(design, report.reports);
+  const facts = factsProblems(design, report.reports, dropped);
   warnings.push(...facts.warnings);
   const copies = varietyFindings(fingerprint(built.bundle), [
     ...(REFERENCE_PRINTS as Fingerprint[]),

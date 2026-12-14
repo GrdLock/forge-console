@@ -16,6 +16,7 @@ import {
 import { ProviderDownError, scrubSecrets } from "../providers/types.ts";
 import { callTool } from "../tools.ts";
 import { type Cost, NO_COST } from "../types.ts";
+import { priceOf } from "../budget.ts";
 import type { RunRequest, RunResult, Runner } from "./runner.ts";
 
 const SERVER = "forge";
@@ -61,6 +62,7 @@ export function agentSdkRunner(options: AgentSdkOptions = {}): Runner {
       const cwd = mkdtempSync(join(tmpdir(), "forge-ai-"));
 
       let cost: Cost = NO_COST;
+      let seen: Seen = { cost: NO_COST, ids: new Set() };
       let end: RunResult["end"] = "stopped";
       let detail: string | undefined;
       try {
@@ -87,6 +89,13 @@ export function agentSdkRunner(options: AgentSdkOptions = {}): Runner {
           },
         });
         for await (const message of messages) {
+          if (message.type === "assistant") {
+            // counted as the run goes, so a run stopped by the time budget (no result message
+            // comes then) still reports what it used; the result message replaces this
+            seen = seenPlus(seen, message.message as AssistantLike);
+            cost = seen.cost;
+            continue;
+          }
           if (message.type !== "result") continue;
           // modelUsage covers every call the cost does; `usage` is the main loop's last turn.
           const all = Object.values(message.modelUsage ?? {});
@@ -133,6 +142,48 @@ export function agentSdkRunner(options: AgentSdkOptions = {}): Runner {
         log,
         ...(detail && !done ? { detail } : {}),
       };
+    },
+  };
+}
+
+interface AssistantLike {
+  readonly id?: string;
+  readonly model?: string;
+  readonly usage?: {
+    readonly input_tokens?: number;
+    readonly output_tokens?: number;
+    readonly cache_read_input_tokens?: number | null;
+    readonly cache_creation_input_tokens?: number | null;
+  };
+}
+interface Seen {
+  readonly cost: Cost;
+  readonly ids: Set<string>;
+}
+
+/**
+ * Usage of one more assistant message, priced from the table. A reply that comes as several
+ * messages (one per content block) carries the same id and usage, so it is counted once.
+ */
+export function seenPlus(seen: Seen, m: AssistantLike): Seen {
+  if (!m.usage || (m.id && seen.ids.has(m.id))) return seen;
+  if (m.id) seen.ids.add(m.id);
+  const u = {
+    inputTokens: m.usage.input_tokens ?? 0,
+    outputTokens: m.usage.output_tokens ?? 0,
+    cacheReadTokens: m.usage.cache_read_input_tokens ?? 0,
+    cacheWriteTokens: m.usage.cache_creation_input_tokens ?? 0,
+  };
+  const c = seen.cost;
+  return {
+    ids: seen.ids,
+    cost: {
+      ...c,
+      usd: c.usd + priceOf(m.model ?? "", u),
+      inputTokens: c.inputTokens + u.inputTokens + u.cacheReadTokens + u.cacheWriteTokens,
+      outputTokens: c.outputTokens + u.outputTokens,
+      cachedInputTokens: c.cachedInputTokens + u.cacheReadTokens,
+      turns: c.turns + 1,
     },
   };
 }
