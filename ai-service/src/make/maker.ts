@@ -24,6 +24,7 @@ import {
 } from "./pipeline.ts";
 import type { MakeEvent } from "./events.ts";
 import type { Fingerprint } from "./variety.ts";
+import type { Snapshotter } from "./look.ts";
 import { CLAUDE_IDS, type Profile, type Step, profileFor } from "./profiles.ts";
 
 export interface MakerConfig {
@@ -33,6 +34,8 @@ export interface MakerConfig {
   /** One model for every step (`--model`); otherwise the profile picks per step. */
   readonly model?: string;
   readonly playtester?: Playtester;
+  /** Pictures for the look check (Playwright on a PC, a hidden window on the device). */
+  readonly snapshotter?: Snapshotter;
   /** For tests: build runners some other way. */
   readonly createRunner?: (choice: ProviderChoice, keys: KeySource) => Runner;
 }
@@ -84,6 +87,9 @@ export interface Maker {
       readonly onCheckpoint?: (checkpoint: BuildCheckpoint) => void;
       readonly signal?: AbortSignal;
       readonly others?: readonly Fingerprint[];
+      readonly request?: string;
+      /** Pictures for this build's look check (a job asks the shell for them). */
+      readonly snapshotter?: Snapshotter;
     },
   ): Promise<BuildResult>;
 }
@@ -92,10 +98,16 @@ export function createMaker(config: MakerConfig): Maker {
   const make = config.createRunner ?? createRunner;
   const playtester = config.playtester ?? childPlaytester();
 
-  const depsFor = (profile: Profile): MakeDeps & { lastProvider: () => string } => {
+  const depsFor = (
+    profile: Profile,
+    snapshotter = config.snapshotter,
+  ): MakeDeps & { lastProvider: () => string } => {
     let last = "";
     return {
       playtester,
+      ...(snapshotter ? { snapshotter } : {}),
+      // a local model sees no pictures unless it was set up as a vision model
+      vision: config.main.id !== "ollama",
       lastProvider: () => last,
       async runTask(step: Step, stronger: boolean, request: RunRequest) {
         const alias = stronger ? profile.stronger : profile.models[step];
@@ -164,7 +176,7 @@ export function createMaker(config: MakerConfig): Maker {
       const profile = profileFor(options.profile ?? options.checkpoint?.profile, mode);
       // the plan the player accepted is screened again in the mode it is built in
       planOf(design, mode);
-      return buildGame(depsFor(profile), {
+      return buildGame(depsFor(profile, options.snapshotter ?? config.snapshotter), {
         design,
         mode,
         profile,
@@ -173,6 +185,7 @@ export function createMaker(config: MakerConfig): Maker {
         ...(options.onCheckpoint ? { onCheckpoint: options.onCheckpoint } : {}),
         ...(options.signal ? { signal: options.signal } : {}),
         ...(options.others ? { others: options.others } : {}),
+        ...(options.request ? { request: options.request } : {}),
       });
     },
   };

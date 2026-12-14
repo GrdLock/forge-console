@@ -31,6 +31,14 @@ import { levelFiles, levelIdOf } from "./families/types.ts";
 import { type Profile, type Step } from "./profiles.ts";
 import REFERENCE_PRINTS from "../examples/fingerprints.json" with { type: "json" };
 import { type Fingerprint, fingerprint, varietyFindings } from "./variety.ts";
+import {
+  type Snapshotter,
+  type Verdict,
+  judgePrompt,
+  judgeTools,
+  shotsFor,
+  verdictFindings,
+} from "./look.ts";
 import { type BuildContext, buildTools, fixTools, foundationTools, levelTools } from "./tools.ts";
 
 /** What the pipeline needs from outside: a way to run a task, and the playtester. */
@@ -46,6 +54,10 @@ export interface MakeDeps {
   ): Promise<{ run: RunResult; provider: string }>;
   readonly playtester: Playtester;
   readonly now?: () => number;
+  /** Pictures of the game for the look check; without it (or `vision` false) there is none. */
+  readonly snapshotter?: Snapshotter;
+  /** Whether the provider for the look step can see pictures. */
+  readonly vision?: boolean;
 }
 
 export interface StepRecord {
@@ -84,6 +96,11 @@ export interface BuildReport {
   readonly cost: Cost;
   /** The game's fingerprint (hashes only), for the variety check of games made after it. */
   readonly fingerprint: Fingerprint;
+  /**
+   * The look check's verdict, or null when there was none (no snapshotter or no vision): a kid
+   * game with no look check needs an adult's approval before a kid plays it.
+   */
+  readonly look: Verdict | null;
 }
 
 export interface BuildResult {
@@ -91,6 +108,8 @@ export interface BuildResult {
   /** The code modules as written (the bundle holds them compiled). */
   readonly sources: Readonly<Record<string, string>>;
   readonly report: BuildReport;
+  /** The look check's last pictures (PNG, base64), if it ran. */
+  readonly pictures: readonly string[];
 }
 
 export interface BuildOptions {
@@ -103,6 +122,8 @@ export interface BuildOptions {
   readonly signal?: AbortSignal;
   /** Fingerprints of the other games made on this console (the reference games are always in). */
   readonly others?: readonly Fingerprint[];
+  /** The player's request, for the look check (the design's premise when left out). */
+  readonly request?: string;
 }
 
 const stamp = (deps: MakeDeps) => (deps.now ?? Date.now)();
@@ -429,25 +450,80 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     save({ stage: "checks" });
   }
 
-  // 3. whole-game checks, with capped fix rounds
+  // 3. whole-game checks and the look check, with capped fix rounds
+  const lookable = deps.snapshotter !== undefined && deps.vision !== false && profile.shots > 0;
+  let verdict: Verdict | null = null;
+  let lookWarnings: string[] = [];
+  let pictures: string[] = [];
   for (;;) {
     cancelled();
     emit({ kind: "checking", what: "package" });
     const checked = await wholeGame(deps, cp.draft!, design, family, mode, profile, options.others);
-    if (checked.problems.length === 0 && checked.bundle) {
+    let lookProblems: string[] = [];
+    if (checked.problems.length === 0 && checked.bundle && lookable) {
+      emit({ kind: "looking" });
+      const levels = levelFiles(cp.draft!, family.levelSchema).map(([p]) => levelIdOf(p));
+      const shots = shotsFor(levels, profile.shots);
+      pictures = await deps.snapshotter!.shoot(checked.bundle, shots).catch(() => []);
+      const state: { verdict?: Verdict } = {};
+      if (pictures.length === 0) {
+        verdict = null;
+        lookWarnings = ["no pictures could be taken, so the look was not checked"];
+      } else {
+        cancelled();
+        const { run, record: r } = await task(deps, "look", "look", false, {
+          system: { stable: designInstructions(), extra },
+          prompt: judgePrompt(
+            options.request ?? design.premise,
+            design,
+            mode,
+            checked.reports[0]?.facts ?? {},
+            shots,
+          ),
+          images: pictures,
+          tools: judgeTools(state),
+          budget: profile.budgets.look,
+          ...(signal ? { signal } : {}),
+        });
+        record({ ...r, ok: state.verdict !== undefined });
+        if (run.end === "refused")
+          throw new AiError("refused", "The AI declined to look.", cp.cost);
+        verdict = state.verdict ?? null;
+      }
+      if (verdict) {
+        const found = verdictFindings(verdict, mode);
+        lookProblems = found.problems;
+        lookWarnings = found.warnings;
+      }
+      // look problems get fix rounds like any other; once those are used up, an adult's game
+      // keeps them as warnings, and a kid's game with something unsuitable is not kept
+      if (lookProblems.length && (cp.fixRound >= profile.fixRounds || overTime())) {
+        if (mode === "kid")
+          throw new AiError(
+            "blocked",
+            `The look check found things not suitable for a child: ${lookProblems.join("; ")}`,
+            cp.cost,
+          );
+        lookWarnings = [...lookWarnings, ...lookProblems];
+        lookProblems = [];
+      }
+    }
+    if (checked.problems.length === 0 && checked.bundle && lookProblems.length === 0) {
       save({ stage: "done" });
       emit({ kind: "ready" });
       return {
         bundle: checked.bundle,
         sources: { ...cp.draft!.sources },
+        pictures,
         report: {
           design,
           levels: checked.reports,
           dropped: cp.dropped.map((i) => design.levels[i]!.id),
-          warnings: checked.warnings,
+          warnings: [...checked.warnings, ...lookWarnings],
           steps: cp.steps,
           cost: cp.cost,
           fingerprint: fingerprint(checked.bundle),
+          look: verdict,
         },
       };
     }
@@ -459,7 +535,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
         "fix",
         cp.fixRound > 0,
         ctx,
-        fixPrompt(design, ctx.draft, family, checked.problems),
+        fixPrompt(design, ctx.draft, family, [...checked.problems, ...lookProblems]),
         [...buildTools(ctx), ...fixTools(ctx, checked.failingLevels)],
       );
       save({ fixRound: cp.fixRound + 1, ...(ctx.accepted ? { draft: ctx.draft } : {}) });

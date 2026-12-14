@@ -4,7 +4,7 @@
  *   pnpm make "A pixel-art platformer about a knight in a tower"
  *             [--provider claude-subscription] [--fallback claude] [--mode kid|adult]
  *             [--profile quick|standard|deep] [--model <id>] [--answers "a|b|c"] [--no-questions]
- *             [--resume <checkpoint.json>]
+ *             [--resume <checkpoint.json>] [--no-look]
  *
  * Asks its questions (answered from --answers, at the terminal, or with each first option),
  * designs, shows the plan, then builds. The package folder lands in .forge/games/<id>/ with its
@@ -19,6 +19,8 @@ import { parseArgs } from "node:util";
 import { envKeys } from "./keys.ts";
 import type { MakeEvent } from "./make/events.ts";
 import type { Fingerprint } from "./make/variety.ts";
+import type { Snapshotter } from "./make/look.ts";
+import { pathToFileURL } from "node:url";
 import { createMaker } from "./make/maker.ts";
 import type { BuildCheckpoint, BuildResult } from "./make/pipeline.ts";
 import { PROVIDER_IDS, type ProviderChoice, isProviderId } from "./providers/index.ts";
@@ -98,6 +100,7 @@ async function main(): Promise<void> {
       answers: { type: "string" },
       "no-questions": { type: "boolean", default: false },
       resume: { type: "string" },
+      "no-look": { type: "boolean", default: false },
     },
   });
   const request = positionals.join(" ").trim();
@@ -110,8 +113,17 @@ async function main(): Promise<void> {
   }
   const main = choice(values.provider)!;
   const fallback = choice(values.fallback);
+  // the look check's pictures: Playwright on the dev pages (a dev script, loaded only here)
+  const snapshotter = values["no-look"]
+    ? undefined
+    : (
+        (await import(pathToFileURL(join(ROOT, "scripts", "shots", "snapshotter.ts")).href)) as {
+          playwrightSnapshotter(): Snapshotter;
+        }
+      ).playwrightSnapshotter();
   const maker = createMaker({
     main,
+    ...(snapshotter ? { snapshotter } : {}),
     ...(fallback ? { fallback } : {}),
     keys: envKeys(),
     ...(values.model ? { model: values.model } : {}),
@@ -180,6 +192,7 @@ async function main(): Promise<void> {
   const result = await maker.build(design, mode, {
     profile,
     others,
+    ...(request ? { request } : {}),
     ...(checkpoint ? { checkpoint } : {}),
     onEvent,
     onCheckpoint: (cp) => writeFileSync(cpFile, JSON.stringify(cp)),
@@ -200,10 +213,20 @@ async function main(): Promise<void> {
     );
   if (result.report.dropped.length) console.log(`  dropped: ${result.report.dropped.join(", ")}`);
   for (const w of result.report.warnings) console.log(`  warning: ${w}`);
+  const look = result.report.look;
+  console.log(
+    look
+      ? `  look: ${look.matchesRequest}, style ${look.styleMatches ? "shows" : `doesn't show (${look.styleWhy})`}`
+      : "  look: not checked",
+  );
   for (const s of result.report.steps) {
     console.log(`  step ${s.step}: ${s.ok ? "ok" : "failed"}, ${s.seconds} s, ${s.provider}`);
     if (!s.ok && s.detail) console.log(`    ${s.detail.split("\n").slice(0, 8).join("\n    ")}`);
   }
+  result.pictures.forEach((png, i) => {
+    mkdirSync(join(dir, "shots"), { recursive: true });
+    writeFileSync(join(dir, "shots", `look-${i + 1}.png`), Buffer.from(png, "base64"));
+  });
   console.log(`\nSaved ${dir}`);
 }
 

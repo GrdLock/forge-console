@@ -1,0 +1,151 @@
+/**
+ * The look check's snapshotter on a PC (session 14): the made game on the unchanged dev pages in
+ * headless Chromium, where its own pilot has got to, 640 x 360. The pilot's moves are planned in
+ * Node (the game is deterministic for a seed) and replayed in the page, as `pnpm games:shots`
+ * does. The device uses a hidden game window in shell main instead.
+ */
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import * as lib from "@forge/game-lib";
+import { type Bundle, NO_BUTTONS, type PadState } from "@forge/game-lib";
+import { chromium } from "playwright";
+import type { Shot, Snapshotter } from "../../ai-service/src/make/look.ts";
+import { RUNTIMES } from "../../game-lib/src/host/runtimes.ts";
+import { createWorkerCore } from "../../game-lib/src/host/worker-core.ts";
+import { openPageWith } from "../page-2d.ts";
+
+type Forge = {
+  test(call: string, args?: unknown[]): Promise<unknown>;
+  host: { pause(): void; resume(): void };
+  renderer?: { textures?: { flush(): void } };
+};
+
+/** The game's worker in Node, without the sandbox: the pads that take the pilot to `at`. */
+export function planPads(bundle: Bundle, level: string, at: number): PadState[] {
+  let reply: unknown;
+  const core = createWorkerCore({
+    post: (m) => {
+      if (m.type === "testResult") reply = m.error === undefined ? m.value : new Error(m.error);
+    },
+    now: () => 0,
+    makeCompartment: (globals) => ({
+      evaluate: (code: string) =>
+        new Function(...Object.keys(globals), `return (${code});`)(...Object.values(globals)),
+    }),
+    harden: (v) => v,
+    api: lib as unknown as Record<string, unknown>,
+    runtimes: RUNTIMES,
+  });
+  core.onMessage({
+    type: "start",
+    code: bundle.code,
+    modules: bundle.manifest.modules.map((m) => m.path),
+    entry: bundle.manifest.entry,
+    family: bundle.manifest.family,
+    data: bundle.data,
+    schemas: Object.fromEntries(
+      Object.entries(bundle.manifest.data).map(([p, d]) => [p, d.schema]),
+    ),
+    textKeys: Object.keys(bundle.text),
+    save: null,
+    seed: 1,
+    assist: { invulnerable: true },
+    test: true,
+    maxSaveBytes: 4096,
+  });
+  let id = 0;
+  const call = (name: string, args: unknown[] = []): unknown => {
+    reply = undefined;
+    core.onMessage({ type: "test", id: ++id, call: name, args });
+    if (reply instanceof Error) throw reply;
+    return reply;
+  };
+  call("start", [level, { seed: 1, assist: true }]);
+  const pads: PadState[] = [];
+  for (let n = 0; n < 60 * 300; n++) {
+    const st = call("status") as { progress: number; outcome: string };
+    if (st.progress >= at || st.outcome !== "playing") break;
+    const pad = (call("pilot") as PadState | undefined) ?? NO_BUTTONS;
+    pads.push(pad);
+    call("step", [pad]);
+  }
+  return pads;
+}
+
+export function playwrightSnapshotter(options: { port?: number } = {}): Snapshotter {
+  return {
+    async shoot(bundle: Bundle, shots: readonly Shot[]): Promise<string[]> {
+      if (shots.length === 0) return [];
+      const dir = mkdtempSync(join(tmpdir(), "forge-shots-"));
+      const id = bundle.manifest.id;
+      writeFileSync(join(dir, `${id}.forge.json`), JSON.stringify(bundle));
+      const three = bundle.manifest.dimension === "3d";
+      const page2d = await openPageWith(
+        three ? "@forge/adapter-babylon" : "@forge/adapter-pixi",
+        resolve(import.meta.dirname, three ? "made-3d.config.ts" : "made-2d.config.ts"),
+        options.port ?? Number(process.env.FORGE_SHOTS_PORT ?? 5188),
+        { FORGE_MADE_DIR: dir },
+      );
+      const browser = await chromium.launch();
+      const out: string[] = [];
+      try {
+        const page = await (
+          await browser.newContext({ viewport: { width: 1280, height: 720 } })
+        ).newPage();
+        await page.goto(`${page2d.url}/?game=${id}&test=1&seed=1&tier=low`);
+        await page.waitForFunction(() => "__forge" in globalThis, null, { timeout: 90000 });
+        for (const shot of shots) {
+          const pads = planPads(bundle, shot.level, shot.at);
+          await page.evaluate(
+            async ([l, batch]) => {
+              const f = (globalThis as never as { __forge: Forge }).__forge;
+              f.host.pause();
+              await f.test("start", [l, { seed: 1, assist: true }]);
+              for (let k = 0; k < batch.length; k += 120)
+                await Promise.all(batch.slice(k, k + 120).map((p) => f.test("step", [p])));
+              f.host.resume();
+            },
+            [shot.level, pads] as const,
+          );
+          await page.waitForTimeout(300);
+          await page.evaluate(() =>
+            (globalThis as never as { __forge: Forge }).__forge.renderer?.textures?.flush(),
+          );
+          await page.waitForTimeout(300);
+          const full = (await page.screenshot()).toString("base64");
+          // half size for the judge: smaller and cheaper, and still readable
+          out.push(
+            await page.evaluate(async (png) => {
+              // runs in the page: DOM names through globalThis (this file has no DOM types)
+              const dom = globalThis as never as {
+                Image: new () => { src: string; decode(): Promise<void> };
+                document: {
+                  createElement(tag: "canvas"): {
+                    width: number;
+                    height: number;
+                    getContext(k: "2d"): { drawImage(...a: unknown[]): void } | null;
+                    toDataURL(type: string): string;
+                  };
+                };
+              };
+              const img = new dom.Image();
+              img.src = `data:image/png;base64,${png}`;
+              await img.decode();
+              const c = dom.document.createElement("canvas");
+              c.width = 640;
+              c.height = 360;
+              c.getContext("2d")!.drawImage(img, 0, 0, 640, 360);
+              return c.toDataURL("image/png").slice("data:image/png;base64,".length);
+            }, full),
+          );
+        }
+      } finally {
+        await browser.close();
+        page2d.close();
+        rmSync(dir, { recursive: true, force: true });
+      }
+      return out;
+    },
+  };
+}

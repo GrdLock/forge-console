@@ -1,0 +1,98 @@
+/**
+ * The look check (session 14): pictures of the made game, judged against the request and the
+ * design by a model that can see. The pictures come from a Snapshotter the host gives the
+ * service (Playwright on a PC, a hidden game window in the shell on the device); the service
+ * itself never draws anything.
+ */
+import { z } from "zod";
+import type { Mode, ToolDef } from "../types.ts";
+import type { Design } from "./design.ts";
+
+/** One picture: a level, and how far along it the pilot has got (0 to 1). */
+export interface Shot {
+  readonly level: string;
+  readonly at: number;
+}
+
+export interface Snapshotter {
+  /** PNG pictures as base64, one per shot, in order (640 x 360). */
+  shoot(bundle: import("@forge/game-lib").Bundle, shots: readonly Shot[]): Promise<string[]>;
+}
+
+/** Which pictures to take: the first level early and late, the last level, then others between. */
+export function shotsFor(levels: readonly string[], count: number): Shot[] {
+  if (levels.length === 0 || count <= 0) return [];
+  const out: Shot[] = [{ level: levels[0]!, at: 0.2 }];
+  if (count > 1) out.push({ level: levels.at(-1)!, at: 0.5 });
+  if (count > 2) out.push({ level: levels[0]!, at: 0.6 });
+  for (let i = 1; out.length < count && i < levels.length - 1; i++)
+    out.push({ level: levels[i]!, at: 0.5 });
+  return out.slice(0, count);
+}
+
+export interface Verdict {
+  readonly matchesRequest: "yes" | "partly" | "no";
+  readonly missing: string;
+  readonly styleMatches: boolean;
+  readonly styleWhy: string;
+  readonly problems: readonly string[];
+  readonly unsuitable: readonly string[];
+}
+
+const verdictInput = {
+  matchesRequest: z.enum(["yes", "partly", "no"]),
+  missing: z.string().max(400).describe("What the request asked for that the pictures don't show"),
+  styleMatches: z.boolean(),
+  styleWhy: z.string().max(300),
+  problems: z
+    .array(z.string().max(200))
+    .max(8)
+    .describe("Unreadable, empty, broken-looking, wrong scale, text cut off"),
+  unsuitable: z
+    .array(z.string().max(200))
+    .max(8)
+    .describe(
+      "Kid mode: anything a child shouldn't see, words drawn in shapes or pixels, anything that looks like a known character",
+    ),
+};
+
+export function judgeTools(state: { verdict?: Verdict }): ToolDef[] {
+  return [
+    {
+      name: "report_verdict",
+      description: "Report what you see in the pictures. This finishes the step.",
+      input: verdictInput,
+      run(args) {
+        state.verdict = args as unknown as Verdict;
+        return { content: 'Recorded. You are done; reply with "done".', done: true };
+      },
+    },
+  ];
+}
+
+export function judgePrompt(
+  request: string,
+  design: Design,
+  mode: Mode,
+  facts: Readonly<Record<string, unknown>>,
+  shots: readonly Shot[],
+): string {
+  return `A player asked for this game:\n"""${request}"""\n\nIt was designed as "${design.title}": ${design.premise}\nStyle: ${design.style.style} (${design.style.note}); palette ${design.style.palette.join(" ")}.\nCast: ${design.cast.map((c) => `${c.name} (${c.role}, ${c.look})`).join("; ")}.\nLevels: ${design.levels.map((l) => `${l.name} (${l.setPiece})`).join("; ")}.\nWhat the test bot counted: ${JSON.stringify(facts)}.\n\nThe pictures are from the finished game, in order: ${shots.map((s, i) => `${i + 1}. level ${s.level}, ${Math.round(s.at * 100)}% of the way`).join("; ")}.\n\nLook at them and call report_verdict. Does the game look like what was asked for? Does it have the named style? Is anything unreadable, empty, broken-looking, at the wrong scale or cut off?${mode === "kid" ? " This game is for a child: list anything unsuitable for a child, any words or letters drawn as shapes or pixels, and anything that looks like a known character from a game, show or film." : ""} Judge only what you see.`;
+}
+
+/** What the verdict means for the build: problems go to a fix round, the rest are warnings. */
+export function verdictFindings(
+  v: Verdict,
+  mode: Mode,
+): { problems: string[]; warnings: string[] } {
+  const problems: string[] = [];
+  const warnings: string[] = [];
+  if (v.matchesRequest === "no")
+    problems.push(`the pictures don't look like the request: ${v.missing}`);
+  else if (v.matchesRequest === "partly") warnings.push(`partly like the request: ${v.missing}`);
+  if (!v.styleMatches) warnings.push(`the style doesn't show: ${v.styleWhy}`);
+  for (const p of v.problems) warnings.push(`looks wrong: ${p}`);
+  if (mode === "kid") for (const u of v.unsuitable) problems.push(`not for a child: ${u}`);
+  else for (const u of v.unsuitable) warnings.push(`the judge noted: ${u}`);
+  return { problems, warnings };
+}

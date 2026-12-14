@@ -200,6 +200,89 @@ describe("building a game package", () => {
     expect(deps.runs.find((r) => r.step === "fix")!.prompt).toMatch(/identical to older/);
   }, 180000);
 
+  describe("the look check", () => {
+    const pictures = {
+      shots: 0,
+      shoot: async (_b: unknown, s: readonly unknown[]) => (pictures.shots++, s.map(() => "AAAA")),
+    };
+    const verdict = (over: object = {}) => ({
+      matchesRequest: "yes",
+      missing: "",
+      styleMatches: true,
+      styleWhy: "",
+      problems: [],
+      unsuitable: [],
+      ...over,
+    });
+    const run = (look: object, mode: "adult" | "kid" = "adult") => {
+      const deps = {
+        ...scriptedDeps(
+          {
+            foundation: foundationScript(mode),
+            level: levelScript(),
+            fix: fixScript,
+            look: () => [["report_verdict", verdict(look)]],
+          },
+          inProcessPlaytester(),
+        ),
+        snapshotter: pictures,
+      };
+      return {
+        deps,
+        built: buildGame(deps, { design: testDesign(), mode, profile: { ...profile, shots: 2 } }),
+      };
+    };
+
+    it("pictures go to a judge with the request; a good verdict is kept", async () => {
+      const { deps, built } = run({});
+      const result = await built;
+      expect(result.report.look?.matchesRequest).toBe("yes");
+      expect(result.pictures).toEqual(["AAAA", "AAAA"]);
+      const look = deps.runs.find((r) => r.step === "look")!;
+      expect(look.prompt).toMatch(/pictures are from the finished game/);
+    }, 120000);
+
+    it("a game that looks nothing like the request goes to a fix round, then stays as a warning", async () => {
+      const { deps, built } = run({ matchesRequest: "no", missing: "no clock tower" });
+      const result = await built;
+      expect(deps.runs.filter((r) => r.step === "fix")).toHaveLength(profile.fixRounds);
+      expect(deps.runs.find((r) => r.step === "fix")!.prompt).toMatch(/no clock tower/);
+      expect(result.report.warnings.some((w) => /no clock tower/.test(w))).toBe(true);
+    }, 180000);
+
+    it("kid mode: something unsuitable that stays after the fix rounds stops the game", async () => {
+      const { built } = run({ unsuitable: ["a skull"] }, "kid");
+      await expect(built).rejects.toThrow(/not suitable for a child/);
+    }, 180000);
+
+    it("pictures that can't be taken skip the look check with a warning", async () => {
+      const deps = {
+        ...scriptedDeps(
+          { foundation: foundationScript(), level: levelScript(), fix: fixScript },
+          inProcessPlaytester(),
+        ),
+        snapshotter: { shoot: () => Promise.reject(new Error("no window")) },
+      };
+      const result = await buildGame(deps, {
+        design: testDesign(),
+        mode: "adult",
+        profile: { ...profile, shots: 2 },
+      });
+      expect(result.report.look).toBeNull();
+      expect(result.report.warnings.some((w) => /look was not checked/.test(w))).toBe(true);
+    }, 120000);
+
+    it("with no snapshotter there is no look check, and the report says so", async () => {
+      const deps = scriptedDeps(
+        { foundation: foundationScript(), level: levelScript(), fix: fixScript },
+        inProcessPlaytester(),
+      );
+      const result = await buildGame(deps, { design: testDesign(), mode: "adult", profile });
+      expect(result.report.look).toBeNull();
+      expect(deps.runs.some((r) => r.step === "look")).toBe(false);
+    }, 120000);
+  });
+
   it("stops when cancelled", async () => {
     const deps = scriptedDeps({ foundation: foundationScript() }, inProcessPlaytester());
     const abort = new AbortController();
