@@ -41,6 +41,10 @@ export interface OverlayText {
   readonly color?: string | undefined;
   readonly alpha?: number | undefined;
   readonly space: "screen" | "world";
+  /** The text's job (title, story, hud...): picks its face. */
+  readonly role?: string | undefined;
+  /** Pixels a line may run before it wraps. */
+  readonly wrap?: number | undefined;
 }
 export interface OverlayIcon {
   readonly look: string;
@@ -64,6 +68,12 @@ export interface OverlayContent {
   readonly minimap: boolean;
   readonly fade: number;
   readonly dim: number;
+  /** An interior frame's picture (session 13c): the camera view's lines and static. */
+  readonly room?: {
+    readonly view: "eye" | "cctv";
+    readonly static: number;
+    readonly scare: number;
+  };
 }
 
 /**
@@ -74,6 +84,7 @@ export interface OverlayContent {
 export function overlayHash(c: OverlayContent, animate: number): number {
   const h = new Hasher();
   h.num(c.fade, 100).num(c.dim, 100).num(animate, 1);
+  if (c.room) h.str(c.room.view).num(c.room.static, 20).num(c.room.scare, 1);
   h.str(c.minimap ? "m" : "-");
   for (const t of c.texts) {
     if (t.space === "world") continue;

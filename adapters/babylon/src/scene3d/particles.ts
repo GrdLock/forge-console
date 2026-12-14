@@ -155,6 +155,33 @@ export const PRESETS: Readonly<Record<Effect3DName, Preset>> = {
     colors: ["#ffe27a", "#fff3b0", "#ffffff"],
     alpha: 1,
   },
+  // session 13c: dust hanging in a torch beam, and water dripping from a ceiling
+  "dust-motes": {
+    count: 2,
+    life: [2.5, 4],
+    speed: [0.02, 0.12],
+    up: 0.05,
+    spread: 1,
+    gravity: -0.02,
+    drag: 0.3,
+    size: [0.02, 0.04],
+    end: 1,
+    colors: ["#d8d0c0", "#bfb7a8"],
+    alpha: 0.35,
+  },
+  drip: {
+    count: 1,
+    life: [0.5, 0.7],
+    speed: [0, 0.1],
+    up: 0,
+    spread: 0.05,
+    gravity: 9.8,
+    drag: 0,
+    size: [0.03, 0.04],
+    end: 0.8,
+    colors: ["#9fb0b8"],
+    alpha: 0.7,
+  },
 };
 
 export interface Particles {

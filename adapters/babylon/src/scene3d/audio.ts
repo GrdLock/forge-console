@@ -23,6 +23,13 @@ export interface GameAudio3d {
   skid(on: boolean): void;
   mute(muted: boolean): void;
   stop(): void;
+  /**
+   * Looping sounds placed in the world (session 13c): each by name, at a loudness and a pan from
+   * -1 (left) to 1 (right). A name missing from the list fades out.
+   */
+  loops?(list: readonly { name: string; vol: number; pan: number }[]): void;
+  /** A low drone and a heartbeat that rise with `tension`, 0 to 1. */
+  drone?(tension: number): void;
 }
 
 export function createAudio3d(source: AudioSource): GameAudio3d {
@@ -43,6 +50,14 @@ export function createAudio3d(source: AudioSource): GameAudio3d {
   let skidVoice: { gain: GainNode } | null = null;
   let wantedEngine = { pitch: 1, volume: 0 };
   let wantedSkid = false;
+  // world loops and the tension drone (session 13c)
+  const loopVoices = new Map<
+    string,
+    { gain: GainNode; pan: StereoPannerNode; src: AudioBufferSourceNode | null }
+  >();
+  let droneVoice: { gain: GainNode; beat: GainNode; osc: OscillatorNode[] } | null = null;
+  let wantedTension = 0;
+  let beatAt = 0;
 
   function context(): AudioContext | null {
     if (!Ctx) return null;
@@ -208,7 +223,100 @@ export function createAudio3d(source: AudioSource): GameAudio3d {
       muted = m;
       if (master && ctx) master.gain.setTargetAtTime(m ? 0 : 0.8, ctx.currentTime, 0.05);
     },
+    loops(list) {
+      const c = ctx;
+      if (!c || !master || c.state !== "running") return;
+      const want = new Map(list.map((l) => [l.name, l]));
+      for (const [name, v] of loopVoices) {
+        const l = want.get(name);
+        v.gain.gain.setTargetAtTime(
+          l ? l.vol * 0.6 * source.volume("sound", name) : 0,
+          c.currentTime,
+          0.15,
+        );
+        if (l) v.pan.pan.setTargetAtTime(l.pan, c.currentTime, 0.1);
+      }
+      for (const [name, l] of want) {
+        if (loopVoices.has(name)) continue;
+        const gain = c.createGain();
+        gain.gain.value = 0;
+        const pan = c.createStereoPanner();
+        pan.pan.value = l.pan;
+        pan.connect(gain).connect(master);
+        const voice = { gain, pan, src: null as AudioBufferSourceNode | null };
+        loopVoices.set(name, voice);
+        void load("sound", name).then((buffer) => {
+          if (!buffer || !ctx) return;
+          const src = ctx.createBufferSource();
+          src.buffer = buffer;
+          src.loop = true;
+          src.connect(pan);
+          src.start();
+          voice.src = src;
+        });
+      }
+    },
+    drone(tension) {
+      const c = ctx;
+      if (!c || !master || c.state !== "running") return;
+      wantedTension = tension;
+      if (!droneVoice) {
+        const gain = c.createGain();
+        gain.gain.value = 0;
+        const filter = c.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.value = 220;
+        const osc = [c.createOscillator(), c.createOscillator()];
+        osc[0]!.type = "sawtooth";
+        osc[0]!.frequency.value = 41.2;
+        osc[1]!.type = "sawtooth";
+        osc[1]!.frequency.value = 43.65;
+        for (const o of osc) {
+          o.connect(filter);
+          o.start();
+        }
+        filter.connect(gain).connect(master);
+        const beat = c.createGain();
+        beat.gain.value = 0;
+        const thump = c.createOscillator();
+        thump.frequency.value = 52;
+        thump.connect(beat).connect(master);
+        thump.start();
+        osc.push(thump);
+        droneVoice = { gain, beat, osc };
+      }
+      droneVoice.gain.gain.setTargetAtTime(0.05 * wantedTension, c.currentTime, 0.5);
+      // a heartbeat once the tension is high: two soft thumps, quicker as it climbs
+      const now = c.currentTime;
+      if (wantedTension > 0.45 && now >= beatAt) {
+        const period = 1.1 - wantedTension * 0.5;
+        const v = 0.25 * wantedTension;
+        const g = droneVoice.beat.gain;
+        for (const off of [0, 0.22]) {
+          g.setValueAtTime(0, now + off);
+          g.linearRampToValueAtTime(v, now + off + 0.02);
+          g.exponentialRampToValueAtTime(0.0001, now + off + 0.16);
+        }
+        beatAt = now + period;
+      }
+    },
     stop() {
+      for (const v of loopVoices.values()) {
+        try {
+          v.src?.stop();
+        } catch {
+          /* already stopped */
+        }
+      }
+      loopVoices.clear();
+      for (const o of droneVoice?.osc ?? []) {
+        try {
+          o.stop();
+        } catch {
+          /* already stopped */
+        }
+      }
+      droneVoice = null;
       wantedMusic = null;
       try {
         musicSource?.stop();

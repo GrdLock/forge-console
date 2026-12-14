@@ -12,13 +12,17 @@
 import type { Bundle } from "@forge/game-lib";
 import {
   type AbstractEngine,
+  ChromaticAberrationPostProcess,
   Color3,
+  ColorCurves,
   Color4,
   FreeCamera,
+  GrainPostProcess,
   Quaternion,
   Scene,
   Vector3,
 } from "./babylon3d.ts";
+import { Interior } from "./interior.ts";
 import { type Materials, createMaterials } from "./build.ts";
 import { SurfaceTextures } from "./textures.ts";
 import { LookRig } from "./lighting.ts";
@@ -32,6 +36,7 @@ import type {
   LooksFile,
   ModelsFile,
   PackageModelsFile,
+  Object3D,
   RenderFrame3D,
   SceneRenderer3D,
 } from "./lib.ts";
@@ -189,6 +194,12 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
   for (const [id, m] of Object.entries(allModels)) if ("gltf" in m) void cache.preload(id);
 
   let world: World | null = null;
+  let interior: Interior | null = null;
+  /** An interior's props, drawn as still objects with the frame's own. */
+  let props: Object3D[] = [];
+  let grain: GrainPostProcess | null = null;
+  let chroma: ChromaticAberrationPostProcess | null = null;
+  let ambience: string | null = null;
   let sky: Sky | null = null;
   let weather: Weather | null = null;
   let env: Environment = DEFAULT_ENVIRONMENT;
@@ -235,7 +246,21 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
   const places: ShadowPlace[] = [];
   const tmpQ: [number, number, number, number] = [0, 0, 0, 1];
 
+  function disposeInterior(): void {
+    interior?.dispose();
+    interior = null;
+    props = [];
+    grain?.dispose();
+    grain = null;
+    chroma?.dispose();
+    chroma = null;
+    ambience = null;
+    audio.loops?.([]);
+    audio.drone?.(0);
+  }
+
   function showLevel(level: LevelScene3D): void {
+    disposeInterior();
     world?.dispose();
     sky?.dispose();
     weather?.dispose();
@@ -255,6 +280,42 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
     overlay.setRoads(level.roads);
     audio.music(level.music);
     stats.level = world.stats;
+    if (level.interior) {
+      rig.setIndoor(env);
+      interior = new Interior(scene, materials, rig, level.interior);
+      props = level.interior.props.map((p, i) => ({
+        id: `prop-${i}`,
+        model: p.model,
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        f: [Math.sin(p.yaw * DEG), 0, Math.cos(p.yaw * DEG)],
+        u: [0, 1, 0],
+        ...(p.scale !== 1 ? { scale: p.scale } : {}),
+        ...(p.tint ? { tint: p.tint } : {}),
+        state: "idle",
+        t: i * 0.7,
+      }));
+      camera.minZ = 0.05;
+      grain = new GrainPostProcess("grain", 1, camera);
+      grain.animated = true;
+      grain.intensity = 12;
+      if (settings.bloom) {
+        chroma = new ChromaticAberrationPostProcess(
+          "chroma",
+          engine.getRenderWidth(),
+          engine.getRenderHeight(),
+          1,
+          camera,
+        );
+        chroma.aberrationAmount = 0;
+      }
+      // an interior's camera is placed by the game (the keeper's eye): nothing to push it out of
+      guard = null;
+      fresh = latest !== null;
+      return;
+    }
+    camera.minZ = 0.25;
     guard = new CameraGuard({
       obstacles: obstaclesFor(level.scenery, models),
       groundAt: (x, z) => world!.terrain.heightAt(x, z),
@@ -266,6 +327,43 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
     });
     // the next frame poses the camera and everything again
     fresh = latest !== null;
+  }
+
+  /** An interior frame's room: lamps, doors and the torch; the picture's grain and colour; sounds. */
+  function applyRoom(room: NonNullable<RenderFrame3D["room"]>, dt: number): void {
+    interior!.update(room, seconds, dt);
+    const cfg = scene.imageProcessingConfiguration;
+    const cctv = room.view === "cctv";
+    cfg.vignetteWeight = 1 + (cctv ? 0.9 : room.vignette) * 5;
+    // a security camera sees in the dark better than an eye does
+    cfg.exposure = (env.look?.exposure ?? 1) * (cctv ? 2.2 : 1);
+    if (cctv || env.look?.saturation !== undefined) {
+      cfg.colorCurvesEnabled = true;
+      cfg.colorCurves ??= new ColorCurves();
+      cfg.colorCurves.globalSaturation = cctv ? -100 : ((env.look?.saturation ?? 1) - 1) * 100;
+    }
+    if (grain) grain.intensity = 8 + (cctv ? 40 : room.grain * 24);
+    if (chroma) chroma.aberrationAmount = room.chroma * 40 + (cctv ? 6 : 0);
+    if (room.ambience !== ambience) {
+      ambience = room.ambience;
+      audio.music(ambience);
+    }
+    // loops by where they are: louder near, panned to their side of the camera
+    const c = latest!.camera;
+    const fx = c.tx - c.x;
+    const fz = c.tz - c.z;
+    const fl = Math.hypot(fx, fz) || 1;
+    audio.loops?.(
+      room.sounds3d.map((s) => {
+        const dx = s.x - c.x;
+        const dz = s.z - c.z;
+        const d = Math.hypot(dx, dz) || 1;
+        // the camera's right is (fz, -fx) in this left-handed world
+        const pan = Math.max(-1, Math.min(1, (dx * (fz / fl) - dz * (fx / fl)) / d));
+        return { name: s.name, vol: s.vol, pan: cctv ? 0 : pan };
+      }),
+    );
+    audio.drone?.(room.tension);
   }
 
   /** Steps the look down to `next` (the governor's call, or a test's). */
@@ -384,7 +482,15 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
     if (latest && fresh) {
       fresh = false;
       poseCamera(latest, dt);
-      objects.update(latest.objects, latest.camera, cullDistance, seconds, dt);
+      const room = latest.room;
+      if (interior && room) applyRoom(room, dt);
+      objects.update(
+        props.length ? [...props, ...latest.objects] : latest.objects,
+        latest.camera,
+        cullDistance,
+        seconds,
+        dt,
+      );
       places.length = 0;
       for (const spot of objects.spots) {
         const p = placeShadow(spot, w.index, w.terrain.heightAt, (road, sample) => {
@@ -403,6 +509,7 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
           minimap: latest.minimap,
           fade: latest.overlay.fade,
           dim: latest.overlay.dim,
+          ...(latest.room ? { room: latest.room } : {}),
         },
         seconds,
       );
@@ -416,9 +523,11 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
           minimap: latest.minimap,
           fade: latest.overlay.fade,
           dim: latest.overlay.dim,
+          ...(latest.room ? { room: latest.room } : {}),
         },
         seconds,
       );
+      if (interior && latest.room) interior.update(latest.room, seconds, dt);
     }
     audio.skid(t0 < skidUntil);
     const cp = camera.position;
@@ -485,6 +594,7 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
     },
     destroy() {
       destroyed = true;
+      disposeInterior();
       engine.stopRenderLoop(render);
       audio.stop();
       world?.dispose();

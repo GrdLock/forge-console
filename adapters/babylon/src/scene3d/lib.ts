@@ -6,6 +6,9 @@
 export type {
   Effect3DName,
   FrameScene3D,
+  InteriorScene,
+  RoomFrame,
+  Sound3D,
   LevelScene3D,
   Marker,
   Object3D,

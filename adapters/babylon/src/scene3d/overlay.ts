@@ -33,6 +33,17 @@ export const HUD_UNIT = 40;
 const TEXT_WIDTH = 1100;
 const OUTLINE = "#2b2140";
 const FONT = "system-ui, 'Segoe UI', sans-serif";
+const SERIF = "Georgia, 'Palatino Linotype', 'Book Antiqua', 'Times New Roman', serif";
+/** A face per text role; a text with no role keeps the rounded heavy face the racing HUD uses. */
+const ROLE_FONT: Readonly<Record<string, (size: number) => string>> = {
+  title: (s) => `400 ${s}px ${SERIF}`,
+  heading: (s) => `600 ${s}px ${SERIF}`,
+  story: (s) => `italic 400 ${s}px ${SERIF}`,
+  body: (s) => `400 ${s}px ${SERIF}`,
+  menu: (s) => `400 ${s}px ${SERIF}`,
+  hud: (s) => `600 ${s}px ${FONT}`,
+  small: (s) => `500 ${s}px ${FONT}`,
+};
 
 export class Overlay {
   private looks: LooksFile = {};
@@ -55,8 +66,14 @@ export class Overlay {
 
   /** Draws the content if it differs from what is on the canvas. Returns true if it did. */
   draw(content: OverlayContent, seconds: number): boolean {
-    // icons that animate (blinking eyes) are redrawn a few times a second
-    const animate = content.hud.length > 0 ? Math.floor(seconds * 4) : 0;
+    // icons that animate (blinking eyes) are redrawn a few times a second; a camera's static
+    // a dozen times a second
+    const cctv = content.room?.view === "cctv";
+    const animate = cctv
+      ? Math.floor(seconds * 12)
+      : content.hud.length > 0
+        ? Math.floor(seconds * 4)
+        : 0;
     const h = overlayHash(content, animate);
     if (h === this.hash) return false;
     this.hash = h;
@@ -66,20 +83,51 @@ export class Overlay {
     // the world is dimmed behind the menu, not the menu itself
     if (content.dim > 0.001 && content.fade <= 0.001) {
       ctx.globalAlpha = Math.min(0.9, content.dim);
-      ctx.fillStyle = "#1a1030";
+      ctx.fillStyle = content.room ? "#050404" : "#1a1030";
       ctx.fillRect(0, 0, OVERLAY_W, OVERLAY_H);
       ctx.globalAlpha = 1;
     }
+    if (cctv) this.cctv(content.room!.static, seconds);
     for (const icon of content.hud) this.icon(icon, seconds);
     if (content.minimap) this.drawMinimap(content);
     for (const t of content.texts) if (t.space !== "world") this.text(t);
     if (content.fade > 0.001) {
       ctx.globalAlpha = Math.min(1, content.fade);
-      ctx.fillStyle = "#1a1030";
+      ctx.fillStyle = content.room ? "#050404" : "#1a1030";
       ctx.fillRect(0, 0, OVERLAY_W, OVERLAY_H);
       ctx.globalAlpha = 1;
     }
     return true;
+  }
+
+  /** A security camera's picture: scan lines, rolling bands, static and a frame. */
+  private cctv(amount: number, seconds: number): void {
+    const { ctx } = this;
+    ctx.fillStyle = "#000000";
+    ctx.globalAlpha = 0.22;
+    for (let y = 0; y < OVERLAY_H; y += 3) ctx.fillRect(0, y, OVERLAY_W, 1);
+    const band = ((seconds * 90) % (OVERLAY_H + 200)) - 100;
+    ctx.globalAlpha = 0.06;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, band, OVERLAY_W, 60);
+    // static: grey specks, more of them as `amount` rises
+    let seed = Math.floor(seconds * 12) * 7919;
+    const rnd = (): number => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    const specks = Math.round(400 + amount * 2400);
+    for (let i = 0; i < specks; i++) {
+      const v = Math.floor(rnd() * 255);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.globalAlpha = 0.25 + amount * 0.35;
+      ctx.fillRect(rnd() * OVERLAY_W, rnd() * OVERLAY_H, 2 + rnd() * 3, 1 + rnd() * 2);
+    }
+    ctx.globalAlpha = 0.8;
+    ctx.fillStyle = "#0a0a0a";
+    ctx.fillRect(0, 0, OVERLAY_W, 14);
+    ctx.fillRect(0, OVERLAY_H - 14, OVERLAY_W, 14);
+    ctx.globalAlpha = 1;
   }
 
   private icon(icon: OverlayContent["hud"][number], seconds: number): void {
@@ -102,16 +150,18 @@ export class Overlay {
   private text(t: OverlayContent["texts"][number]): void {
     const { ctx } = this;
     const size = Math.round(t.size);
-    ctx.font = `800 ${size}px ${FONT}`;
+    const face = t.role ? ROLE_FONT[t.role] : undefined;
+    ctx.font = face ? face(size) : `800 ${size}px ${FONT}`;
     ctx.textAlign = t.anchor === "l" ? "left" : t.anchor === "r" ? "right" : "center";
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
-    ctx.lineWidth = Math.max(3, size / 7);
-    ctx.strokeStyle = OUTLINE;
+    // a role's text has a soft dark edge, not the racing HUD's thick outline
+    ctx.lineWidth = face ? Math.max(2, size / 10) : Math.max(3, size / 7);
+    ctx.strokeStyle = face ? "#0b0908" : OUTLINE;
     ctx.fillStyle = t.color ?? "#ffffff";
     ctx.globalAlpha = t.alpha ?? 1;
-    const lines = wrapLines(t.text, TEXT_WIDTH, (s) => ctx.measureText(s).width);
-    const lh = size * 1.2;
+    const lines = wrapLines(t.text, t.wrap ?? TEXT_WIDTH, (s) => ctx.measureText(s).width);
+    const lh = size * (face ? 1.4 : 1.2);
     const top = t.y - ((lines.length - 1) * lh) / 2;
     lines.forEach((line, i) => {
       ctx.strokeText(line, t.x, top + i * lh);

@@ -61,7 +61,9 @@ export class World {
     };
     const kinds = resolveKinds(env, level.look);
     setAllKinds(this.terrain.mesh, kindId(kinds.ground));
-    rig?.receive(keep(makeLitMesh(scene, "ground", this.terrain.mesh, materials)));
+    // an interior (session 13c) has its own floors: no ground under them
+    if (!level.interior)
+      rig?.receive(keep(makeLitMesh(scene, "ground", this.terrain.mesh, materials)));
     let vertices = this.terrain.mesh.positions.length / 3;
     let triangles = this.terrain.mesh.indices.length / 3;
 
@@ -133,7 +135,7 @@ export class World {
     this.scenery.build(
       level.scenery.map((b) => ({ model: b.model, t: snapScenery(b.t, ground.heightAt, onRoad) })),
     );
-    rig?.setFixtures(this.scenery.fixtures);
+    if (!level.interior) rig?.setFixtures(this.scenery.fixtures);
     this.stats = {
       roadSamples: level.roads.reduce((a, r) => a + r.n, 0),
       sceneryInstances: this.scenery.totalInstances,

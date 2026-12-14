@@ -56,6 +56,12 @@ export const KIND_SPECS: Readonly<Record<SurfaceKind, KindSpec>> = {
   mud: { tile: 6, modelTile: 1, bump: 2, amp: 0.9 },
   leather: { tile: 2, modelTile: 0.6, bump: 1.6, amp: 0.8 },
   glass: { tile: 4, modelTile: 1.4, bump: 0.4, amp: 0.4 },
+  parquet: { tile: 2, modelTile: 1, bump: 2, amp: 0.9 },
+  wallpaper: { tile: 1.6, modelTile: 0.8, bump: 1.2, amp: 0.9 },
+  marble: { tile: 4, modelTile: 1.2, bump: 0.8, amp: 0.8 },
+  carpet: { tile: 2.4, modelTile: 0.8, bump: 1.6, amp: 0.9 },
+  panelling: { tile: 2, modelTile: 1, bump: 2.6, amp: 0.9 },
+  ceiling: { tile: 4, modelTile: 1.2, bump: 2, amp: 0.8 },
 };
 
 /** The id a mesh stores for a kind (0 is "none"). */
@@ -517,6 +523,144 @@ const PAINTERS: Readonly<Record<SurfaceKind, Painter>> = {
       for (let x = 0; x < n; x++)
         L[y * n + x]! += Math.max(0, Math.sin(((x + y) / n) * Math.PI * 2)) * 0.12;
     for (let i = 0; i < 4; i++) crack(L, n, rng, n * 0.3, 0.12, undefined, 0.1);
+    return L;
+  },
+  parquet(n, rng) {
+    // herringbone blocks, each with its own grain and tone, worn paler down a walking path
+    const L = base(n);
+    const bw = n / 8;
+    const bl = bw * 4;
+    const tones = Array.from({ length: 64 }, () => (rng() - 0.5) * 0.22);
+    const grainF = fbm(n, 2, 3, rng);
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        // a herringbone: rows of blocks at 45 degrees, alternating direction
+        const u = (x + y) / Math.SQRT2;
+        const v = (x - y + n) / Math.SQRT2;
+        const row = Math.floor(v / bw);
+        const along = row % 2 === 0 ? u : v;
+        const across = row % 2 === 0 ? v : u;
+        const blk = Math.floor((along + (row % 4) * bl * 0.5) / bl);
+        const inA = (along + (row % 4) * bl * 0.5) % bl;
+        const inB = across % bw;
+        const seam = inA < 1.2 || inB < 1.2;
+        const t = tones[(blk * 7 + row * 13) & 63]!;
+        const streak = Math.sin(inB * 1.7 + t * 40) * 0.04;
+        L[y * n + x] = seam ? 0.24 : 0.55 + t + streak + (grainF[y * n + x]! - 0.5) * 0.18;
+      }
+    grain(L, rng, 0.04);
+    for (let i = 0; i < 10; i++) crack(L, n, rng, n * 0.2, -0.12, Math.PI / 4, 0.2);
+    return L;
+  },
+  wallpaper(n, rng) {
+    // a damask: a repeated flower in two tones, damp stains and peeling seams
+    const L = base(n);
+    const rep = n / 2;
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const u = ((x % rep) / rep) * 2 - 1;
+        const v = ((y % rep) / rep) * 2 - 1;
+        const r = Math.hypot(u, v * 0.8);
+        const a = Math.atan2(v, u);
+        const petal = Math.cos(a * 4) * 0.25 + 0.55;
+        const flower = r < petal ? 1 : 0;
+        const stem = Math.abs(u) < 0.05 && Math.abs(v) > 0.6 ? 1 : 0;
+        const ring = Math.abs(r - 0.78) < 0.04 ? 1 : 0;
+        L[y * n + x] = 0.5 + (flower || stem || ring ? 0.14 : 0);
+      }
+    const damp = fbm(n, 3, 3, rng);
+    for (let i = 0; i < L.length; i++) {
+      const d = damp[i]!;
+      if (d > 0.6) L[i]! -= (d - 0.6) * 1.1;
+      if (Math.abs(d - 0.6) < 0.008) L[i]! -= 0.25;
+    }
+    // seams every half tile, some lifting
+    for (let y = 0; y < n; y++)
+      for (const sx of [0, Math.floor(n / 2)]) {
+        L[y * n + sx]! -= 0.2;
+        if (rng() < 0.3) L[y * n + wrap(sx + 1, n)]! += 0.12;
+      }
+    grain(L, rng, 0.03);
+    return L;
+  },
+  marble(n, rng) {
+    // pale stone with dark veins that wander, and a few chips
+    const L = base(n);
+    L.fill(0.64);
+    const turb = fbm(n, 3, 4, rng, 0.55);
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const t = turb[y * n + x]!;
+        const vein = Math.abs(Math.sin(((x + y * 0.4) / n) * Math.PI * 4 + t * 9));
+        L[y * n + x]! -= Math.pow(1 - vein, 10) * 0.45 + (t - 0.5) * 0.12;
+      }
+    blobs(L, n, rng, Math.round(n / 16), 0.8, 2.5, -0.25, 0.6);
+    grain(L, rng, 0.015);
+    // the joint between slabs
+    for (let i = 0; i < n; i++) {
+      L[i]! -= 0.25;
+      L[i * n]! -= 0.25;
+    }
+    return L;
+  },
+  carpet(n, rng) {
+    // a runner's border and a woven field, the pile flattened down the middle
+    const L = base(n);
+    const fibres = noise(n, 1, n, rng);
+    addNoise(L, fibres, 0.25);
+    const band = n / 8;
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const bx = Math.min(x, n - 1 - x);
+        const border =
+          bx < band ? (bx < band * 0.25 || (bx > band * 0.5 && bx < band * 0.7) ? 0.18 : -0.06) : 0;
+        const diamond =
+          Math.abs((x % (n / 4)) - n / 8) + Math.abs((y % (n / 4)) - n / 8) < n / 12 ? 0.08 : 0;
+        L[y * n + x]! += border + (bx >= band ? diamond : 0);
+        if (bx > n * 0.3) L[y * n + x]! += 0.05;
+      }
+    blobs(L, n, rng, Math.round(n / 20), n / 30, n / 10, -0.15, 0.2);
+    return L;
+  },
+  panelling(n, rng) {
+    // dark raised panels in a frame of rails and stiles, with wood grain
+    const L = base(n);
+    const grainF = fbm(n, 2, 3, rng);
+    const half = n / 2;
+    const rail = n / 12;
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const px = x % half;
+        const py = y % n;
+        const inPanel = px > rail && px < half - rail && py > rail && py < n - rail;
+        const bevel =
+          inPanel &&
+          (px < rail * 1.6 || px > half - rail * 1.6 || py < rail * 1.6 || py > n - rail * 1.6);
+        const g = Math.sin(y * 0.9 + grainF[y * n + x]! * 30) * 0.06;
+        L[y * n + x] = (inPanel ? (bevel ? 0.38 : 0.52) : 0.58) + g;
+        if (px === Math.floor(rail) || px === Math.floor(half - rail)) L[y * n + x]! -= 0.25;
+      }
+    grain(L, rng, 0.03);
+    for (let i = 0; i < 6; i++) crack(L, n, rng, n * 0.15, -0.18, Math.PI / 2, 0.1);
+    return L;
+  },
+  ceiling(n, rng) {
+    // plaster coffers: a grid of sunken squares, cracked and water-stained
+    const L = base(n);
+    L.fill(0.6);
+    addNoise(L, fbm(n, 4, 3, rng), 0.14);
+    const cell = n / 2;
+    const beam = n / 10;
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const cx = x % cell;
+        const cy = y % cell;
+        const e = Math.min(cx, cy, cell - cx, cell - cy);
+        L[y * n + x]! += e < beam ? 0.1 : e < beam * 1.4 ? -0.14 : -0.04;
+      }
+    for (let i = 0; i < 8; i++) crack(L, n, rng, n * 0.5, -0.3, undefined, 0.9);
+    const stain = fbm(n, 2, 3, rng);
+    for (let i = 0; i < L.length; i++) if (stain[i]! > 0.62) L[i]! -= (stain[i]! - 0.62) * 1.2;
     return L;
   },
   water(n, rng) {

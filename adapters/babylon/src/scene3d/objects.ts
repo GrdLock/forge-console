@@ -316,8 +316,12 @@ export class ObjectLayer {
     for (const m of inst.movers) updateMover(m, t, dt, speed, steer, lively);
     const clips = inst.clips;
     if (clips && clips.size > 0) {
-      const want =
-        state === "drive" || state === STATE.boost || state === "drift" ? "move" : "idle";
+      // a figure's own clip for its state (walk, reach, scare...), else a kart's move or idle
+      const want = clips.has(state)
+        ? state
+        : state === "drive" || state === STATE.boost || state === "drift" || state === "walk"
+          ? "move"
+          : "idle";
       const name = clips.has(want) ? want : clips.has("idle") ? "idle" : [...clips.keys()][0]!;
       if (inst.playing !== name) {
         clips.get(inst.playing)?.stop();

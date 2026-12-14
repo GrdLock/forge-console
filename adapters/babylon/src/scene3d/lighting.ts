@@ -37,6 +37,8 @@ export interface Fixture {
   readonly color: readonly [number, number, number];
   /** How far its light reaches, in metres. */
   readonly range: number;
+  /** A dimmer read every frame (an interior's lamp that is off or flickering); 1 when absent. */
+  readonly scale?: number;
 }
 
 interface Lamp {
@@ -60,6 +62,7 @@ export class LookRig {
   private shadows: ShadowGenerator | null = null;
   private sun: DirectionalLight | null = null;
   private lamps: Lamp[] = [];
+  private indoor = false;
   private fixtures: readonly Fixture[] = [];
   private glow: GlowLayer | null = null;
   private lampClock = 0;
@@ -105,11 +108,25 @@ export class LookRig {
   /** A new level: its sun gets the shadow map, and its lamps the point lights. */
   setLevel(sun: DirectionalLight, env: Environment): void {
     this.disposeLevel();
+    this.indoor = false;
     this.sun = sun;
     this.applyLook(env);
     this.buildShadows();
     this.buildLamps(Math.min(defaultLights(env), this.settings.lights));
     if (this.glow) this.glow.intensity = GLOW_INTENSITY * this.glowStrength;
+  }
+
+  /**
+   * An interior (session 13c) is lit by its lamps alone, room by room, so it gets a bigger pool:
+   * twice the tier's lights plus two, at most six (a material's limit).
+   */
+  setIndoor(env: Environment): void {
+    this.indoor = true;
+    this.buildLamps(this.indoorLights(env));
+  }
+
+  private indoorLights(env: Environment): number {
+    return Math.min(6, Math.max(defaultLights(env), this.settings.lights * 2 + 2));
   }
 
   /** The lamps a level may light (its scenery's glowing fixtures). */
@@ -160,7 +177,9 @@ export class LookRig {
     this.settings = settings;
     if (!this.sun || !env) return;
     this.buildShadows();
-    this.buildLamps(Math.min(defaultLights(env), settings.lights));
+    this.buildLamps(
+      this.indoor ? this.indoorLights(env) : Math.min(defaultLights(env), settings.lights),
+    );
     this.buildGlow();
   }
 
@@ -338,7 +357,9 @@ export class LookRig {
     }
     for (const lamp of this.lamps) {
       lamp.level += (lamp.target - lamp.level) * Math.min(1, dt * 5);
-      lamp.light.intensity = lamp.fixture ? Math.max(LAMP_OFF, lamp.level * 12) : LAMP_OFF;
+      lamp.light.intensity = lamp.fixture
+        ? Math.max(LAMP_OFF, lamp.level * 12 * (lamp.fixture.scale ?? 1))
+        : LAMP_OFF;
     }
   }
 
