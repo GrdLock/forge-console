@@ -201,7 +201,7 @@ describe("pictures in kid-made games (session 13d)", () => {
 
   it("never stores a kid-made game with pictures, but stores an adult-made one", async () => {
     const t = await setup();
-    const lib = createLibrary(t.platform.stores, { now: () => 1 });
+    const lib = createLibrary(t.platform.stores, t.platform.clock);
     const pic = await pictureBundle();
     await expect(lib.createPackage("kid", pic)).rejects.toThrow(/art check/);
     await expect(lib.createPackage("kid", await tinyBundle())).resolves.toMatchObject({
