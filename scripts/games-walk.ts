@@ -58,6 +58,7 @@ type Forge = {
     levels: { workerMs: number; pageMs: number }[];
   };
   info: { faults: number };
+  renderer?: { stats: { mostBullets: number; emptyBullets: string[] } };
   test(call: string, args?: unknown[]): Promise<unknown>;
 };
 const problems: string[] = [];
@@ -507,6 +508,14 @@ async function walkShooterRun(): Promise<void> {
   }
   for (const s of ["results", "story", "intro", "callsign", "credits"])
     if (!pictured.has(s)) problems.push(`${t}: never reached the ${s} screen`);
+  // the guns: bullets were drawn, and none of their looks drew as nothing
+  const guns = await page.evaluate(() => {
+    const f = (globalThis as never as { __forge: Forge }).__forge;
+    return f.renderer?.stats ?? null;
+  });
+  if (guns && guns.mostBullets === 0) problems.push(`${t}: no bullet was ever drawn`);
+  if (guns?.emptyBullets.length)
+    problems.push(`${t}: bullet looks drew as nothing: ${guns.emptyBullets.join(", ")}`);
   await page.context().close();
 }
 

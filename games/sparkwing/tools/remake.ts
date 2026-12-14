@@ -239,6 +239,27 @@ export function remakeLooks(old: Record<string, Look>): Record<string, Look> {
         },
       ],
     } as Look;
+  // the Swift's guns: longer, brighter tracers, and a flash at each wing gun as it fires
+  for (const name of ["s-seed", "s-mate"]) {
+    const base = WW_LOOKS["ww-s-tracer"] as Look;
+    out[name] = {
+      ...base,
+      size: [0.09, 0.3],
+      parts: [
+        {
+          shapes: [
+            { t: "image", img: "bullet-s-tracer", frame: 0, x: -0.16, y: -0.5, w: 0.32, h: 1 },
+          ],
+        },
+      ],
+    } as Look;
+  }
+  const flash = (x: number): Shape[] => [
+    { t: "ellipse", x, y: -0.5, rx: 0.16, ry: 0.26, fill: "#e8873a" },
+    { t: "ellipse", x, y: -0.48, rx: 0.09, ry: 0.17, fill: "#ffd27a" },
+    { t: "ellipse", x, y: -0.44, rx: 0.045, ry: 0.08, fill: "#fff6dc" },
+  ];
+  out["muzzle"] = { size: [0.5, 0.3], parts: [{ shapes: [...flash(-0.36), ...flash(0.36)] }] };
   // the emblem sits above the title's lettering, not on it
   const emblem = WW_LOOKS["ww-emblem"] as { size: number[]; parts: { shapes: Shape[] }[] };
   out["logo-wings"] = {
@@ -313,6 +334,7 @@ export function remakeBosses<T extends Record<string, Record<string, unknown>>>(
 
 /** The library's bursts become period ones; a strike is the squadron passing over. */
 export const TUNING_WW = {
+  muzzle: "muzzle",
   fx: { plate: "debris", down: "smoke", lost: "debris" },
   flyover: { look: "strike-flight", time: 1.6 },
 };

@@ -5,7 +5,7 @@
  */
 import { Container, Rectangle, type Renderer, Sprite, type Texture } from "pixi.js";
 import type { BulletGroup, LooksFile } from "@forge/game-lib";
-import { LookView, TILE_PX, buildLook } from "./looks.ts";
+import { type BuildOptions, LookView, TILE_PX, buildLook } from "./looks.ts";
 
 interface Baked {
   readonly texture: Texture;
@@ -19,10 +19,14 @@ export class BulletLayer {
   private readonly pool: Sprite[] = [];
   /** How many were drawn last frame, for the dev overlay. */
   drawn = 0;
+  /** Looks that baked to nothing (a picture that never loaded): a test fails on any. */
+  readonly empty = new Set<string>();
 
   constructor(
     private readonly renderer: Renderer,
     private readonly looks: LooksFile,
+    /** The look options (the picture bank above all: a picture bullet bakes empty without it). */
+    private readonly options: BuildOptions = {},
   ) {}
 
   private bake(name: string): Baked | null {
@@ -32,9 +36,10 @@ export class BulletLayer {
       this.baked.set(name, null);
       return null;
     }
-    const view = new LookView(buildLook(look, look.tint ?? "#ffffff"));
+    const view = new LookView(buildLook(look, look.tint ?? "#ffffff", this.options));
     view.update("idle", 0);
     const b = view.root.getLocalBounds();
+    if (!(b.width >= 1 && b.height >= 1)) this.empty.add(name);
     const pad = 2;
     const frame = new Rectangle(b.x - pad, b.y - pad, b.width + pad * 2, b.height + pad * 2);
     const texture = this.renderer.generateTexture({

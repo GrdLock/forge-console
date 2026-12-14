@@ -40,7 +40,15 @@ export interface PixiRenderer {
   readonly canvas: HTMLCanvasElement;
   readonly audio: GameAudio;
   /** Draw-time numbers for the dev overlay. */
-  readonly stats: { sprites: number; drawn: number; bullets: number };
+  readonly stats: {
+    sprites: number;
+    drawn: number;
+    bullets: number;
+    /** The most bullets drawn in one frame so far. */
+    mostBullets: number;
+    /** Bullet looks that drew as nothing. */
+    emptyBullets: readonly string[];
+  };
   /** The package's decoded pictures. */
   readonly images: ImageBank;
   /** Why something couldn't be drawn (a picture that failed to decode): faults for the host. */
@@ -133,7 +141,7 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
   aerialSky.under.visible = aerialSky.high.visible = false;
   // high clouds never hide the action completely
   aerialSky.high.alpha = 0.8;
-  const bullets = new BulletLayer(app.renderer, looks);
+  const bullets = new BulletLayer(app.renderer, looks, lookOptions);
   bullets.root.zIndex = 6;
   /** Aerial levels: shadows of things in the air, on the ground under the low layers. */
   const groundShadows = new Container();
@@ -222,7 +230,7 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
   spriteLayer.addChild(groundShadows, lowHolder, bullets.root);
   lowHolder.addChild(aerialSky.low);
 
-  const stats = { sprites: 0, drawn: 0, bullets: 0 };
+  const stats = { sprites: 0, drawn: 0, bullets: 0, mostBullets: 0, emptyBullets: [] as string[] };
   const templates = new Map<string, LookTemplate>();
   const silhouettes = new Map<string, LookTemplate>();
   function silhouetteFor(name: string, color: string): LookTemplate | null {
@@ -575,6 +583,8 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
     drawSprites(frame.sprites);
     bullets.draw(frame.bullets);
     stats.bullets = bullets.drawn;
+    stats.mostBullets = Math.max(stats.mostBullets, bullets.drawn);
+    if (bullets.empty.size !== stats.emptyBullets.length) stats.emptyBullets = [...bullets.empty];
     for (const e of frame.effects) effects.spawn(e);
     effects.update(dt);
     drawTexts(frame.texts, zoom);

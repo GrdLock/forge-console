@@ -398,6 +398,7 @@ export function checkShooter(input: CheckInput): string[] {
   if (!cat.hangar.colours.some((c) => "start" in c.unlock))
     err("hangar: no colour owned from the start");
   if (cat.tuning.flyover) needLook(cat.tuning.flyover.look, "the strike's flyover");
+  if (cat.tuning.muzzle) needLook(cat.tuning.muzzle, "the guns' muzzle flash");
   for (const [id, e] of Object.entries(cat.enemies)) {
     needLook(e.look, `enemy ${id}`);
     for (const f of e.fire) if (!cat.patterns[f]) err(`enemy ${id}: no pattern "${f}"`);

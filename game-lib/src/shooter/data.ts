@@ -627,6 +627,8 @@ export const tuningSchema = z
       })
       .strict()
       .default({ plate: "gears", down: "gears", lost: "gears" }),
+    /** A look flashed at the craft's guns for two steps each time it fires (and at a wingmate's). */
+    muzzle: id.optional(),
     /** The squadron strike: a look (friendly bombers) that sweeps up over the playfield, seconds. */
     flyover: z
       .object({ look: id, time: n(0.5, 5).default(1.6) })

@@ -74,6 +74,8 @@ export class Craft {
   bank = 0;
   /** Steps it has fired this run. */
   shots = 0;
+  /** Steps since it last fired (for the muzzle flash). */
+  sinceFire = 99;
 
   private readonly t: Tuning;
 
@@ -130,6 +132,7 @@ export class Craft {
   fire(shots: ShotPool, w: WeaponsFile, dt: number, firing: boolean): void {
     this.fireCd -= dt * 60;
     this.mateCd -= dt * 60;
+    this.sinceFire++;
     if (!firing) return;
     const def = w[this.weapon];
     const level = def.levels[this.power - 1]!;
@@ -137,6 +140,7 @@ export class Craft {
       this.fireCd += level.every;
       if (this.fireCd < 0) this.fireCd = level.every;
       this.shots++;
+      this.sinceFire = 0;
       for (const s of level.shots) {
         // in focus a fan closes up, so it hits harder straight ahead
         const angle = UP + s.angle * DEG * (this.focus ? 0.45 : 1);

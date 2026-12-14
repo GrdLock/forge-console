@@ -5,6 +5,7 @@
   "speed": 9,
   "focus": 4.5,
   "scroll": 1.25,
+  "muzzle": "muzzle",
   "fx": {
     "plate": "debris",
     "down": "smoke",

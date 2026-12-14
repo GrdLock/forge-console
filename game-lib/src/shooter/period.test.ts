@@ -180,6 +180,26 @@ describe("shooter: tuning.fx and the strike's flyover", () => {
   });
 });
 
+describe("shooter: the guns' muzzle flash", () => {
+  it("counts the steps since the craft fired, and the check wants the flash's look", () => {
+    const data = withData((d) => {
+      Object.assign(d["data/tuning.json"]!, { muzzle: "bee" });
+    });
+    const sim = simOf(data);
+    for (let i = 0; i < 20; i++) sim.step({ ...idle, fire: true });
+    expect(sim.craft.sinceFire).toBeLessThan(10);
+    for (let i = 0; i < 20; i++) sim.step(idle);
+    expect(sim.craft.sinceFire).toBeGreaterThanOrEqual(20);
+    expect(checkShooter({ definition, data, schemas: fx.schemas, text: fx.text })).toEqual([]);
+    const bad = withData((d) => {
+      Object.assign(d["data/tuning.json"]!, { muzzle: "no-such-look" });
+    });
+    expect(
+      checkShooter({ definition, data: bad, schemas: fx.schemas, text: fx.text }).join(),
+    ).toContain("muzzle");
+  });
+});
+
 describe("shooter: boss crews", () => {
   const base = clone((FIXTURE_FILES["data/bosses.json"]!.value as Record<string, unknown>).gunship);
   it("needs a pilot or a crew, and takes either", () => {

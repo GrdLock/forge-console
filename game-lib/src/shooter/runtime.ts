@@ -1226,6 +1226,18 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
         sx: rollK,
         ...(blinkHide ? { alpha: 0.35 } : {}),
       });
+      // the guns' flash: two steps on each shot
+      if (tune.muzzle && cr.sinceFire < 2 && s.phase !== "clear")
+        c.sprites.push({
+          id: "muzzle",
+          look: tune.muzzle,
+          x: W(cr.x),
+          y: Hy(cr.y) - 0.15,
+          z: 3.1,
+          alpha: cr.sinceFire === 0 ? 0.95 : 0.6,
+          rot: cr.bank * 0.12,
+          t: tick / 60,
+        });
       if (cr.mates > 0) {
         const spot = MATE_SPOTS[cr.mateMode]!;
         for (const k of [0, 1])
