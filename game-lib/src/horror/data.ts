@@ -121,6 +121,8 @@ const propSchema = z
     scale: n(0.05, 10).optional(),
     /** Metres above the floor. */
     h: n(-2, 8).optional(),
+    /** Width and depth in metres of what stands in the way (none: you walk through it). */
+    solid: z.tuple([n(0.05, 8), n(0.05, 8)]).optional(),
     tint: hex.optional(),
   })
   .strict();

@@ -3,6 +3,7 @@
  * sight lines (walls and shut doors block, windows and display cases don't), and paths for a
  * threat by its own door rules. World metres throughout; a cell is `CELL` metres.
  */
+import { overlap } from "./solids.ts";
 import { findPath } from "../core/grid.ts";
 import type { Building } from "./building.ts";
 import { CELL, type CellChar } from "./data.ts";
@@ -35,12 +36,16 @@ export function blocksBody(
   x: number,
   y: number,
   who: Mover,
+  /** Count a cell furniture stands in the middle of as blocked (paths); a body's own move checks the furniture itself. */
+  solidCells = true,
 ): boolean {
   const c: CellChar = b.cell(f, x, y);
   switch (c) {
     case ".":
-    case "=":
     case "~":
+      if (solidCells && b.solidCell(f, x, y)) return true;
+      break;
+    case "=":
       break;
     case "d":
     case "k":
@@ -82,17 +87,46 @@ export function slide(
     const z1 = cellOf(pz + r);
     for (let cy = z0; cy <= z1; cy++)
       for (let cx = x0; cx <= x1; cx++) {
-        if (!blocksBody(b, doors, f, cx, cy, who)) continue;
+        if (!blocksBody(b, doors, f, cx, cy, who, false)) continue;
         // the circle against the cell's square
         const nx = Math.max(cx * CELL, Math.min(px, (cx + 1) * CELL));
         const nz = Math.max(cy * CELL, Math.min(pz, (cy + 1) * CELL));
         if ((px - nx) ** 2 + (pz - nz) ** 2 < r * r) return true;
       }
+    for (const sd of b.solidsNear(f, cellOf(px), cellOf(pz)))
+      if (sd.f === f && overlap(sd, px, pz, r) > 1e-6) return true;
     return false;
   };
   let nx = x;
   let nz = z;
   // in short steps, so a fast mover never jumps a wall
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (r * 0.5)));
+  for (let s = 0; s < steps; s++) {
+    if (!hits(nx + dx / steps, nz)) nx += dx / steps;
+    if (!hits(nx, nz + dz / steps)) nz += dz / steps;
+  }
+  return [nx, nz];
+}
+
+/** Moves a circle by (dx, dz), sliding along furniture and props only (a threat's path has the walls). */
+export function slideSolids(
+  b: Building,
+  f: number,
+  x: number,
+  z: number,
+  dx: number,
+  dz: number,
+  r: number,
+): [number, number] {
+  const hits = (px: number, pz: number): boolean => {
+    for (const sd of b.solidsNear(f, cellOf(px), cellOf(pz)))
+      if (sd.f === f && overlap(sd, px, pz, r) > 1e-6) return true;
+    return false;
+  };
+  // already inside one (put there by a visit or a retry): step straight out
+  if (hits(x, z)) return [x + dx, z + dz];
+  let nx = x;
+  let nz = z;
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (r * 0.5)));
   for (let s = 0; s < steps; s++) {
     if (!hits(nx + dx / steps, nz)) nx += dx / steps;

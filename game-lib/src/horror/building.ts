@@ -3,6 +3,7 @@
  * named by the data where it names them), fixtures, cameras, props and points in world metres,
  * and the stairs. Also what the page is sent once a night: the interior scene.
  */
+import { FURNITURE_FOOTPRINT, type Solid, overlap, solidOf } from "./solids.ts";
 import type { InteriorDoorKind, InteriorScene } from "../scene/protocol3d.ts";
 import type { SurfaceKind } from "../world3d/look.ts";
 import { type At, type BuildingData, CELL, CELL_CHARS, type CellChar } from "./data.ts";
@@ -126,6 +127,12 @@ export interface Building {
   zoneById(id: string): Zone | null;
   /** Door index by id, or -1. */
   door(id: string): number;
+  /** Furniture and props that stand in the way. */
+  readonly solids: readonly Solid[];
+  /** The solids that may touch a body standing in this cell (within a metre of it). */
+  solidsNear(f: number, x: number, y: number): readonly Solid[];
+  /** True when a solid covers the cell's centre: paths go round it. */
+  solidCell(f: number, x: number, y: number): boolean;
 }
 
 const DEG = Math.PI / 180;
@@ -267,7 +274,43 @@ export function parseBuilding(data: BuildingData): Building {
       }
     : null;
 
+  const solids: Solid[] = [];
+  for (const p of data.furniture) {
+    const r = FURNITURE_FOOTPRINT[p.kind];
+    if (!r) continue;
+    const at = placeOf(p.at);
+    solids.push(solidOf(at.f, at.x, at.z, p.yaw, r));
+  }
+  for (const p of data.props) {
+    if (!p.solid) continue;
+    const at = placeOf(p.at);
+    const [w, d] = p.solid;
+    solids.push(solidOf(at.f, at.x, at.z, p.yaw ?? 0, [-w / 2, w / 2, -d / 2, d / 2]));
+  }
+  const near = new Map<string, Solid[]>();
+  const covered = new Set<string>();
+  for (const sd of solids) {
+    const ex = Math.abs(sd.cos) * sd.hx + Math.abs(sd.sin) * sd.hz;
+    const ez = Math.abs(sd.sin) * sd.hx + Math.abs(sd.cos) * sd.hz;
+    const x0 = Math.floor((sd.x - ex - 1) / CELL);
+    const x1 = Math.floor((sd.x + ex + 1) / CELL);
+    const z0 = Math.floor((sd.z - ez - 1) / CELL);
+    const z1 = Math.floor((sd.z + ez + 1) / CELL);
+    for (let cy = z0; cy <= z1; cy++)
+      for (let cx = x0; cx <= x1; cx++) {
+        const k = `${sd.f}:${cx}:${cy}`;
+        const list = near.get(k);
+        if (list) list.push(sd);
+        else near.set(k, [sd]);
+        if (overlap(sd, (cx + 0.5) * CELL, (cy + 0.5) * CELL, 0.05) > 0) covered.add(k);
+      }
+  }
+  const NONE: readonly Solid[] = [];
+
   return {
+    solids,
+    solidsNear: (f, x, y) => near.get(`${f}:${x}:${y}`) ?? NONE,
+    solidCell: (f, x, y) => covered.has(`${f}:${x}:${y}`),
     floors,
     doors,
     fixtures,

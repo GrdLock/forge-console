@@ -30,11 +30,14 @@ import {
   pathOn,
   sightClear,
   slide,
+  slideSolids,
 } from "./grid.ts";
 
 export const DT = 1 / 60;
 const DEG = Math.PI / 180;
 const BODY = 0.32;
+/** A threat's body against furniture: a little slimmer than the keeper, so it squeezes past. */
+const THREAT_BODY = 0.25;
 /** Half the keeper's view, and of the torch's beam (radians). */
 const VIEW_HALF = 38 * DEG;
 const BEAM_HALF = 22 * DEG;
@@ -1376,8 +1379,19 @@ export class NightSim implements DoorView {
       return;
     }
     const step = Math.min(d, sp * DT);
-    th.x += (dx / d) * step;
-    th.z += (dz / d) * step;
+    const [mx, mz] = slideSolids(
+      this.b,
+      th.f,
+      th.x,
+      th.z,
+      (dx / d) * step,
+      (dz / d) * step,
+      THREAT_BODY,
+    );
+    // a waypoint a piece of furniture stands on: close enough, take the next
+    if (Math.hypot(mx - th.x, mz - th.z) < step * 0.3 && d < 1.6) th.pathAt++;
+    th.x = mx;
+    th.z = mz;
     const want = Math.atan2(dx, dz);
     let dy = want - th.yaw;
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));

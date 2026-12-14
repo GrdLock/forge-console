@@ -2,5 +2,6 @@
 export * from "./data.ts";
 export * from "./building.ts";
 export * from "./grid.ts";
+export * from "./solids.ts";
 export * from "./night.ts";
 export * from "./depth.ts";
