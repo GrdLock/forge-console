@@ -41,6 +41,7 @@ export const BUILTIN_SOUNDS = [
   "thud",
   "warn",
   "win",
+  "ww-clear",
   "zap",
 ] as const;
 
@@ -65,6 +66,7 @@ export const BUILTIN_MUSIC = [
   "ww-docks",
   "ww-fjord",
   "ww-ice",
+  "ww-moon",
   "ww-storm",
   "ww-title",
 ] as const;

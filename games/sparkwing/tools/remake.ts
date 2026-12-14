@@ -334,6 +334,7 @@ export function remakeBosses<T extends Record<string, Record<string, unknown>>>(
 
 /** The library's bursts become period ones; a strike is the squadron passing over. */
 export const TUNING_WW = {
+  clear: "ww-clear",
   muzzle: "muzzle",
   fx: { plate: "debris", down: "smoke", lost: "debris" },
   flyover: { look: "strike-flight", time: 1.6 },
@@ -347,7 +348,7 @@ export const STAGE_LOOK: Record<string, { theme: string; background: string; mus
   frost: { theme: "ww-ice", background: "ww-ice", music: "ww-ice" },
   gears: { theme: "ww-docks", background: "ww-docks", music: "ww-docks" },
   tower: { theme: "ww-storm", background: "ww-storm", music: "ww-storm" },
-  starlight: { theme: "ww-moon", background: "ww-moon", music: "ww-title" },
+  starlight: { theme: "ww-moon", background: "ww-moon", music: "ww-moon" },
 };
 export function remakeStage(id: string, stage: Record<string, unknown>): Record<string, unknown> {
   const look = STAGE_LOOK[id];

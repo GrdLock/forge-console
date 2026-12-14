@@ -200,6 +200,21 @@ describe("shooter: the guns' muzzle flash", () => {
   });
 });
 
+describe("shooter: the stage-clear jingle", () => {
+  it("must be a sound the game can play", () => {
+    const ok = withData((d) => {
+      Object.assign(d["data/tuning.json"]!, { clear: "ww-clear" });
+    });
+    expect(checkShooter({ definition, data: ok, schemas: fx.schemas, text: fx.text })).toEqual([]);
+    const bad = withData((d) => {
+      Object.assign(d["data/tuning.json"]!, { clear: "no-such-sound" });
+    });
+    expect(
+      checkShooter({ definition, data: bad, schemas: fx.schemas, text: fx.text }).join(),
+    ).toContain("stage-clear jingle");
+  });
+});
+
 describe("shooter: boss crews", () => {
   const base = clone((FIXTURE_FILES["data/bosses.json"]!.value as Record<string, unknown>).gunship);
   it("needs a pilot or a crew, and takes either", () => {

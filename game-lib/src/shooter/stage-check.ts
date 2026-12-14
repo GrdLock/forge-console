@@ -4,7 +4,7 @@
  * passable, every name it uses exists, its checkpoints and set pieces are real, its boss tests
  * its signature and its feather can be found. The bot then proves it can be won.
  */
-import { BUILTIN_MUSIC } from "../audio/library.ts";
+import { BUILTIN_MUSIC, BUILTIN_SOUNDS } from "../audio/library.ts";
 import type { RuntimeContext } from "../core/runtime.ts";
 import type { Signature } from "./data.ts";
 import { HAZARD_LOOKS } from "./hazards.ts";
@@ -139,6 +139,8 @@ export interface CheckInput {
   readonly text: Readonly<Record<string, string>>;
   /** The package's own music names (the manifest's), besides the built-in ones. */
   readonly music?: readonly string[];
+  /** The package's own sound names, besides the built-in ones. */
+  readonly sounds?: readonly string[];
 }
 
 const MIN_GAP = 3;
@@ -399,6 +401,12 @@ export function checkShooter(input: CheckInput): string[] {
     err("hangar: no colour owned from the start");
   if (cat.tuning.flyover) needLook(cat.tuning.flyover.look, "the strike's flyover");
   if (cat.tuning.muzzle) needLook(cat.tuning.muzzle, "the guns' muzzle flash");
+  if (
+    cat.tuning.clear &&
+    !(BUILTIN_SOUNDS as readonly string[]).includes(cat.tuning.clear) &&
+    !(input.sounds ?? []).includes(cat.tuning.clear)
+  )
+    err(`tuning: no sound "${cat.tuning.clear}" for the stage-clear jingle`);
   for (const [id, e] of Object.entries(cat.enemies)) {
     needLook(e.look, `enemy ${id}`);
     for (const f of e.fire) if (!cat.patterns[f]) err(`enemy ${id}: no pattern "${f}"`);

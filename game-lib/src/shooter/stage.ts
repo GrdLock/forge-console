@@ -771,6 +771,7 @@ export class StageSim implements FireHost, BossHost {
     if (b.defeated && this.phase === "boss") {
       this.phase = "clear";
       this.clearT = 0;
+      if (this.tuning.clear) this.sound(this.tuning.clear);
       for (let i = 0; i < this.bullets.n; i++)
         if (i % 3 === 0) this.addItem("star", this.bullets.x[i]!, this.bullets.y[i]!);
       this.bullets.clear();

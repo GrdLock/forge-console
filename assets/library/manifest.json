@@ -340,6 +340,11 @@
       "file": "sounds/radio.wav",
       "volume": 0.4,
       "source": "forge-made"
+    },
+    "ww-clear": {
+      "file": "sounds/ww-clear.wav",
+      "volume": 0.6,
+      "source": "forge-made"
     }
   },
   "music": {
@@ -447,6 +452,11 @@
     },
     "ww-boss": {
       "file": "music/ww-boss.wav",
+      "volume": 0.55,
+      "source": "forge-made"
+    },
+    "ww-moon": {
+      "file": "music/ww-moon.wav",
       "volume": 0.55,
       "source": "forge-made"
     }
