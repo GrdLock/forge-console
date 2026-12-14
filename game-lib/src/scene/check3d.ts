@@ -292,6 +292,48 @@ function checkRoom(
     ambience: raw.ambience as string | null,
     tension: raw.tension as number,
     scare: raw.scare as number,
+    ...checkGuide(raw.guide, fault),
+    ...checkMap(raw.map, fault),
+  };
+}
+
+function checkGuide(raw: unknown, fault: (why: string) => void): Pick<RoomFrame, "guide"> {
+  if (raw === undefined) return {};
+  if (!isRecord(raw) || !num(raw.x, -W, W) || !num(raw.z, -W, W) || !num(raw.dist, 0, W)) {
+    fault("bad guide");
+    return {};
+  }
+  return { guide: { x: raw.x as number, z: raw.z as number, dist: raw.dist as number } };
+}
+
+function checkMap(raw: unknown, fault: (why: string) => void): Pick<RoomFrame, "map"> {
+  if (raw === undefined) return {};
+  const ok =
+    isRecord(raw) &&
+    Number.isInteger(raw.floor) &&
+    num(raw.floor, 0, SCENE3D_CAPS.floors - 1) &&
+    Array.isArray(raw.seen) &&
+    raw.seen.length <= SCENE3D_CAPS.zones &&
+    raw.seen.every((z) => Number.isInteger(z) && num(z, 0, SCENE3D_CAPS.zones - 1)) &&
+    num(raw.x, -W, W) &&
+    num(raw.z, -W, W) &&
+    num(raw.yaw, -10, 10) &&
+    Array.isArray(raw.marks) &&
+    raw.marks.length <= 8 &&
+    raw.marks.every((m) => isRecord(m) && num(m.x, -W, W) && num(m.z, -W, W));
+  if (!ok) {
+    fault("bad map");
+    return {};
+  }
+  return {
+    map: {
+      floor: raw.floor as number,
+      seen: [...(raw.seen as number[])],
+      x: raw.x as number,
+      z: raw.z as number,
+      yaw: raw.yaw as number,
+      marks: (raw.marks as { x: number; z: number }[]).map((m) => ({ x: m.x, z: m.z })),
+    },
   };
 }
 

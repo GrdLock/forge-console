@@ -4,7 +4,14 @@
  * when what it shows has changed (a hash of the texts, icons and racers), and the canvas context
  * is a small interface so it also runs against a recorder in tests.
  */
-import { type Look, type LooksFile, type PaintContext, type RoadScene, paintLook } from "./lib.ts";
+import {
+  type InteriorScene,
+  type Look,
+  type LooksFile,
+  type PaintContext,
+  type RoadScene,
+  paintLook,
+} from "./lib.ts";
 import {
   type Minimap,
   type OverlayContent,
@@ -25,6 +32,7 @@ export interface OverlayContext extends PaintContext {
   fillRect(x: number, y: number, w: number, h: number): void;
   fillText(text: string, x: number, y: number): void;
   strokeText(text: string, x: number, y: number): void;
+  strokeRect(x: number, y: number, w: number, h: number): void;
   measureText(text: string): { width: number };
 }
 
@@ -59,6 +67,13 @@ export class Overlay {
     this.hash = -1;
   }
 
+  /** An interior level's floor plan, for the map screen (null for any other level). */
+  setInterior(interior: InteriorScene | null): void {
+    this.interior = interior;
+    this.hash = -1;
+  }
+  private interior: InteriorScene | null = null;
+
   setRoads(roads: readonly RoadScene[]): void {
     this.minimap = buildMinimap(roads);
     this.hash = -1;
@@ -88,6 +103,9 @@ export class Overlay {
       ctx.globalAlpha = 1;
     }
     if (cctv) this.cctv(content.room!.static, seconds);
+    if (content.room?.map) this.drawMap(content.room.map, seconds);
+    if (content.room?.guide && !content.room.map && content.dim < 0.3)
+      this.compass(content.room.guide);
     for (const icon of content.hud) this.icon(icon, seconds);
     if (content.minimap) this.drawMinimap(content);
     for (const t of content.texts) if (t.space !== "world") this.text(t);
@@ -98,6 +116,131 @@ export class Overlay {
       ctx.globalAlpha = 1;
     }
     return true;
+  }
+
+  /**
+   * The compass at the top of the screen: a thin rule with the task's mark on it where it lies
+   * ahead, or an arrow at the end when it lies behind, and the metres to it.
+   */
+  private compass(g: { bearing: number; dist: number }): void {
+    const { ctx } = this;
+    const cx = OVERLAY_W / 2;
+    const y = 30;
+    const half = 170;
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = "#d9cdb0";
+    ctx.fillRect(cx - half, y, half * 2, 2);
+    for (let k = -2; k <= 2; k++) ctx.fillRect(cx + (k * half) / 2 - 1, y - 4, 2, 10);
+    ctx.globalAlpha = 0.95;
+    const ahead = Math.abs(g.bearing) < 1.25;
+    const x = ahead ? cx + (g.bearing / 1.25) * half : cx + Math.sign(g.bearing) * (half + 18);
+    ctx.fillStyle = "#ffd98a";
+    ctx.strokeStyle = "#1a1208";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    if (ahead) {
+      ctx.moveTo(x, y - 10);
+      ctx.lineTo(x + 8, y + 1);
+      ctx.lineTo(x, y + 12);
+      ctx.lineTo(x - 8, y + 1);
+    } else {
+      const s = Math.sign(g.bearing);
+      ctx.moveTo(x + s * 12, y + 1);
+      ctx.lineTo(x - s * 4, y - 9);
+      ctx.lineTo(x - s * 4, y + 11);
+    }
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fill();
+    ctx.font = `600 16px ${FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 3;
+    const label = `${Math.max(0, Math.round(g.dist))} m`;
+    const lx = Math.max(cx - half, Math.min(cx + half, x));
+    ctx.strokeText(label, lx, y + 26);
+    ctx.fillText(label, lx, y + 26);
+    ctx.globalAlpha = 1;
+  }
+
+  /**
+   * The map screen: the floor plan on the right half, rooms walked into lit and the rest dark,
+   * doors as gaps, the keeper as an arrow and the task as a pulsing ring.
+   */
+  private drawMap(
+    m: NonNullable<NonNullable<OverlayContent["room"]>["map"]>,
+    seconds: number,
+  ): void {
+    const plan = this.interior;
+    const fl = plan?.floors[m.floor];
+    if (!plan || !fl) return;
+    const { ctx } = this;
+    const box = { x: 560, y: 60, w: 680, h: 600 };
+    const k = Math.min(box.w / fl.w, box.h / fl.h);
+    const ox = box.x + (box.w - fl.w * k) / 2;
+    const oy = box.y + (box.h - fl.h * k) / 2;
+    const seen = new Set(m.seen);
+    const zoneAt = (x: number, y: number): number =>
+      fl.zones.findIndex((z) => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h);
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = "#14110d";
+    ctx.fillRect(box.x - 12, box.y - 12, box.w + 24, box.h + 24);
+    for (let y = 0; y < fl.h; y++)
+      for (let x = 0; x < fl.w; x++) {
+        const ch = fl.cells[y * fl.w + x] ?? " ";
+        if (ch === " " || ch === "#") continue;
+        const zi = zoneAt(x, y);
+        const lit = zi >= 0 ? seen.has(zi) : true;
+        ctx.fillStyle =
+          ch === "d" || ch === "k" || ch === "H" || ch === "S"
+            ? lit
+              ? "#8a6a3a"
+              : "#3a2f22"
+            : lit
+              ? "#b8a888"
+              : "#2a251e";
+        ctx.fillRect(ox + x * k, oy + y * k, Math.ceil(k), Math.ceil(k));
+      }
+    // the rooms' outlines
+    ctx.strokeStyle = "#5a4c36";
+    ctx.lineWidth = 1;
+    for (const z of fl.zones)
+      ctx.strokeRect(ox + z.x * k + 0.5, oy + z.y * k + 0.5, z.w * k - 1, z.h * k - 1);
+    const cell = plan.cell;
+    // the task
+    const pulse = 0.5 + 0.5 * Math.sin(seconds * 5);
+    for (const mk of m.marks) {
+      ctx.strokeStyle = "#ffd98a";
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.6 + 0.4 * pulse;
+      ctx.beginPath();
+      ctx.arc(
+        ox + (mk.x / cell) * k,
+        oy + (mk.z / cell) * k,
+        k * (0.8 + pulse * 0.4),
+        0,
+        Math.PI * 2,
+      );
+      ctx.stroke();
+    }
+    // the keeper: an arrow pointing the way they face
+    ctx.globalAlpha = 1;
+    const px = ox + (m.x / cell) * k;
+    const py = oy + (m.z / cell) * k;
+    const fx = Math.sin(m.yaw);
+    const fz = Math.cos(m.yaw);
+    const r = Math.max(6, k * 0.7);
+    ctx.fillStyle = "#e8f0ff";
+    ctx.strokeStyle = "#101418";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(px + fx * r * 1.4, py + fz * r * 1.4);
+    ctx.lineTo(px - fz * r * 0.8 - fx * r * 0.6, py + fx * r * 0.8 - fz * r * 0.6);
+    ctx.lineTo(px + fz * r * 0.8 - fx * r * 0.6, py - fx * r * 0.8 - fz * r * 0.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.globalAlpha = 1;
   }
 
   /** A security camera's picture: scan lines, rolling bands, static and a frame. */

@@ -44,6 +44,7 @@ import { applyMood, primitiveModels } from "./lib.ts";
 import { type LibrarySource, ModelCache } from "./models.ts";
 import { ObjectLayer } from "./objects.ts";
 import { Overlay, type OverlayContext } from "./overlay.ts";
+import type { OverlayContent } from "./overlay-layout.ts";
 import { BlobShadows, type ShadowPlace, placeShadow } from "./shadows.ts";
 import { Sky } from "./sky.ts";
 import { type Ball, CameraGuard, obstaclesFor, sunAt } from "./lib.ts";
@@ -246,6 +247,26 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
   const places: ShadowPlace[] = [];
   const tmpQ: [number, number, number, number] = [0, 0, 0, 1];
 
+  /** The room's overlay part: the compass bearing is taken from where the camera looks. */
+  function overlayRoom(f: RenderFrame3D): NonNullable<OverlayContent["room"]> {
+    const room = f.room!;
+    const c = f.camera;
+    let guide: { bearing: number; dist: number } | undefined;
+    if (room.guide) {
+      const look = Math.atan2(c.tx - c.x, c.tz - c.z);
+      let b = Math.atan2(room.guide.x - c.x, room.guide.z - c.z) - look;
+      b = Math.atan2(Math.sin(b), Math.cos(b));
+      guide = { bearing: b, dist: room.guide.dist };
+    }
+    return {
+      view: room.view,
+      static: room.static,
+      scare: room.scare,
+      ...(guide ? { guide } : {}),
+      ...(room.map ? { map: room.map } : {}),
+    };
+  }
+
   function disposeInterior(): void {
     interior?.dispose();
     interior = null;
@@ -261,6 +282,7 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
 
   function showLevel(level: LevelScene3D): void {
     disposeInterior();
+    overlay.setInterior(null);
     world?.dispose();
     sky?.dispose();
     weather?.dispose();
@@ -282,6 +304,7 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
     stats.level = world.stats;
     if (level.interior) {
       rig.setIndoor(env);
+      overlay.setInterior(level.interior);
       interior = new Interior(scene, materials, rig, level.interior);
       props = level.interior.props.map((p, i) => ({
         id: `prop-${i}`,
@@ -509,7 +532,7 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
           minimap: latest.minimap,
           fade: latest.overlay.fade,
           dim: latest.overlay.dim,
-          ...(latest.room ? { room: latest.room } : {}),
+          ...(latest.room ? { room: overlayRoom(latest) } : {}),
         },
         seconds,
       );
@@ -523,7 +546,7 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
           minimap: latest.minimap,
           fade: latest.overlay.fade,
           dim: latest.overlay.dim,
-          ...(latest.room ? { room: latest.room } : {}),
+          ...(latest.room ? { room: overlayRoom(latest) } : {}),
         },
         seconds,
       );

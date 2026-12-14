@@ -5,10 +5,21 @@
  * spotlight. `update` takes a frame's `room`: which floor shows, which lamps are off or
  * flickering, how open each door is, where the torch points.
  */
-import { type Mesh, type Scene, Color3, SpotLight, TransformNode, Vector3 } from "./babylon3d.ts";
+import {
+  type Mesh,
+  type Scene,
+  Color3,
+  DirectionalLight,
+  PointLight,
+  SpotLight,
+  TransformNode,
+  Vector3,
+} from "./babylon3d.ts";
 import { type Materials, alphaMaterial, freezeStatic, makeLitMesh, makeMesh } from "./build.ts";
 import {
   DOOR_HEIGHT,
+  cellAt,
+  ceilingAt,
   buildFloor,
   doorLeaf,
   fittingBody,
@@ -56,6 +67,11 @@ export class Interior {
   private floorShown = -1;
   private litKey = "";
   private torchFlicker = 0;
+  /** Light where the beam lands, so the torch lights the room around its spot as spill does. */
+  private readonly bounce: PointLight;
+  /** The sun, off indoors (it would only take one of a material's light slots). */
+  private readonly suns: DirectionalLight[] = [];
+  private readonly lightsBefore = new Map<object, number>();
 
   constructor(
     private readonly scene: Scene,
@@ -126,10 +142,33 @@ export class Interior {
       8,
       scene,
     );
-    this.torch.range = 18;
+    // a wide cone with a steep falloff: the beam fades out before its edge, as a real one does
+    this.torch.angle = 1.6;
+    this.torch.exponent = 9;
+    this.torch.range = 30;
     this.torch.intensity = 0;
-    this.torch.diffuse = new Color3(1, 0.92, 0.78);
-    this.torch.specular = new Color3(0.25, 0.22, 0.18);
+    this.torch.diffuse = new Color3(1, 0.93, 0.8);
+    this.torch.specular = new Color3(0.35, 0.32, 0.28);
+    this.bounce = new PointLight("torch-bounce", new Vector3(0, -100, 0), scene);
+    this.bounce.range = 11;
+    this.bounce.intensity = 0;
+    this.bounce.diffuse = new Color3(1, 0.9, 0.76);
+    this.bounce.specular = new Color3(0.1, 0.1, 0.08);
+    // the torch and its bounce take a material's first light slots, whatever else is lit
+    scene.requireLightSorting = true;
+    this.torch.renderPriority = 3;
+    this.bounce.renderPriority = 2;
+    for (const l of scene.lights)
+      if (l instanceof DirectionalLight && l.isEnabled()) {
+        l.setEnabled(false);
+        this.suns.push(l);
+      }
+    // the fill, the torch, its bounce and five lamps
+    for (const m of scene.materials)
+      if ("maxSimultaneousLights" in m && typeof m.maxSimultaneousLights === "number") {
+        this.lightsBefore.set(m, m.maxSimultaneousLights);
+        m.maxSimultaneousLights = 8;
+      }
   }
 
   /** The fixtures for the rig's light pool: the ones lit on the floor shown. */
@@ -185,12 +224,56 @@ export class Interior {
       const p = Math.max(0, Math.min(1, t.power));
       this.torchFlicker =
         p < 0.2 && Math.sin(seconds * 37) + Math.sin(seconds * 11.3) > 1.4 ? 0.25 : 1;
-      this.torch.position.set(t.x, t.y, t.z);
+      // held a little right of and below the eye
+      const rx = t.dz;
+      const rz = -t.dx;
+      const rl = Math.hypot(rx, rz) || 1;
+      this.torch.position.set(t.x + (rx / rl) * 0.16, t.y - 0.14, t.z + (rz / rl) * 0.16);
       this.torch.direction.set(t.dx, t.dy, t.dz);
-      this.torch.intensity = (0.6 + 2.2 * Math.sqrt(p)) * this.torchFlicker;
-      this.torch.diffuse.set(1, 0.85 + 0.08 * p, 0.62 + 0.18 * p);
-      this.torch.range = 9 + 10 * p;
-    } else this.torch.intensity = 0;
+      const power = (1.2 + 3.4 * Math.sqrt(p)) * this.torchFlicker;
+      this.torch.intensity = power;
+      this.torch.diffuse.set(1, 0.86 + 0.08 * p, 0.66 + 0.16 * p);
+      this.torch.range = 16 + 16 * p;
+      // walk the beam through the plan until it meets a wall, the floor or the ceiling
+      const fl = this.data.floors[room.floor];
+      const cell = this.data.cell;
+      let hx = t.x;
+      let hy = t.y;
+      let hz = t.z;
+      if (fl) {
+        const level = fl.level;
+        for (let d = 0.4; d < 14; d += 0.35) {
+          const x = t.x + t.dx * d;
+          const y = t.y + t.dy * d;
+          const z = t.z + t.dz * d;
+          const cx = Math.floor(x / cell);
+          const cy = Math.floor(z / cell);
+          const c = cellAt(fl, cx, cy);
+          if (
+            c === "#" ||
+            c === " " ||
+            y < level + 0.05 ||
+            y > level + ceilingAt(fl, cx, cy) - 0.05
+          )
+            break;
+          hx = x;
+          hy = y;
+          hz = z;
+        }
+      }
+      // just short of the spot, so it lights the surface it hit
+      const back = 0.7;
+      const bx = hx - t.dx * back;
+      const by = hy - t.dy * back;
+      const bz = hz - t.dz * back;
+      const k = this.bounce.intensity <= 0.001 ? 1 : Math.min(1, dt * 10);
+      const bp = this.bounce.position;
+      bp.set(bp.x + (bx - bp.x) * k, bp.y + (by - bp.y) * k, bp.z + (bz - bp.z) * k);
+      this.bounce.intensity = power * 0.28;
+    } else {
+      this.torch.intensity = 0;
+      this.bounce.intensity = 0;
+    }
   }
 
   dispose(): void {
@@ -201,6 +284,10 @@ export class Interior {
       l.body?.dispose();
     }
     this.torch.dispose();
+    this.bounce.dispose();
+    for (const l of this.suns) l.setEnabled(true);
+    for (const [m, n] of this.lightsBefore)
+      (m as { maxSimultaneousLights: number }).maxSimultaneousLights = n;
     for (const e of this.extras) e.dispose();
   }
 }

@@ -73,6 +73,17 @@ export interface OverlayContent {
     readonly view: "eye" | "cctv";
     readonly static: number;
     readonly scare: number;
+    /** The compass: the task's bearing from where the camera looks (radians, + is right) and metres. */
+    readonly guide?: { readonly bearing: number; readonly dist: number };
+    /** The map screen (the interior's floor plan, drawn from `Overlay.setInterior`). */
+    readonly map?: {
+      readonly floor: number;
+      readonly seen: readonly number[];
+      readonly x: number;
+      readonly z: number;
+      readonly yaw: number;
+      readonly marks: readonly { readonly x: number; readonly z: number }[];
+    };
   };
 }
 
@@ -84,7 +95,16 @@ export interface OverlayContent {
 export function overlayHash(c: OverlayContent, animate: number): number {
   const h = new Hasher();
   h.num(c.fade, 100).num(c.dim, 100).num(animate, 1);
-  if (c.room) h.str(c.room.view).num(c.room.static, 20).num(c.room.scare, 1);
+  if (c.room) {
+    h.str(c.room.view).num(c.room.static, 20).num(c.room.scare, 1);
+    if (c.room.guide) h.num(c.room.guide.bearing, 60).num(c.room.guide.dist, 1);
+    const m = c.room.map;
+    if (m) {
+      h.num(m.floor, 1).num(m.x, 4).num(m.z, 4).num(m.yaw, 20);
+      for (const z of m.seen) h.num(z, 1);
+      for (const k of m.marks) h.num(k.x, 2).num(k.z, 2);
+    }
+  }
   h.str(c.minimap ? "m" : "-");
   for (const t of c.texts) {
     if (t.space === "world") continue;

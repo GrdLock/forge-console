@@ -288,6 +288,24 @@ export interface RoomFrame {
   readonly tension: number;
   /** 0 to 3: how sudden this moment is (the page fades it in the gentle setting). */
   readonly scare: number;
+  /**
+   * Where the current task lies, for the compass at the top of the screen: the next point to walk
+   * to (round corners and through doors) and the metres left to the task itself.
+   */
+  readonly guide?: { readonly x: number; readonly z: number; readonly dist: number };
+  /**
+   * The map screen, drawn from the interior's own floor plan: the floor shown, the rooms seen
+   * (indices into that floor's zones; the rest stay dark), where the keeper is and faces, and up
+   * to 8 marked places.
+   */
+  readonly map?: {
+    readonly floor: number;
+    readonly seen: readonly number[];
+    readonly x: number;
+    readonly z: number;
+    readonly yaw: number;
+    readonly marks: readonly { readonly x: number; readonly z: number }[];
+  };
 }
 
 export type Scene3D = LevelScene3D | FrameScene3D;

@@ -50,6 +50,8 @@ export interface Intent {
   readonly move: number;
   /** -1 left, 1 right. */
   readonly turn: number;
+  /** A step sideways: -1 left, 1 right. */
+  readonly strafe?: number;
   readonly sneak: boolean;
   readonly run: boolean;
   /** Pressed this step. */
@@ -253,6 +255,8 @@ export class NightSim implements DoorView {
   yaw = 0;
   pitch = 0;
   speed = 0;
+  /** Sideways speed (a step left or right, L and R). */
+  side = 0;
   stamina = 1;
   bob = 0;
   hidden: string | null = null;
@@ -299,6 +303,15 @@ export class NightSim implements DoorView {
     seenSecs: 0,
   };
   private zonesVisited = new Set<string>();
+  /** Rooms walked into, in order (the map lights them; the HUD names a room on the way in). */
+  get visited(): ReadonlySet<string> {
+    return this.zonesVisited;
+  }
+  /** The room the keeper is in now, and for how long (seconds), for the name shown on entry. */
+  roomNow: string | null = null;
+  roomFor = 0;
+  /** How long a turn has been held: a pad turn starts gentle and builds up. */
+  private turnHeld = 0;
   private lastHourStart: Checkpoint | null = null;
   checkpoint: Checkpoint | null = null;
 
@@ -704,6 +717,10 @@ export class NightSim implements DoorView {
     } else if (intent.torch) this.sub("ui.no-torch", 2.5);
     if (intent.act) this.useFocus();
     const zone = this.b.zoneAt(this.f, cellOf(this.x), cellOf(this.z));
+    if (zone && zone.id !== this.roomNow) {
+      this.roomNow = zone.id;
+      this.roomFor = 0;
+    } else this.roomFor += DT;
     if (zone && !this.zonesVisited.has(zone.id)) {
       this.zonesVisited.add(zone.id);
       this.fire((on) => "zone" in on && on.zone === zone.id, `zone:${zone.id}`);
@@ -728,27 +745,33 @@ export class NightSim implements DoorView {
     const running = intent.run && intent.move > 0 && this.stamina > 0.05;
     const sneaking = intent.sneak && !running;
     const top = running ? tu.run : sneaking ? tu.sneak : tu.walk;
-    const want = intent.move * (intent.move < 0 ? Math.min(top, tu.walk * 0.7) : top);
-    this.speed += clamp(want - this.speed, -DT * 9, DT * 6);
+    const want = intent.move * (intent.move < 0 ? Math.min(top, tu.walk * 0.75) : top);
+    this.speed += clamp(want - this.speed, -DT * 14, DT * 10);
+    const strafe = intent.strafe ?? 0;
+    this.side += clamp(strafe * Math.min(top, tu.walk * 0.85) - this.side, -DT * 14, DT * 10);
     this.stamina = clamp(
       this.stamina + (running ? -DT / tu.stamina : DT / (tu.stamina * 2.2)),
       0,
       1,
     );
-    // smooth turning that builds up, as a pad turn should
-    this.yaw += intent.turn * tu.turn * DEG * DT * (running ? 0.85 : 1);
+    // a pad turn starts gentle (for aiming) and builds to full speed in a third of a second
+    this.turnHeld = intent.turn ? Math.min(1, this.turnHeld + DT * 3) : 0;
+    const ramp = 0.45 + 0.55 * this.turnHeld;
+    this.yaw += intent.turn * tu.turn * ramp * DEG * DT * (running ? 0.85 : 1);
     this.yaw = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw));
     this.pitch += (0 - this.pitch) * DT * 3;
-    if (Math.abs(this.speed) > 0.01) {
-      const dx = Math.sin(this.yaw) * this.speed * DT;
-      const dz = Math.cos(this.yaw) * this.speed * DT;
+    const pace = Math.hypot(this.speed, this.side);
+    if (pace > 0.01) {
+      // forward along the yaw, sideways along its right (x = cos, z = -sin)
+      const dx = (Math.sin(this.yaw) * this.speed + Math.cos(this.yaw) * this.side) * DT;
+      const dz = (Math.cos(this.yaw) * this.speed - Math.sin(this.yaw) * this.side) * DT;
       [this.x, this.z] = slide(this.b, this, this.f, this.x, this.z, dx, dz, BODY, KEEPER);
-      this.bob += Math.abs(this.speed) * DT * 2.1;
+      this.bob += pace * DT * 2.1;
       // noise
       const cell = this.b.cell(this.f, cellOf(this.x), cellOf(this.z));
       const base = running ? tu.noise.run : sneaking ? tu.noise.sneak : tu.noise.walk;
       const r = cell === "~" ? Math.max(base, tu.noise.water) : base;
-      if (Math.floor(this.bob) !== Math.floor(this.bob - Math.abs(this.speed) * DT * 2.1)) {
+      if (Math.floor(this.bob) !== Math.floor(this.bob - pace * DT * 2.1)) {
         this.noises.push({ x: this.x, z: this.z, r });
         this.sounds.push(cell === "~" ? "step-water" : running ? "step-run" : "step");
       }

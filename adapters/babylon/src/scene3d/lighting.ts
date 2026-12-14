@@ -118,7 +118,8 @@ export class LookRig {
 
   /**
    * An interior (session 13c) is lit by its lamps alone, room by room, so it gets a bigger pool:
-   * twice the tier's lights plus two, at most six (a material's limit).
+   * twice the tier's lights plus two, at most five (with the fill, the torch and its bounce,
+   * eight: the most an interior's materials take).
    */
   setIndoor(env: Environment): void {
     this.indoor = true;
@@ -126,7 +127,7 @@ export class LookRig {
   }
 
   private indoorLights(env: Environment): number {
-    return Math.min(6, Math.max(defaultLights(env), this.settings.lights * 2 + 2));
+    return Math.min(5, Math.max(defaultLights(env), this.settings.lights * 2 + 2));
   }
 
   /** The lamps a level may light (its scenery's glowing fixtures). */

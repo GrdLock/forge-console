@@ -122,6 +122,8 @@ export interface Building {
   /** The cell character (space outside). */
   cell(f: number, x: number, y: number): CellChar;
   zoneAt(f: number, x: number, y: number): Zone | null;
+  /** A room by its id, on any floor. */
+  zoneById(id: string): Zone | null;
   /** Door index by id, or -1. */
   door(id: string): number;
 }
@@ -282,6 +284,10 @@ export function parseBuilding(data: BuildingData): Building {
       if (!fl || x < 0 || y < 0 || x >= fl.w || y >= fl.h) return null;
       const zi = fl.zoneOf[y * fl.w + x]!;
       return zi >= 0 ? fl.zones[zi]! : null;
+    },
+    zoneById: (id) => {
+      for (const fl of floors) for (const z of fl.zones) if (z.id === id) return z;
+      return null;
     },
     door: (id) => doorById.get(id) ?? -1,
   };

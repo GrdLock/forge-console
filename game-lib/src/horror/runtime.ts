@@ -150,7 +150,13 @@ export const createHorrorRuntime: RuntimeFactory = (rawCtx: RuntimeContext): Gam
   let storyPanels: readonly string[] = [];
   let storyIndex = 0;
   let storyNext: () => void = () => undefined;
-  let glance = 0;
+  const glance = 0;
+  /** X toggles sneaking; Y held runs. */
+  let sneakOn = false;
+  /** Seconds left of the "task done" flash. */
+  let taskFlash = 0;
+  /** The compass's waypoint, worked out four times a second. */
+  let guideCache: { tick: number; guide: RoomFrame["guide"] } = { tick: -99, guide: undefined };
   let foundFor = 0;
   let pilotWait = 0;
 
@@ -182,6 +188,9 @@ export const createHorrorRuntime: RuntimeFactory = (rawCtx: RuntimeContext): Gam
 
   function startNight(index: number, seed: number): void {
     nightIndex = clamp(index, 0, order.length - 1);
+    sneakOn = false;
+    taskFlash = 0;
+    guideCache = { tick: -99, guide: undefined };
     sim = new NightSim({
       building,
       night: night(),
@@ -193,7 +202,6 @@ export const createHorrorRuntime: RuntimeFactory = (rawCtx: RuntimeContext): Gam
       gentle,
       invulnerable: botAssist,
     });
-    glance = 0;
     screen = "night";
     fade = 1;
   }
@@ -209,11 +217,13 @@ export const createHorrorRuntime: RuntimeFactory = (rawCtx: RuntimeContext): Gam
 
   // ---- input --------------------------------------------------------------------------------
   function intent(): Intent {
+    // up and down walk, left and right turn, L and R step sideways, Y held runs, X sneaks (a toggle)
     return {
       move: padNow.up ? 1 : padNow.down ? -1 : 0,
       turn: padNow.right ? 1 : padNow.left ? -1 : 0,
-      sneak: padNow.l,
-      run: padNow.r,
+      strafe: padNow.r && !padNow.l ? 1 : padNow.l && !padNow.r ? -1 : 0,
+      sneak: sneakOn && !padNow.y,
+      run: padNow.y,
       act: pad.pressed("a"),
       torch: pad.pressed("b"),
       back: pad.pressed("b"),
@@ -233,12 +243,19 @@ export const createHorrorRuntime: RuntimeFactory = (rawCtx: RuntimeContext): Gam
 
   function stepNight(i: Intent): void {
     const s = sim!;
+    if (pad.pressed("x") && s.phase === "rounds" && !s.monitor && !s.hidden && !s.paused) {
+      sneakOn = !sneakOn;
+      sound("click");
+    }
+    const taskBefore = s.currentTask()?.id ?? null;
     s.step(i);
     for (const n of s.sounds) sound(n);
-    glance =
-      padNow.x && !s.paused && !s.monitor && s.phase === "rounds"
-        ? Math.min(1, glance + 0.2)
-        : Math.max(0, glance - 0.2);
+    // a task done: its line flashes and a chime says so
+    if ((s.currentTask()?.id ?? null) !== taskBefore && taskBefore !== null) {
+      taskFlash = 1.6;
+      sound("solved");
+    }
+    taskFlash = Math.max(0, taskFlash - 1 / 60);
     if (s.phase === "dawn") finishNight();
     else if (s.phase === "caught" && s.caughtFor > (gentle ? 1.6 : 1.1)) {
       screen = "found";
@@ -591,6 +608,41 @@ export const createHorrorRuntime: RuntimeFactory = (rawCtx: RuntimeContext): Gam
       ambience: zone?.ambience ?? null,
       tension: gentle ? tension * 0.6 : tension,
       scare: gentle ? Math.min(1, scare) : scare,
+      ...(cctv ? {} : guideFor(s)),
+      ...(screen === "pause" ? { map: mapFor(s) } : {}),
+    };
+  }
+
+  /** The compass: the next point on the way to the current task, and the metres left. */
+  function guideFor(s: NightSim): Pick<RoomFrame, "guide"> {
+    if (s.phase !== "rounds" || s.monitor || s.hidden || s.reading || s.panel) return {};
+    if (tick - guideCache.tick >= 15) {
+      const target = pilotTarget(s);
+      if (!target) guideCache = { tick, guide: undefined };
+      else {
+        const way = waypointTo(s, target);
+        const dist = Math.round(Math.hypot(target.x - s.x, target.z - s.z));
+        guideCache = { tick, guide: { x: way.gx, z: way.gz, dist } };
+      }
+    }
+    return guideCache.guide ? { guide: guideCache.guide } : {};
+  }
+
+  /** The journal's map: the rooms walked into, the keeper, and where the task is. */
+  function mapFor(s: NightSim): NonNullable<RoomFrame["map"]> {
+    const fl = building.floors[s.f]!;
+    const seen: number[] = [];
+    fl.zones.forEach((z, i) => {
+      if (s.visited.has(z.id)) seen.push(i);
+    });
+    const target = pilotTarget(s);
+    return {
+      floor: s.f,
+      seen,
+      x: s.x,
+      z: s.z,
+      yaw: s.yaw,
+      marks: target ? [{ x: target.x, z: target.z }] : [],
     };
   }
 
@@ -646,7 +698,31 @@ export const createHorrorRuntime: RuntimeFactory = (rawCtx: RuntimeContext): Gam
       return;
     }
     const task = s.currentTask();
-    text(c, task ? task.text : "ui.go-lodge", 40, 44, 24, { anchor: "l", color: INK, role: "hud" });
+    const flash = taskFlash > 0 && tick % 20 < 14;
+    text(c, task ? task.text : "ui.go-lodge", 40, 44, 24, {
+      anchor: "l",
+      color: flash ? "#9be8a8" : INK,
+      role: "hud",
+    });
+    // the room's name, for a moment, on the way in
+    const zone = s.roomNow ? building.zoneById(s.roomNow) : null;
+    const open = !s.monitor && !s.hidden;
+    if (open && zone && s.roomFor < 2.6)
+      text(c, zone.name, W / 2, 130, 30, {
+        color: "#efe2c2",
+        alpha: Math.min(1, (2.6 - s.roomFor) * 2, s.roomFor * 4),
+        role: "heading",
+      });
+    if (open && sneakOn)
+      text(c, "ui.sneaking", 40, H - 30, 18, { anchor: "l", color: DIM, role: "small" });
+    // what every button does, always at the foot of the screen
+    if (open)
+      text(c, "ui.keys", W - 40, H - 30, 16, {
+        anchor: "r",
+        color: DIM,
+        alpha: 0.75,
+        role: "small",
+      });
     if (task && (s.stuck > 60 || save.helper))
       text(c, task.hint, 40, 78, 20, { anchor: "l", color: DIM, role: "small" });
     if (s.has("torch")) {
@@ -845,21 +921,47 @@ export const createHorrorRuntime: RuntimeFactory = (rawCtx: RuntimeContext): Gam
         text(c, "ui.card.go", W / 2, H - 50, 24, { color: INK, alpha: pulse(), role: "hud" });
         break;
       }
-      case "pause":
-        dim = 0.65;
-        text(c, "ui.paused", W / 2, 170, 56, { color: "#efe2c2", role: "title" });
-        menuRows(
-          c,
-          [
-            { key: "ui.menu.resume" },
-            { key: "ui.menu.retry" },
-            { key: save.helper ? "ui.menu.helper.on" : "ui.menu.helper.off" },
-            { key: "ui.menu.quit" },
-          ],
-          320,
-          62,
-        );
+      case "pause": {
+        // the journal: the menu on the left, the night's tasks under it, the map on the right
+        dim = 0.8;
+        text(c, "ui.paused", 250, 90, 48, { color: "#efe2c2", role: "title" });
+        const rows = [
+          "ui.menu.resume",
+          "ui.menu.retry",
+          save.helper ? "ui.menu.helper.on" : "ui.menu.helper.off",
+          "ui.menu.quit",
+        ];
+        rows.forEach((key, i) => {
+          const on = i === cursor;
+          text(c, key, 250, 170 + i * 48, on ? 30 : 26, {
+            color: on ? "#f3e3bd" : DIM,
+            role: "menu",
+          });
+        });
+        if (s) {
+          text(c, "ui.journal.tasks", 60, 390, 22, { anchor: "l", color: DIM, role: "heading" });
+          const now = s.currentTask()?.id ?? null;
+          s.night.tasks.forEach((t, i) => {
+            const done = s.taskDone(t.id);
+            text(c, t.text, 60, 428 + i * 32, 19, {
+              anchor: "l",
+              color: t.id === now ? "#f3e3bd" : done ? "#6f8a6f" : DIM,
+              alpha: done || t.id === now ? 1 : 0.6,
+              wrap: 440,
+              role: "small",
+            });
+          });
+          const now2 = s.currentTask();
+          if (now2)
+            text(c, now2.hint, 60, 428 + s.night.tasks.length * 32 + 20, 18, {
+              anchor: "l",
+              color: "#c9b98f",
+              wrap: 440,
+              role: "story",
+            });
+        }
         break;
+      }
       case "found": {
         dim = 0.9;
         const id = s?.caughtBy ?? "";
@@ -950,33 +1052,7 @@ export const createHorrorRuntime: RuntimeFactory = (rawCtx: RuntimeContext): Gam
       pilotWait = 6;
       return { ...NO_BUTTONS, a: true };
     }
-    const path =
-      pathOn(building, { open: () => 1 }, s.f, s.x, s.z, target.x, target.z, KEEPER) ?? [];
-    // aim at the farthest point of the path in clear sight (both shoulders), so it cuts corners
-    // a little and never turns back for the centre of the cell it is in
-    let gx = target.x;
-    let gz = target.z;
-    for (let k = path.length - 1; k >= 1; k--) {
-      const p = path[k]!;
-      const dx = p[0] - s.x;
-      const dz = p[1] - s.z;
-      const l = Math.hypot(dx, dz) || 1;
-      const ox = (-dz / l) * 0.3;
-      const oz = (dx / l) * 0.3;
-      if (
-        k === 1 ||
-        (sightClear(building, s, s.f, s.x + ox, s.z + oz, p[0] + ox, p[1] + oz) &&
-          sightClear(building, s, s.f, s.x - ox, s.z - oz, p[0] - ox, p[1] - oz))
-      ) {
-        gx = p[0];
-        gz = p[1];
-        break;
-      }
-    }
-    if (path.length <= 1) {
-      gx = target.x;
-      gz = target.z;
-    }
+    const { gx, gz, path } = waypointTo(s, target);
     // a shut door on the way: open it
     if (fo && fo.kind === "door" && s.open(fo.index) < 0.5) {
       const d = building.doors[fo.index]!;
@@ -1020,6 +1096,35 @@ export const createHorrorRuntime: RuntimeFactory = (rawCtx: RuntimeContext): Gam
       }
     }
     return best;
+  }
+
+  /**
+   * The next point to head for on the way to `target`: the farthest point of the path in clear
+   * sight (both shoulders), so it cuts corners a little and never turns back for the centre of the
+   * cell it is in. The pilot walks to it and the compass points at it.
+   */
+  function waypointTo(
+    s: NightSim,
+    target: { x: number; z: number },
+  ): { gx: number; gz: number; path: (readonly [number, number])[] } {
+    const path =
+      pathOn(building, { open: () => 1 }, s.f, s.x, s.z, target.x, target.z, KEEPER) ?? [];
+    if (path.length <= 1) return { gx: target.x, gz: target.z, path };
+    for (let k = path.length - 1; k >= 1; k--) {
+      const p = path[k]!;
+      const dx = p[0] - s.x;
+      const dz = p[1] - s.z;
+      const l = Math.hypot(dx, dz) || 1;
+      const ox = (-dz / l) * 0.3;
+      const oz = (dx / l) * 0.3;
+      if (
+        k === 1 ||
+        (sightClear(building, s, s.f, s.x + ox, s.z + oz, p[0] + ox, p[1] + oz) &&
+          sightClear(building, s, s.f, s.x - ox, s.z - oz, p[0] - ox, p[1] - oz))
+      )
+        return { gx: p[0], gz: p[1], path };
+    }
+    return { gx: target.x, gz: target.z, path };
   }
 
   function panelPilot(s: NightSim): PadState {
