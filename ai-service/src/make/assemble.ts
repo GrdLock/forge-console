@@ -1,0 +1,107 @@
+/**
+ * Turns a draft into a checked bundle (session 14), cheapest checks first: the order file from
+ * the design, the package build (shape, limits, hashes, schemas, compile, static check), the
+ * type check, the text filter, kid mode's own rules and the family's whole-game check. The
+ * playtest, facts, variety and look checks come after, on the bundle this returns.
+ */
+import type { Bundle } from "@forge/game-lib";
+import { buildBundle, typecheckModules } from "@forge/game-lib/build";
+import { collectPackageText } from "@forge/game-lib";
+import { screenTexts } from "../safety/filter.ts";
+import type { Design } from "./design.ts";
+import { type Draft, cloneDraft, draftFolder } from "./draft.ts";
+import type { FamilyAdapter } from "./families/types.ts";
+
+export interface AssembleResult {
+  readonly bundle?: Bundle;
+  /** Problems that stop the package, in plain words for the model. */
+  readonly problems: readonly string[];
+  /** Set when the safety filter, not a mistake, stopped it. */
+  readonly blocked?: readonly string[];
+}
+
+/** The draft with the order files code writes (world map, cups, stage list). */
+export function withOrderFiles(draft: Draft, design: Design, family: FamilyAdapter): Draft {
+  const next = cloneDraft(draft);
+  for (const [path, file] of Object.entries(family.orderFiles(design, next)))
+    next.files[path] = file;
+  return next;
+}
+
+/** Kid mode's rules on a package (CLAUDE.md rule 3): no picture or model files, gentle content. */
+export function kidProblems(bundle: Bundle): string[] {
+  const out: string[] = [];
+  for (const [id, a] of Object.entries(bundle.manifest.assets))
+    if (a.kind === "image" || a.kind === "model")
+      out.push(`kid mode: ${id} is a ${a.kind} file; kid-made games use vector looks and pixels`);
+  for (const [path, value] of Object.entries(bundle.data)) {
+    const schema = bundle.manifest.data[path]?.schema;
+    if (schema === "images" && JSON.stringify(value).includes('"asset"'))
+      out.push(`kid mode: ${path} names a picture file; use pixels images instead`);
+    if (schema === "models" && JSON.stringify(value).includes('"gltf"'))
+      out.push(`kid mode: ${path} names a model file; use the library's models`);
+  }
+  if (bundle.manifest.family === "horror") out.push("kid mode: no horror games");
+  const c = bundle.manifest.content;
+  if (c.scary > 1 || c.violence > 1 || (c.jumpScares ?? 0) > 0)
+    out.push("kid mode: the game's content must be gentle (scary and violence at most 1)");
+  return out;
+}
+
+export async function assemble(
+  draft: Draft,
+  design: Design,
+  family: FamilyAdapter,
+): Promise<AssembleResult> {
+  const full = withOrderFiles(draft, design, family);
+  const built = await buildBundle(draftFolder(full));
+  if (!built.bundle) return { problems: built.errors };
+  const bundle = built.bundle;
+
+  const types = typecheckModules(bundle.sources);
+  if (types.length)
+    return { problems: types.slice(0, 8).map((t) => `${t.file}:${t.line}: ${t.message}`) };
+
+  const filter = screenTexts(packageTexts(bundle), draft.mode);
+  if (!filter.allowed)
+    return {
+      problems: filter.reasons.map((r) => `text not allowed in ${draft.mode} mode: ${r}`),
+      blocked: filter.reasons,
+    };
+
+  const kid = draft.mode === "kid" ? kidProblems(bundle) : [];
+  const own = family.familyProblems(bundle);
+  const missing = missingFor(full, family);
+  const problems = [...kid, ...own, ...missing];
+  return problems.length ? { problems } : { bundle, problems: [] };
+}
+
+/**
+ * Every string a player can see, with where it is, for the filter: what game-lib's
+ * `collectPackageText` gives, by key (a test keeps the two the same set).
+ */
+export function packageTexts(bundle: Bundle): { path: string; text: string }[] {
+  const out = [
+    { path: "title", text: bundle.manifest.title },
+    { path: "description", text: bundle.manifest.description },
+    ...Object.entries(bundle.text).map(([k, v]) => ({ path: `text.json ${k}`, text: v })),
+  ];
+  if (out.length !== collectPackageText(bundle).length)
+    throw new Error("packageTexts is out of step with collectPackageText");
+  return out;
+}
+
+/** Text keys and looks the family's runtime needs that the draft lacks. */
+export function missingFor(draft: Draft, family: FamilyAdapter): string[] {
+  const out: string[] = [];
+  const keys = new Set(Object.keys(draft.text));
+  const lostKeys = family.requiredText(draft).filter((k) => !keys.has(k));
+  if (lostKeys.length) out.push(`text.json lacks keys the game shows: ${lostKeys.join(", ")}`);
+  const looks = new Set<string>();
+  for (const f of Object.values(draft.files))
+    if (f.schema === "looks" && typeof f.value === "object" && f.value !== null)
+      for (const k of Object.keys(f.value)) looks.add(k);
+  const lostLooks = family.requiredLooks(draft).filter((l) => !looks.has(l));
+  if (lostLooks.length) out.push(`looks.json lacks looks the game draws: ${lostLooks.join(", ")}`);
+  return out;
+}

@@ -47,14 +47,23 @@ export interface TypeProblem {
 const LIB_FILE = "/forge-lib.d.ts";
 const ES_LIB = "lib.es2022.d.ts";
 
-let esLib: string | undefined;
-function esLibText(): string {
-  // the default library is found next to the TypeScript compiler; a host without it gets a
-  // minimal stand-in, enough for the few lines a game's code holds
-  esLib ??= (ts.sys?.readFile?.(ts.getDefaultLibFilePath({ target: ts.ScriptTarget.ES2022 })) ??
-    "") as string;
-  return esLib;
+/** The folder of TypeScript's own `lib.*.d.ts` files (next to the compiler), if it can be read. */
+let libDir: string | null | undefined;
+function standardLibDir(): string | null {
+  if (libDir !== undefined) return libDir;
+  const file = ts.getDefaultLibFilePath({ target: ts.ScriptTarget.ES2022 }).replace(/\\/g, "/");
+  const dir = file.slice(0, file.lastIndexOf("/") + 1);
+  libDir = ts.sys?.fileExists?.(`${dir}${ES_LIB}`) ? dir : null;
+  return libDir;
 }
+const libCache = new Map<string, string | undefined>();
+function readStandardLib(path: string): string | undefined {
+  const dir = standardLibDir();
+  if (!dir || !path.replace(/\\/g, "/").startsWith(dir)) return undefined;
+  if (!libCache.has(path)) libCache.set(path, ts.sys.readFile(path));
+  return libCache.get(path);
+}
+const sourceCache = new Map<string, ts.SourceFile>();
 
 /** Type problems in the package's modules (empty when the code checks). */
 export function typecheckModules(sources: Readonly<Record<string, string>>): TypeProblem[] {
@@ -68,19 +77,29 @@ export function typecheckModules(sources: Readonly<Record<string, string>>): Typ
     allowImportingTsExtensions: true,
     noEmit: true,
     strict: true,
-    noLib: esLibText() === "",
+    // without TypeScript's own lib files (a host that can't read them) only the game's code
+    // and the library's declarations are checked, which is still most of the value
+    noLib: standardLibDir() === null,
     lib: [ES_LIB],
     types: [],
   };
+  const dir = standardLibDir() ?? "/";
   const host: ts.CompilerHost = {
-    fileExists: (f) => files.has(f) || f.endsWith(ES_LIB),
-    readFile: (f) => files.get(f) ?? (f.endsWith(ES_LIB) ? esLibText() : undefined),
+    fileExists: (f) => files.has(f) || readStandardLib(f) !== undefined,
+    readFile: (f) => files.get(f) ?? readStandardLib(f),
     getSourceFile: (f, version) => {
-      const text = files.get(f) ?? (f.endsWith(ES_LIB) ? esLibText() : undefined);
-      return text === undefined ? undefined : ts.createSourceFile(f, text, version, true);
+      const own = files.get(f);
+      if (own !== undefined) return ts.createSourceFile(f, own, version, true);
+      const cached = sourceCache.get(f);
+      if (cached) return cached;
+      const text = readStandardLib(f);
+      if (text === undefined) return undefined;
+      const sf = ts.createSourceFile(f, text, version, true);
+      sourceCache.set(f, sf);
+      return sf;
     },
-    getDefaultLibFileName: () => `/${ES_LIB}`,
-    getDefaultLibLocation: () => "/",
+    getDefaultLibFileName: () => `${dir}${ES_LIB}`,
+    getDefaultLibLocation: () => dir,
     writeFile: () => {},
     getCurrentDirectory: () => "/",
     getCanonicalFileName: (f) => f,
@@ -111,7 +130,7 @@ export function typecheckModules(sources: Readonly<Record<string, string>>): Typ
   const program = ts.createProgram(roots, options, host);
   const problems: TypeProblem[] = [];
   for (const d of ts.getPreEmitDiagnostics(program)) {
-    if (!d.file || d.file.fileName === LIB_FILE || d.file.fileName.endsWith(ES_LIB)) continue;
+    if (!d.file || !files.has(d.file.fileName) || d.file.fileName === LIB_FILE) continue;
     const { line } = d.file.getLineAndCharacterOfPosition(d.start ?? 0);
     problems.push({
       file: d.file.fileName.slice(1),

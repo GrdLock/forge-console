@@ -1,0 +1,198 @@
+/** The 2D platformer family (game-lib/src/platformer/, guide "Levels" and "Level design"). */
+import { MECHANICS } from "@forge/game-lib";
+import type { Design } from "../design.ts";
+import type { Draft, DraftFile } from "../draft.ts";
+import { type FamilyAdapter, levelFiles, levelIdOf } from "./types.ts";
+
+/** Text keys the platformer runtime shows itself (its screens, HUD, map and stall). */
+export const PLATFORMER_TEXT = [
+  "ui.start",
+  "ui.continue",
+  "ui.paused",
+  "ui.resume",
+  "ui.helper-on",
+  "ui.helper-off",
+  "ui.quit-map",
+  "ui.back-title",
+  "ui.complete",
+  "ui.lanterns",
+  "ui.lanterns-total",
+  "ui.new-lanterns",
+  "ui.coins",
+  "ui.locked",
+  "ui.needs-lanterns",
+  "ui.stall-title",
+  "ui.price",
+  "ui.owned",
+  "ui.equipped",
+  "ui.back",
+  "ui.back-item",
+  "ui.leave",
+  "ui.map-hint",
+  "ui.menu-hint",
+  "ui.skip",
+  "ui.timer",
+] as const;
+
+/** Look ids the platformer runtime draws itself (besides the player's). */
+export const PLATFORMER_LOOKS = [
+  "enemy-walker",
+  "enemy-hopper",
+  "enemy-flyer",
+  "enemy-shell",
+  "enemy-shell-hide",
+  "enemy-roller",
+  "enemy-spiny",
+  "drop",
+  "wave",
+  "coin",
+  "lantern",
+  "lantern-dim",
+  "heart",
+  "heart-empty",
+  "heart-pickup",
+  "boss-heart",
+  "checkpoint",
+  "checkpoint-on",
+  "spring",
+  "goal",
+  "sign",
+  "mover",
+  "helper-icon",
+  "path-dot",
+  "path-dot-dim",
+  "node-level",
+  "node-done",
+  "node-locked",
+  "node-stall",
+  "node-bonus",
+  "star-on",
+  "star-off",
+  "panel",
+  "panel-hi",
+  "swatch",
+] as const;
+
+/** The player's look id from `src/main.ts` (`definePlatformer({ player: "..." })`), if written. */
+export function heroFromCode(draft: Draft, option: string): string | null {
+  const src = draft.sources["src/main.ts"] ?? "";
+  const m = new RegExp(`\\b${option}\\s*:\\s*"([a-z0-9._:-]+)"`).exec(src);
+  return m ? m[1]! : null;
+}
+
+/** Points along a gentle zig-zag across the 32 x 18 map, one per level. */
+function mapPoints(n: number): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    const x = n === 1 ? 16 : 3 + (26 * i) / (n - 1);
+    const y = i % 2 === 0 ? 13 : 8;
+    out.push({ x: Math.round(x * 2) / 2, y });
+  }
+  return out;
+}
+
+export const platformer: FamilyAdapter = {
+  family: "platformer",
+  dimension: "2d",
+  library: "1.3",
+  define: "definePlatformer",
+  heroOption: "player",
+  signatures: MECHANICS,
+  guideTrees: [],
+  guideSections: [
+    "`looks.json`",
+    "`tiles.json`",
+    "`backgrounds.json`",
+    "`tuning.json`",
+    "Levels (`platformer.level`)",
+    "Level parts",
+    "Level design",
+    "World map, shop, story",
+    "Text keys the platformer needs",
+    "Looks the platformer draws itself",
+  ],
+  schemas: [
+    "looks",
+    "images",
+    "style2d",
+    "tiles",
+    "backgrounds",
+    "platformer.tuning",
+    "platformer.level",
+    "platformer.shop",
+    "platformer.story",
+  ],
+  foundation: [
+    { path: "data/looks.json", schema: "looks", required: true, what: "every look" },
+    {
+      path: "data/tiles.json",
+      schema: "tiles",
+      required: true,
+      what: "the themes, including one named map for the world map",
+    },
+    {
+      path: "data/backgrounds.json",
+      schema: "backgrounds",
+      required: true,
+      what: "the backgrounds, including one named map for the world map",
+    },
+    { path: "data/style.json", schema: "style2d", required: true, what: "the drawing style" },
+    { path: "data/tuning.json", schema: "platformer.tuning", required: false, what: "the feel" },
+    { path: "data/images.json", schema: "images", required: false, what: "pixel-art pictures" },
+    { path: "data/shop.json", schema: "platformer.shop", required: false, what: "the stall" },
+    {
+      path: "data/story.json",
+      schema: "platformer.story",
+      required: false,
+      what: "the intro and ending",
+    },
+  ],
+  levelSchema: "platformer.level",
+  levelPath: (index, designId) =>
+    `data/levels/${String(index + 1).padStart(2, "0")}-${designId}.json`,
+  levelNotes:
+    "where it is (its theme and background), the route choices, where the checkpoints go, and the boss if it has one",
+  requiredText: () => [...PLATFORMER_TEXT],
+  requiredLooks(draft) {
+    const hero = heroFromCode(draft, "player");
+    return [...(hero ? [hero] : []), ...PLATFORMER_LOOKS];
+  },
+  orderFiles(design: Design, draft: Draft): Record<string, DraftFile> {
+    const levels = levelFiles(draft, "platformer.level");
+    if (levels.length === 0) return {};
+    const points = mapPoints(levels.length);
+    const perWorld = Math.max(1, Math.ceil(levels.length / 4));
+    const nodes = levels.map(([path, f], i) => {
+      const id = levelIdOf(path);
+      const title = (f.value as { title?: string }).title ?? `level.${id}.title`;
+      return {
+        id: `n${String(i + 1)}`,
+        x: points[i]!.x,
+        y: points[i]!.y,
+        kind: "level" as const,
+        level: id,
+        name: title,
+        world: Math.min(8, 1 + Math.floor(i / perWorld)),
+        ...(i > 0 ? { requires: [levelIdOf(levels[i - 1]![0])] } : {}),
+      };
+    });
+    const edges = nodes.slice(1).map((n, i) => [nodes[i]!.id, n.id] as [string, string]);
+    void design;
+    return {
+      "data/map.json": {
+        schema: "platformer.world-map",
+        value: {
+          background: "map",
+          theme: "map",
+          music: design.music[0] ?? null,
+          start: "n1",
+          nodes,
+          edges,
+          finale: nodes.at(-1)!.id,
+        },
+      },
+    };
+  },
+  familyProblems: () => [],
+  minLevels: 3,
+};

@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./host": "./src/host/index.ts",
+    "./api": "./src/api.ts",
     "./build": "./src/build/index.ts",
     "./worker": "./src/host/worker.ts",
     "./testing": "./src/testing-bundle.ts"

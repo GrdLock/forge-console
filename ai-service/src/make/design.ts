@@ -1,0 +1,204 @@
+/**
+ * A game's design (session 14): what the design task writes before anything is built, and the
+ * plan every later step follows. It is designed from the request, with no reference game in
+ * view, and it always names an art style (cartoon is one choice, never the default).
+ */
+import { BUILTIN_MUSIC, FONT_NAMES, MOODS, SURFACE_KINDS } from "@forge/game-lib";
+import { z } from "zod";
+import { PLAN_STYLES } from "../style.ts";
+import type { Mode } from "../types.ts";
+
+/** The families the AI can make. Horror waits for session 13c to land; see `familyAllowed`. */
+export const DESIGN_FAMILIES = ["platformer", "shooter", "adventure", "racing", "horror"] as const;
+export type DesignFamily = (typeof DESIGN_FAMILIES)[number];
+
+const shortId = z
+  .string()
+  .regex(/^[a-z][a-z0-9-]{0,23}$/, "lower-case letters, digits and dashes, starting with a letter");
+const words = (max: number) => z.string().trim().min(1).max(max);
+const colour = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+
+export const designLevelSchema = z
+  .object({
+    /** A short slug for the level (its file is named from it). */
+    id: shortId,
+    name: words(30),
+    challenge: z.number().int().min(1).max(5),
+    /** The one idea the level is built around, from the family's list. */
+    signature: z.string().regex(/^[a-z0-9-]{1,24}$/),
+    setPiece: words(100),
+    /** What is new here, compared with the levels before. */
+    twist: words(100),
+    /** The family's own notes for this level: its place, boss, track, tool... */
+    notes: words(300),
+  })
+  .strict();
+export type DesignLevel = z.infer<typeof designLevelSchema>;
+
+export const designSchema = z
+  .object({
+    title: words(40),
+    premise: words(200),
+    /** The plan the player reads: one or two sentences, ending with a question. */
+    summary: words(240),
+    family: z.enum(DESIGN_FAMILIES),
+    world: z.object({ setting: words(160), tone: words(60) }).strict(),
+    cast: z
+      .array(
+        z
+          .object({
+            id: shortId,
+            name: words(30),
+            role: words(60),
+            look: words(160),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(7),
+    style: z
+      .object({
+        style: z.enum(PLAN_STYLES),
+        /** A few words: "WWII period", "16-colour pixel art". */
+        note: words(40),
+        /** Why this style fits the request (or, when the request said nothing, why it was chosen). */
+        why: words(160),
+        palette: z.array(colour).min(5).max(8),
+        lettering: z.object({ title: z.enum(FONT_NAMES), body: z.enum(FONT_NAMES) }).strict(),
+        /** 2D: the drawing style's choices (style.json). */
+        look2d: z
+          .object({
+            outline: z.number().int().min(0).max(4),
+            highlight: z.boolean(),
+            eye: z.enum(["cartoon", "simple", "none"]),
+            fx: z.enum(["cartoon", "period"]),
+            pixel: z.number().int().min(2).max(6).optional(),
+          })
+          .strict()
+          .optional(),
+        /** 3D: the world's look. */
+        look3d: z
+          .object({
+            mood: z.enum(MOODS),
+            surfaces: z.array(z.enum(SURFACE_KINDS)).min(1).max(8),
+            wear: z.number().min(0).max(1),
+            saturation: z.number().min(0).max(1.5),
+          })
+          .strict()
+          .optional(),
+      })
+      .strict(),
+    levels: z.array(designLevelSchema).min(3).max(8),
+    finale: words(160),
+    secret: words(160),
+    music: z
+      .array(z.enum(BUILTIN_MUSIC as unknown as [string, ...string[]]))
+      .min(1)
+      .max(6),
+    content: z
+      .object({
+        scary: z.number().int().min(0).max(3),
+        violence: z.number().int().min(0).max(3),
+      })
+      .strict(),
+    /** What the request implies the game has, in the family's fact names, for the facts check. */
+    expect: z
+      .array(
+        z
+          .object({
+            fact: z.string().regex(/^[a-z0-9._-]{1,40}$/),
+            op: z.enum([">=", "=="]),
+            value: z.number().int().min(0).max(999),
+          })
+          .strict(),
+      )
+      .max(8),
+  })
+  .strict();
+export type Design = z.infer<typeof designSchema>;
+
+/** Two-dimensional families and three-dimensional ones. */
+export const DIMENSION: Readonly<Record<DesignFamily, "2d" | "3d">> = {
+  platformer: "2d",
+  shooter: "2d",
+  adventure: "2d",
+  racing: "3d",
+  horror: "3d",
+};
+
+/** Families a mode may make: no horror in kid mode (until session 18's content settings). */
+export function familyAllowed(family: DesignFamily, mode: Mode, available: readonly string[]) {
+  if (!available.includes(family)) return false;
+  return !(mode === "kid" && family === "horror");
+}
+
+/**
+ * Rules a schema can't say: returns plain problems for the model to fix (empty when fine).
+ * `signatures` is the family's list; `levelRange` is the profile's.
+ */
+export function designProblems(
+  design: Design,
+  options: {
+    readonly mode: Mode;
+    readonly families: readonly string[];
+    readonly signatures: readonly string[];
+    readonly levelRange: readonly [number, number];
+  },
+): string[] {
+  const out: string[] = [];
+  if (!familyAllowed(design.family, options.mode, options.families))
+    out.push(
+      options.mode === "kid" && design.family === "horror"
+        ? "horror games can't be made in kid mode; pick another kind of game"
+        : `the family "${design.family}" can't be made yet; pick one of ${options.families.join(", ")}`,
+    );
+  const [min, max] = options.levelRange;
+  if (design.levels.length < min || design.levels.length > max)
+    out.push(`make ${min} to ${max} levels (this design has ${design.levels.length})`);
+  const ids = new Set<string>();
+  design.levels.forEach((level, i) => {
+    if (ids.has(level.id)) out.push(`two levels have the id "${level.id}"`);
+    ids.add(level.id);
+    if (!options.signatures.includes(level.signature))
+      out.push(
+        `level "${level.id}": signature "${level.signature}" is not one of ${options.signatures.join(", ")}`,
+      );
+    const prev = design.levels[i - 1];
+    if (prev && prev.signature === level.signature && level.signature !== "boss")
+      out.push(`levels "${prev.id}" and "${level.id}" share a signature in a row`);
+  });
+  const first = design.levels[0]?.challenge ?? 1;
+  const last = design.levels.at(-1)?.challenge ?? 1;
+  if (last < first) out.push("the challenge should rise across the game, not fall");
+  const castIds = new Set<string>();
+  for (const c of design.cast) {
+    if (castIds.has(c.id)) out.push(`two cast members have the id "${c.id}"`);
+    castIds.add(c.id);
+  }
+  const is3d = DIMENSION[design.family] === "3d";
+  if (is3d && !design.style.look3d) out.push("a 3D game needs style.look3d (mood, surfaces, wear)");
+  if (!is3d && !design.style.look2d)
+    out.push("a 2D game needs style.look2d (outline, highlight, eye, fx)");
+  if (design.style.style === "pixel" && !is3d && !design.style.look2d?.pixel)
+    out.push("a pixel-art 2D game needs style.look2d.pixel (2 to 6)");
+  if (options.mode === "kid" && (design.content.scary > 1 || design.content.violence > 1))
+    out.push("kid mode: content.scary and content.violence must be 0 or 1");
+  return out;
+}
+
+/** Every word in a design a person may read, for the safety filter. */
+export function designText(design: Design): string[] {
+  return [
+    design.title,
+    design.premise,
+    design.summary,
+    design.world.setting,
+    design.world.tone,
+    ...design.cast.flatMap((c) => [c.name, c.role, c.look]),
+    design.style.note,
+    design.style.why,
+    ...design.levels.flatMap((l) => [l.name, l.setPiece, l.twist, l.notes]),
+    design.finale,
+    design.secret,
+  ];
+}
