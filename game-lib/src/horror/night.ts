@@ -701,7 +701,7 @@ export class NightSim implements DoorView {
     if (intent.torch && (this.torchOn || this.has("torch"))) {
       this.torchOn = !this.torchOn;
       this.sounds.push("torch");
-    }
+    } else if (intent.torch) this.sub("ui.no-torch", 2.5);
     if (intent.act) this.useFocus();
     const zone = this.b.zoneAt(this.f, cellOf(this.x), cellOf(this.z));
     if (zone && !this.zonesVisited.has(zone.id)) {
@@ -848,6 +848,7 @@ export class NightSim implements DoorView {
         )
       )
         return;
+      if (!opening) this.clearDoorway(fo.index);
       this.doorTarget[fo.index] = opening ? 1 : 0;
       this.sounds.push(opening ? "door-open" : "door-shut");
       this.noises.push({ x: (d.x + 0.5) * CELL, z: (d.y + 0.5) * CELL, r: this.tuning.noise.door });
@@ -1085,12 +1086,31 @@ export class NightSim implements DoorView {
     }
   }
 
+  /**
+   * A door shutting on the keeper steps them back out of its doorway, to the side they are on:
+   * a shut door is solid, and a body left inside it could never move again.
+   */
+  private clearDoorway(i: number): void {
+    const d = this.b.doors[i]!;
+    if (d.floor !== this.f) return;
+    const x0 = d.x * CELL;
+    const z0 = d.y * CELL;
+    const nx = Math.max(x0, Math.min(this.x, x0 + CELL));
+    const nz = Math.max(z0, Math.min(this.z, z0 + CELL));
+    if ((this.x - nx) ** 2 + (this.z - nz) ** 2 >= BODY * BODY) return;
+    const out = BODY + 0.02;
+    // the passage runs across the door's axis: an "x" door (walls left and right) is crossed along z
+    if (d.axis === "x") this.z = this.z < z0 + CELL / 2 ? z0 - out : z0 + CELL + out;
+    else this.x = this.x < x0 + CELL / 2 ? x0 - out : x0 + CELL + out;
+  }
+
   private toggleShutter(side: "left" | "right" | "hatch"): void {
     const lh = this.lastHour!;
     if (lh.dead) return;
     const i = this.doorOf(side);
     if (i < 0) return;
     lh.shut[side] = !lh.shut[side];
+    if (lh.shut[side]) this.clearDoorway(i);
     this.doorTarget[i] = lh.shut[side] ? 0 : 1;
     this.sounds.push(lh.shut[side] ? "shutter-down" : "shutter-up");
   }

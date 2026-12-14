@@ -12,6 +12,7 @@ import {
   checkLevelScene3d,
   createHorrorRuntime,
   defineHorror,
+  horror,
 } from "@forge/game-lib";
 import { vocabularyFor } from "@forge/game-lib/host";
 import { buildBundle } from "@forge/game-lib/build";
@@ -80,5 +81,64 @@ describe("The Keeper of Wexley Hall", () => {
     const r = checkLevelScene3d(level, vocabularyFor(bundle));
     expect(r.faults).toEqual([]);
     expect(r.scene?.interior?.floors[0]?.w).toBe(34);
+  });
+});
+
+describe("Wexley's doors", () => {
+  it("a door shut on the keeper steps them out of the doorway, free to walk away", () => {
+    const { NightSim, parseBuilding, DEFAULT_TUNING } = horror;
+    const data = (p: string) => bundle.data[p] as never;
+    const building = parseBuilding(data("data/building.json"));
+    const sim = new NightSim({
+      building,
+      night: data("data/nights/1-inventory.json"),
+      threats: data("data/threats.json"),
+      tuning: DEFAULT_TUNING,
+      seed: 1,
+      puzzleSeed: 1,
+      helper: false,
+      gentle: false,
+      invulnerable: true,
+    });
+    const i = building.doors.findIndex((d) => d.x === 10 && d.y === 6);
+    expect(i).toBeGreaterThanOrEqual(0);
+    const still = {
+      move: 0,
+      turn: 0,
+      sneak: false,
+      run: false,
+      act: false,
+      torch: false,
+      back: false,
+      up: false,
+      down: false,
+      left: false,
+      right: false,
+    };
+    // let the night begin, then stand in the doorway
+    for (let k = 0; k < 60; k++) sim.step(still as never);
+    sim.f = 0;
+    sim.x = 10.5 * 2;
+    sim.z = 6.5 * 2 - 0.4;
+    sim.yaw = 0;
+    expect(sim.focus()).toEqual({ kind: "door", index: i });
+    sim.step({ ...still, act: true } as never);
+    for (let k = 0; k < 60; k++) sim.step(still as never);
+    const at = { x: sim.x, z: sim.z };
+    // the body is clear of the door's cell (20..22, 12..14)
+    const nx = Math.max(20, Math.min(at.x, 22));
+    const nz = Math.max(12, Math.min(at.z, 14));
+    expect(Math.hypot(at.x - nx, at.z - nz)).toBeGreaterThan(0.3);
+    for (let k = 0; k < 30; k++) sim.step({ ...still, move: -1 } as never);
+    expect(Math.hypot(sim.x - at.x, sim.z - at.z)).toBeGreaterThan(0.3);
+  });
+
+  it("the keeper starts night 1 with the torch, and its button works at once", () => {
+    const game = createHorrorRuntime(ctxFor(false)).test;
+    game.start(game.levels()[0]!, { seed: 1, assist: { invulnerable: true } });
+    for (let k = 0; k < 120; k++) game.step(NO_BUTTONS);
+    game.step({ ...NO_BUTTONS, b: true });
+    game.step(NO_BUTTONS);
+    expect(game.facts().torch).toBe(true);
   });
 });

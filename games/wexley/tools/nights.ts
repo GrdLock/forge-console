@@ -24,10 +24,17 @@ const night1 = {
   new: { threat: "lamplighter", tool: "torch", room: "wax-hall" },
   hourSeconds: 70,
   rounds: 4,
-  start: { at: "lodge-seat", facing: 0, items: [], flags: [], battery: 1, torch: false },
+  // the keeper starts with the torch: much of the hall is dark from the first minute
+  start: {
+    at: "lodge-seat",
+    facing: 0,
+    items: ["torch"],
+    flags: ["torch"],
+    battery: 1,
+    torch: false,
+  },
   tasks: [
     { id: "order", text: "task.order", hint: "hint.order" },
-    { id: "torch", text: "task.torch", hint: "hint.torch" },
     { id: "cameras", text: "task.cameras", hint: "hint.cameras" },
     { id: "tag", text: "task.tag", hint: "hint.tag", done: { flag: "tagged" } },
     { id: "locker", text: "task.locker", hint: "hint.locker" },
@@ -49,15 +56,6 @@ const night1 = {
       kind: "note",
       prompt: "prompt.logbook",
       do: [{ read: "note.logbook" }],
-    },
-    {
-      id: "torch",
-      at: [7, 17],
-      h: 1.4,
-      kind: "pickup",
-      prompt: "prompt.torch",
-      if: { flag: "order" },
-      do: [{ give: "torch" }, { flag: "torch" }, { sub: "sub.torch" }],
     },
     {
       id: "monitor",

@@ -649,13 +649,20 @@ export const createHorrorRuntime: RuntimeFactory = (rawCtx: RuntimeContext): Gam
     text(c, task ? task.text : "ui.go-lodge", 40, 44, 24, { anchor: "l", color: INK, role: "hud" });
     if (task && (s.stuck > 60 || save.helper))
       text(c, task.hint, 40, 78, 20, { anchor: "l", color: DIM, role: "small" });
-    if (s.battery < 1 || s.torchOn)
+    if (s.has("torch")) {
       text(c, "ui.battery", W - 40, 80, 20, {
         anchor: "r",
         args: [Math.round(s.battery * 100)],
         color: s.battery < 0.15 ? WARN : DIM,
         role: "small",
       });
+      // the torch's button, always in sight while there is a torch to switch
+      text(c, s.torchOn ? "ui.torch-off" : "ui.torch-on", W - 40, 110, 18, {
+        anchor: "r",
+        color: DIM,
+        role: "small",
+      });
+    }
     if (s.monitor) {
       const cam = building.cameras[s.monitorCam];
       if (cam) text(c, cam.name, 60, 92, 26, { anchor: "l", color: "#cfe8cf", role: "hud" });

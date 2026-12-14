@@ -14,8 +14,8 @@
   "start": {
     "at": "lodge-seat",
     "facing": 0,
-    "items": [],
-    "flags": [],
+    "items": ["torch"],
+    "flags": ["torch"],
     "battery": 1,
     "torch": false
   },
@@ -24,11 +24,6 @@
       "id": "order",
       "text": "task.order",
       "hint": "hint.order"
-    },
-    {
-      "id": "torch",
-      "text": "task.torch",
-      "hint": "hint.torch"
     },
     {
       "id": "cameras",
@@ -79,27 +74,6 @@
       "do": [
         {
           "read": "note.logbook"
-        }
-      ]
-    },
-    {
-      "id": "torch",
-      "at": [7, 17],
-      "h": 1.4,
-      "kind": "pickup",
-      "prompt": "prompt.torch",
-      "if": {
-        "flag": "order"
-      },
-      "do": [
-        {
-          "give": "torch"
-        },
-        {
-          "flag": "torch"
-        },
-        {
-          "sub": "sub.torch"
         }
       ]
     },

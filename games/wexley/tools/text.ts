@@ -36,6 +36,9 @@ export const TEXT: Record<string, string> = {
   "ui.hour.5": "5 AM",
   "ui.hour.6": "6 AM",
   "ui.battery": "Torch {0}%",
+  "ui.torch-on": "{btn:b} Torch on",
+  "ui.torch-off": "{btn:b} Torch off",
+  "ui.no-torch": "No torch yet.",
   "ui.power": "Power {0}%",
   "ui.power.out": "The lodge's power has gone.",
   "ui.go-lodge": "Go back to the lodge and sit at the desk.",
@@ -129,7 +132,7 @@ export const TEXT: Record<string, string> = {
   "sub.front": "Locked from outside until the morning.",
 
   "note.work-order":
-    "HALLORAN & DEAN, AUCTIONEERS. Night keeper's duties, Wexley Hall. Take the torch from the lodge. Check the cameras. Tag the wax figures in catalogue order (cases 1, 2, 3). Keep the lodge from five o'clock: the shutters lock from inside. Do not leave before six.",
+    "HALLORAN & DEAN, AUCTIONEERS. Night keeper's duties, Wexley Hall. Keep the torch with you. Check the cameras. Tag the wax figures in catalogue order (cases 1, 2, 3). Keep the lodge from five o'clock: the shutters lock from inside. Do not leave before six.",
   "note.logbook":
     "Logbook, T. Marsh. Night 3: the lamplighter was in a different place on camera 2. Told the day man. He laughed. Night 4: don't turn your back on it. Keep it lit. When it's lit it can't",
   "note.clock":
