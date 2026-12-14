@@ -641,6 +641,8 @@ If time runs short, the Moonlight Run's new boss art is cut first: it reuses the
 
 ## Questions for the owner (each with a recommended default)
 
+**Answered 2026-12-14:** the owner took every recommended default below ("go with your best recommendations, as this is just a reference game"). For question 6, the font files go in `.forge/downloads/fonts/` (gitignored) for step 6 to import. Until they are there, the build uses the fallbacks, and the report says so.
+
 1. **Name and cast.**
    - Recommended: *Sparkwing Squadron* as the title, with the pilot Wren Ashby, Squadron Leader Isa Morrow, Chief Hollis Brand and the wingmates Dutch and Penny.
    - The country is Halcyra, the enemy the Iron Armada under Admiral Corvane, and the plane the *Swift*.
