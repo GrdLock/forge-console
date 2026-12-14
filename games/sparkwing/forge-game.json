@@ -1,8 +1,8 @@
 {
   "format": "game/1",
   "id": "sparkwing",
-  "title": "Sparkwing and the Six Sky Chimes",
-  "description": "Fly Zuzu's little Sparkwing over six islands and bring home the Sky Chimes that Tinker Gristle wound away.",
+  "title": "Sparkwing Squadron",
+  "description": "Fly Halcyra's last fighter squadron up the Tidewater Coast, break the Iron Armada's blockade and light the six lighthouses again.",
   "dimension": "2d",
   "family": "shooter",
   "library": "1.3",
@@ -88,6 +88,9 @@
       "kind": "image"
     },
     "bullet-tracer": {
+      "kind": "image"
+    },
+    "cast": {
       "kind": "image"
     },
     "cloud-day": {
@@ -459,6 +462,6 @@
   },
   "content": {
     "scary": 0,
-    "violence": 1
+    "violence": 2
   }
 }

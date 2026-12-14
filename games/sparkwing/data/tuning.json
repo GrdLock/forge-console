@@ -4,5 +4,14 @@
   "helperPips": 5,
   "speed": 9,
   "focus": 4.5,
-  "scroll": 1.25
+  "scroll": 1.25,
+  "fx": {
+    "plate": "debris",
+    "down": "smoke",
+    "lost": "debris"
+  },
+  "flyover": {
+    "look": "strike-flight",
+    "time": 1.6
+  }
 }

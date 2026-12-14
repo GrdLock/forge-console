@@ -9,6 +9,7 @@ import { GROUND, PARTS, PICKUPS, SHIPS } from "./fleet.ts";
 import { SOUT, paintPart, paintShip } from "./ships.ts";
 import { PAINTERS, THEMES, scaleOf } from "./terrain.ts";
 import { paintAirfield, paintTitle } from "./title.ts";
+import { paintCast } from "./cast.ts";
 import { BULLETS, MARKS, clouds, mark, paper, plate } from "./ui.ts";
 
 export interface Job {
@@ -54,6 +55,8 @@ const jobs: Job[] = [
   { id: "ui-menu-small", scale: 80, paint: () => plate(7, 4.2, 205) },
   { id: "ui-menu-wide", scale: 80, paint: () => plate(16, 10, 206) },
   { id: "ui-story", scale: 80, paint: () => paper(22, 3.4, 207) },
+  // the story's and the fight's small pieces, one 128 px frame each, in CAST order
+  { id: "cast", scale: 80, grid: [128, 128], paint: () => sheet(128, 128, paintCast()) },
   // the HUD marks share one sheet, one 64 px frame each, in MARKS order (pip, pip-empty, bomb, life)
   {
     id: "hud-marks",

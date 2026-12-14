@@ -19,6 +19,11 @@
     "asset": "bullet-tracer",
     "scale": 80
   },
+  "cast": {
+    "asset": "cast",
+    "grid": [128, 128],
+    "scale": 80
+  },
   "cloud-day": {
     "asset": "cloud-day",
     "scale": 40,

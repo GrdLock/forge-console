@@ -26,6 +26,29 @@ const KINDS: Record<string, (keyof typeof CODE)[]> = {
   shallow: ["shallow", "pond"],
 };
 
+/** Where a missing kind borrows its picture: a kind in the same theme, or `theme:kind`. */
+const FALLBACK: Partial<Record<keyof typeof CODE, string[]>> = {
+  river: ["shallow", "deep"],
+  pond: ["shallow", "deep"],
+  shallow: ["deep"],
+  deep: ["shallow"],
+  dirt: ["sand", "cliff", "fjord:rock"],
+  road: ["dirt", "dock", "deck", "docks:road"],
+  field: ["grass", "marsh"],
+  forest: ["fjord:forest"],
+  grass: ["field", "marsh", "snow"],
+  marsh: ["grass"],
+  sand: ["dirt", "snow"],
+  snow: ["ice", "sand"],
+  ice: ["snow", "shallow"],
+  dock: ["deck", "road", "storm:dock"],
+  deck: ["dock", "road", "storm:deck"],
+  roof: ["deck", "dock", "cliff", "storm:deck"],
+  cliff: ["fjord:rock"],
+  mesa: ["cliff", "fjord:rock"],
+  crag: ["cliff", "fjord:rock"],
+};
+
 export const WW_TILES: Record<string, { styles: Record<string, Record<string, string>> }> =
   Object.fromEntries(
     Object.entries(THEMES).map(([theme, kinds]) => {
@@ -40,6 +63,27 @@ export const WW_TILES: Record<string, { styles: Record<string, Record<string, st
             front: "#86847e",
             texture: `tx-${theme}-${kind}`,
           };
+      // a kind the stage's palette has no picture for borrows a near one (`FALLBACK`), so no
+      // tile is ever left in the old cartoon colours
+      for (const kind of Object.keys(CODE) as (keyof typeof CODE)[]) {
+        const code = String(CODE[kind]);
+        if (styles[code] || kind === "sky" || kind === "girder" || kind === "cloud") continue;
+        for (const near of FALLBACK[kind] ?? []) {
+          const [from, k] = near.includes(":") ? near.split(":") : [theme, near];
+          const got = from === theme ? styles[String(CODE[k as keyof typeof CODE])] : undefined;
+          const pal = from !== theme ? THEMES[from!]?.[k!]?.[1] : undefined;
+          if (got) styles[code] = got;
+          else if (pal)
+            styles[code] = {
+              fill: pal.mid,
+              edge: pal.lo,
+              accent: pal.hi,
+              front: "#86847e",
+              texture: `tx-${from}-${k}`,
+            };
+          if (styles[code]) break;
+        }
+      }
       // girders and cloud floors keep a plain look in every theme
       styles[String(CODE.girder)] = {
         fill: "#4a4c4e",
@@ -47,11 +91,12 @@ export const WW_TILES: Record<string, { styles: Record<string, Record<string, st
         accent: "#6a6c6e",
         front: "#1e2022",
       };
+      // a cloud floor is the storm's grey, not snow
       styles[String(CODE.cloud)] = {
-        fill: "#dfe3e6",
-        edge: "#b6bec4",
-        accent: "#f2f4f4",
-        front: "#8e989e",
+        fill: "#9ca4aa",
+        edge: "#7a8288",
+        accent: "#b8bec2",
+        front: "#5e666c",
       };
       return [`ww-${theme}`, { styles }];
     }),
@@ -244,10 +289,27 @@ const MARK_FRAMES: Record<string, number> = {
   "hud-life": 3,
 };
 
+/** The cast sheet's frames (paint/cast.ts, in its CAST order), centred, at a tile and a half. */
+const CAST_FRAMES = ["chute", "boat", "light", "light-on", "emblem", "radio", "rocket"];
+const castLook = (frame: number, tiles: number): Look => ({
+  size: [tiles * 0.4, tiles * 0.4],
+  parts: [
+    {
+      shapes: [
+        { t: "image", img: "cast", frame, x: -tiles / 2, y: -tiles / 2, w: tiles, h: tiles },
+      ],
+    },
+  ],
+});
+const CAST_SIZE: Record<string, number> = { rocket: 0.9, emblem: 2.4, radio: 1.8 };
+
 export const WW_LOOKS: Record<string, Look> = Object.fromEntries([
   ...Object.entries(UI)
     .filter(([, img]) => IMAGES[img])
     .map(([look, img]): [string, Look] => [`ww-${look}`, panel(img)]),
+  ...(IMAGES["cast"]
+    ? CAST_FRAMES.map((n, i): [string, Look] => [`ww-${n}`, castLook(i, CAST_SIZE[n] ?? 1.5)])
+    : []),
   ...(IMAGES["hud-marks"]
     ? Object.entries(MARK_FRAMES).map(([look, f]): [string, Look] => [
         `ww-${look}`,
@@ -260,6 +322,7 @@ export const WW_LOOKS: Record<string, Look> = Object.fromEntries([
         !id.startsWith("tx-") &&
         !id.startsWith("ui-") &&
         !id.startsWith("hud-") &&
+        id !== "cast" &&
         !id.startsWith("cloud-"),
     )
     .map((id): [string, Look] => {

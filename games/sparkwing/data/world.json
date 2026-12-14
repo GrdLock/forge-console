@@ -7,18 +7,18 @@
     "row": 170
   },
   "callsigns": [
-    "cs.ace",
-    "cs.breeze",
-    "cs.comet",
-    "cs.dash",
-    "cs.echo",
-    "cs.flicker",
-    "cs.gusty",
-    "cs.hopper",
-    "cs.jet",
     "cs.kestrel",
-    "cs.loop",
-    "cs.mango"
+    "cs.ranger",
+    "cs.swift",
+    "cs.comet",
+    "cs.falcon",
+    "cs.badger",
+    "cs.lark",
+    "cs.tempest",
+    "cs.rook",
+    "cs.lancer",
+    "cs.gannet",
+    "cs.piper"
   ],
   "map": {
     "harbour": [300, 560],

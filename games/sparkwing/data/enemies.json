@@ -11,7 +11,8 @@
         "chance": 0.4,
         "count": 1
       }
-    ]
+    ],
+    "death": "wreck"
   },
   "redglider": {
     "look": "glider-red",
@@ -26,7 +27,9 @@
         "chance": 0.35,
         "count": 1
       }
-    ]
+    ],
+    "death": "wreck",
+    "crew": true
   },
   "buoy": {
     "look": "buoy",
@@ -41,7 +44,8 @@
         "chance": 1,
         "count": 2
       }
-    ]
+    ],
+    "death": "sink"
   },
   "duckboat": {
     "look": "duckboat",
@@ -61,7 +65,9 @@
         "chance": 1,
         "count": 1
       }
-    ]
+    ],
+    "death": "sink",
+    "crew": true
   },
   "tugpup": {
     "look": "tugpup",
@@ -74,7 +80,8 @@
         "chance": 0.5,
         "count": 1
       }
-    ]
+    ],
+    "death": "wreck"
   },
   "bargegun": {
     "look": "barge-turret",
@@ -139,7 +146,9 @@
         "chance": 0.6,
         "count": 1
       }
-    ]
+    ],
+    "death": "wreck",
+    "crew": true
   },
   "hopkite": {
     "look": "hopkite",
@@ -154,7 +163,9 @@
         "chance": 0.25,
         "count": 1
       }
-    ]
+    ],
+    "death": "wreck",
+    "crew": true
   },
   "nest": {
     "look": "nest-turret",
@@ -184,7 +195,7 @@
     "air": false,
     "armour": "shell",
     "fire": ["ring14"],
-    "death": "boom-big",
+    "death": "sink",
     "drops": [
       {
         "item": "star",
@@ -196,7 +207,8 @@
         "chance": 0.5,
         "count": 1
       }
-    ]
+    ],
+    "crew": true
   },
   "moth": {
     "look": "moth",
@@ -210,7 +222,9 @@
         "chance": 0.5,
         "count": 1
       }
-    ]
+    ],
+    "death": "wreck",
+    "crew": true
   },
   "lanternbarge": {
     "look": "lantern-barge",
@@ -219,7 +233,7 @@
     "size": 0.9,
     "air": false,
     "fire": ["bloom-big"],
-    "death": "boom-big",
+    "death": "sink",
     "drops": [
       {
         "item": "star",
@@ -231,7 +245,8 @@
         "chance": 0.5,
         "count": 1
       }
-    ]
+    ],
+    "crew": true
   },
   "snowtank": {
     "look": "snowtank",
@@ -261,7 +276,9 @@
         "chance": 0.5,
         "count": 1
       }
-    ]
+    ],
+    "death": "wreck",
+    "crew": true
   },
   "sled": {
     "look": "sled",
@@ -276,7 +293,9 @@
         "chance": 1,
         "count": 1
       }
-    ]
+    ],
+    "death": "sink",
+    "crew": true
   },
   "rivet": {
     "look": "rivet",
@@ -291,7 +310,9 @@
         "chance": 0.5,
         "count": 1
       }
-    ]
+    ],
+    "death": "wreck",
+    "crew": true
   },
   "cranearm": {
     "look": "crane-arm",
@@ -366,7 +387,9 @@
         "chance": 1,
         "count": 3
       }
-    ]
+    ],
+    "death": "wreck",
+    "crew": true
   },
   "junk": {
     "look": "junk",
@@ -379,7 +402,8 @@
         "chance": 0.6,
         "count": 1
       }
-    ]
+    ],
+    "death": "wreck"
   },
   "starbell": {
     "look": "starbell",
@@ -393,7 +417,9 @@
         "chance": 1,
         "count": 4
       }
-    ]
+    ],
+    "death": "wreck",
+    "crew": true
   },
   "cache": {
     "look": "cache",

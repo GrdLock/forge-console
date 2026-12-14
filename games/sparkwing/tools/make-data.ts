@@ -19,6 +19,7 @@ import { tower } from "./tower.ts";
 import { LOOKS } from "./looks.ts";
 import { BONUS, STAGES, STORY, TEXT, WORLD } from "./text.ts";
 import { IMAGES, STYLE, WW_BACKGROUNDS, WW_LOOKS, WW_TILES } from "./ww.ts";
+import { TUNING_WW, remakeBosses, remakeEnemies, remakeLooks, remakeStage } from "./remake.ts";
 
 const root = join(import.meta.dirname, "..");
 const write = (path: string, value: unknown) => {
@@ -45,8 +46,8 @@ const BUILT: Record<string, () => Record<string, unknown>> = {
 const story = STAGES.filter((s) => BUILT[s]);
 const bonus = BUILT[BONUS] ? BONUS : undefined;
 
-// the WWII look (session 13d) sits beside the old one until the stages are rebuilt on it
-put("data/looks.json", "looks", { ...LOOKS, ...WW_LOOKS });
+// Sparkwing Squadron (session 13d): the painted look under the old look names (tools/remake.ts)
+put("data/looks.json", "looks", remakeLooks({ ...LOOKS, ...WW_LOOKS }));
 put("data/tiles.json", "tiles", { ...TILES, ...WW_TILES });
 put("data/backgrounds.json", "backgrounds", { ...BACKGROUNDS, ...WW_BACKGROUNDS });
 put("data/images.json", "images", IMAGES);
@@ -57,10 +58,10 @@ put("data/world.json", "shooter.world", {
   ...(bonus ? { bonus } : { bonus: undefined }),
   map: Object.fromEntries(Object.entries(WORLD.map).filter(([k]) => BUILT[k])),
 });
-put("data/enemies.json", "shooter.enemies", ENEMIES);
+put("data/enemies.json", "shooter.enemies", remakeEnemies(ENEMIES));
 put("data/patterns.json", "shooter.patterns", PATTERNS);
 put("data/weapons.json", "shooter.weapons", WEAPONS);
-put("data/bosses.json", "shooter.bosses", BOSSES);
+put("data/bosses.json", "shooter.bosses", remakeBosses(BOSSES));
 // while the game is being built, panels on a stage not written yet stand on the first one
 const built = (id: string) => (BUILT[id] ? id : "harbour");
 put("data/story.json", "shooter.story", {
@@ -70,12 +71,12 @@ put("data/story.json", "shooter.story", {
       .map(([k, panels]) => [k, panels.map((pn) => ({ ...pn, stage: built(pn.stage) }))]),
   ),
 });
-put("data/tuning.json", "shooter.tuning", TUNING);
+put("data/tuning.json", "shooter.tuning", { ...TUNING, ...TUNING_WW });
 put("data/hangar.json", "shooter.hangar", {
   colours: HANGAR.colours.filter((c) => !("stage" in c.unlock) || BUILT[c.unlock.stage]),
 });
 for (const id of [...story, ...(bonus ? [bonus] : [])]) {
-  const stage = BUILT[id]!();
+  const stage = remakeStage(id, BUILT[id]!());
   // the last stage of the story leads to the ending, not an "after" panel
   put(`data/stages/${id}.json`, "shooter.stage", stage);
 }
@@ -104,13 +105,14 @@ write("forge-game.json", {
       .map((f) => [f.slice(0, -4), { kind: "image" }]),
   ),
   save: { maxBytes: 4096 },
-  content: { scary: 0, violence: 1 },
+  // realistic machines fight; nobody is shown hurt (crews bail out and row away)
+  content: { scary: 0, violence: 2 },
   ...(old.madeIn ? { madeIn: old.madeIn } : {}),
 });
 mkdirSync(join(root, "src"), { recursive: true });
 writeFileSync(
   join(root, "src/main.ts"),
-  `import { defineShooter } from "forge:lib";\n\n// Sparkwing and the Six Sky Chimes is almost all data: stages, enemies, bosses and words live in data/ and text.json.\nexport default defineShooter({ craft: "sparkwing", intro: "intro", ending: "ending" });\n`,
+  `import { defineShooter } from "forge:lib";\n\n// Sparkwing Squadron is almost all data: stages, enemies, bosses and words live in data/ and text.json.\nexport default defineShooter({ craft: "sparkwing", intro: "intro", ending: "ending" });\n`,
 );
 console.log(
   `wrote Sparkwing: ${story.length} stages${bonus ? " and the bonus" : ""}, ${Object.keys(TEXT).length} words`,

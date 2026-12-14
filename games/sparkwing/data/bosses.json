@@ -3,7 +3,6 @@
     "kind": "carrier",
     "name": "boss.tugtug",
     "look": "tug-hull",
-    "pilot": "bolt",
     "tests": "formation",
     "at": [12, 4.5],
     "sway": 3.5,
@@ -168,13 +167,16 @@
         "at": 0.5,
         "mode": "guns"
       }
-    ]
+    ],
+    "crew": {
+      "look": "ww-boat",
+      "leave": "boat"
+    }
   },
   "rattlerock": {
     "kind": "burrower",
     "name": "boss.rattlerock",
     "look": "rattlerock",
-    "pilot": "bolt",
     "tests": "walls",
     "at": [12, 5],
     "sway": 0,
@@ -236,13 +238,16 @@
         "squeeze": 5.5,
         "wall": "rockgate"
       }
-    ]
+    ],
+    "crew": {
+      "look": "ww-armourcar",
+      "leave": "boat"
+    }
   },
   "bogwallow": {
     "kind": "shell",
     "name": "boss.bogwallow",
     "look": "bogwallow",
-    "pilot": "bolt",
     "tests": "bomb",
     "at": [12, 5],
     "sway": 2.5,
@@ -297,13 +302,16 @@
         "at": 0.5,
         "mode": "shell"
       }
-    ]
+    ],
+    "crew": {
+      "look": "ww-boat",
+      "leave": "boat"
+    }
   },
   "hailbeard": {
     "kind": "floe",
     "name": "boss.hailbeard",
     "look": "hailbeard",
-    "pilot": "bolt",
     "tests": "floes",
     "at": [12, 5],
     "sway": 2,
@@ -353,13 +361,16 @@
         "pieces": 4,
         "piece": "floe-l"
       }
-    ]
+    ],
+    "crew": {
+      "look": "ww-boat",
+      "leave": "boat"
+    }
   },
   "whirligig": {
     "kind": "spinner",
     "name": "boss.whirligig",
     "look": "whirligig",
-    "pilot": "bolt",
     "tests": "roll",
     "at": [12, 5.5],
     "sway": 0,
@@ -437,13 +448,16 @@
         "beams": 3,
         "spin": -34
       }
-    ]
+    ],
+    "crew": {
+      "look": "ww-armourcar",
+      "leave": "boat"
+    }
   },
   "magpie": {
     "kind": "tower",
     "name": "boss.magpie",
     "look": "magpie-engine",
-    "pilot": "gristle",
     "tests": "remix",
     "at": [12, 5],
     "sway": 2,
@@ -607,13 +621,16 @@
         "beams": 3,
         "spin": 30
       }
-    ]
+    ],
+    "crew": {
+      "look": "ww-boat",
+      "leave": "boat"
+    }
   },
   "spare": {
     "kind": "gunship",
     "name": "boss.spare",
     "look": "spare-engine",
-    "pilot": "gristle",
     "tests": "chain",
     "at": [12, 4.5],
     "sway": 4,
@@ -707,6 +724,10 @@
         "at": 0.55,
         "mode": "guns"
       }
-    ]
+    ],
+    "crew": {
+      "look": "ww-chute",
+      "leave": "chute"
+    }
   }
 }
