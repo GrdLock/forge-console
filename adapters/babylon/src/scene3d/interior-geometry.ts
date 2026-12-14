@@ -18,11 +18,11 @@ const DADO = 0.95;
 const KIND_TINT: Partial<Record<SurfaceKind, string>> = {
   parquet: "#6a4a30",
   wallpaper: "#5e5040",
-  marble: "#b6b0a4",
+  marble: "#a39d91",
   carpet: "#5a2c24",
   panelling: "#3c2a1d",
-  ceiling: "#9c968a",
-  plaster: "#958f84",
+  ceiling: "#77736a",
+  plaster: "#8a857a",
   tiles: "#8a8579",
   concrete: "#74716b",
   brick: "#77493a",
@@ -198,6 +198,45 @@ export function buildFloor(f: Floor, cell: number): FloorGeometry {
           n,
           wallKind,
         );
+        // trim: a moulded cornice under the ceiling, and a skirting board where there's no dado
+        const out = (p: V3, d: number, h: number): V3 => [p[0] + n[0] * d, h, p[2] + n[2] * d];
+        const cornice = shade(tintOf(ceilKind), 0.82);
+        quad(
+          [out(a, 0.1, top - 0.24), out(b, 0.1, top - 0.24), out(b, 0.1, top), out(a, 0.1, top)],
+          cornice,
+          n,
+          "plaster",
+        );
+        quad(
+          [
+            out(a, 0, top - 0.24),
+            out(b, 0, top - 0.24),
+            out(b, 0.1, top - 0.24),
+            out(a, 0.1, top - 0.24),
+          ],
+          shade(cornice, 0.6),
+          [0, -1, 0],
+          "plaster",
+        );
+        if (!dado && c !== "d" && c !== "k" && c !== "H" && c !== "S") {
+          quad(
+            [out(a, 0.03, y0), out(b, 0.03, y0), out(b, 0.03, y0 + 0.16), out(a, 0.03, y0 + 0.16)],
+            hexRgb("#2a1c12"),
+            n,
+            "wood",
+          );
+          quad(
+            [
+              out(a, 0, y0 + 0.16),
+              out(b, 0, y0 + 0.16),
+              out(b, 0.03, y0 + 0.16),
+              out(a, 0.03, y0 + 0.16),
+            ],
+            hexRgb("#2a1c12"),
+            [0, 1, 0],
+            "wood",
+          );
+        }
         // a skirting board where there is no dado
         if (!dado) {
           const o: V3 = [n[0] * 0.02, 0, n[2] * 0.02];

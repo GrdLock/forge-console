@@ -47,7 +47,7 @@ export const KIND_SPECS: Readonly<Record<SurfaceKind, KindSpec>> = {
   fabric: { tile: 2, modelTile: 0.6, bump: 2.2, amp: 1 },
   water: { tile: 10, modelTile: 2, bump: 0.8, amp: 0.6 },
   concrete: { tile: 5, modelTile: 1.2, bump: 1.8, amp: 0.8 },
-  plaster: { tile: 4, modelTile: 1.2, bump: 1.6, amp: 0.8 },
+  plaster: { tile: 2.5, modelTile: 1.2, bump: 1.6, amp: 0.8 },
   tiles: { tile: 2, modelTile: 0.8, bump: 2.6, amp: 0.8 },
   rust: { tile: 3, modelTile: 0.9, bump: 2.4, amp: 1.1 },
   cobble: { tile: 4, modelTile: 1.2, bump: 3.4, amp: 1 },
@@ -58,10 +58,10 @@ export const KIND_SPECS: Readonly<Record<SurfaceKind, KindSpec>> = {
   glass: { tile: 4, modelTile: 1.4, bump: 0.4, amp: 0.4 },
   parquet: { tile: 2, modelTile: 1, bump: 2, amp: 0.9 },
   wallpaper: { tile: 1.6, modelTile: 0.8, bump: 1.2, amp: 0.9 },
-  marble: { tile: 4, modelTile: 1.2, bump: 0.8, amp: 0.8 },
+  marble: { tile: 1.6, modelTile: 1.2, bump: 0.8, amp: 0.8 },
   carpet: { tile: 2.4, modelTile: 0.8, bump: 1.6, amp: 0.9 },
   panelling: { tile: 2, modelTile: 1, bump: 2.6, amp: 0.9 },
-  ceiling: { tile: 4, modelTile: 1.2, bump: 2, amp: 0.8 },
+  ceiling: { tile: 3, modelTile: 1.2, bump: 2, amp: 0.8 },
 };
 
 /** The id a mesh stores for a kind (0 is "none"). */
@@ -411,7 +411,7 @@ const PAINTERS: Readonly<Record<SurfaceKind, Painter>> = {
           L[y * n + wrap(Math.floor(cx) + dx, n)] = y % lath < lath / 2 ? 0.34 : 0.2;
         }
     }
-    for (let i = 0; i < 6; i++) crack(L, n, rng, n * 0.4, -0.3, undefined, 0.8);
+    for (let i = 0; i < 3; i++) crack(L, n, rng, n * 0.3, -0.22, undefined, 0.8);
     return L;
   },
   tiles(n, rng) {
@@ -658,9 +658,9 @@ const PAINTERS: Readonly<Record<SurfaceKind, Painter>> = {
         const e = Math.min(cx, cy, cell - cx, cell - cy);
         L[y * n + x]! += e < beam ? 0.1 : e < beam * 1.4 ? -0.14 : -0.04;
       }
-    for (let i = 0; i < 8; i++) crack(L, n, rng, n * 0.5, -0.3, undefined, 0.9);
+    for (let i = 0; i < 4; i++) crack(L, n, rng, n * 0.35, -0.2, undefined, 0.9);
     const stain = fbm(n, 2, 3, rng);
-    for (let i = 0; i < L.length; i++) if (stain[i]! > 0.62) L[i]! -= (stain[i]! - 0.62) * 1.2;
+    for (let i = 0; i < L.length; i++) if (stain[i]! > 0.68) L[i]! -= (stain[i]! - 0.68) * 0.7;
     return L;
   },
   water(n, rng) {
