@@ -88,6 +88,72 @@ The game's worker sends scenes; the page checks every one. Anything not allowed 
 - Effects: `dust sparkle pop confetti splash flash puff rain snow drip`.
 - Colours are `#rrggbb` (or `$tint` inside a look).
 
+## Art style: pick one from the request
+
+The look of a game comes from the request. Cartoon is one choice, never the default: "a 1942 air war" is realistic and period, "an 8-bit dungeon" is pixel art, "a haunted manor" is dark. The plan step names the style (`cartoon realistic gritty pixel painterly dark minimal custom`) and the build follows it. Kid mode's rules are about what happens in a game, not how it looks: any style is fine in kid mode.
+
+| Style | 2D | 3D |
+| --- | --- | --- |
+| Realistic and period | Pictures (`images.json`), `style.json` with `tiles.edges: "soft"`, `outline: 0`, `highlight: false`, `eye: "none"`, `condensed`, `stencil` or `serif` lettering without outlines, a muted palette | Real surfaces (`concrete plaster rust cobble`), `wear` 0.2 to 0.4, `overcast` or `dusk`, the game's own models |
+| Gritty and industrial | Dark textures, rust and concrete pictures, low-contrast themes | `rust concrete gravel`, `wear`, `gloom` or `storm`, `saturation` 0.7 |
+| Retro pixel art | `pixels` images or sheets with `smooth: false`, `pixel.size` 3, the `pixel` font, a 16-colour palette | The Low tier's look: `grain` 0, primitives, flat colours |
+| Painterly and storybook | Soft textures, `serif` or `display` lettering, gentle outlines | `bright` or `dusk`, `fabric`, `wood`, `bark` |
+| Dark and moody | Dark themes, darkness with lights, `display` lettering | `night` or `gloom` |
+| Minimal and flat | Vector shapes, no highlight, `outline: 0`, `plain` lettering | `painted`, `bright` |
+| Cartoon | Everything as it is with no `style.json` | Everything as it is with no `mood` |
+
+**Palettes.** Pick five to eight colours that belong together and keep to them: muted greens, greys and khaki for a period war; rust, soot and sodium orange for industry; two inks and paper for noir; a 16-colour palette for pixel art; bright primaries only for cartoon. At 40 px a tile, a look reads by its silhouette and two or three tones: a light top, a mid body and a dark underside.
+
+**Examples that aren't all cute** (all made up; never copy a reference game, and reference games are not templates):
+
+- a noir rooftop chase, a platformer in two inks and rain, `serif` titles, `eye: "none"`;
+- a WWII bomber escort, a shooter with painted aircraft sheets, sea and coast textures, `stencil` headings, flak and smoke;
+- a pixel-art dungeon, an adventure of `pixels` images, `pixel.size` 3 and the `pixel` font;
+- a rust-belt rally at dusk, a racer on `asphalt` and `gravel` with `wear` 0.4 and `mood: "dusk"`;
+- a bright cartoon bakery, today's defaults.
+
+**Never** draw a real insignia, national marking, flag, logo or brand, and never copy a character from another game, film or book: invent your own markings and people.
+
+### Pictures (`images.json`, schema `images`)
+
+```json
+{
+  "fighters": { "asset": "fighters", "grid": [96, 96], "scale": 40 },
+  "sea": { "asset": "tex-sea", "repeat": true },
+  "key": { "pixels": { "palette": { "k": "#1b1b1b", "y": "#e8c547" },
+           "rows": ["..kk..", ".kyyk.", "kyyyyk", "..kk.."] }, "scale": 8, "smooth": false }
+}
+```
+
+- `asset` names a manifest asset of kind `image` (a PNG in `assets/`). `grid` cuts it into frames, numbered left to right, then top to bottom. `scale` is its pixels per tile (40 draws it at its own size); `smooth: false` keeps hard pixels; `repeat` marks a seamless texture for fills and backgrounds.
+- `pixels` is pixel art as data: up to 16 palette letters (`.` is clear) and up to 64 rows of 64.
+- Use a picture in a look as a shape, `{ "t": "image", "img": "fighters", "frame": 3, "x": -1, "y": -2, "w": 2, "h": 2, "tint": true }` (x, y, w, h in tiles like other shapes; `tint` multiplies it by the sprite's tint, for paint schemes), and give a part flipbook frames per state with `"frames": { "idle": { "list": [0, 1, 2], "fps": 12 } }`. Hit flashes and shadows of pictures work like those of vector looks.
+- A tile style may take `"texture": "<image>"` (a seamless picture fills the tile in world space, so seams line up). A background layer may be `{ "kind": "image", "image": "<image>", "factor": 0.2, "height": 0.6 }`.
+- Limits: PNG only, no animation, at most 2048 px a side and 4 MB a file, 128 picture files and 16 million pixels in all, 512 entries, 16 frames a state. Every picture file must be used by an entry; anything else is refused. **A kid-made game can't bring picture or model files** until the art check exists: use vector looks and `pixels` images there.
+
+### The drawing style (`style.json`, schema `style2d`)
+
+Every field is optional, and a missing one is the old look:
+
+```json
+{
+  "tiles": { "outline": 0, "highlight": false, "rounding": 0, "edges": "soft" },
+  "eye": "simple",
+  "text": {
+    "title": { "font": "stencil", "size": 1.2, "color": "#e9dfc4", "outline": null,
+               "shadow": { "color": "#1a1712", "x": 2, "y": 3, "blur": 2 }, "caps": true, "spacing": 3 },
+    "body": { "font": "condensed", "weight": 600, "outline": { "color": "#14120e", "width": 2 } }
+  },
+  "pixel": { "size": 3 }
+}
+```
+
+- `tiles.outline` is the outline width in px round blocks, planks and switch blocks (old look 3, 0 none); `highlight` the light strip on top edges; `edges: "soft"` draws raised ground in aerial levels without a dark outline.
+- `eye`: `cartoon` (the old white eye with a pupil), `simple` (a dark dot) or `none`.
+- `text` styles each text role: `body title heading menu hud story small`. Fonts come only from the built-in set, `rounded plain serif mono condensed stencil typewriter pixel display`; a package can't bring a font.
+- `pixel.size` (2 to 6) draws the world at that many screen pixels per art pixel; the HUD and text stay sharp.
+- Level scenes may carry `decals` (looks laid once on the level: houses, craters, piers), and effects include `flak debris smoke-trail water-column chute`.
+
 ## Data
 
 ### Strings in data files
@@ -118,7 +184,8 @@ A map of `lookId -> look`:
 - Shapes: `ellipse`, `circle`, `rect` (optional `r` corner radius), `poly` (`pts` flat list), `line` (`pts`, `color`, `width`), `eye` (blinks and looks the way the sprite faces).
 - `fill` / `stroke` are `#rrggbb` or `$tint`; `tint` on the look is the default tint.
 - States: `idle run jump fall hurt hit attack special sleep happy`. A part's `anim` per state is a wiggle: `rot`, `x`, `y`, `sx`, `sy` each `[amplitude, frequency]`, plus `hold` (a fixed rotation).
-- Up to 16 parts of 24 shapes each. Use a few good shapes with outlines and a highlight rather than many: it looks better and draws faster.
+- Up to 16 parts of 24 shapes each. Use a few good shapes rather than many: it looks better and draws faster. In the cartoon style, outlines and a highlight help; in other styles leave them out (see "Art style").
+- A look may also use pictures: the `image` shape and flipbook `frames` (see "Pictures").
 
 ### `tiles.json`: themes
 
@@ -359,6 +426,8 @@ A model is up to 48 primitives (`box rbox sphere cylinder cone capsule torus wed
 ], "mounts": { "seat": [0, 0.7, -0.2] } }
 ```
 
+A model may instead be the package's own glTF file (`.glb`, a manifest asset of kind `model`): `"freighter": { "gltf": "freighter", "size": [3, 4, 12], "shadow": 6, "scale": 1, "turn": 180, "animations": { "idle": "Idle", "move": "Sail" } }`. The file must hold everything itself (no outside buffers or pictures), use no Draco or meshopt, and stay within 30,000 triangles (200,000 for all models), 256 nodes, 16 clips, 64 joints, 1024 px textures and 4 MB; every clip named must be in it. A kid-made game can't bring model files.
+
 ### Text keys the racing runtime needs
 
 `game.title ui.start ui.leave ui.skip ui.continue ui.choose ui.back ui.home.cups ui.home.trial ui.home.garage ui.home.options ui.coins ui.cups.title ui.cups.hint ui.cup.locked ui.medal.1 … ui.medal.4 ui.class ui.items.on ui.items.off ui.trial.title ui.best ui.garage.title ui.row.racer ui.row.body ui.row.wheels ui.row.paint ui.row.flag ui.prev ui.next ui.price ui.prize ui.prize.hint ui.equip ui.buy ui.too-dear ui.stat.speed ui.stat.accel ui.stat.handling ui.stat.drift ui.stat.offroad ui.stat.weight ui.options.title ui.opt.auto ui.opt.steer ui.opt.back ui.on ui.off ui.place ui.lap ui.time ui.count ui.go ui.finish ui.wrongway ui.hint.race ui.paused ui.resume ui.restart ui.quit ui.pause.hint ui.result.title ui.result.row ui.points ui.reward ui.new-best ui.cupend.title ui.unlocked`, plus every name, title, story line and note your data uses. The row names (`ui.row.body`, `ui.row.wheels`) say what the parts are in your game ("Hull", "Sail"). Hints name buttons through `{btn:…}` only. The HUD and menus use these looks: `panel-row panel-wide panel-tall panel-item bar-0 … bar-5 item-<id>` for each item, and one portrait per racer and story speaker.
@@ -375,12 +444,13 @@ Every track is a level in three classes (`<track>`, `<track>:breeze`, `<track>:b
 
 The 3D renderer gives every 3D game textured surfaces, real light, shadows, glow and a tone-mapped sky and fog, with nothing to write: a game only names things. You never write a texture, a shader or a light, and a package that tries is refused at the scene boundary.
 
-**Surface kinds** are the one vocabulary: `asphalt dirt grass sand snow rock wood brick metal painted fabric water` (and `none`). Each is a texture the renderer paints once per page (procedural, 128 to 512 px by the quality tier, with a bump map baked from it) and shares everywhere. Textures are near white grain: a surface keeps the colour you gave it, the texture only adds the grain, the cracks, the planks, the fur. Use them like this:
+**Surface kinds** are the one vocabulary: `asphalt dirt grass sand snow rock wood brick metal painted fabric water`, and for worlds that aren't toys `concrete plaster tiles rust cobble gravel bark mud leather glass` (and `none`). Each is a texture the renderer paints once per page (procedural, 128 to 512 px by the quality tier, with a bump map baked from it) and shares everywhere. Textures are near white grain: a surface keeps the colour you gave it, the texture only adds the grain, the cracks, the planks, the fur. Use them like this:
 
 - **Ground and road** (in an environment): `"look": { "ground": "grass", "road": { "road": "asphalt", "dirt": "dirt" }, "wall": "rock", "fence": "wood", "kerb": "painted", "hedge": "grass" }`. Every key is optional. With no `look` the ground kind comes from the ground colour (green grass, tan sand, white snow, purple or grey rock) and the road surfaces take sensible kinds (asphalt, dirt for dirt and mud, sand, wood for a boardwalk, water for shallow water, snow for ice). Lane lines and dashes are always `painted`, worn. The water plane takes `water`.
 - **Models**: a model has a default `"surface"` (otherwise `painted`) and each part may name its own: `{ "s": "cylinder", ..., "surface": "wood" }`. Animals: `fabric` for fur and cloth; karts: `painted` body, `metal` for pipes and the underbody; trees: `grass` for leaves, `wood` for the trunk; houses `brick` with `painted` roofs; rocks `rock`; lamps `metal`; snow things `snow`. Glowing parts (`glow: true`) are never textured.
 - **A level** (`LevelScene3D.look`) may set `time` (0 sunrise, 0.5 noon, 1 sunset: moves and warms the sun) and `ground`, and nothing else.
-- **The environment's mood** (all optional, in `look`): `time`, `exposure` (0.5 to 2), `contrast` (0.7 to 1.6), `vignette` (0 to 1), `glow` (how strongly glowing parts bloom, 0 to 2), `lights` (0 to 4 point lights moved to the nearest glowing lamps; dark worlds get some by default) and `grain` (0 smooth to 1.5 rough).
+- **The environment's feel** (all optional, in `look`): `time`, `exposure` (0.5 to 2), `contrast` (0.7 to 1.6), `vignette` (0 to 1), `glow` (how strongly glowing parts bloom, 0 to 2), `lights` (0 to 4 point lights moved to the nearest glowing lamps; dark worlds get some by default), `grain` (0 smooth to 1.5 rough), `wear` (0 clean to 1 filthy: grime, scuffs and streaks over every surface) and `saturation` (0 grey to 1.5 vivid).
+- **A mood** sets all of that in one word: `"mood": "bright" | "overcast" | "dusk" | "night" | "fog" | "storm" | "gloom"`. It shifts your sky, sun, ambient and fog toward its feel and fills the look fields you leave out (your own fields win). Pick one that fits the request: `overcast` or `dusk` for a period war, `gloom` for horror (dim, grey, worn, a strong vignette), `storm` brings rain, `night` lamps on. With no mood a world looks as it always did.
 
 Light comes from the environment you already give: `sky` and `ambient` set the hemispheric sky and ground light, `sun` the one directional sun (and its soft shadow, cast by the player's vehicle, the nearest rivals and tall nearby props), `fog` the haze. Glowing parts and boost pads bloom. Lamps (any scenery model with a glowing part) light the road around them in dark worlds. Dark and night worlds work best with a pale `ambient`, a few lamp models with a glowing part along the road, and `lights` 2 to 4.
 
