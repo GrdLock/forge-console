@@ -3,6 +3,7 @@
  * `game-lib/src/horror/data.ts` for the characters). Rooms first, then the doors, cases and
  * hiding places, then the lamps, cameras and named points.
  */
+import { BLOCKED } from "./dressing.ts";
 
 export const WIDTH = 34;
 export const HEIGHT = 27;
@@ -160,6 +161,8 @@ export function carve(): string[] {
     for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) g[j]![i] = ".";
   }
   for (const [x, y, c] of CELLS) g[y]![x] = c;
+  // furniture that stands away from the walls blocks its cell (only where the floor was clear)
+  for (const [x, y] of BLOCKED) if (g[y]![x] === ".") g[y]![x] = "o";
   return g.map((row) => row.join(""));
 }
 
@@ -215,7 +218,7 @@ export const FIXTURES = [
     flicker: 0.5,
   },
   // the lodge: its own desk lamp, on the lodge's circuit
-  { at: at(9, 18), h: 1.1, kind: "desk-lamp", color: "#ffb060", range: 6, circuit: "lodge" },
+  { at: at(8.4, 20.38), h: 1.29, kind: "desk-lamp", color: "#ffb060", range: 6, circuit: "lodge" },
 ];
 
 export const CAMERAS = [

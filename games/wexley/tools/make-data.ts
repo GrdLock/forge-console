@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { format, resolveConfig } from "prettier";
 import { CAMERAS, FIXTURES, POINTS, ROOMS, carve } from "./building.ts";
 import { TEXT } from "./text.ts";
+import { FURNITURE } from "./dressing.ts";
 import { NIGHTS } from "./nights.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -46,6 +47,7 @@ const building = {
   stairs: [],
   fixtures: FIXTURES,
   cameras: CAMERAS,
+  furniture: FURNITURE,
   props: [
     // the other exhibits, asleep for now, in the entrance hall and the wax hall
     { model: "warden", at: [21.2, 14.2], yaw: -135 },

@@ -18,6 +18,7 @@ import { vocabularyFor } from "@forge/game-lib/host";
 import { buildBundle } from "@forge/game-lib/build";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readGameFolder } from "../scripts/game-folder.ts";
+import { ROOMS } from "../games/wexley/tools/building.ts";
 
 let bundle: Bundle;
 beforeAll(async () => {
@@ -81,6 +82,31 @@ describe("The Keeper of Wexley Hall", () => {
     const r = checkLevelScene3d(level, vocabularyFor(bundle));
     expect(r.faults).toEqual([]);
     expect(r.scene?.interior?.floors[0]?.w).toBe(34);
+  });
+
+  it("dresses every room with furniture the check accepts, and refuses a piece of no kind", () => {
+    const game = createHorrorRuntime(ctxFor(false));
+    const level = game.step(NO_BUTTONS).scenes.find((s) => s.type === "level3d") as unknown as {
+      interior: { furniture: { kind: string; x: number; z: number }[] };
+    };
+    const furniture = level.interior.furniture;
+    expect(furniture.length).toBeGreaterThan(100);
+    // every room has some
+    for (const room of ROOMS) {
+      const [x, y, w, h] = room.rect;
+      const inside = furniture.filter(
+        (p) =>
+          p.x >= x * 2 - 0.5 &&
+          p.x <= (x + w) * 2 + 0.5 &&
+          p.z >= y * 2 - 0.5 &&
+          p.z <= (y + h) * 2 + 0.5,
+      );
+      expect(inside.length, room.id).toBeGreaterThanOrEqual(5);
+    }
+    const vocab = vocabularyFor(bundle);
+    const bad = structuredClone(level);
+    bad.interior.furniture[0]!.kind = "sofa-bed";
+    expect(checkLevelScene3d(bad, vocab).faults.length).toBeGreaterThan(0);
   });
 });
 
