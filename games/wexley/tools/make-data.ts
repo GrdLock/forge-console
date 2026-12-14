@@ -51,11 +51,11 @@ const building = {
   furniture: FURNITURE,
   props: [
     // the other exhibits, asleep for now, in the entrance hall and the wax hall
-    { model: "warden", at: [21.2, 14.2], yaw: -135 },
-    { model: "diver", at: [12.8, 21.5], yaw: 90 },
-    { model: "troupe-a", at: [13, 8], yaw: 90, h: 0.3 },
-    { model: "troupe-b", at: [20, 8], yaw: -90, h: 0.3 },
-    { model: "troupe-c", at: [20, 3], yaw: -90, h: 0.3 },
+    { model: "warden", at: [21.2, 14.2], yaw: -135, solid: [0.6, 0.5] },
+    { model: "diver", at: [12.8, 21.5], yaw: 90, solid: [0.65, 0.6] },
+    { model: "troupe-a", at: [13, 8], yaw: 90, h: 0.3, solid: [0.5, 0.5] },
+    { model: "troupe-b", at: [20, 8], yaw: -90, h: 0.3, solid: [0.5, 0.5] },
+    { model: "troupe-c", at: [20, 3], yaw: -90, h: 0.3, solid: [0.5, 0.5] },
     { model: "moth", at: [13, 3], yaw: 90, h: 1.2, scale: 0.6 },
   ],
   doors: [

@@ -166,7 +166,7 @@ against("s", 31, 16, "shelves", 0.5);
 floor(27, 16, "bucket", 0, false);
 
 // ---- the store: shelves to the ceiling, crates, the keeper's locker
-east(31, 21, "locker", 0.27);
+east(31, 22, "locker", 0.27);
 against("n", 28, 19, "shelves", 0.5);
 against("n", 30, 19, "shelves", 0.5);
 against("w", 27, 19, "archive-boxes", 0.45);
