@@ -10,7 +10,7 @@ import { type BuildCheckpoint, buildGame, designGame, factsProblems, planOf } fr
 import { PROFILES } from "./profiles.ts";
 import { designTools, type DesignState } from "./design-tools.ts";
 
-const profile = { ...PROFILES.quick, levels: [3, 4] as const, levelSeconds: 20 };
+const profile = { ...PROFILES.quick, levels: [3, 4] as const, levelSeconds: 20, flatSubmits: 0 };
 
 /** The foundation task, written as the fixture's files. */
 function foundationScript(
@@ -158,6 +158,28 @@ describe("building a game package", () => {
     );
   }, 180000);
 
+  it("refuses a flat level on its early submits, then takes it with a warning", async () => {
+    const deps = scriptedDeps(
+      {
+        foundation: foundationScript(),
+        level: (prompt) => [...levelScript()(prompt), ["submit_level", {}]],
+        fix: fixScript,
+      },
+      inProcessPlaytester(),
+    );
+    const result = await buildGame(deps, {
+      design: testDesign(),
+      mode: "adult",
+      profile: { ...profile, flatSubmits: 1 },
+    });
+    const first = deps.runs.find((r) => r.step === "level")!;
+    expect(first.results.find((r) => r.startsWith("submit_level"))).toMatch(
+      /ERROR Not accepted\. A flat level/,
+    );
+    expect(first.results.at(-1)).toMatch(/^submit_level: Accepted/);
+    expect(result.report.warnings.some((w) => /flat/.test(w))).toBe(true);
+  }, 120000);
+
   it("stops when cancelled", async () => {
     const deps = scriptedDeps({ foundation: foundationScript() }, inProcessPlaytester());
     const abort = new AbortController();
@@ -296,6 +318,11 @@ describe("facts", () => {
     unassisted: { won: true, hurt: 0, seconds: 1 },
     depth: null,
     facts,
+  });
+  it("levels is counted from the game", () => {
+    const d = testDesign({ expect: [{ fact: "levels", op: ">=", value: 3 }] });
+    expect(factsProblems(d, [report({}), report({})]).problems).toHaveLength(1);
+    expect(factsProblems(d, [report({}), report({}), report({})]).problems).toEqual([]);
   });
   it("a fact the request implies and the game lacks is a problem", () => {
     const d = testDesign({ expect: [{ fact: "rivals", op: ">=", value: 3 }] });

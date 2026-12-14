@@ -44,6 +44,13 @@ export interface FamilyAdapter {
   familyProblems(bundle: Bundle): string[];
   /** The fewest levels a game of this family may keep. */
   readonly minLevels: number;
+  /** What the depth report holds a level of this challenge to, in plain words for its task. */
+  depthTargets(challenge: number): string;
+  /**
+   * Facts the bot reports at the end of a level, by name, for a design's `expect` (the pipeline
+   * adds `levels`, the number of levels, itself).
+   */
+  readonly facts: readonly string[];
 }
 
 /** The ids in a draft's data file of a schema (looks, tiles, backgrounds...). */

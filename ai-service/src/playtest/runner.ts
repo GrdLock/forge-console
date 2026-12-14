@@ -46,7 +46,10 @@ export function childPlaytester(options: ChildPlaytesterOptions = {}): Playteste
       }));
   const timeoutOf =
     options.timeoutMs ??
-    ((r: PlaytestRequest) => 20_000 + 30_000 * Math.max(1, r.levels?.length ?? 12));
+    // two bot runs a level (with and without the assist), each up to `maxSeconds` of game time;
+    // allow for the simulation running at only 4x real time on a busy machine
+    ((r: PlaytestRequest) =>
+      20_000 + Math.max(30_000, (r.maxSeconds ?? 240) * 500) * Math.max(1, r.levels?.length ?? 12));
   return {
     run(request) {
       return new Promise((done) => {

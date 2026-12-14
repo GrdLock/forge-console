@@ -23,6 +23,8 @@ export interface Profile {
   readonly levelAttempts: number;
   readonly shots: number;
   readonly flatBlocks: boolean;
+  /** Level submits in which a `flat` finding still refuses the level (after that it is a warning). */
+  readonly flatSubmits: number;
   /** The bot's time limit per level, in game seconds. */
   readonly levelSeconds: number;
   readonly budgets: Readonly<Record<Step, Budget>>;
@@ -56,6 +58,7 @@ export const PROFILES: Readonly<Record<ProfileId, Profile>> = {
     levelAttempts: 3,
     shots: 3,
     flatBlocks: false,
+    flatSubmits: 2,
     levelSeconds: 240,
     budgets: budgets(0.75),
     maxJobSeconds: 40 * 60,
@@ -76,6 +79,7 @@ export const PROFILES: Readonly<Record<ProfileId, Profile>> = {
     levelAttempts: 3,
     shots: 5,
     flatBlocks: false,
+    flatSubmits: 4,
     levelSeconds: 240,
     budgets: budgets(1),
     maxJobSeconds: 90 * 60,
@@ -96,6 +100,7 @@ export const PROFILES: Readonly<Record<ProfileId, Profile>> = {
     levelAttempts: 4,
     shots: 6,
     flatBlocks: true,
+    flatSubmits: 99,
     levelSeconds: 240,
     budgets: budgets(1.5),
     maxJobSeconds: 180 * 60,

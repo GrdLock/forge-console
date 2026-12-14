@@ -36,7 +36,7 @@ function familyOverview(f: FamilyAdapter): string {
   };
   const text = guideSection(heading[f.family] ?? f.family);
   const first = text.split("\n\n").slice(0, 3).join("\n\n");
-  return `### ${f.family} (${f.dimension})\nLevel ideas (signatures): ${f.signatures.join(", ")}.\nA level's notes say: ${f.levelNotes}.\n\n${first}`;
+  return `### ${f.family} (${f.dimension})\nLevel ideas (signatures): ${f.signatures.join(", ")}.\nFacts for "expect": levels, ${f.facts.join(", ")}.\nA level's notes say: ${f.levelNotes}.\n\n${first}`;
 }
 
 let designStable: string | undefined;
@@ -156,7 +156,11 @@ ${foundationSummary(draft, family)}
 
 Build level ${index + 1} of ${design.levels.length}: "${level.name}" (design id ${level.id}). Write it to ${path} (the file name is the level's id, ${levelIdOf(path)}); its title is a text key you add with write_text. Give it challenge ${level.challenge} and signature ${level.signature}. Its set piece: ${level.setPiece}. What is new: ${level.twist}. Notes: ${level.notes}.
 
-Use the themes, backgrounds and looks the foundation has. If this level needs a new one (a new place, a boss, a hazard's look), add it with patch_data on that file, keeping everything already there: earlier levels use it. Build it to the level-design rules: the signature in four beats, routes from challenge 2, a set piece, rest after hard parts, use the height. Then playtest_level, fix what it reports, and submit_level.`;
+Use the themes, backgrounds and looks the foundation has. If this level needs a new one (a new place, a boss, a hazard's look), add it with patch_data on that file, keeping everything already there: earlier levels use it.
+
+Depth targets for challenge ${level.challenge}: ${family.depthTargets(level.challenge)}.
+
+Build it to the level-design rules: the signature in four beats, routes from challenge 2, a set piece, rest after hard parts, use the height. Then playtest_level, fix what it reports, and submit_level.`;
 }
 
 export function fixPrompt(

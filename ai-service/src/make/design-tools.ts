@@ -59,6 +59,8 @@ export interface DesignRules {
   readonly mode: Mode;
   readonly families: readonly string[];
   readonly signatures: (family: string) => readonly string[];
+  /** Facts the family's bot reports (besides `levels`); an empty list allows any. */
+  readonly facts?: (family: string) => readonly string[];
   readonly levelRange: readonly [number, number];
 }
 
@@ -80,12 +82,21 @@ export function designTools(state: DesignState, rules: DesignRules): ToolDef[] {
             isError: true,
           };
         const d = parsed.data;
-        const problems = designProblems(d, {
-          mode: rules.mode,
-          families: rules.families,
-          signatures: rules.signatures(d.family),
-          levelRange: rules.levelRange,
-        });
+        const facts = rules.facts?.(d.family) ?? [];
+        const problems = [
+          ...designProblems(d, {
+            mode: rules.mode,
+            families: rules.families,
+            signatures: rules.signatures(d.family),
+            levelRange: rules.levelRange,
+          }),
+          ...d.expect
+            .filter((e) => facts.length > 0 && e.fact !== "levels" && !facts.includes(e.fact))
+            .map(
+              (e) =>
+                `expect: the bot reports no fact "${e.fact}" for ${d.family}; use levels, ${facts.join(", ")}, or leave it out`,
+            ),
+        ];
         if (problems.length)
           return {
             content: `Fix these and propose again:\n${problems.map((p) => `- ${p}`).join("\n")}`,

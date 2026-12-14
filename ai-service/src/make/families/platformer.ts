@@ -1,5 +1,5 @@
 /** The 2D platformer family (game-lib/src/platformer/, guide "Levels" and "Level design"). */
-import { MECHANICS } from "@forge/game-lib";
+import { CHALLENGE_BANDS, MECHANICS } from "@forge/game-lib";
 import type { Design } from "../design.ts";
 import type { Draft, DraftFile } from "../draft.ts";
 import { type FamilyAdapter, levelFiles, levelIdOf } from "./types.ts";
@@ -206,4 +206,9 @@ export const platformer: FamilyAdapter = {
     return out;
   },
   minLevels: 3,
+  depthTargets(challenge) {
+    const b = CHALLENGE_BANDS[Math.min(5, Math.max(1, Math.round(challenge))) as 1 | 2 | 3 | 4 | 5];
+    return `the bot (running about 9 tiles a second, never hesitating) takes ${b.seconds[0]} to ${b.seconds[1]} s; at least ${b.routes} route(s) (a high and a low way, or a side path that rejoins); ${b.checkpoints} checkpoint(s); the run climbs or drops at least ${b.vertical} rows; at least ${b.mechanics} different mechanics met; the signature used in 4 places. A level that falls short is called flat. So build it long (roughly ${Math.round(b.seconds[0] * 9 * 1.3)} tiles of path or more) and tall`;
+  },
+  facts: ["lanternsInLevel", "coins", "enemies", "bossHearts"],
 };

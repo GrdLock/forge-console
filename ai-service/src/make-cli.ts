@@ -189,8 +189,10 @@ async function main(): Promise<void> {
     );
   if (result.report.dropped.length) console.log(`  dropped: ${result.report.dropped.join(", ")}`);
   for (const w of result.report.warnings) console.log(`  warning: ${w}`);
-  for (const s of result.report.steps)
+  for (const s of result.report.steps) {
     console.log(`  step ${s.step}: ${s.ok ? "ok" : "failed"}, ${s.seconds} s, ${s.provider}`);
+    if (!s.ok && s.detail) console.log(`    ${s.detail.split("\n").slice(0, 8).join("\n    ")}`);
+  }
   console.log(`\nSaved ${dir}`);
 }
 

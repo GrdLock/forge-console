@@ -31,12 +31,18 @@ export interface BuildContext {
   readonly flatBlocks: boolean;
   /** The bot's time limit per level, in game seconds. */
   readonly levelSeconds: number;
+  /** Level submits in which `flat` still refuses the level. */
+  readonly flatSubmits: number;
+  /** Submits so far in this task. */
+  submits?: number;
   /** Set by the submit tool when the task's work is accepted. */
   accepted?: boolean;
   /** The last playtest report per level, for the pipeline's record. */
   readonly reports: Map<string, LevelReport>;
   /** The last check that failed only because of the safety filter. */
   blocked?: string[];
+  /** The last check that failed, for the step's record. */
+  lastFailure?: string;
 }
 
 const ok = (content: string) => ({ content });
@@ -286,9 +292,11 @@ export function buildTools(ctx: BuildContext): ToolDef[] {
 async function checkAndPlay(
   ctx: BuildContext,
   levels: readonly string[],
+  flatBlocks = ctx.flatBlocks,
 ): Promise<{ text: string; ok: boolean; reports: LevelReport[] }> {
   const built = await assemble(ctx.draft, ctx.design, ctx.family);
   if (built.blocked) ctx.blocked = [...built.blocked];
+  if (!built.bundle) ctx.lastFailure = built.problems.join("\n");
   if (!built.bundle)
     return {
       text: `The package does not build yet:\n${built.problems.map((p) => `- ${p}`).join("\n")}`,
@@ -308,15 +316,18 @@ async function checkAndPlay(
     !report.error &&
     levels.every((l) => {
       const r = report.reports.find((x) => x.level === l);
-      return r !== undefined && r.won && blockingFindings(r, ctx.flatBlocks).length === 0;
+      return r !== undefined && r.won && blockingFindings(r, flatBlocks).length === 0;
     });
-  return { text: playtestText(report, ctx.flatBlocks), ok, reports: [...report.reports] };
+  const text = playtestText(report, flatBlocks);
+  if (!ok) ctx.lastFailure = text;
+  return { text, ok, reports: [...report.reports] };
 }
 
 /** `playtest_level` and `submit_level` for one level's task (`path` is its file). */
 export function levelTools(ctx: BuildContext, path: string): ToolDef[] {
   const id = levelIdOf(path);
   const exists = () => ctx.draft.files[path] !== undefined;
+  const strictFlat = () => ctx.flatBlocks || (ctx.submits ?? 0) < ctx.flatSubmits;
   return [
     {
       name: "playtest_level",
@@ -324,7 +335,7 @@ export function levelTools(ctx: BuildContext, path: string): ToolDef[] {
       input: {},
       async run() {
         if (!exists()) return err(`Write ${path} first.`);
-        const r = await checkAndPlay(ctx, [id]);
+        const r = await checkAndPlay(ctx, [id], strictFlat());
         return r.ok ? ok(r.text) : err(r.text);
       },
     },
@@ -334,8 +345,13 @@ export function levelTools(ctx: BuildContext, path: string): ToolDef[] {
       input: {},
       async run() {
         if (!exists()) return err(`Write ${path} first.`);
-        const r = await checkAndPlay(ctx, [id]);
-        if (!r.ok) return err(`Not accepted.\n${r.text}`);
+        const strict = strictFlat();
+        ctx.submits = (ctx.submits ?? 0) + 1;
+        const r = await checkAndPlay(ctx, [id], strict);
+        if (!r.ok)
+          return err(
+            `Not accepted.${strict && !ctx.flatBlocks ? " A flat level is refused for now: make it longer, taller and richer as the findings say." : ""}\n${r.text}`,
+          );
         ctx.accepted = true;
         return { content: `Accepted.\n${r.text}\nYou are done; reply with "done".`, done: true };
       },

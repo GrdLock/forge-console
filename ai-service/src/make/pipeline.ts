@@ -163,6 +163,7 @@ export async function designGame(
       mode,
       families,
       signatures: (f) => FAMILY_ADAPTERS[f]?.signatures ?? [],
+      facts: (f) => FAMILY_ADAPTERS[f]?.facts ?? [],
       levelRange: profile.levels,
     });
     const { run, record } = await task(deps, "design", "design", stronger, {
@@ -236,6 +237,12 @@ export function factsProblems(
   const problems: string[] = [];
   const warnings: string[] = [];
   for (const e of design.expect) {
+    if (e.fact === "levels") {
+      const n = reports.length;
+      if (e.op === ">=" ? n < e.value : n !== e.value)
+        problems.push(`the request implies levels ${e.op} ${e.value}, but the game has ${n}`);
+      continue;
+    }
     const values = reports
       .map((r) => r.facts[e.fact])
       .filter((v): v is number => typeof v === "number");
@@ -297,6 +304,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     writable,
     flatBlocks: profile.flatBlocks,
     levelSeconds: profile.levelSeconds,
+    flatSubmits: profile.flatSubmits,
     reports: new Map(),
   });
   const runIn = async (
@@ -315,7 +323,12 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
       budget: profile.budgets[step],
       ...(signal ? { signal } : {}),
     });
-    record({ ...r, ok: ctx.accepted === true });
+    const failure = ctx.accepted ? undefined : ctx.lastFailure?.slice(0, 2000);
+    record({
+      ...r,
+      ok: ctx.accepted === true,
+      ...(failure ? { detail: [r.detail, failure].filter(Boolean).join("\n") } : {}),
+    });
     if (run.end === "refused")
       throw new AiError("refused", "The AI declined this request.", cp.cost);
     return run;
