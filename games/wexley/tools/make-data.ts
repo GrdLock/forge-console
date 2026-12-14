@@ -7,7 +7,7 @@ import { readdirSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { format, resolveConfig } from "prettier";
-import { CAMERAS, FIXTURES, POINTS, ROOMS, carve } from "./building.ts";
+import { CAMERAS, FIXTURES, MORE_CAMERAS, POINTS, ROOMS, STOREYS, carve } from "./building.ts";
 import { TEXT } from "./text.ts";
 import { FURNITURE } from "./dressing.ts";
 import { NIGHTS } from "./nights.ts";
@@ -22,31 +22,32 @@ const write = async (path: string, value: unknown): Promise<void> => {
 };
 
 const building = {
-  floors: [
-    {
-      id: "ground",
-      level: 0,
-      rows: carve(),
-      zones: ROOMS.map((r) => ({
-        id: r.id,
-        name: `room.${r.id}`,
-        rect: r.rect,
-        floor: r.floor,
-        wall: r.wall,
-        ...(r.dado ? { dado: r.dado } : {}),
-        ceiling: r.ceiling,
-        height: r.height,
-        ...(r.floorTint ? { floorTint: r.floorTint } : {}),
-        ...(r.wallTint ? { wallTint: r.wallTint } : {}),
-        ...(r.light ? { light: r.light } : {}),
-        ...(r.ambience ? { ambience: r.ambience } : {}),
-        ...(r.safe ? { safe: true } : {}),
-      })),
-    },
+  floors: STOREYS.map((st, storey) => ({
+    id: st.id,
+    level: st.level,
+    rows: carve(storey),
+    zones: ROOMS.filter((r) => (r.storey ?? 0) === storey).map((r) => ({
+      id: r.id,
+      name: `room.${r.id}`,
+      rect: r.rect,
+      floor: r.floor,
+      wall: r.wall,
+      ...(r.dado ? { dado: r.dado } : {}),
+      ceiling: r.ceiling,
+      height: r.height,
+      ...(r.floorTint ? { floorTint: r.floorTint } : {}),
+      ...(r.wallTint ? { wallTint: r.wallTint } : {}),
+      ...(r.light ? { light: r.light } : {}),
+      ...(r.ambience ? { ambience: r.ambience } : {}),
+      ...(r.safe ? { safe: true } : {}),
+    })),
+  })),
+  stairs: [
+    { a: [19, 13], b: [19, 13, 1] },
+    { a: [2, 24], b: [2, 19, 2] },
   ],
-  stairs: [],
   fixtures: FIXTURES,
-  cameras: CAMERAS,
+  cameras: [...CAMERAS, ...MORE_CAMERAS],
   furniture: FURNITURE,
   props: [
     // the other exhibits, asleep for now, in the entrance hall and the wax hall
@@ -62,6 +63,16 @@ const building = {
     { id: "lodge-right", at: [11, 18] },
     { id: "front", at: [17, 25], locked: true },
     { id: "store", at: [26, 21] },
+    // each wing stays locked until its night
+    { id: "maritime", at: [26, 6], locked: true },
+    { id: "store-back", at: [32, 21], locked: true },
+    { id: "natural-history", at: [16, 10, 1], locked: true },
+    { id: "upper-corridor", at: [25, 12, 1], locked: true },
+    { id: "archive", at: [36, 14, 1] },
+    { id: "boiler-generator", at: [9, 21, 2], locked: true },
+    { id: "boiler-cages", at: [4, 16, 2], locked: true },
+    { id: "workshop", at: [17, 11, 2], locked: true },
+    { id: "lodge-hatch", at: [9, 16] },
   ],
   points: POINTS,
   lodge: {
@@ -71,6 +82,8 @@ const building = {
     right: "lodge-right",
     leftWait: POINTS["left-wait"],
     rightWait: POINTS["right-wait"],
+    hatch: "lodge-hatch",
+    hatchWait: POINTS["hatch-wait"],
   },
   environment: "hall",
 };
@@ -92,6 +105,87 @@ const threats = {
     reach: 0.95,
     loop: "wax-creak",
     alert: "breath",
+    walk: "walk",
+  },
+  // blind: it hunts by ear, and it does not stop for light
+  diver: {
+    name: "threat.diver",
+    card: "card.diver",
+    rule: "rule.diver",
+    model: "diver",
+    height: 1.95,
+    speed: { patrol: 0.9, chase: 2.5 },
+    hear: 1.5,
+    seeLit: 0,
+    seeDark: 0,
+    fov: 360,
+    traits: { lureable: true },
+    lose: 7,
+    reach: 1.0,
+    loop: "diver-boots",
+    alert: "breath",
+    walk: "walk",
+  },
+  // sees nothing but a lit torch, from right across a room, and comes fast
+  moth: {
+    name: "threat.moth",
+    card: "card.moth",
+    rule: "rule.moth",
+    model: "moth",
+    height: 2.4,
+    speed: { patrol: 1.6, chase: 4.6 },
+    hear: 0.3,
+    seeLit: 26,
+    seeDark: 0,
+    fov: 300,
+    traits: { drawnToLight: true },
+    lose: 5,
+    reach: 1.1,
+    loop: "moth-wings",
+    alert: "sting-1",
+    walk: "fly",
+  },
+  ...Object.fromEntries(
+    (["a", "b", "c"] as const).map((k) => [
+      `troupe-${k}`,
+      {
+        // small and quick, through the vents; a hiding place loses them
+        name: "threat.troupe",
+        card: "card.troupe",
+        rule: "rule.troupe",
+        model: `troupe-${k}`,
+        height: 1.2,
+        speed: { patrol: 1.5, chase: 3.4 },
+        hear: 0.8,
+        seeLit: 12,
+        seeDark: 7,
+        fov: 170,
+        traits: { vents: true },
+        lose: 4,
+        reach: 0.8,
+        loop: "troupe-clack",
+        alert: "breath",
+        walk: "walk",
+      },
+    ]),
+  ),
+  // slow, and always knows roughly where you are when the clocks chime
+  warden: {
+    name: "threat.warden",
+    card: "card.warden",
+    rule: "rule.warden",
+    model: "warden",
+    height: 2.0,
+    speed: { patrol: 1.0, chase: 2.3 },
+    hear: 0.7,
+    seeLit: 14,
+    seeDark: 7,
+    fov: 160,
+    traits: { ping: 22, override: 3 },
+    lose: 10,
+    reach: 1.0,
+    loop: "warden-tick",
+    alert: "clock-chime",
     walk: "walk",
   },
 };

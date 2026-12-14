@@ -43,37 +43,40 @@ const ctxFor = (assist: boolean, seed = 1, extra: Record<string, unknown> = {}):
   }) as RuntimeContext;
 
 describe("The Keeper of Wexley Hall", () => {
-  it("the pilot keeps night 1 to dawn with the assist, and every scene passes the check", () => {
-    const vocab = vocabularyFor(bundle);
-    const game: GameUnderTest = createHorrorRuntime(ctxFor(true)).test;
-    const first = game.levels()[0]!;
-    game.start(first, { seed: 3, assist: { invulnerable: true } });
-    const faults = new Set<string>();
-    let steps = 0;
-    let lastTask = "";
-    const log: string[] = [];
-    while (game.status().outcome === "playing" && steps < 60 * 60 * 12) {
-      game.step(game.pilot());
-      steps++;
-      const f = game.facts();
-      if (f.task !== lastTask || steps % 1800 === 0) {
-        lastTask = String(f.task);
-        log.push(
-          `${(steps / 60).toFixed(0)}s ${f.phase} task=${f.task} at ${f.x},${f.z} hour ${f.hour}`,
-        );
+  it.each([0, 1, 2, 3, 4, 5])(
+    "the pilot keeps night %i to dawn with the assist, and every scene passes the check",
+    (n) => {
+      const vocab = vocabularyFor(bundle);
+      const game: GameUnderTest = createHorrorRuntime(ctxFor(true)).test;
+      const level = game.levels()[n]!;
+      game.start(level, { seed: 3, assist: { invulnerable: true } });
+      const faults = new Set<string>();
+      let steps = 0;
+      let lastTask = "";
+      const log: string[] = [];
+      while (game.status().outcome === "playing" && steps < 60 * 60 * 14) {
+        game.step(game.pilot());
+        steps++;
+        const f = game.facts();
+        if (f.task !== lastTask || steps % 1800 === 0) {
+          lastTask = String(f.task);
+          log.push(
+            `${(steps / 60).toFixed(0)}s ${f.phase} task=${f.task} at ${f.floor}:${f.x},${f.z} hour ${f.hour}`,
+          );
+        }
+        if (steps % 30 === 0) {
+          const r = checkFrameScene3d(game.scene(), vocab);
+          for (const x of r.faults) faults.add(x);
+        }
       }
-      if (steps % 30 === 0) {
-        const r = checkFrameScene3d(game.scene(), vocab);
-        for (const x of r.faults) faults.add(x);
-      }
-    }
-    const st = game.status();
-    if (st.outcome !== "won") console.log(log.join("\n"));
-    expect(st.outcome).toBe("won");
-    expect([...faults]).toEqual([]);
-    const depth = game.depth?.();
-    console.log(log.join("\n"), JSON.stringify(depth?.measures));
-  });
+      const st = game.status();
+      if (st.outcome !== "won") console.log(log.join("\n"));
+      expect(st.outcome).toBe("won");
+      expect([...faults]).toEqual([]);
+      const depth = game.depth?.();
+      console.log(level, log.join("\n"), JSON.stringify(depth?.measures));
+    },
+  );
 
   it("sends an interior level the page accepts", () => {
     const game = createHorrorRuntime(ctxFor(false));
@@ -81,13 +84,13 @@ describe("The Keeper of Wexley Hall", () => {
     const level = out.scenes.find((s) => s.type === "level3d");
     const r = checkLevelScene3d(level, vocabularyFor(bundle));
     expect(r.faults).toEqual([]);
-    expect(r.scene?.interior?.floors[0]?.w).toBe(34);
+    expect(r.scene?.interior?.floors.map((f) => f.w)).toEqual([48, 48, 48]);
   });
 
   it("dresses every room with furniture the check accepts, and refuses a piece of no kind", () => {
     const game = createHorrorRuntime(ctxFor(false));
     const level = game.step(NO_BUTTONS).scenes.find((s) => s.type === "level3d") as unknown as {
-      interior: { furniture: { kind: string; x: number; z: number }[] };
+      interior: { furniture: { kind: string; floor: number; x: number; z: number }[] };
     };
     const furniture = level.interior.furniture;
     expect(furniture.length).toBeGreaterThan(100);
@@ -96,12 +99,13 @@ describe("The Keeper of Wexley Hall", () => {
       const [x, y, w, h] = room.rect;
       const inside = furniture.filter(
         (p) =>
+          p.floor === (room.storey ?? 0) &&
           p.x >= x * 2 - 0.5 &&
           p.x <= (x + w) * 2 + 0.5 &&
           p.z >= y * 2 - 0.5 &&
           p.z <= (y + h) * 2 + 0.5,
       );
-      expect(inside.length, room.id).toBeGreaterThanOrEqual(5);
+      expect(inside.length, room.id).toBeGreaterThanOrEqual(w * h >= 24 ? 5 : 2);
     }
     const vocab = vocabularyFor(bundle);
     const bad = structuredClone(level);

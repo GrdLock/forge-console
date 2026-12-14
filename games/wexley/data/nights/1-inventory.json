@@ -207,6 +207,86 @@
       "kind": "hide",
       "prompt": "prompt.hide",
       "once": false
+    },
+    {
+      "id": "hide-7",
+      "at": [27, 9],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-8",
+      "at": [44, 13],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-9",
+      "at": [1, 5, 1],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-10",
+      "at": [37, 1, 1],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-11",
+      "at": [40, 22, 1],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-12",
+      "at": [6, 16, 1],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-13",
+      "at": [24, 15, 1],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-14",
+      "at": [8, 24, 2],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-15",
+      "at": [12, 8, 2],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-16",
+      "at": [27, 16, 2],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
     }
   ],
   "threats": [{ "id": "lamplighter", "at": "lamplighter-home", "wake": { "flag": "cameras" } }],

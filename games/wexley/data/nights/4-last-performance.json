@@ -1,0 +1,350 @@
+{
+  "title": "night.4.title",
+  "subtitle": "night.4.subtitle",
+  "adds": "night.4.adds",
+  "challenge": 4,
+  "signature": "hide",
+  "new": { "threat": "troupe-a", "rule": "hide", "room": "theatre", "tool": "hatch" },
+  "hourSeconds": 74,
+  "rounds": 4,
+  "start": {
+    "at": "lodge-seat",
+    "facing": 0,
+    "items": ["torch"],
+    "flags": ["torch"],
+    "battery": 1,
+    "torch": false
+  },
+  "tasks": [
+    { "id": "order", "text": "task.order", "hint": "hint.order" },
+    { "id": "board", "text": "task.board", "hint": "hint.board" },
+    { "id": "safe", "text": "task.safe", "hint": "hint.safe" },
+    { "id": "released", "text": "task.released", "hint": "hint.released" }
+  ],
+  "interact": [
+    {
+      "id": "work-order",
+      "at": [10, 19],
+      "h": 0.8,
+      "kind": "note",
+      "prompt": "prompt.read",
+      "do": [{ "read": "note.order-4" }, { "flag": "order" }]
+    },
+    {
+      "id": "logbook",
+      "at": [7, 20],
+      "h": 0.8,
+      "kind": "note",
+      "prompt": "prompt.logbook",
+      "do": [{ "read": "note.logbook-4" }]
+    },
+    {
+      "id": "monitor",
+      "at": [10, 20],
+      "h": 1.1,
+      "kind": "switch",
+      "prompt": "prompt.monitor",
+      "once": false,
+      "do": [{ "monitor": true }]
+    },
+    {
+      "id": "desk",
+      "at": [8, 20],
+      "h": 0.8,
+      "kind": "desk",
+      "prompt": "prompt.desk",
+      "once": false
+    },
+    {
+      "id": "front",
+      "at": [17, 24],
+      "h": 1.2,
+      "kind": "exit",
+      "prompt": "prompt.front",
+      "once": false,
+      "do": [{ "sub": "sub.front", "secs": 3 }]
+    },
+    {
+      "id": "portrait",
+      "at": [5, 1],
+      "h": 1.8,
+      "kind": "card",
+      "prompt": "prompt.portrait",
+      "do": [{ "read": "note.portrait" }]
+    },
+    {
+      "id": "card-lamplighter",
+      "at": [17, 2],
+      "h": 1.2,
+      "kind": "card",
+      "prompt": "prompt.card",
+      "do": [{ "read": "card.lamplighter" }]
+    },
+    {
+      "id": "hide-1",
+      "at": [1, 7],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-2",
+      "at": [22, 1],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-3",
+      "at": [12, 23],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-4",
+      "at": [25, 9],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-5",
+      "at": [31, 23],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-6",
+      "at": [3, 24],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-7",
+      "at": [27, 9],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-8",
+      "at": [44, 13],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-9",
+      "at": [1, 5, 1],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-10",
+      "at": [37, 1, 1],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-11",
+      "at": [40, 22, 1],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-12",
+      "at": [6, 16, 1],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-13",
+      "at": [24, 15, 1],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-14",
+      "at": [8, 24, 2],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-15",
+      "at": [12, 8, 2],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-16",
+      "at": [27, 16, 2],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "slide",
+      "at": [29, 17, 1],
+      "h": 1.2,
+      "kind": "note",
+      "prompt": "prompt.slide",
+      "clue": "board",
+      "once": false,
+      "do": [{ "read": "note.slide" }]
+    },
+    {
+      "id": "lighting-board",
+      "at": [26, 5, 1],
+      "h": 1.4,
+      "kind": "panel",
+      "prompt": "prompt.lighting-board",
+      "puzzle": "board",
+      "once": false,
+      "if": { "flag": "order" }
+    },
+    {
+      "id": "study-ledger",
+      "at": [42, 6, 1],
+      "h": 1,
+      "kind": "note",
+      "prompt": "prompt.study-ledger",
+      "clue": "safe",
+      "once": false,
+      "do": [{ "read": "note.study-ledger" }]
+    },
+    {
+      "id": "safe",
+      "at": [39, 16, 1],
+      "h": 1.4,
+      "kind": "panel",
+      "prompt": "prompt.safe",
+      "puzzle": "safe",
+      "once": false,
+      "if": { "flag": "board" }
+    },
+    {
+      "id": "release",
+      "at": [35, 22, 1],
+      "h": 1.2,
+      "kind": "lever",
+      "prompt": "prompt.release",
+      "if": { "flag": "safe" },
+      "do": [
+        { "door": ["archive", "unlock"] },
+        { "door": ["archive", "open"] },
+        { "flag": "released" },
+        { "sub": "sub.released", "secs": 4 },
+        { "checkpoint": true }
+      ]
+    },
+    {
+      "id": "card-troupe",
+      "at": [30, 10, 1],
+      "h": 1.4,
+      "kind": "card",
+      "prompt": "prompt.card",
+      "do": [{ "read": "card.troupe" }]
+    },
+    {
+      "id": "recording-3",
+      "at": [44, 6, 1],
+      "h": 1,
+      "kind": "recording",
+      "prompt": "prompt.recording",
+      "do": [{ "read": "note.recording-3" }, { "sound": "click" }]
+    }
+  ],
+  "threats": [
+    { "id": "lamplighter", "at": "lamplighter-home", "wake": { "flag": "order" } },
+    { "id": "diver", "at": "diver-home", "wake": { "hour": 1 } },
+    { "id": "moth", "at": "moth-home", "wake": { "hour": 2 } },
+    { "id": "troupe-a", "at": "troupe-a-home", "wake": { "flag": "board" } },
+    { "id": "troupe-b", "at": "troupe-b-home", "wake": { "flag": "board" } },
+    { "id": "troupe-c", "at": "troupe-c-home", "wake": { "flag": "safe" } }
+  ],
+  "events": [
+    {
+      "on": { "start": true },
+      "do": [
+        { "door": ["maritime", "unlock"] },
+        { "door": ["store-back", "unlock"] },
+        { "door": ["natural-history", "unlock"] },
+        { "door": ["upper-corridor", "unlock"] }
+      ]
+    },
+    { "on": { "zone": "theatre" }, "do": [{ "sub": "sub.theatre", "secs": 4 }] },
+    {
+      "on": { "flag": "board" },
+      "do": [{ "sub": "sub.board", "secs": 5 }, { "scare": "applause" }, { "checkpoint": true }]
+    },
+    {
+      "on": { "flag": "safe" },
+      "do": [
+        { "door": ["archive", "shut"] },
+        { "door": ["archive", "lock"] },
+        { "sound": "shutter-down" },
+        { "sub": "sub.lockdown", "secs": 6 }
+      ]
+    }
+  ],
+  "puzzles": [
+    {
+      "id": "board",
+      "kind": "diagram",
+      "length": 6,
+      "title": "panel.board",
+      "do": [{ "flag": "board" }]
+    },
+    {
+      "id": "safe",
+      "kind": "keypad",
+      "length": 5,
+      "title": "panel.safe",
+      "do": [{ "flag": "safe" }, { "give": "playbill" }]
+    }
+  ],
+  "scares": [{ "id": "applause", "kind": "bang", "sound": "troupe-clack" }],
+  "lastHour": {
+    "seconds": 160,
+    "plan": [
+      { "t": 10, "who": "troupe-a", "door": "hatch", "wait": 5 },
+      { "t": 26, "who": "lamplighter", "door": "left" },
+      { "t": 44, "who": "diver", "door": "right" },
+      { "t": 62, "who": "troupe-b", "door": "hatch", "wait": 5 },
+      { "t": 80, "who": "moth", "door": "left", "wait": 5 },
+      { "t": 100, "who": "troupe-c", "door": "right", "wait": 5 },
+      { "t": 120, "who": "troupe-a", "door": "hatch", "wait": 4 },
+      { "t": 140, "who": "diver", "door": "left" }
+    ],
+    "wait": 6,
+    "power": 0.75
+  },
+  "dawn": "dawn.4",
+  "music": null
+}

@@ -1,0 +1,361 @@
+{
+  "title": "night.2.title",
+  "subtitle": "night.2.subtitle",
+  "adds": "night.2.adds",
+  "challenge": 2,
+  "signature": "quiet",
+  "new": { "threat": "diver", "rule": "noise", "room": "maritime", "tool": "bell" },
+  "hourSeconds": 70,
+  "rounds": 4,
+  "start": {
+    "at": "lodge-seat",
+    "facing": 0,
+    "items": ["torch"],
+    "flags": ["torch"],
+    "battery": 1,
+    "torch": false
+  },
+  "tasks": [
+    { "id": "order", "text": "task.order", "hint": "hint.order" },
+    { "id": "gates", "text": "task.gates", "hint": "hint.gates" },
+    { "id": "bellcode", "text": "task.bellcode", "hint": "hint.bellcode" },
+    { "id": "pump", "text": "task.pump", "hint": "hint.pump" }
+  ],
+  "interact": [
+    {
+      "id": "work-order",
+      "at": [10, 19],
+      "h": 0.8,
+      "kind": "note",
+      "prompt": "prompt.read",
+      "do": [{ "read": "note.order-2" }, { "flag": "order" }]
+    },
+    {
+      "id": "logbook",
+      "at": [7, 20],
+      "h": 0.8,
+      "kind": "note",
+      "prompt": "prompt.logbook",
+      "do": [{ "read": "note.logbook-2" }]
+    },
+    {
+      "id": "monitor",
+      "at": [10, 20],
+      "h": 1.1,
+      "kind": "switch",
+      "prompt": "prompt.monitor",
+      "once": false,
+      "do": [{ "monitor": true }]
+    },
+    {
+      "id": "desk",
+      "at": [8, 20],
+      "h": 0.8,
+      "kind": "desk",
+      "prompt": "prompt.desk",
+      "once": false
+    },
+    {
+      "id": "front",
+      "at": [17, 24],
+      "h": 1.2,
+      "kind": "exit",
+      "prompt": "prompt.front",
+      "once": false,
+      "do": [{ "sub": "sub.front", "secs": 3 }]
+    },
+    {
+      "id": "portrait",
+      "at": [5, 1],
+      "h": 1.8,
+      "kind": "card",
+      "prompt": "prompt.portrait",
+      "do": [{ "read": "note.portrait" }]
+    },
+    {
+      "id": "card-lamplighter",
+      "at": [17, 2],
+      "h": 1.2,
+      "kind": "card",
+      "prompt": "prompt.card",
+      "do": [{ "read": "card.lamplighter" }]
+    },
+    {
+      "id": "hide-1",
+      "at": [1, 7],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-2",
+      "at": [22, 1],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-3",
+      "at": [12, 23],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-4",
+      "at": [25, 9],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-5",
+      "at": [31, 23],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-6",
+      "at": [3, 24],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-7",
+      "at": [27, 9],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-8",
+      "at": [44, 13],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-9",
+      "at": [1, 5, 1],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-10",
+      "at": [37, 1, 1],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-11",
+      "at": [40, 22, 1],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-12",
+      "at": [6, 16, 1],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-13",
+      "at": [24, 15, 1],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-14",
+      "at": [8, 24, 2],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-15",
+      "at": [12, 8, 2],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-16",
+      "at": [27, 16, 2],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "harbour-chart",
+      "at": [42, 1],
+      "h": 1.7,
+      "kind": "note",
+      "prompt": "prompt.harbour-chart",
+      "clue": "gates",
+      "once": false,
+      "do": [{ "read": "note.harbour-chart" }]
+    },
+    {
+      "id": "gate-panel",
+      "at": [38, 6],
+      "h": 1.4,
+      "kind": "panel",
+      "prompt": "prompt.gate-panel",
+      "puzzle": "gates",
+      "once": false,
+      "if": { "flag": "order" }
+    },
+    {
+      "id": "bell-log",
+      "at": [38, 9],
+      "h": 1.4,
+      "kind": "note",
+      "prompt": "prompt.bell-log",
+      "clue": "bellcode",
+      "once": false,
+      "do": [{ "read": "note.bell-log" }]
+    },
+    {
+      "id": "chart-keypad",
+      "at": [44, 3],
+      "h": 1.4,
+      "kind": "panel",
+      "prompt": "prompt.keypad",
+      "puzzle": "bellcode",
+      "once": false,
+      "if": { "flag": "gates" }
+    },
+    {
+      "id": "pump",
+      "at": [40, 23],
+      "h": 1.4,
+      "kind": "lever",
+      "prompt": "prompt.pump",
+      "if": { "has": "pump-handle" },
+      "do": [
+        { "flag": "pump" },
+        { "take": "pump-handle" },
+        { "sub": "sub.pump", "secs": 5 },
+        { "checkpoint": true }
+      ]
+    },
+    {
+      "id": "pump-early",
+      "at": [40, 23],
+      "h": 1.4,
+      "kind": "switch",
+      "prompt": "prompt.pump",
+      "if": { "not": { "has": "pump-handle" } },
+      "once": false,
+      "do": [{ "sub": "sub.pump-early", "secs": 3 }]
+    },
+    {
+      "id": "bell",
+      "at": [32, 9],
+      "h": 1.3,
+      "kind": "switch",
+      "prompt": "prompt.bell",
+      "once": false,
+      "do": [{ "sound": "ship-bell" }, { "noise": ["bell", 40] }, { "sub": "sub.bell", "secs": 3 }]
+    },
+    {
+      "id": "card-diver",
+      "at": [39, 13],
+      "h": 1.4,
+      "kind": "card",
+      "prompt": "prompt.card",
+      "do": [{ "read": "card.diver" }]
+    },
+    {
+      "id": "recording-1",
+      "at": [42, 3],
+      "h": 1,
+      "kind": "recording",
+      "prompt": "prompt.recording",
+      "do": [{ "read": "note.recording-1" }, { "sound": "click" }]
+    }
+  ],
+  "threats": [
+    { "id": "lamplighter", "at": "lamplighter-home", "wake": { "flag": "order" } },
+    { "id": "diver", "at": "diver-home", "wake": { "flag": "gates" } }
+  ],
+  "events": [
+    {
+      "on": { "start": true },
+      "do": [{ "door": ["maritime", "unlock"] }, { "door": ["store-back", "unlock"] }]
+    },
+    { "on": { "zone": "maritime" }, "do": [{ "sub": "sub.maritime", "secs": 4 }] },
+    {
+      "on": { "flag": "gates" },
+      "do": [
+        { "sub": "sub.flood", "secs": 6 },
+        { "sound": "power-down" },
+        { "light": ["maritime", false] },
+        { "checkpoint": true }
+      ]
+    },
+    { "on": { "flag": "bellcode" }, "do": [{ "light": ["maritime", true] }] },
+    { "on": { "zone": "lower-gallery" }, "do": [{ "sub": "sub.lower-gallery", "secs": 4 }] },
+    { "on": { "hour": 2 }, "do": [{ "scare": "far-bang" }] }
+  ],
+  "puzzles": [
+    {
+      "id": "gates",
+      "kind": "sequence",
+      "length": 4,
+      "title": "panel.gates",
+      "parts": ["part.gate-north", "part.gate-east", "part.gate-south", "part.gate-west"],
+      "do": [{ "flag": "gates" }, { "sub": "sub.gates", "secs": 4 }]
+    },
+    {
+      "id": "bellcode",
+      "kind": "keypad",
+      "length": 4,
+      "title": "panel.bellcode",
+      "do": [
+        { "flag": "bellcode" },
+        { "give": "pump-handle" },
+        { "sub": "sub.bellcode", "secs": 4 },
+        { "checkpoint": true }
+      ]
+    }
+  ],
+  "scares": [{ "id": "far-bang", "kind": "bang", "sound": "bang" }],
+  "lastHour": {
+    "seconds": 140,
+    "plan": [
+      { "t": 12, "who": "lamplighter", "door": "left" },
+      { "t": 34, "who": "diver", "door": "right" },
+      { "t": 62, "who": "lamplighter", "door": "left" },
+      { "t": 88, "who": "diver", "door": "right" },
+      { "t": 116, "who": "diver", "door": "right", "wait": 6 }
+    ],
+    "wait": 7,
+    "power": 0.85
+  },
+  "dawn": "dawn.2",
+  "music": null
+}

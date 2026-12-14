@@ -5,7 +5,7 @@
  * lodge's left shutter.
  */
 
-type At = [number, number];
+type At = [number, number] | [number, number, number];
 const HIDES: At[] = [
   [1, 7],
   [22, 1],
@@ -13,7 +13,26 @@ const HIDES: At[] = [
   [25, 9],
   [31, 23],
   [3, 24],
+  [27, 9],
+  [44, 13],
+  [1, 5, 1],
+  [37, 1, 1],
+  [40, 22, 1],
+  [6, 16, 1],
+  [24, 15, 1],
+  [8, 24, 2],
+  [12, 8, 2],
+  [27, 16, 2],
 ];
+const hides = () =>
+  HIDES.map((at, i) => ({
+    id: `hide-${i + 1}`,
+    at,
+    h: 1,
+    kind: "hide",
+    prompt: "prompt.hide",
+    once: false,
+  }));
 
 const night1 = {
   title: "night.1.title",
@@ -178,14 +197,7 @@ const night1 = {
       if: { flag: "fuses" },
       once: false,
     },
-    ...HIDES.map(([x, y], i) => ({
-      id: `hide-${i + 1}`,
-      at: [x, y] as At,
-      h: 1,
-      kind: "hide",
-      prompt: "prompt.hide",
-      once: false,
-    })),
+    ...hides(),
   ],
   threats: [{ id: "lamplighter", at: "lamplighter-home", wake: { flag: "cameras" } }],
   events: [
@@ -241,4 +253,639 @@ const night1 = {
   music: null,
 };
 
-export const NIGHTS = [{ id: "1-inventory", data: night1 }];
+// ---- what every later night has: the work order, the logbook, the monitor, the desk, the doors
+
+/** The wings each night opens, kept open on the nights after. */
+const WINGS: string[][] = [
+  [],
+  ["maritime", "store-back"],
+  ["natural-history"],
+  ["upper-corridor"],
+  ["boiler-generator", "boiler-cages"],
+  ["workshop"],
+];
+const opens = (night: number) =>
+  WINGS.slice(0, night)
+    .flat()
+    .map((d) => ({ door: [d, "unlock"] as [string, "unlock"] }));
+
+const start = {
+  at: "lodge-seat",
+  facing: 0,
+  items: ["torch"],
+  flags: ["torch"],
+  battery: 1,
+  torch: false,
+};
+
+function lodge(n: number, desk = true) {
+  return [
+    {
+      id: "work-order",
+      at: [10, 19] as At,
+      h: 0.8,
+      kind: "note",
+      prompt: "prompt.read",
+      do: [{ read: `note.order-${n}` }, { flag: "order" }],
+    },
+    {
+      id: "logbook",
+      at: [7, 20] as At,
+      h: 0.8,
+      kind: "note",
+      prompt: "prompt.logbook",
+      do: [{ read: `note.logbook-${n}` }],
+    },
+    {
+      id: "monitor",
+      at: [10, 20] as At,
+      h: 1.1,
+      kind: "switch",
+      prompt: "prompt.monitor",
+      once: false,
+      do: [{ monitor: true }],
+    },
+    ...(desk
+      ? [
+          {
+            id: "desk",
+            at: [8, 20] as At,
+            h: 0.8,
+            kind: "desk",
+            prompt: "prompt.desk",
+            once: false,
+          },
+          {
+            id: "front",
+            at: [17, 24] as At,
+            h: 1.2,
+            kind: "exit",
+            prompt: "prompt.front",
+            once: false,
+            do: [{ sub: "sub.front", secs: 3 }],
+          },
+        ]
+      : []),
+    {
+      id: "portrait",
+      at: [5, 1] as At,
+      h: 1.8,
+      kind: "card",
+      prompt: "prompt.portrait",
+      do: [{ read: "note.portrait" }],
+    },
+    {
+      id: "card-lamplighter",
+      at: [17, 2] as At,
+      h: 1.2,
+      kind: "card",
+      prompt: "prompt.card",
+      do: [{ read: "card.lamplighter" }],
+    },
+    ...hides(),
+  ];
+}
+
+const card = (id: string, at: At, threat: string) => ({
+  id,
+  at,
+  h: 1.4,
+  kind: "card",
+  prompt: "prompt.card",
+  do: [{ read: `card.${threat}` }],
+});
+const recording = (k: number, at: At) => ({
+  id: `recording-${k}`,
+  at,
+  h: 1,
+  kind: "recording",
+  prompt: "prompt.recording",
+  do: [{ read: `note.recording-${k}` }, { sound: "click" }],
+});
+const clue = (id: string, at: At, puzzle: string, prompt: string, h = 1.4) => ({
+  id,
+  at,
+  h,
+  kind: "note",
+  prompt,
+  clue: puzzle,
+  once: false,
+  do: [{ read: `note.${id}` }],
+});
+const panel = (id: string, at: At, puzzle: string, prompt: string, cond?: object, h = 1.4) => ({
+  id,
+  at,
+  h,
+  kind: "panel",
+  prompt,
+  puzzle,
+  once: false,
+  ...(cond ? { if: cond } : {}),
+});
+
+// ---- night 2: The Sounding Room. The Diver hears everything; the Maritime Wing floods.
+const night2 = {
+  title: "night.2.title",
+  subtitle: "night.2.subtitle",
+  adds: "night.2.adds",
+  challenge: 2,
+  signature: "quiet",
+  new: { threat: "diver", rule: "noise", room: "maritime", tool: "bell" },
+  hourSeconds: 70,
+  rounds: 4,
+  start,
+  tasks: [
+    { id: "order", text: "task.order", hint: "hint.order" },
+    { id: "gates", text: "task.gates", hint: "hint.gates" },
+    { id: "bellcode", text: "task.bellcode", hint: "hint.bellcode" },
+    { id: "pump", text: "task.pump", hint: "hint.pump" },
+  ],
+  interact: [
+    ...lodge(2),
+    clue("harbour-chart", [42, 1], "gates", "prompt.harbour-chart", 1.7),
+    panel("gate-panel", [38, 6], "gates", "prompt.gate-panel", { flag: "order" }),
+    clue("bell-log", [38, 9], "bellcode", "prompt.bell-log"),
+    panel("chart-keypad", [44, 3], "bellcode", "prompt.keypad", { flag: "gates" }),
+    {
+      id: "pump",
+      at: [40, 23],
+      h: 1.4,
+      kind: "lever",
+      prompt: "prompt.pump",
+      if: { has: "pump-handle" },
+      do: [
+        { flag: "pump" },
+        { take: "pump-handle" },
+        { sub: "sub.pump", secs: 5 },
+        { checkpoint: true },
+      ],
+    },
+    {
+      id: "pump-early",
+      at: [40, 23],
+      h: 1.4,
+      kind: "switch",
+      prompt: "prompt.pump",
+      if: { not: { has: "pump-handle" } },
+      once: false,
+      do: [{ sub: "sub.pump-early", secs: 3 }],
+    },
+    {
+      id: "bell",
+      at: [32, 9],
+      h: 1.3,
+      kind: "switch",
+      prompt: "prompt.bell",
+      once: false,
+      do: [{ sound: "ship-bell" }, { noise: ["bell", 40] }, { sub: "sub.bell", secs: 3 }],
+    },
+    card("card-diver", [39, 13], "diver"),
+    recording(1, [42, 3]),
+  ],
+  threats: [
+    { id: "lamplighter", at: "lamplighter-home", wake: { flag: "order" } },
+    { id: "diver", at: "diver-home", wake: { flag: "gates" } },
+  ],
+  events: [
+    { on: { start: true }, do: opens(2) },
+    { on: { zone: "maritime" }, do: [{ sub: "sub.maritime", secs: 4 }] },
+    {
+      on: { flag: "gates" },
+      do: [
+        { sub: "sub.flood", secs: 6 },
+        { sound: "power-down" },
+        { light: ["maritime", false] },
+        { checkpoint: true },
+      ],
+    },
+    { on: { flag: "bellcode" }, do: [{ light: ["maritime", true] }] },
+    { on: { zone: "lower-gallery" }, do: [{ sub: "sub.lower-gallery", secs: 4 }] },
+    { on: { hour: 2 }, do: [{ scare: "far-bang" }] },
+  ],
+  puzzles: [
+    {
+      id: "gates",
+      kind: "sequence",
+      length: 4,
+      title: "panel.gates",
+      parts: ["part.gate-north", "part.gate-east", "part.gate-south", "part.gate-west"],
+      do: [{ flag: "gates" }, { sub: "sub.gates", secs: 4 }],
+    },
+    {
+      id: "bellcode",
+      kind: "keypad",
+      length: 4,
+      title: "panel.bellcode",
+      do: [
+        { flag: "bellcode" },
+        { give: "pump-handle" },
+        { sub: "sub.bellcode", secs: 4 },
+        { checkpoint: true },
+      ],
+    },
+  ],
+  scares: [{ id: "far-bang", kind: "bang", sound: "bang" }],
+  lastHour: {
+    seconds: 140,
+    plan: [
+      { t: 12, who: "lamplighter", door: "left" },
+      { t: 34, who: "diver", door: "right" },
+      { t: 62, who: "lamplighter", door: "left" },
+      { t: 88, who: "diver", door: "right" },
+      { t: 116, who: "diver", door: "right", wait: 6 },
+    ],
+    wait: 7,
+    power: 0.85,
+  },
+  dawn: "dawn.2",
+  music: null,
+};
+
+// ---- night 3: Specimens. The Moth sees only the torch.
+const night3 = {
+  title: "night.3.title",
+  subtitle: "night.3.subtitle",
+  adds: "night.3.adds",
+  challenge: 3,
+  signature: "dark",
+  new: { threat: "moth", rule: "light", room: "natural-history" },
+  hourSeconds: 72,
+  rounds: 4,
+  start,
+  tasks: [
+    { id: "order", text: "task.order", hint: "hint.order" },
+    { id: "cases", text: "task.cases", hint: "hint.cases" },
+    { id: "drawers", text: "task.drawers", hint: "hint.drawers" },
+  ],
+  interact: [
+    ...lodge(3),
+    clue("wiring-card", [16, 2, 1], "cases", "prompt.wiring-card"),
+    panel("case-board", [1, 8, 1], "cases", "prompt.case-board", { flag: "order" }),
+    clue("index-card", [2, 12, 1], "drawers", "prompt.index-card", 1.2),
+    panel("drawer-lock", [6, 12, 1], "drawers", "prompt.drawer-lock", { flag: "cases" }),
+    card("card-moth", [14, 6, 1], "moth"),
+    recording(2, [5, 15, 1]),
+  ],
+  threats: [
+    { id: "lamplighter", at: "lamplighter-home", wake: { flag: "order" } },
+    { id: "diver", at: "diver-home", wake: { hour: 1 } },
+    { id: "moth", at: "moth-home", wake: { flag: "cases" } },
+  ],
+  events: [
+    { on: { start: true }, do: [...opens(3), { light: ["specimens", false] }] },
+    { on: { zone: "natural-history" }, do: [{ sub: "sub.natural-history", secs: 4 }] },
+    {
+      on: { flag: "cases" },
+      do: [
+        { light: ["specimens", true] },
+        { sound: "bang" },
+        { scare: "jar" },
+        { sub: "sub.jar", secs: 6 },
+        { checkpoint: true },
+      ],
+    },
+    { on: { flag: "drawers" }, do: [{ sub: "sub.drawers", secs: 5 }, { checkpoint: true }] },
+    { on: { hour: 3 }, do: [{ flicker: 4 }] },
+  ],
+  puzzles: [
+    {
+      id: "cases",
+      kind: "diagram",
+      length: 5,
+      title: "panel.cases",
+      do: [{ flag: "cases" }],
+    },
+    {
+      id: "drawers",
+      kind: "keypad",
+      length: 4,
+      title: "panel.drawers",
+      do: [{ flag: "drawers" }, { give: "stair-key" }],
+    },
+  ],
+  scares: [
+    { id: "far-bang", kind: "bang", sound: "bang" },
+    { id: "jar", kind: "sting", sound: "sting-1" },
+  ],
+  lastHour: {
+    seconds: 150,
+    plan: [
+      { t: 10, who: "lamplighter", door: "left" },
+      { t: 30, who: "moth", door: "right", wait: 5 },
+      { t: 55, who: "diver", door: "right" },
+      { t: 78, who: "lamplighter", door: "left" },
+      { t: 104, who: "moth", door: "left", wait: 5 },
+      { t: 128, who: "diver", door: "right" },
+    ],
+    wait: 7,
+    power: 0.8,
+  },
+  dawn: "dawn.3",
+  music: null,
+};
+
+// ---- night 4: The Last Performance. The Troupe come through the vents; a hiding place loses them.
+const night4 = {
+  title: "night.4.title",
+  subtitle: "night.4.subtitle",
+  adds: "night.4.adds",
+  challenge: 4,
+  signature: "hide",
+  new: { threat: "troupe-a", rule: "hide", room: "theatre", tool: "hatch" },
+  hourSeconds: 74,
+  rounds: 4,
+  start,
+  tasks: [
+    { id: "order", text: "task.order", hint: "hint.order" },
+    { id: "board", text: "task.board", hint: "hint.board" },
+    { id: "safe", text: "task.safe", hint: "hint.safe" },
+    { id: "released", text: "task.released", hint: "hint.released" },
+  ],
+  interact: [
+    ...lodge(4),
+    clue("slide", [29, 17, 1], "board", "prompt.slide", 1.2),
+    panel("lighting-board", [26, 5, 1], "board", "prompt.lighting-board", { flag: "order" }),
+    clue("study-ledger", [42, 6, 1], "safe", "prompt.study-ledger", 1),
+    panel("safe", [39, 16, 1], "safe", "prompt.safe", { flag: "board" }),
+    {
+      id: "release",
+      at: [35, 22, 1],
+      h: 1.2,
+      kind: "lever",
+      prompt: "prompt.release",
+      if: { flag: "safe" },
+      do: [
+        { door: ["archive", "unlock"] },
+        { door: ["archive", "open"] },
+        { flag: "released" },
+        { sub: "sub.released", secs: 4 },
+        { checkpoint: true },
+      ],
+    },
+    card("card-troupe", [30, 10, 1], "troupe"),
+    recording(3, [44, 6, 1]),
+  ],
+  threats: [
+    { id: "lamplighter", at: "lamplighter-home", wake: { flag: "order" } },
+    { id: "diver", at: "diver-home", wake: { hour: 1 } },
+    { id: "moth", at: "moth-home", wake: { hour: 2 } },
+    { id: "troupe-a", at: "troupe-a-home", wake: { flag: "board" } },
+    { id: "troupe-b", at: "troupe-b-home", wake: { flag: "board" } },
+    { id: "troupe-c", at: "troupe-c-home", wake: { flag: "safe" } },
+  ],
+  events: [
+    { on: { start: true }, do: opens(4) },
+    { on: { zone: "theatre" }, do: [{ sub: "sub.theatre", secs: 4 }] },
+    {
+      on: { flag: "board" },
+      do: [{ sub: "sub.board", secs: 5 }, { scare: "applause" }, { checkpoint: true }],
+    },
+    {
+      on: { flag: "safe" },
+      do: [
+        { door: ["archive", "shut"] },
+        { door: ["archive", "lock"] },
+        { sound: "shutter-down" },
+        { sub: "sub.lockdown", secs: 6 },
+      ],
+    },
+  ],
+  puzzles: [
+    {
+      id: "board",
+      kind: "diagram",
+      length: 6,
+      title: "panel.board",
+      do: [{ flag: "board" }],
+    },
+    {
+      id: "safe",
+      kind: "keypad",
+      length: 5,
+      title: "panel.safe",
+      do: [{ flag: "safe" }, { give: "playbill" }],
+    },
+  ],
+  scares: [{ id: "applause", kind: "bang", sound: "troupe-clack" }],
+  lastHour: {
+    seconds: 160,
+    plan: [
+      { t: 10, who: "troupe-a", door: "hatch", wait: 5 },
+      { t: 26, who: "lamplighter", door: "left" },
+      { t: 44, who: "diver", door: "right" },
+      { t: 62, who: "troupe-b", door: "hatch", wait: 5 },
+      { t: 80, who: "moth", door: "left", wait: 5 },
+      { t: 100, who: "troupe-c", door: "right", wait: 5 },
+      { t: 120, who: "troupe-a", door: "hatch", wait: 4 },
+      { t: 140, who: "diver", door: "left" },
+    ],
+    wait: 6,
+    power: 0.75,
+  },
+  dawn: "dawn.4",
+  music: null,
+};
+
+// ---- night 5: Below Stairs. The Warden wakes when the generator runs.
+const night5 = {
+  title: "night.5.title",
+  subtitle: "night.5.subtitle",
+  adds: "night.5.adds",
+  challenge: 5,
+  signature: "power",
+  new: { threat: "warden", rule: "power", room: "generator" },
+  hourSeconds: 76,
+  rounds: 4,
+  start,
+  tasks: [
+    { id: "order", text: "task.order", hint: "hint.order" },
+    { id: "generator", text: "task.generator", hint: "hint.generator" },
+    { id: "boiler", text: "task.boiler", hint: "hint.boiler" },
+    { id: "cage", text: "task.cage", hint: "hint.cage" },
+  ],
+  interact: [
+    ...lodge(5),
+    clue("sticker", [11, 18, 2], "generator", "prompt.sticker", 1.5),
+    panel("generator", [16, 20, 2], "generator", "prompt.generator", { flag: "order" }),
+    clue("gauge-note", [2, 18, 2], "boiler", "prompt.gauge-note", 1.5),
+    panel("boiler-valves", [5, 18, 2], "boiler", "prompt.boiler", { flag: "generator" }),
+    clue("tally", [7, 15, 2], "cage", "prompt.tally", 1.5),
+    panel("cage-lock", [12, 10, 2], "cage", "prompt.cage", { flag: "boiler" }),
+    card("card-warden", [22, 9, 2], "warden"),
+    recording(4, [19, 14, 2]),
+  ],
+  threats: [
+    { id: "lamplighter", at: "lamplighter-home", wake: { flag: "order" } },
+    { id: "diver", at: "diver-home", wake: { start: true } },
+    { id: "moth", at: "moth-home", wake: { hour: 1 } },
+    { id: "troupe-a", at: "troupe-a-home", wake: { hour: 2 } },
+    { id: "troupe-b", at: "troupe-b-home", wake: { hour: 2 } },
+    { id: "warden", at: "warden-home", wake: { flag: "generator" } },
+  ],
+  events: [
+    { on: { start: true }, do: [...opens(5), { light: ["generator", false] }] },
+    { on: { zone: "boiler-room" }, do: [{ sub: "sub.below", secs: 4 }] },
+    {
+      on: { flag: "generator" },
+      do: [
+        { light: ["generator", true] },
+        { door: ["workshop", "unlock"] },
+        { sound: "override" },
+        { sub: "sub.generator", secs: 6 },
+        { checkpoint: true },
+      ],
+    },
+    { on: { flag: "boiler" }, do: [{ sub: "sub.boiler", secs: 4 }, { checkpoint: true }] },
+    { on: { flag: "cage" }, do: [{ sub: "sub.cage", secs: 5 }, { checkpoint: true }] },
+    { on: { hour: 3 }, do: [{ blackout: 6 }] },
+  ],
+  puzzles: [
+    {
+      id: "generator",
+      kind: "sequence",
+      length: 5,
+      title: "panel.generator",
+      parts: ["part.fuel", "part.choke", "part.primer", "part.crank", "part.switch"],
+      do: [{ flag: "generator" }],
+    },
+    {
+      id: "boiler",
+      kind: "diagram",
+      length: 6,
+      title: "panel.boiler",
+      do: [{ flag: "boiler" }],
+    },
+    {
+      id: "cage",
+      kind: "keypad",
+      length: 4,
+      title: "panel.cage",
+      do: [{ flag: "cage" }, { give: "warden-key" }],
+    },
+  ],
+  scares: [{ id: "far-bang", kind: "bang", sound: "bang" }],
+  lastHour: {
+    seconds: 180,
+    plan: [
+      { t: 8, who: "warden", door: "left", wait: 8 },
+      { t: 24, who: "troupe-a", door: "hatch", wait: 5 },
+      { t: 40, who: "diver", door: "right" },
+      { t: 56, who: "lamplighter", door: "left" },
+      { t: 72, who: "moth", door: "right", wait: 5 },
+      { t: 90, who: "warden", door: "right", wait: 8 },
+      { t: 108, who: "troupe-b", door: "hatch", wait: 4 },
+      { t: 126, who: "diver", door: "left" },
+      { t: 144, who: "warden", door: "left", wait: 7 },
+      { t: 162, who: "moth", door: "right", wait: 4 },
+    ],
+    wait: 6,
+    power: 0.62,
+  },
+  dawn: "dawn.5",
+  music: null,
+};
+
+// ---- night 6: Closing Time. Everything is awake; take each exhibit's part, wind the Warden down.
+const part = (id: string, at: At, h = 1) => ({
+  id: `take-${id}`,
+  at,
+  h,
+  kind: "pickup",
+  prompt: `prompt.take-${id}`,
+  do: [{ give: id }, { flag: id }, { sub: `sub.take-${id}`, secs: 4 }, { checkpoint: true }],
+});
+const night6 = {
+  title: "night.6.title",
+  subtitle: "night.6.subtitle",
+  adds: "night.6.adds",
+  challenge: 5,
+  signature: "remix",
+  new: { rule: "closing" },
+  hourSeconds: 90,
+  rounds: 6,
+  start: { ...start, items: ["torch", "warden-key"] },
+  tasks: [
+    { id: "order", text: "task.order", hint: "hint.order" },
+    { id: "lantern", text: "task.lantern", hint: "hint.lantern" },
+    { id: "valve", text: "task.valve", hint: "hint.valve" },
+    { id: "pin", text: "task.pin", hint: "hint.pin" },
+    { id: "crossbar", text: "task.crossbar", hint: "hint.crossbar" },
+    { id: "wound", text: "task.wound", hint: "hint.wound" },
+  ],
+  interact: [
+    ...lodge(6, false),
+    part("lantern", [16, 4], 1.2),
+    part("valve", [40, 19], 0.6),
+    part("pin", [14, 6, 1], 1.2),
+    part("crossbar", [31, 4, 1], 1.4),
+    clue("winding-chart", [25, 9, 2], "wind", "prompt.winding-chart", 1.4),
+    panel("winding-gear", [27, 13, 2], "wind", "prompt.winding-gear", {
+      all: [{ has: "lantern" }, { has: "valve" }, { has: "pin" }, { has: "crossbar" }],
+    }),
+    recording(5, [21, 9, 2]),
+    {
+      id: "leave",
+      at: [17, 24],
+      h: 1.2,
+      kind: "desk",
+      prompt: "prompt.leave",
+      if: { flag: "wound" },
+      once: false,
+    },
+    {
+      id: "front",
+      at: [17, 24],
+      h: 1.2,
+      kind: "exit",
+      prompt: "prompt.front",
+      if: { not: { flag: "wound" } },
+      once: false,
+      do: [{ sub: "sub.front-6", secs: 3 }],
+    },
+  ],
+  threats: [
+    // they wake one by one as you take back what each one keeps
+    { id: "lamplighter", at: "lamplighter-home", wake: { flag: "order" }, aggro: 0.2 },
+    { id: "diver", at: "diver-home", wake: { flag: "lantern" }, aggro: 0.2 },
+    { id: "moth", at: "moth-home", wake: { flag: "valve" }, aggro: 0.2 },
+    { id: "troupe-a", at: "troupe-a-home", wake: { flag: "pin" } },
+    { id: "troupe-b", at: "troupe-b-home", wake: { flag: "pin" } },
+    { id: "troupe-c", at: "troupe-c-home", wake: { flag: "crossbar" } },
+    { id: "warden", at: "front-door-in", wake: { flag: "crossbar" }, aggro: 0.3 },
+  ],
+  events: [
+    { on: { start: true }, do: opens(6) },
+    {
+      on: { flag: "wound" },
+      do: [
+        { door: ["front", "unlock"] },
+        { sleep: "warden" },
+        { sub: "sub.wound", secs: 7 },
+        { scare: "chime" },
+        { checkpoint: true },
+      ],
+    },
+  ],
+  puzzles: [
+    {
+      id: "wind",
+      kind: "diagram",
+      length: 7,
+      title: "panel.wind",
+      do: [{ flag: "wound" }],
+    },
+  ],
+  scares: [{ id: "chime", kind: "sting", sound: "clock-chime" }],
+  lastHour: null,
+  dawn: "dawn.6",
+  music: null,
+};
+
+export const NIGHTS = [
+  { id: "1-inventory", data: night1 },
+  { id: "2-sounding-room", data: night2 },
+  { id: "3-specimens", data: night3 },
+  { id: "4-last-performance", data: night4 },
+  { id: "5-below-stairs", data: night5 },
+  { id: "6-closing-time", data: night6 },
+];

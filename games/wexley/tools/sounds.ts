@@ -319,6 +319,68 @@ const SOUNDS: Record<string, () => Buf> = {
     mix(b, highpass(lowpass(noiseBuf(2.4), 6000), 2500), 0, 0.06);
     return loopable(normalize(b, 0.5), 0.2);
   },
+  "diver-boots": () => {
+    // lead boots on wet stone, slow, and a valve's hiss between steps
+    const b = buf(3.2);
+    for (const t of [0.2, 1.8]) {
+      mix(b, env(lowpass(noiseBuf(0.5), 260), 0.004, 0.12), t, 0.9);
+      mix(b, env(tone(0.4, 58, "sine"), 0.004, 0.14), t, 0.7);
+      mix(b, env(bandpass(noiseBuf(0.6), 900, 1.2), 0.02, 0.2), t + 0.05, 0.25);
+    }
+    mix(b, env(highpass(noiseBuf(0.9), 3000), 0.2, 0.3), 1.0, 0.08);
+    return loopable(room(normalize(b, 0.55), 0.7, 1.3), 0.15);
+  },
+  "moth-wings": () => {
+    // big soft wingbeats, dusty, a dry flutter on top
+    const secs = 2.4;
+    const b = buf(secs);
+    const w = bandpass(noiseBuf(secs), 220, 0.8);
+    for (let i = 0; i < w.length; i++)
+      w[i] = w[i]! * Math.max(0, Math.sin((i / RATE) * Math.PI * 2 * 2.5)) ** 3;
+    mix(b, w, 0, 1);
+    const f = bandpass(noiseBuf(secs), 2600, 2);
+    for (let i = 0; i < f.length; i++)
+      f[i] = f[i]! * (0.5 + 0.5 * Math.sin((i / RATE) * Math.PI * 2 * 18));
+    mix(b, f, 0, 0.1);
+    return loopable(normalize(b, 0.5), 0.2);
+  },
+  "troupe-clack": () => {
+    // wooden joints knocking, quick and uneven: three small figures moving at once
+    const secs = 2;
+    const b = buf(secs);
+    for (let k = 0; k < 14; k++)
+      mix(
+        b,
+        env(bandpass(noiseBuf(0.05), 900 + rand() * 900, 8), 0.0005, 0.01),
+        rand() * (secs - 0.1),
+        0.5 + rand() * 0.5,
+      );
+    return loopable(room(normalize(b, 0.5), 0.5, 1.1), 0.1);
+  },
+  "warden-tick": () => {
+    // a heavy clockwork tick and a winding ratchet: the Warden is never quiet
+    const b = buf(2);
+    for (let k = 0; k < 4; k++)
+      mix(b, env(bandpass(noiseBuf(0.05), 1800, 7), 0.0005, 0.012), k * 0.5, 0.9);
+    for (let k = 0; k < 4; k++)
+      mix(b, env(bandpass(noiseBuf(0.08), 420, 4), 0.001, 0.03), k * 0.5 + 0.25, 0.5);
+    mix(b, normalize(tone(2, 41, "tri"), 0.08));
+    return loopable(room(normalize(b, 0.55), 0.6, 1.2), 0.1);
+  },
+  "ship-bell": () => {
+    const b = bell(3.5, 660, 1.5);
+    mix(b, bell(3.5, 1661, 0.6), 0, 0.3);
+    return room(normalize(b, 0.6), 1.3, 1.6);
+  },
+  "generator-hum": () => {
+    const secs = 4;
+    const b = normalize(tone(secs, 50, "saw"), 0.3);
+    lowpass(b, 400);
+    for (let i = 0; i < b.length; i++)
+      b[i] = b[i]! * (0.8 + 0.2 * Math.sin((i / RATE) * Math.PI * 2 * 12.5));
+    mix(b, normalize(bandpass(noiseBuf(secs), 1200, 1), 0.05));
+    return loopable(b, 0.3);
+  },
   "amb-hall": () => {
     // the hall at night: a low room tone, far wind and the odd tick of the building settling
     const secs = 24;
