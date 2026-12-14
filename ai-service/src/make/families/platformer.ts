@@ -193,6 +193,17 @@ export const platformer: FamilyAdapter = {
       },
     };
   },
-  familyProblems: () => [],
+  familyProblems(bundle) {
+    const out: string[] = [];
+    const ids = (schema: string) =>
+      Object.entries(bundle.manifest.data)
+        .filter(([, d]) => d.schema === schema)
+        .flatMap(([p]) => Object.keys((bundle.data[p] as object | undefined) ?? {}));
+    if (!ids("tiles").includes("map"))
+      out.push("data/tiles.json needs a theme named map (the world map's ground)");
+    if (!ids("backgrounds").includes("map"))
+      out.push("data/backgrounds.json needs a background named map (the world map's sky)");
+    return out;
+  },
   minLevels: 3,
 };

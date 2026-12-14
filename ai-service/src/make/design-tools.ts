@@ -1,0 +1,107 @@
+/** The questions and design steps' tools (session 14): each records a checked, screened result. */
+import { z } from "zod";
+import { screenText } from "../safety/filter.ts";
+import type { Mode, ToolDef } from "../types.ts";
+import { type Design, designProblems, designSchema, designText } from "./design.ts";
+
+export interface Question {
+  readonly question: string;
+  readonly options: readonly string[];
+}
+
+export interface DesignState {
+  questions?: Question[];
+  design?: Design;
+  blocked?: string[];
+}
+
+const questionSchema = z
+  .object({
+    question: z.string().trim().min(1).max(80),
+    options: z.array(z.string().trim().min(1).max(30)).min(2).max(4),
+  })
+  .strict();
+
+function screenAll(texts: readonly string[], mode: Mode): string[] {
+  const reasons = new Set<string>();
+  for (const t of texts) for (const r of screenText(t, mode).reasons) reasons.add(r);
+  return [...reasons];
+}
+
+export function questionTools(state: DesignState, mode: Mode): ToolDef[] {
+  return [
+    {
+      name: "ask_questions",
+      description:
+        "Ask the player up to three short questions with tappable options, or none (an empty list) if the request is clear. This finishes the step.",
+      input: { questions: z.array(questionSchema).max(3) },
+      run({ questions }) {
+        const qs = questions as Question[];
+        const reasons = screenAll(
+          qs.flatMap((q) => [q.question, ...q.options]),
+          mode,
+        );
+        if (reasons.length) {
+          state.blocked = reasons;
+          return {
+            content: `Not allowed in ${mode} mode (${reasons.join(", ")}). Ask other questions.`,
+            isError: true,
+          };
+        }
+        state.questions = qs;
+        return { content: 'Recorded. You are done; reply with "done".', done: true };
+      },
+    },
+  ];
+}
+
+export interface DesignRules {
+  readonly mode: Mode;
+  readonly families: readonly string[];
+  readonly signatures: (family: string) => readonly string[];
+  readonly levelRange: readonly [number, number];
+}
+
+export function designTools(state: DesignState, rules: DesignRules): ToolDef[] {
+  return [
+    {
+      name: "propose_design",
+      description:
+        "Propose the whole game's design. It is checked (shape, the family's level ideas, the style, the mode's rules) and screened; fix what comes back and propose again. Accepted, it finishes the step.",
+      input: { design: z.record(z.string(), z.unknown()).describe("The design object") },
+      run({ design }) {
+        const parsed = designSchema.safeParse(design);
+        if (!parsed.success)
+          return {
+            content: `The design doesn't fit its shape:\n${parsed.error.issues
+              .slice(0, 8)
+              .map((i) => `- ${i.path.join(".") || "(design)"}: ${i.message}`)
+              .join("\n")}`,
+            isError: true,
+          };
+        const d = parsed.data;
+        const problems = designProblems(d, {
+          mode: rules.mode,
+          families: rules.families,
+          signatures: rules.signatures(d.family),
+          levelRange: rules.levelRange,
+        });
+        if (problems.length)
+          return {
+            content: `Fix these and propose again:\n${problems.map((p) => `- ${p}`).join("\n")}`,
+            isError: true,
+          };
+        const reasons = screenAll(designText(d), rules.mode);
+        if (reasons.length) {
+          state.blocked = reasons;
+          return {
+            content: `Some words are not allowed in ${rules.mode} mode (${reasons.join(", ")}). Rewrite them.`,
+            isError: true,
+          };
+        }
+        state.design = d;
+        return { content: 'Design recorded. You are done; reply with "done".', done: true };
+      },
+    },
+  ];
+}

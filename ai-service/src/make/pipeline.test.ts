@@ -1,0 +1,306 @@
+import { describe, expect, it } from "vitest";
+import { inProcessPlaytester } from "../playtest/in-process.ts";
+import { testDesign } from "../testing/design.ts";
+import { LEVEL_ROWS, foundationDraft, levelFile } from "../testing/platformer-draft.ts";
+import { type Call, type TaskScript, scriptedDeps } from "../testing/scripted-tasks.ts";
+import { AiError, type Mode } from "../types.ts";
+import type { Design } from "./design.ts";
+import type { MakeEvent } from "./events.ts";
+import { type BuildCheckpoint, buildGame, designGame, factsProblems, planOf } from "./pipeline.ts";
+import { PROFILES } from "./profiles.ts";
+import { designTools, type DesignState } from "./design-tools.ts";
+
+const profile = { ...PROFILES.quick, levels: [3, 4] as const, levelSeconds: 20 };
+
+/** The foundation task, written as the fixture's files. */
+function foundationScript(
+  mode: "adult" | "kid" = "adult",
+  text?: Record<string, string>,
+): TaskScript {
+  return () => {
+    const d = foundationDraft(mode);
+    const calls: Call[] = [["write_text", { entries: { ...d.text, ...text } }]];
+    for (const [path, f] of Object.entries(d.files))
+      calls.push(["write_data", { path, json: f.value }]);
+    calls.push(["write_code", { path: "src/main.ts", source: d.sources["src/main.ts"] }]);
+    calls.push(["submit_foundation", {}]);
+    return calls;
+  };
+}
+
+/** A level task: reads its path from the prompt and writes a level the bot can finish. */
+function levelScript(bad: (id: string) => boolean = () => false): TaskScript {
+  return (prompt) => {
+    const path = /Write it to (data\/levels\/[a-z0-9.-]+\.json)/.exec(prompt)![1]!;
+    const id = path.slice("data/levels/".length, -5);
+    // a broken level: its theme isn't in tiles.json, so the scene check refuses what it draws
+    const level = {
+      ...levelFile(`level.${id}.title`, LEVEL_ROWS),
+      ...(bad(id) ? { theme: "nowhere" } : {}),
+    };
+    return [
+      ["write_text", { entries: { [`level.${id}.title`]: `Floor ${id}` } }],
+      ["write_data", { path, json: level }],
+      ["playtest_level", {}],
+      ["submit_level", {}],
+    ];
+  };
+}
+
+const fixScript: TaskScript = () => [["submit_fix", {}]];
+
+describe("building a game package", () => {
+  it("builds foundation, then each level, then checks, with events and checkpoints", async () => {
+    const deps = scriptedDeps(
+      { foundation: foundationScript(), level: levelScript(), fix: fixScript },
+      inProcessPlaytester(),
+    );
+    const events: MakeEvent[] = [];
+    const checkpoints: BuildCheckpoint[] = [];
+    const result = await buildGame(deps, {
+      design: testDesign(),
+      mode: "adult",
+      profile,
+      onEvent: (e) => events.push(e),
+      onCheckpoint: (c) => checkpoints.push(structuredClone(c)),
+    });
+    expect(result.bundle.manifest.id).toBe("tower-knight");
+    expect(Object.keys(result.bundle.data).filter((p) => p.startsWith("data/levels/"))).toEqual([
+      "data/levels/01-gate.json",
+      "data/levels/02-stairs.json",
+      "data/levels/03-bell.json",
+    ]);
+    expect(result.report.levels.every((l) => l.won)).toBe(true);
+    expect(events.map((e) => e.kind)).toEqual([
+      "foundation",
+      "level",
+      "level-ready",
+      "first-level-playable",
+      "level",
+      "level-ready",
+      "level",
+      "level-ready",
+      "checking",
+      "ready",
+    ]);
+    expect(checkpoints.at(-1)?.stage).toBe("done");
+    expect(deps.runs.map((r) => r.step)).toEqual(["foundation", "level", "level", "level"]);
+  }, 120000);
+
+  it("resumes from a checkpoint without redoing what was done", async () => {
+    const first = scriptedDeps(
+      { foundation: foundationScript(), level: levelScript(), fix: fixScript },
+      inProcessPlaytester(),
+    );
+    const checkpoints: BuildCheckpoint[] = [];
+    const whole = await buildGame(first, {
+      design: testDesign(),
+      mode: "adult",
+      profile,
+      onCheckpoint: (c) => checkpoints.push(structuredClone(c)),
+    });
+    const afterTwo = checkpoints.find((c) => c.stage === "levels" && c.level === 2)!;
+    const second = scriptedDeps({ level: levelScript(), fix: fixScript }, inProcessPlaytester());
+    const events: MakeEvent[] = [];
+    const resumed = await buildGame(second, {
+      design: testDesign(),
+      mode: "adult",
+      profile,
+      checkpoint: afterTwo,
+      onEvent: (e) => events.push(e),
+    });
+    expect(second.runs.map((r) => r.step)).toEqual(["level"]);
+    expect(events[0]?.kind).toBe("resumed");
+    expect(resumed.bundle.manifest.code).toBe(whole.bundle.manifest.code);
+    expect(resumed.bundle.data).toEqual(whole.bundle.data);
+  }, 120000);
+
+  it("drops a level that never works and keeps the game when enough are left", async () => {
+    const design = testDesign({
+      levels: [
+        ...testDesign().levels,
+        { ...testDesign().levels[2]!, id: "roof", name: "The Roof", signature: "wind" },
+      ],
+    });
+    const deps = scriptedDeps(
+      {
+        foundation: foundationScript(),
+        level: levelScript((id) => id === "02-stairs"),
+        fix: fixScript,
+      },
+      inProcessPlaytester(),
+    );
+    const events: MakeEvent[] = [];
+    const result = await buildGame(deps, {
+      design,
+      mode: "adult",
+      profile,
+      onEvent: (e) => events.push(e),
+    });
+    expect(result.report.dropped).toEqual(["stairs"]);
+    expect(events.some((e) => e.kind === "level-dropped")).toBe(true);
+    // the failed level was tried twice, the second time on the stronger model
+    const stairs = deps.runs.filter((r) => r.prompt.includes("02-stairs.json"));
+    expect(stairs.map((r) => r.stronger)).toEqual([false, true]);
+  }, 180000);
+
+  it("fails when too few levels work", async () => {
+    const deps = scriptedDeps(
+      {
+        foundation: foundationScript(),
+        level: levelScript((id) => id !== "01-gate"),
+        fix: fixScript,
+      },
+      inProcessPlaytester(),
+    );
+    await expect(buildGame(deps, { design: testDesign(), mode: "adult", profile })).rejects.toThrow(
+      /needs 3/,
+    );
+  }, 180000);
+
+  it("stops when cancelled", async () => {
+    const deps = scriptedDeps({ foundation: foundationScript() }, inProcessPlaytester());
+    const abort = new AbortController();
+    abort.abort();
+    await expect(
+      buildGame(deps, { design: testDesign(), mode: "adult", profile, signal: abort.signal }),
+    ).rejects.toThrow(/cancelled/);
+  });
+
+  it("kid mode: words the strict filter stops never reach the game, and the build fails", async () => {
+    const deps = scriptedDeps(
+      {
+        foundation: foundationScript("kid", { "ui.start": "Load the rifle" }),
+        level: levelScript(),
+      },
+      inProcessPlaytester(),
+    );
+    const err = await buildGame(deps, { design: testDesign(), mode: "kid", profile }).catch(
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(AiError);
+    expect((err as AiError).kind).toBe("blocked");
+    expect(deps.runs[0]!.results.join("\n")).toMatch(/not allowed in kid mode/);
+  }, 60000);
+
+  it("a checkpoint from one mode can't be resumed in the other", async () => {
+    const cp = {
+      v: 1,
+      design: testDesign(),
+      mode: "adult",
+      profile: "quick",
+      stage: "levels",
+      level: 0,
+      draft: foundationDraft("adult"),
+      dropped: [],
+      fixRound: 0,
+      cost: { usd: 0, inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, turns: 0, seconds: 0 },
+      steps: [],
+    } satisfies BuildCheckpoint;
+    const deps = scriptedDeps({ level: levelScript() }, inProcessPlaytester());
+    await expect(
+      buildGame(deps, { design: testDesign(), mode: "kid", profile, checkpoint: cp }),
+    ).rejects.toThrow(/another mode/);
+  });
+});
+
+describe("design", () => {
+  const rules = {
+    mode: "adult" as Mode,
+    families: ["platformer"],
+    signatures: () => ["slopes", "crumble", "springs", "wind", "boss"],
+    levelRange: [3, 4] as const,
+  };
+  const propose = (design: unknown, over: Partial<typeof rules> = {}) => {
+    const state: DesignState = {};
+    const tool = designTools(state, { ...rules, ...over })[0]!;
+    return { out: tool.run({ design }) as { content: string; isError?: boolean }, state };
+  };
+
+  it("accepts a complete design", () => {
+    const { out, state } = propose(testDesign());
+    expect(out.isError).toBeFalsy();
+    expect(state.design?.title).toBe("Tower Knight");
+  });
+
+  it("refuses a design with no style, a short palette or a repeated signature in a row", () => {
+    const noStyle = { ...testDesign(), style: undefined };
+    expect(propose(noStyle).out.content).toMatch(/style/);
+    const shortPalette = testDesign();
+    (shortPalette.style as { palette: string[] }).palette = ["#000000", "#ffffff"];
+    expect(propose(shortPalette).out.content).toMatch(/palette/);
+    const repeat = testDesign();
+    (repeat.levels[1] as { signature: string }).signature = "slopes";
+    expect(propose(repeat).out.content).toMatch(/in a row/);
+  });
+
+  it("kid mode: no horror and gentle content only", () => {
+    const horror = { ...testDesign(), family: "horror" } as Design;
+    expect(
+      propose(horror, { mode: "kid", families: ["platformer", "horror"] }).out.content,
+    ).toMatch(/kid mode/);
+    const scary = testDesign({ content: { scary: 2, violence: 0 } });
+    expect(propose(scary, { mode: "kid" }).out.content).toMatch(/content/);
+  });
+
+  it("a pixel-art 2D design must say its pixel size", () => {
+    const d = testDesign();
+    delete (d.style.look2d as { pixel?: number }).pixel;
+    expect(propose(d).out.content).toMatch(/pixel/);
+  });
+
+  it("the design step runs on the stronger model after a failed try", async () => {
+    let tries = 0;
+    const deps = scriptedDeps(
+      {
+        design: (_p, stronger) => {
+          tries++;
+          return stronger ? [["propose_design", { design: testDesign() }]] : [];
+        },
+      },
+      inProcessPlaytester(),
+    );
+    const out = await designGame(deps, {
+      request: "A pixel-art platformer about a knight",
+      mode: "adult",
+      profile,
+    });
+    expect(out.design.title).toBe("Tower Knight");
+    expect(tries).toBe(2);
+    expect(deps.runs[0]!.prompt).toMatch(/pixel/);
+  });
+
+  it("the design prompt names no cartoon default and asks for a reason when no style is named", async () => {
+    const deps = scriptedDeps(
+      { design: () => [["propose_design", { design: testDesign() }]] },
+      inProcessPlaytester(),
+    );
+    await designGame(deps, { request: "Make a cat platformer", mode: "adult", profile });
+    const prompt = deps.runs[0]!.prompt;
+    expect(prompt).toMatch(/choose one that suits the subject and say why/);
+    expect(prompt).not.toMatch(/default.*cartoon|cartoon.*default/i);
+  });
+
+  it("the plan is screened again", () => {
+    expect(planOf(testDesign(), "kid").title).toBe("Tower Knight");
+    expect(() => planOf(testDesign({ title: "Rifle Range" }), "kid")).toThrow(/safety filter/);
+  });
+});
+
+describe("facts", () => {
+  const report = (facts: Record<string, number>) => ({
+    level: "x",
+    won: true,
+    seconds: 1,
+    findings: [],
+    unassisted: { won: true, hurt: 0, seconds: 1 },
+    depth: null,
+    facts,
+  });
+  it("a fact the request implies and the game lacks is a problem", () => {
+    const d = testDesign({ expect: [{ fact: "rivals", op: ">=", value: 3 }] });
+    expect(factsProblems(d, [report({ rivals: 0 })]).problems).toHaveLength(1);
+    expect(factsProblems(d, [report({ rivals: 3 })]).problems).toEqual([]);
+    expect(factsProblems(d, [report({})]).warnings).toHaveLength(1);
+  });
+});
