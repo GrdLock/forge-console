@@ -18,6 +18,7 @@ import {
 import { type ProviderChoice, createRunner } from "./providers/index.ts";
 import { ProviderDownError } from "./providers/types.ts";
 import { type FilterDecision, screenText } from "./safety/filter.ts";
+import { styleHint } from "./style.ts";
 import { type ToolState, buildTools, newToolState, planTools, refineTools } from "./tools.ts";
 import {
   AiError,
@@ -138,12 +139,15 @@ export function createAiService(config: AiServiceConfig): AiService {
       const { run, state, provider, spent } = await runTask(
         mode,
         planPrompt(request),
-        (s) => planTools(s),
+        (s) => planTools(s, styleHint(request)),
         () => newToolState(),
       );
       if (run.end !== "done" || !state.plan) failed(run, state, spent);
       // The plan text is shown to the player too.
-      const planText = screenText(`${state.plan.title}\n${state.plan.summary}`, mode);
+      const planText = screenText(
+        `${state.plan.title}\n${state.plan.summary}\n${state.plan.styleNote ?? ""}`,
+        mode,
+      );
       if (!planText.allowed)
         throw new AiError(
           "blocked",
@@ -155,7 +159,7 @@ export function createAiService(config: AiServiceConfig): AiService {
 
     async build(plan, rawMode) {
       const mode = normalizeMode(rawMode);
-      const filter = screen(`${plan.title}\n${plan.summary}`, mode);
+      const filter = screen(`${plan.title}\n${plan.summary}\n${plan.styleNote ?? ""}`, mode);
       const template = TEMPLATES[plan.template];
       if (!template)
         throw new AiError("invalid-after-retries", `Unknown template "${plan.template}".`);

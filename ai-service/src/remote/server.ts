@@ -8,6 +8,7 @@
  *    belongs to the socket and the keys come from the guard; whatever the message claims about
  *    either is not even read.
  */
+import { PLAN_STYLES, type PlanStyle } from "../style.ts";
 import { validateRecipe } from "@forge/game-kit";
 import type { KeySource } from "../keys.ts";
 import { isProviderId } from "../providers/index.ts";
@@ -111,7 +112,13 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
         case "build": {
           const p = message.plan;
           if (!isRecord(p) || !text(p.template) || !text(p.title) || !text(p.summary)) return bad();
-          const plan = { template: p.template, title: p.title, summary: p.summary };
+          const plan = {
+            template: p.template,
+            title: p.title,
+            summary: p.summary,
+            ...(isPlanStyle(p.style) ? { style: p.style } : {}),
+            ...(text(p.styleNote) && p.styleNote.length <= 40 ? { styleNote: p.styleNote } : {}),
+          };
           return { ok: true, result: await service.build(plan, mode) };
         }
         case "refine": {
@@ -162,3 +169,6 @@ export function serveParent(create?: CreateService): boolean {
   });
   return true;
 }
+
+const isPlanStyle = (v: unknown): v is PlanStyle =>
+  typeof v === "string" && (PLAN_STYLES as readonly string[]).includes(v);

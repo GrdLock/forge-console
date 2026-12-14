@@ -37,7 +37,8 @@ describe("AI service", () => {
     const provider = scriptedProvider([reply([call("propose_plan", plan)])]);
     const { service } = serviceWith({ claude: () => messagesRunner(provider) });
     const result = await service.plan("Make a cat platformer", "kid");
-    expect(result.result).toEqual(plan);
+    // the provider gave no style and the request suggests none: custom (session 13d)
+    expect(result.result).toEqual({ ...plan, style: "custom" });
     expect(result.filter.allowed).toBe(true);
     expect(result.provider).toBe("scripted:claude-opus-5-5");
     expect(provider.requests[0]?.system.extra).toMatch(/kid mode/);

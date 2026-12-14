@@ -3,6 +3,7 @@
  * JSON Schema, the asset list) comes first and never changes between requests, so providers
  * that cache prompts can reuse it. The mode add-on and the request come after it.
  */
+import { type PlanStyle, styleHint } from "../style.ts";
 import {
   ASSET_CATALOG,
   RECIPE_FORMAT_VERSION,
@@ -99,11 +100,12 @@ export function stableInstructions(): string {
 const MODE_NOTES: Readonly<Record<Mode, string>> = {
   kid: `This game is for a child (age 7 and up) in kid mode. Keep everything gentle and
 age-appropriate: no blood, weapons, death, scary or rude content, no real brands, people or
-places, and no links or personal details. Enemies are silly creatures that get bopped, not
-killed. If the request asks for anything unsuitable, make a friendly, suitable version instead.
-Keep games easy to win.`,
-  adult: `This game is for an adult. Follow the request closely; cartoon action and mild peril
-are fine. Keep within your normal content limits.`,
+places, and no links or personal details. Enemies are beaten without harm shown (they pop, flee,
+are knocked out or fly away), never killed. If the request asks for anything unsuitable, make a
+friendly, suitable version instead. Keep games easy to win. Any art style is fine (pixel art,
+realistic, painterly, cartoon); these rules are about what happens, not how it looks.`,
+  adult: `This game is for an adult. Follow the request closely, including its art style, setting
+and tone. Action and peril are fine. Keep within your normal content limits.`,
 };
 
 /** The instructions that depend on the mode; they follow the stable part. */
@@ -113,13 +115,23 @@ export interface Plan {
   readonly template: string;
   readonly title: string;
   readonly summary: string;
+  /** The art style, taken from the request (session 13d). Older plans have none. */
+  readonly style?: PlanStyle;
+  /** A few words on the style (an era, a named look), screened like the title. */
+  readonly styleNote?: string;
 }
 
-export const planPrompt = (request: string): string =>
-  `The player asked for this game:\n"""${request}"""\n\nPick the starter template that fits best and call propose_plan with a short title and a one- or two-sentence plan in plain words a child can follow, for example "A cat who jumps on clouds and collects fish. Want that?". Do not write the recipe yet.`;
+export const planPrompt = (request: string): string => {
+  const hint = styleHint(request);
+  return `The player asked for this game:\n"""${request}"""\n\nPick the starter template that fits best and call propose_plan with a short title and a one- or two-sentence plan in plain words a child can follow, for example "A cat who jumps on clouds and collects fish. Want that?". Take the art style from the request (an era, "in the style of", a named look); cartoon is one choice, never the default.${hint ? ` The request suggests: ${hint.style} (${hint.note}).` : ""} Do not write the recipe yet.`;
+};
+
+/** The plan's style as one line for the build step, or nothing for an older plan. */
+const styleLine = (plan: Plan): string =>
+  plan.style ? `\nArt style: ${plan.style}${plan.styleNote ? ` (${plan.styleNote})` : ""}` : "";
 
 export const buildPrompt = (plan: Plan, template: unknown): string =>
-  `Make this game:\nTitle: ${plan.title}\nPlan: ${plan.summary}\n\nStart from the "${plan.template}" template:\n${JSON.stringify(template)}\n\nWrite the recipe, check it, then submit it.`;
+  `Make this game:\nTitle: ${plan.title}\nPlan: ${plan.summary}${styleLine(plan)}\n\nStart from the "${plan.template}" template:\n${JSON.stringify(template)}\n\nWrite the recipe, check it, then submit it.`;
 
 export const refinePrompt = (request: string, recipe: unknown): string =>
   `Here is the current game:\n${JSON.stringify(recipe)}\n\nThe player wants this change:\n"""${request}"""\n\nMake the change with patch_recipe (JSON Patch operations on the current recipe) or by submitting a whole new recipe. Change only what the request needs. Check it, then submit it.`;

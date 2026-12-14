@@ -7,6 +7,7 @@ import { z } from "zod";
 import { type CheckResult, checkRecipeJson } from "./checks.ts";
 import { applyPatch, patchOpSchema } from "./patch.ts";
 import type { Plan } from "./prompts/index.ts";
+import { PLAN_STYLES, type PlanStyle, type StyleHint } from "./style.ts";
 import type { Mode, ToolDef } from "./types.ts";
 
 /** What a request's tools have produced so far. */
@@ -107,12 +108,23 @@ function patchTool(state: ToolState, mode: Mode): ToolDef {
   };
 }
 
-function planTool(state: ToolState): ToolDef {
+function planTool(state: ToolState, hint: StyleHint | null): ToolDef {
   return {
     name: "propose_plan",
     description: "Propose the game plan to the player. This finishes the planning step.",
     input: {
       template: z.string().describe("The starter template to build from"),
+      style: z
+        .enum(PLAN_STYLES)
+        .optional()
+        .describe(
+          "The art style, from the request (an era, a named look); cartoon is one choice, never the default",
+        ),
+      styleNote: z
+        .string()
+        .max(40)
+        .optional()
+        .describe("A few words on the style, for example 'WWII period' (needed for custom)"),
       title: z.string().min(1).max(40).describe("A short game title"),
       summary: z
         .string()
@@ -122,23 +134,30 @@ function planTool(state: ToolState): ToolDef {
           "One or two short sentences in plain words, ending with a question like 'Want that?'",
         ),
     },
-    run({ template, title, summary }) {
+    run({ template, title, summary, style, styleNote }) {
       if (!TEMPLATES[template as string])
         return {
           content: `Unknown template. Pick one of: ${Object.keys(TEMPLATES).join(", ")}`,
           isError: true,
         };
+      // a provider that leaves the style out gets what the request suggests, else custom
+      const chosen = (style as PlanStyle | undefined) ?? hint?.style ?? "custom";
+      const note = (styleNote as string | undefined) ?? (style ? undefined : hint?.note);
       state.plan = {
         template: template as string,
         title: title as string,
         summary: summary as string,
+        style: chosen,
+        ...(note ? { styleNote: note.slice(0, 40) } : {}),
       };
       return { content: 'Plan recorded. You are done; reply with "done".', done: true };
     },
   };
 }
 
-export const planTools = (state: ToolState): ToolDef[] => [planTool(state)];
+export const planTools = (state: ToolState, hint: StyleHint | null = null): ToolDef[] => [
+  planTool(state, hint),
+];
 
 export const buildTools = (state: ToolState, mode: Mode): ToolDef[] => [
   getTemplate,
