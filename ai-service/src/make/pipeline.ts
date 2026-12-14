@@ -84,6 +84,8 @@ export interface BuildReport {
 
 export interface BuildResult {
   readonly bundle: Bundle;
+  /** The code modules as written (the bundle holds them compiled). */
+  readonly sources: Readonly<Record<string, string>>;
   readonly report: BuildReport;
 }
 
@@ -409,6 +411,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
       emit({ kind: "ready" });
       return {
         bundle: checked.bundle,
+        sources: { ...cp.draft!.sources },
         report: {
           design,
           levels: checked.reports,

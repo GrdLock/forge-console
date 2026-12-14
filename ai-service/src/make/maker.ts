@@ -1,0 +1,176 @@
+/**
+ * The service side of making packages (session 14): which provider and model run each step, with
+ * the fallback provider when the main one is down, and the screened request in front of it all.
+ * `createMaker` gives the steps the shell and the CLI call: questions, design (and the plan from
+ * it) and build.
+ */
+import type { KeySource } from "../keys.ts";
+import type { RunRequest, Runner } from "../loop/runner.ts";
+import { type ProviderChoice, createRunner } from "../providers/index.ts";
+import { ProviderDownError } from "../providers/types.ts";
+import { childPlaytester, type Playtester } from "../playtest/runner.ts";
+import { screenText } from "../safety/filter.ts";
+import { AiError, type Cost, type Mode, NO_COST, addCost, normalizeMode } from "../types.ts";
+import type { Design } from "./design.ts";
+import type { Question } from "./design-tools.ts";
+import {
+  type BuildCheckpoint,
+  type BuildResult,
+  type MakeDeps,
+  askQuestions,
+  buildGame,
+  designGame,
+  planOf,
+} from "./pipeline.ts";
+import type { MakeEvent } from "./events.ts";
+import { CLAUDE_IDS, type Profile, type Step, profileFor } from "./profiles.ts";
+
+export interface MakerConfig {
+  readonly main: ProviderChoice;
+  readonly fallback?: ProviderChoice;
+  readonly keys: KeySource;
+  /** One model for every step (`--model`); otherwise the profile picks per step. */
+  readonly model?: string;
+  readonly playtester?: Playtester;
+  /** For tests: build runners some other way. */
+  readonly createRunner?: (choice: ProviderChoice, keys: KeySource) => Runner;
+}
+
+/** The model a provider runs for a step, from the profile's alias. */
+export function modelFor(
+  choice: ProviderChoice,
+  alias: "opus" | "sonnet" | "haiku",
+  override?: string,
+): string | undefined {
+  if (override) return override;
+  if (choice.model) return choice.model;
+  if (choice.id === "claude-subscription") return alias;
+  if (choice.id === "claude") return CLAUDE_IDS[alias];
+  return undefined; // the provider's own default
+}
+
+export interface Plan {
+  readonly title: string;
+  readonly summary: string;
+  readonly style: string;
+}
+
+export interface Maker {
+  questions(
+    request: string,
+    mode: Mode | undefined,
+    profile?: string,
+  ): Promise<{
+    questions: Question[];
+    cost: Cost;
+  }>;
+  design(
+    request: string,
+    mode: Mode | undefined,
+    options?: {
+      readonly answers?: readonly { readonly question: string; readonly answer: string }[];
+      readonly profile?: string;
+      readonly previous?: Design;
+    },
+  ): Promise<{ design: Design; plan: Plan; cost: Cost; provider: string }>;
+  build(
+    design: Design,
+    mode: Mode | undefined,
+    options?: {
+      readonly profile?: string;
+      readonly checkpoint?: BuildCheckpoint;
+      readonly onEvent?: (event: MakeEvent) => void;
+      readonly onCheckpoint?: (checkpoint: BuildCheckpoint) => void;
+      readonly signal?: AbortSignal;
+    },
+  ): Promise<BuildResult>;
+}
+
+export function createMaker(config: MakerConfig): Maker {
+  const make = config.createRunner ?? createRunner;
+  const playtester = config.playtester ?? childPlaytester();
+
+  const depsFor = (profile: Profile): MakeDeps & { lastProvider: () => string } => {
+    let last = "";
+    return {
+      playtester,
+      lastProvider: () => last,
+      async runTask(step: Step, stronger: boolean, request: RunRequest) {
+        const alias = stronger ? profile.stronger : profile.models[step];
+        const choices = [config.main, ...(config.fallback ? [config.fallback] : [])];
+        const reasons: string[] = [];
+        let spent = NO_COST;
+        for (const choice of choices) {
+          try {
+            const model = modelFor(choice, alias, config.model);
+            const runner = make(model ? { id: choice.id, model } : { id: choice.id }, config.keys);
+            const run = await runner.run(request);
+            spent = addCost(spent, run.cost);
+            last = runner.label;
+            return { run, provider: runner.label };
+          } catch (e) {
+            if (!(e instanceof ProviderDownError)) throw e;
+            reasons.push(e.message);
+          }
+        }
+        throw new AiError("provider-down", reasons.join("; "), spent);
+      },
+    };
+  };
+
+  const screen = (request: string, mode: Mode) => {
+    const d = screenText(request, mode);
+    if (!d.allowed)
+      throw new AiError(
+        "blocked",
+        `The request was stopped by the safety filter: ${d.reasons.join(", ")}`,
+      );
+  };
+
+  return {
+    async questions(request, rawMode, profileId) {
+      const mode = normalizeMode(rawMode);
+      screen(request, mode);
+      const profile = profileFor(profileId, mode);
+      const out = await askQuestions(depsFor(profile), request, mode, profile);
+      return { questions: out.questions, cost: out.cost };
+    },
+
+    async design(request, rawMode, options = {}) {
+      const mode = normalizeMode(rawMode);
+      screen(request, mode);
+      for (const a of options.answers ?? []) screen(`${a.question} ${a.answer}`, mode);
+      const profile = profileFor(options.profile, mode);
+      const deps = depsFor(profile);
+      const out = await designGame(deps, {
+        request,
+        mode,
+        profile,
+        ...(options.answers ? { answers: options.answers } : {}),
+        ...(options.previous ? { previous: options.previous } : {}),
+      });
+      return {
+        design: out.design,
+        plan: planOf(out.design, mode),
+        cost: out.cost,
+        provider: deps.lastProvider(),
+      };
+    },
+
+    async build(design, rawMode, options = {}) {
+      const mode = normalizeMode(rawMode);
+      const profile = profileFor(options.profile ?? options.checkpoint?.profile, mode);
+      // the plan the player accepted is screened again in the mode it is built in
+      planOf(design, mode);
+      return buildGame(depsFor(profile), {
+        design,
+        mode,
+        profile,
+        ...(options.checkpoint ? { checkpoint: options.checkpoint } : {}),
+        ...(options.onEvent ? { onEvent: options.onEvent } : {}),
+        ...(options.onCheckpoint ? { onCheckpoint: options.onCheckpoint } : {}),
+        ...(options.signal ? { signal: options.signal } : {}),
+      });
+    },
+  };
+}

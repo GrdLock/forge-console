@@ -1,0 +1,201 @@
+/**
+ * Make a game package from the command line (development only; the shell runs jobs itself):
+ *
+ *   pnpm make "A pixel-art platformer about a knight in a tower"
+ *             [--provider claude-subscription] [--fallback claude] [--mode kid|adult]
+ *             [--profile quick|standard|deep] [--model <id>] [--answers "a|b|c"] [--no-questions]
+ *             [--resume <checkpoint.json>]
+ *
+ * Asks its questions (answered from --answers, at the terminal, or with each first option),
+ * designs, shows the plan, then builds. The package folder lands in .forge/games/<id>/ with its
+ * bundle (<id>.forge.json) and a report beside it; a checkpoint is kept in .forge/make/ after every
+ * step, and --resume picks a stopped build up from it. Keys come from .env; nothing secret is
+ * printed.
+ */
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { createInterface } from "node:readline/promises";
+import { parseArgs } from "node:util";
+import { envKeys } from "./keys.ts";
+import type { MakeEvent } from "./make/events.ts";
+import { createMaker } from "./make/maker.ts";
+import type { BuildCheckpoint, BuildResult } from "./make/pipeline.ts";
+import { PROVIDER_IDS, type ProviderChoice, isProviderId } from "./providers/index.ts";
+import { AiError, type Cost, normalizeMode } from "./types.ts";
+
+const ROOT = resolve(import.meta.dirname, "../..");
+export const PACKAGES_DIR = join(ROOT, ".forge", "games");
+const CHECKPOINTS_DIR = join(ROOT, ".forge", "make");
+
+const money = (c: Cost) =>
+  `$${c.usd.toFixed(2)}, ${c.turns} turns, ${Math.round(c.seconds)} s, ${c.inputTokens} in (${c.cachedInputTokens} cached) / ${c.outputTokens} out`;
+
+function choice(id: string | undefined): ProviderChoice | undefined {
+  if (id === undefined) return undefined;
+  if (!isProviderId(id)) throw new Error(`--provider must be one of ${PROVIDER_IDS.join(", ")}`);
+  return { id };
+}
+
+function eventLine(e: MakeEvent): string | null {
+  switch (e.kind) {
+    case "foundation":
+      return "building the foundation (looks, tiles, text, style)";
+    case "level":
+      return `building level ${e.n} of ${e.of}: ${e.name}`;
+    case "level-ready":
+      return `level ${e.n} works`;
+    case "level-dropped":
+      return `level ${e.n} dropped`;
+    case "first-level-playable":
+      return "the first level is playable";
+    case "checking":
+      return `checking the whole game (${e.what})`;
+    case "fixing":
+      return `fix round ${e.round}`;
+    case "resumed":
+      return "resumed from the checkpoint";
+    case "ready":
+      return "ready";
+    default:
+      return null;
+  }
+}
+
+/** Writes the package as a folder a person can read and `pnpm games:build` style tools can load. */
+export function writePackage(result: BuildResult, dir: string): void {
+  const draftLike = result.bundle;
+  mkdirSync(dir, { recursive: true });
+  const write = (path: string, body: string) => {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), body);
+  };
+  const json = (v: unknown) => `${JSON.stringify(v, null, 2)}\n`;
+  const manifest = Object.fromEntries(
+    Object.entries(draftLike.manifest).filter(([k]) => k !== "code" && k !== "hashes"),
+  );
+  write("forge-game.json", json(manifest));
+  write("text.json", json(draftLike.text));
+  for (const [path, value] of Object.entries(draftLike.data)) write(path, json(value));
+  for (const [path, source] of Object.entries(result.sources)) write(path, source);
+  write("design.json", json(result.report.design));
+}
+
+async function main(): Promise<void> {
+  try {
+    process.loadEnvFile(join(ROOT, ".env"));
+  } catch {
+    // No .env: fine for the Claude subscription and Ollama.
+  }
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      provider: { type: "string", default: "claude-subscription" },
+      fallback: { type: "string" },
+      model: { type: "string" },
+      mode: { type: "string", default: "kid" },
+      profile: { type: "string", default: "standard" },
+      answers: { type: "string" },
+      "no-questions": { type: "boolean", default: false },
+      resume: { type: "string" },
+    },
+  });
+  const request = positionals.join(" ").trim();
+  if (!request && !values.resume) {
+    console.error(
+      'Usage: pnpm make "A pixel-art platformer about a knight" [--mode kid|adult] [--profile quick|standard|deep]',
+    );
+    process.exitCode = 2;
+    return;
+  }
+  const main = choice(values.provider)!;
+  const fallback = choice(values.fallback);
+  const maker = createMaker({
+    main,
+    ...(fallback ? { fallback } : {}),
+    keys: envKeys(),
+    ...(values.model ? { model: values.model } : {}),
+  });
+  const onEvent = (e: MakeEvent) => {
+    const line = eventLine(e);
+    if (line) console.log(`  [${new Date(e.at).toLocaleTimeString()}] ${line} (${money(e.cost)})`);
+  };
+
+  let checkpoint: BuildCheckpoint | undefined;
+  if (values.resume)
+    checkpoint = JSON.parse(readFileSync(values.resume, "utf8")) as BuildCheckpoint;
+  const mode = checkpoint?.mode ?? normalizeMode(values.mode);
+  const profile = checkpoint?.profile ?? values.profile;
+  console.log(
+    `Mode: ${mode}. Profile: ${profile}. Provider: ${main.id}${fallback ? ` (fallback ${fallback.id})` : ""}`,
+  );
+
+  let design = checkpoint?.design;
+  if (!design) {
+    const answers: { question: string; answer: string }[] = [];
+    if (!values["no-questions"]) {
+      const asked = await maker.questions(request, mode, profile);
+      const given = values.answers?.split("|").map((a) => a.trim()) ?? [];
+      const tty = process.stdin.isTTY && given.length === 0;
+      const rl = tty ? createInterface({ input: process.stdin, output: process.stdout }) : null;
+      for (const [i, q] of asked.questions.entries()) {
+        let answer = given[i];
+        if (!answer && rl) {
+          const typed = await rl.question(
+            `${q.question} ${q.options.map((o, n) => `[${n + 1}] ${o}`).join("  ")} > `,
+          );
+          answer = q.options[Number(typed) - 1] ?? (typed.trim() || q.options[0]!);
+        }
+        answer ??= q.options[0]!;
+        console.log(`  ${q.question} ${answer}`);
+        answers.push({ question: q.question, answer });
+      }
+      rl?.close();
+      if (asked.questions.length === 0) console.log("  (no questions: the request is clear)");
+    }
+    const designed = await maker.design(request, mode, { answers, profile });
+    design = designed.design;
+    console.log(`\nPlan (${designed.provider}, ${money(designed.cost)}):`);
+    console.log(`  ${designed.plan.title}: ${designed.plan.summary}`);
+    console.log(`  style: ${designed.plan.style}; ${design.family}`);
+    for (const l of design.levels)
+      console.log(`  - ${l.name} (challenge ${l.challenge}, ${l.signature}): ${l.twist}`);
+  }
+
+  const cpFile = join(
+    CHECKPOINTS_DIR,
+    `${design.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.json`,
+  );
+  mkdirSync(CHECKPOINTS_DIR, { recursive: true });
+  console.log(`\nBuilding (checkpoint ${cpFile})`);
+  const result = await maker.build(design, mode, {
+    profile,
+    ...(checkpoint ? { checkpoint } : {}),
+    onEvent,
+    onCheckpoint: (cp) => writeFileSync(cpFile, JSON.stringify(cp)),
+  });
+
+  const id = result.bundle.manifest.id;
+  const dir = join(PACKAGES_DIR, id);
+  writePackage(result, dir);
+  writeFileSync(join(PACKAGES_DIR, `${id}.forge.json`), JSON.stringify(result.bundle));
+  writeFileSync(
+    join(dir, "make-report.json"),
+    `${JSON.stringify({ ...result.report, steps: result.report.steps.map((s) => ({ ...s, log: undefined })) }, null, 2)}\n`,
+  );
+  console.log(`\nMade "${result.bundle.manifest.title}" (${money(result.report.cost)})`);
+  for (const l of result.report.levels)
+    console.log(
+      `  ${l.level}: ${l.won ? `won in ${l.seconds} s` : "not won"}${l.findings.length ? `; ${l.findings.map((f) => f.kind).join(", ")}` : ""}`,
+    );
+  if (result.report.dropped.length) console.log(`  dropped: ${result.report.dropped.join(", ")}`);
+  for (const w of result.report.warnings) console.log(`  warning: ${w}`);
+  for (const s of result.report.steps)
+    console.log(`  step ${s.step}: ${s.ok ? "ok" : "failed"}, ${s.seconds} s, ${s.provider}`);
+  console.log(`\nSaved ${dir}`);
+}
+
+main().catch((e: unknown) => {
+  if (e instanceof AiError) console.error(`\n${e.kind}: ${e.message}\nCost: ${money(e.cost)}`);
+  else console.error(e instanceof Error ? (e.stack ?? e.message) : e);
+  process.exitCode = 1;
+});
