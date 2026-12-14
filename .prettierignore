@@ -3,3 +3,4 @@ hardware/
 docs/
 *.md
 pnpm-workspace.yaml
+game-lib/src/build/lib-declarations.ts

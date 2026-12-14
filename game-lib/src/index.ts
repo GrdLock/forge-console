@@ -9,6 +9,7 @@ export * from "./scene/check.ts";
 export * from "./scene/protocol.ts";
 export * from "./text/table.ts";
 export * from "./package/data-schemas.ts";
+export * from "./package/json-schemas.ts";
 export * from "./package/hash.ts";
 export * from "./package/limits.ts";
 export * from "./package/load.ts";
