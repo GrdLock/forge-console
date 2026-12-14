@@ -11,7 +11,7 @@ import { shooterCurve, shooterDepth, varietyProblems } from "./depth.ts";
 import { FIXTURE_FILES, FIXTURE_STAGE, fixtureContext } from "./fixture.ts";
 import { loadCatalog } from "./parse.ts";
 import { createPilot } from "./pilot.ts";
-import { cleanSave, freshSave, saveBytes } from "./save.ts";
+import { SAVE_VERSION, cleanSave, freshSave, saveBytes } from "./save.ts";
 import { createShooterRuntime } from "./runtime.ts";
 import { StageSim } from "./stage.ts";
 import { checkShooter } from "./stage-check.ts";
@@ -689,7 +689,7 @@ describe("shooter: screens, continues and the save", { timeout: 60_000 }, () => 
     expect(
       cleanSave({ ...clone(s), high: [{ score: 1, callsign: 99, stage: 0, colour: 0 }] }, opts),
     ).toEqual(freshSave("blue"));
-    expect(cleanSave({ ...clone(s), v: 2 }, opts)).toEqual(freshSave("blue"));
+    expect(cleanSave({ ...clone(s), v: SAVE_VERSION - 1 }, opts)).toEqual(freshSave("blue"));
     expect(
       cleanSave({ ...clone(s), open: Array.from({ length: 20 }, (_, i) => `s${i}`) }, opts),
     ).toEqual(freshSave("blue"));
