@@ -205,8 +205,8 @@ for (const tier of is3d ? TIERS : [""])
               frames: number[];
               info: { stepMs: { max: number } };
               renderer?: {
-                textures: { stats: { paintMs: number; maxPaintMs: number } };
-                stats: { level: { buildMs: number } | null };
+                textures?: { stats: { paintMs: number; maxPaintMs: number } };
+                stats?: { level: { buildMs: number } | null };
               };
             };
           }
@@ -215,9 +215,9 @@ for (const tier of is3d ? TIERS : [""])
         return {
           frames: [...f.frames],
           stepMax: f.info.stepMs.max,
-          paintMs: r?.textures.stats.paintMs ?? 0,
-          maxPaintMs: r?.textures.stats.maxPaintMs ?? 0,
-          buildMs: r?.stats.level?.buildMs ?? 0,
+          paintMs: r?.textures?.stats.paintMs ?? 0,
+          maxPaintMs: r?.textures?.stats.maxPaintMs ?? 0,
+          buildMs: r?.stats?.level?.buildMs ?? 0,
         };
       });
       rows.push({
