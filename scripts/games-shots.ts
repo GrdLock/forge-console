@@ -1,7 +1,9 @@
 /**
  * `pnpm games:shots [game] [levels…] [--at 0.1,0.45,0.8] [--tier low|medium|high]`: screenshots of a game's levels (2D, or 3D racing tracks) at
  * 1280x720, taken where the game's own pilot has got to (a share of the way to the goal), into
- * `.forge/shots/`. For looking at levels before a playtest. Needs Playwright's Chromium.
+ * `.forge/shots/`. For looking at levels before a playtest. Needs Playwright's Chromium. With
+ * `--baseline <dir>` or `--compare <dir>`: the same pictures, pixel for pixel, before and after a
+ * change to an adapter (scripts/look-diff.ts).
  */
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -15,6 +17,11 @@ import { readGameFolder } from "./game-folder.ts";
 import { open2dPage, open3dPage } from "./page-2d.ts";
 
 const args = process.argv.slice(2);
+if (args.includes("--baseline") || args.includes("--compare")) {
+  // the same pictures, pixel for pixel, before and after a change (scripts/look-diff.ts)
+  await import("./look-diff.ts");
+  process.exit(0);
+}
 const tierIndex = args.indexOf("--tier");
 const tier = tierIndex >= 0 ? args[tierIndex + 1]! : "";
 const atIndex = args.indexOf("--at");

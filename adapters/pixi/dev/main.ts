@@ -99,6 +99,7 @@ Object.assign(window, {
     frames: page.frames,
     resetFrames: () => page.frames.splice(0, page.frames.length),
     host: page.host,
+    renderer: page.renderer,
     test: (call: string, args: unknown[] = []) => page.host.test(call, args),
   },
 });
