@@ -254,6 +254,9 @@ export function startSpin(v: Vehicle, ctx: StepContext, seconds = 0.8): void {
   ctx.emit("spin");
 }
 
+/** Fastest a kart may leave the ground upwards, m/s. */
+const MAX_LAUNCH = 40;
+
 /** One fixed step of a vehicle. */
 export function stepVehicle(v: Vehicle, c: Controls, ctx: StepContext): void {
   const h = ctx.handling;
@@ -463,7 +466,9 @@ export function stepVehicle(v: Vehicle, c: Controls, ctx: StepContext): void {
         v.y = Math.max(yg, prevY + v.vy * dt);
       } else {
         v.y = yg;
-        v.vy = (yg - prevY) / dt;
+        // the climb rate the kart leaves a crest with; a boosted kart on a steep step must not be
+        // thrown out of the world (it once flew at a thousand metres a second for a whole race)
+        v.vy = clamp((yg - prevY) / dt, -MAX_LAUNCH, MAX_LAUNCH);
       }
     } else {
       v.grounded = false;
@@ -502,7 +507,7 @@ export function stepVehicle(v: Vehicle, c: Controls, ctx: StepContext): void {
         // hit the far lip of a gap
         beginRescue(v, ctx);
       }
-    } else if (v.y < yg - 14 || v.y < f2.pos[1] - 40) {
+    } else if (v.y < yg - 14 || v.y < f2.pos[1] - 40 || v.y > yg + 90) {
       beginRescue(v, ctx);
     }
   } else {
