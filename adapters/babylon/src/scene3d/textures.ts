@@ -18,12 +18,13 @@ export function paintCached(
   size: number,
   bump: boolean,
   grain: number,
+  wear = 0,
 ): PaintedSurface {
-  const key = `${kind}:${size}:${grain}`;
+  const key = `${kind}:${size}:${grain}:${wear}`;
   let hit = cache.get(key);
   // a cached image painted without bumps cannot serve a request for them
   if (!hit || (bump && !hit.normal)) {
-    hit = paintSurface(kind, size, { bump, grain });
+    hit = paintSurface(kind, size, { bump, grain, ...(wear ? { wear } : {}) });
     cache.set(key, hit);
   }
   return hit;
@@ -84,6 +85,14 @@ export class SurfaceTextures {
     return t;
   }
 
+  private wear = 0;
+  /** A world's wear (session 13d): every kind painted so far is painted again with it. */
+  setWear(wear: number): void {
+    if (wear === this.wear) return;
+    this.wear = wear;
+    for (const slot of this.slots.values()) if (!this.queue.includes(slot)) this.queue.push(slot);
+  }
+
   /** The textures of a kind (flat white until its turn to be painted comes). */
   get(kind: SurfaceKind): SurfaceSet {
     let slot = this.slots.get(kind);
@@ -110,7 +119,7 @@ export class SurfaceTextures {
     const slot = this.queue.shift();
     if (!slot) return false;
     const t0 = performance.now();
-    const img = paintCached(slot.kind, this.size, this.bump, this.grain);
+    const img = paintCached(slot.kind, this.size, this.bump, this.grain, this.wear);
     slot.diffuse.update(img.color);
     if (slot.normal && img.normal) slot.normal.update(img.normal);
     slot.painted = true;

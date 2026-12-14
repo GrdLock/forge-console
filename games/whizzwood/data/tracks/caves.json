@@ -88,6 +88,7 @@
   "challenge": 3,
   "signature": "splits",
   "laps": 2,
+  "rivalPace": 0.02,
   "scenery": [
     {
       "model": "crystal",

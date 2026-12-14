@@ -46,6 +46,16 @@ export const KIND_SPECS: Readonly<Record<SurfaceKind, KindSpec>> = {
   painted: { tile: 3, modelTile: 1.2, bump: 1.1, amp: 0.9 },
   fabric: { tile: 2, modelTile: 0.6, bump: 2.2, amp: 1 },
   water: { tile: 10, modelTile: 2, bump: 0.8, amp: 0.6 },
+  concrete: { tile: 5, modelTile: 1.2, bump: 1.8, amp: 0.8 },
+  plaster: { tile: 4, modelTile: 1.2, bump: 1.6, amp: 0.8 },
+  tiles: { tile: 2, modelTile: 0.8, bump: 2.6, amp: 0.8 },
+  rust: { tile: 3, modelTile: 0.9, bump: 2.4, amp: 1.1 },
+  cobble: { tile: 4, modelTile: 1.2, bump: 3.4, amp: 1 },
+  gravel: { tile: 4, modelTile: 1, bump: 3, amp: 1 },
+  bark: { tile: 2, modelTile: 0.8, bump: 3.4, amp: 1 },
+  mud: { tile: 6, modelTile: 1, bump: 2, amp: 0.9 },
+  leather: { tile: 2, modelTile: 0.6, bump: 1.6, amp: 0.8 },
+  glass: { tile: 4, modelTile: 1.4, bump: 0.4, amp: 0.4 },
 };
 
 /** The id a mesh stores for a kind (0 is "none"). */
@@ -363,6 +373,152 @@ const PAINTERS: Readonly<Record<SurfaceKind, Painter>> = {
     strokes(L, n, rng, n * 1.5, Math.round(n / 8), Math.round(n / 4), 0.22, 3.2, Math.PI / 2.4);
     return L;
   },
+  // ---- session 13d: non-toy surfaces --------------------------------------------------------
+  concrete(n, rng) {
+    const L = base(n);
+    addNoise(L, fbm(n, 4, 3, rng), 0.35);
+    grain(L, rng, 0.1);
+    // pour lines, pits, stains and a few cracks
+    for (let y = 0; y < n; y++)
+      if (y % Math.max(8, Math.round(n / 3)) < 1.5)
+        for (let x = 0; x < n; x++) L[y * n + x]! -= 0.18;
+    blobs(L, n, rng, Math.round(n * 0.8), 0.5, 1.2, -0.22, 0.8);
+    blobs(L, n, rng, Math.round(n / 12), n / 14, n / 6, -0.12, 0.1);
+    for (let i = 0; i < 5; i++) crack(L, n, rng, n * 0.6, -0.34, undefined, 0.7);
+    return L;
+  },
+  plaster(n, rng) {
+    const L = base(n);
+    L.fill(0.62);
+    addNoise(L, fbm(n, 5, 3, rng), 0.22);
+    grain(L, rng, 0.05);
+    // chips where the lath shows through: dark patches with horizontal slats
+    const lath = Math.max(4, Math.round(n / 16));
+    for (let c = 0; c < 4; c++) {
+      const cx = rng() * n;
+      const cy = rng() * n;
+      const r = n / 14 + rng() * (n / 10);
+      for (let dy = -Math.ceil(r); dy <= r; dy++)
+        for (let dx = -Math.ceil(r); dx <= r; dx++) {
+          if (dx * dx + dy * dy > r * r * (0.7 + 0.3 * Math.sin(dx * 0.9 + dy * 1.3))) continue;
+          const y = wrap(Math.floor(cy) + dy, n);
+          L[y * n + wrap(Math.floor(cx) + dx, n)] = y % lath < lath / 2 ? 0.34 : 0.2;
+        }
+    }
+    for (let i = 0; i < 6; i++) crack(L, n, rng, n * 0.4, -0.3, undefined, 0.8);
+    return L;
+  },
+  tiles(n, rng) {
+    const L = base(n);
+    const per = 4;
+    const t = n / per;
+    const grout = Math.max(2, Math.round(n / 64));
+    for (let ty = 0; ty < per; ty++)
+      for (let tx = 0; tx < per; tx++) {
+        const tone = (rng() - 0.5) * 0.12;
+        for (let y = Math.floor(ty * t); y < Math.floor((ty + 1) * t); y++)
+          for (let x = Math.floor(tx * t); x < Math.floor((tx + 1) * t); x++) {
+            const edge = y - ty * t < grout || x - tx * t < grout;
+            L[y * n + x] = edge ? 0.22 : 0.62 + tone;
+          }
+      }
+    addNoise(L, fbm(n, 3, 2, rng), 0.12);
+    grain(L, rng, 0.03);
+    for (let i = 0; i < 4; i++) crack(L, n, rng, n * 0.18, -0.35, undefined, 0.5);
+    return L;
+  },
+  rust(n, rng) {
+    const L = base(n);
+    addNoise(L, noise(n, 2, n >> 1, rng), 0.18);
+    const flake = fbm(n, 6, 4, rng, 0.6);
+    for (let i = 0; i < L.length; i++) {
+      const f = flake[i]!;
+      L[i]! += f > 0.55 ? -0.25 - (f - 0.55) * 0.8 : (f - 0.5) * 0.3;
+    }
+    grain(L, rng, 0.14);
+    blobs(L, n, rng, Math.round(n * 0.6), 0.6, 1.6, 0.2, 0.7);
+    return L;
+  },
+  cobble(n, rng) {
+    const L = base(n);
+    const cells = 6;
+    const pts: [number, number][] = [];
+    for (let i = 0; i < cells * cells; i++)
+      pts.push([
+        ((i % cells) + 0.2 + rng() * 0.6) * (n / cells),
+        (Math.floor(i / cells) + 0.2 + rng() * 0.6) * (n / cells),
+      ]);
+    const tone = pts.map(() => (rng() - 0.5) * 0.2);
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        let d1 = 1e9;
+        let d2 = 1e9;
+        let k = 0;
+        for (let i = 0; i < pts.length; i++) {
+          const dx = Math.min(Math.abs(x - pts[i]![0]), n - Math.abs(x - pts[i]![0]));
+          const dy = Math.min(Math.abs(y - pts[i]![1]), n - Math.abs(y - pts[i]![1]));
+          const d = dx * dx + dy * dy;
+          if (d < d1) {
+            d2 = d1;
+            d1 = d;
+            k = i;
+          } else if (d < d2) d2 = d;
+        }
+        const gap = Math.sqrt(d2) - Math.sqrt(d1);
+        L[y * n + x] = gap < n / 60 + 1 ? 0.18 : 0.5 + tone[k]! + Math.min(0.15, gap / n);
+      }
+    grain(L, rng, 0.06);
+    return L;
+  },
+  gravel(n, rng) {
+    const L = base(n);
+    L.fill(0.4);
+    blobs(L, n, rng, Math.round(n * 2.2), 1, Math.max(2, n / 40), 0.28, 0.5);
+    blobs(L, n, rng, Math.round(n * 0.6), Math.max(2, n / 50), Math.max(3, n / 26), 0.24, 0.6);
+    grain(L, rng, 0.1);
+    return L;
+  },
+  bark(n, rng) {
+    const L = base(n);
+    const ridges = noise(n, 14, 3, rng);
+    const fine = fbm(n, 6, 3, rng);
+    for (let i = 0; i < L.length; i++) {
+      const r = ridges[i]!;
+      L[i]! += (r > 0.5 ? 0.18 : -0.3) + (fine[i]! - 0.5) * 0.3;
+    }
+    for (let i = 0; i < 10; i++) crack(L, n, rng, n * 0.8, -0.3, Math.PI / 2, 0.2);
+    grain(L, rng, 0.06);
+    return L;
+  },
+  mud(n, rng) {
+    const L = base(n);
+    addNoise(L, fbm(n, 3, 4, rng), 0.6);
+    // wet pools: smooth and darker
+    const wet = fbm(n, 2, 2, rng);
+    for (let i = 0; i < L.length; i++) if (wet[i]! > 0.6) L[i] = 0.32 + (L[i]! - 0.5) * 0.15;
+    grain(L, rng, 0.08);
+    strokes(L, n, rng, n, 4, n / 8, 0.12, 0.6, rng() * Math.PI);
+    return L;
+  },
+  leather(n, rng) {
+    const L = base(n);
+    addNoise(L, fbm(n, 8, 2, rng), 0.25);
+    for (let i = 0; i < 26; i++) crack(L, n, rng, n * 0.12, -0.12, undefined, 1.4);
+    blobs(L, n, rng, 5, n / 12, n / 6, 0.1, 0.1);
+    grain(L, rng, 0.04);
+    return L;
+  },
+  glass(n, rng) {
+    const L = base(n);
+    L.fill(0.7);
+    addNoise(L, noise(n, 2, 2, rng), 0.22);
+    // a soft diagonal sheen and a few fine scratches
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++)
+        L[y * n + x]! += Math.max(0, Math.sin(((x + y) / n) * Math.PI * 2)) * 0.12;
+    for (let i = 0; i < 4; i++) crack(L, n, rng, n * 0.3, 0.12, undefined, 0.1);
+    return L;
+  },
   water(n, rng) {
     const L = base(n);
     const a = fbm(n, 4, 3, rng);
@@ -376,6 +532,17 @@ const PAINTERS: Readonly<Record<SurfaceKind, Painter>> = {
     return L;
   },
 };
+
+/** Grime pooled low, scuffs and drip streaks, darkening a surface by `wear` (0 to 1). */
+function wearOver(L: Float32Array, n: number, rng: Rng, wear: number): void {
+  const grime = fbm(n, 3, 3, rng);
+  for (let i = 0; i < L.length; i++) L[i]! -= Math.max(0, grime[i]! - 0.45) * 0.9 * wear;
+  blobs(L, n, rng, Math.round(n * 0.3 * wear), 1, n / 30 + 1, -0.25 * wear, 0.4);
+  for (let s = 0; s < Math.round(10 * wear); s++)
+    crack(L, n, rng, n * 0.5, -0.12 * wear, Math.PI / 2, 0.1);
+  for (let s = 0; s < Math.round(8 * wear); s++)
+    crack(L, n, rng, n * 0.15, -0.2 * wear, undefined, 1.2);
+}
 
 /** A stable number for a string, to seed each kind's painter. */
 function hash(s: string): number {
@@ -391,13 +558,16 @@ function hash(s: string): number {
 export function paintSurface(
   kind: SurfaceKind,
   size: number,
-  options: { seed?: number; bump?: boolean; grain?: number } = {},
+  options: { seed?: number; bump?: boolean; grain?: number; wear?: number } = {},
 ): PaintedSurface {
   if (!(TEXTURE_SIZES as readonly number[]).includes(size))
     throw new Error(`texture size ${size} is not one of ${TEXTURE_SIZES.join(", ")}`);
   const spec = KIND_SPECS[kind];
   const rng = makeRng(hash(kind) ^ ((options.seed ?? 0) * 2654435761));
   const L = PAINTERS[kind](size, rng);
+  // a world's wear (session 13d): grime, scuffs and streaks over any kind; 0 paints as before
+  if (options.wear)
+    wearOver(L, size, makeRng(hash(`wear:${kind}`) ^ (options.seed ?? 0)), options.wear);
   const strength = options.grain ?? 1;
   const color = new Uint8Array(size * size * 4);
   for (let i = 0; i < L.length; i++) {

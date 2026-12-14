@@ -176,6 +176,7 @@
   "challenge": 4,
   "signature": "wind",
   "laps": 2,
+  "rivalPace": 0.025,
   "environment": "cliffs",
   "music": "surf-rock",
   "parts": [

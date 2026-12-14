@@ -16,6 +16,7 @@ import {
   type Scene,
   ShadowGenerator,
   Vector3,
+  ColorCurves,
 } from "./babylon3d.ts";
 import type { Environment } from "./lib.ts";
 import { LOOK_DEFAULTS, defaultLights } from "./lib.ts";
@@ -92,6 +93,12 @@ export class LookRig {
     cfg.vignetteWeight = 1 + vignette * 5;
     cfg.vignetteStretch = 0.5;
     cfg.vignetteColor.set(0, 0, 0, 0);
+    // colour strength (session 13d): only a look that asks for it changes the curves
+    if (look.saturation !== undefined) {
+      cfg.colorCurvesEnabled = true;
+      cfg.colorCurves ??= new ColorCurves();
+      cfg.colorCurves.globalSaturation = (look.saturation - 1) * 100;
+    } else cfg.colorCurvesEnabled = false;
     this.glowStrength = look.glow ?? LOOK_DEFAULTS.glow;
   }
 

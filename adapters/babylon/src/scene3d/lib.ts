@@ -41,6 +41,7 @@ export type {
   Role,
 } from "../../../../game-lib/src/models/schema.ts";
 export { primitiveModels } from "../../../../game-lib/src/models/schema.ts";
+export { MOODS, applyMood } from "../../../../game-lib/src/world3d/mood.ts";
 export type { Environment, EnvironmentsFile } from "../../../../game-lib/src/world3d/schema.ts";
 export { EDGES, SURFACES } from "../../../../game-lib/src/world3d/schema.ts";
 export type { Look, LooksFile } from "../../../../game-lib/src/looks/schema.ts";

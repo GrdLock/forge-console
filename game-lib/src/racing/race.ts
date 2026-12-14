@@ -75,6 +75,8 @@ export interface RaceConfig {
   readonly invulnerable?: boolean | undefined;
   /** Seconds of the countdown. */
   readonly countdown?: number | undefined;
+  /** Added to every rival's skill: the step up from one cup to the next (0 to 0.2). */
+  readonly pace?: number | undefined;
 }
 
 export type RaceEventKind =
@@ -115,6 +117,10 @@ export interface Racer {
   take: Map<string, boolean>;
   noise: number;
   noiseT: number;
+  /** A rival's form, -1 … 1: it eases and pushes a little over a few seconds, so places change. */
+  surge: number;
+  surgeTo: number;
+  surgeT: number;
   stillFor: number;
   /** Wrong-way seconds. */
   wrongWay: number;
@@ -250,7 +256,11 @@ export function createRace(cfg: RaceConfig): Race {
     const b = BIAS[setup.personality];
     const lo = cfg.klass.skill[0];
     const hi = cfg.klass.skill[1];
-    const skill = lo + (hi - lo) * clamp((setup.skill - 0.5) / 0.5, 0, 1);
+    const skill = clamp(
+      lo + (hi - lo) * clamp((setup.skill - 0.5) / 0.5, 0, 1) + (cfg.pace ?? 0),
+      0.4,
+      1,
+    );
     return {
       index: i,
       setup,
@@ -277,6 +287,9 @@ export function createRace(cfg: RaceConfig): Race {
       take: new Map(),
       noise: 0,
       noiseT: 0,
+      surge: 0,
+      surgeTo: 0,
+      surgeT: 0,
       stillFor: 0,
       wrongWay: 0,
       coins: 0,
@@ -819,9 +832,16 @@ export function createRace(cfg: RaceConfig): Race {
         }
         const road = track.roads[r.v.road]!;
         const line = lines[r.v.road]!;
-        // catch-up: gentle, capped, and never for the human
-        const gap = (player.total - r.total) / 120;
-        const adj = clamp(gap, -1, 1) * cfg.klass.catchUp;
+        // form: every few seconds a rival picks a new push or ease of at most 2%, and eases into it
+        r.surgeT -= DT;
+        if (r.surgeT <= 0) {
+          r.surgeT = 5 + rng.next() * 5;
+          r.surgeTo = rng.next() * 2 - 1;
+        }
+        r.surge += (r.surgeTo - r.surge) * Math.min(1, DT * 0.5);
+        // catch-up: gentle, capped, never for the human and never more than a few per cent
+        const gap = (player.total - r.total) / 60;
+        const adj = clamp(gap, -1, 1) * cfg.klass.catchUp + r.surge * 0.02;
         let aim = 0;
         const br = track.branches.find(
           (b) => r.take.has(b.data.id) && (b.data.from - r.v.s + L) % L < 45 && r.v.road === 0,
@@ -946,8 +966,15 @@ export function createRace(cfg: RaceConfig): Race {
   function stepWith(r: Racer, ctrl: Controls, h: Handling): void {
     r.lastControls = ctrl;
     const ctx: StepContext = { ...stepCtx(r), handling: h };
+    const carried = r.v.rescue > 0;
     // the human's use-item press is handled by the runtime through `useItem`
     stepVehicle(r.v, ctrl, ctx);
+    // a rival set back on the road after a fall leaves at speed with a short boost, so a jump it
+    // fell short of is not a trap it can never get out of (the human drives their own way out)
+    if (carried && r.v.rescue <= 0 && !r.setup.human) {
+      r.v.u = Math.max(r.v.u, h.top * 0.75);
+      startBoost(r.v, 1.4, 1);
+    }
   }
 
   function nearbySwitches(): void {

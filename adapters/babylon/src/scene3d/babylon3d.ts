@@ -41,3 +41,4 @@ export type { AnimationGroup } from "@babylonjs/core/Animations/animationGroup.j
 export type { AssetContainer } from "@babylonjs/core/assetContainer.js";
 export { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader.js";
 export { BoundingInfo } from "@babylonjs/core/Culling/boundingInfo.js";
+export { ColorCurves } from "@babylonjs/core/Materials/colorCurves.js";

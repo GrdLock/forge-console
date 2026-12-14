@@ -102,6 +102,25 @@ interface GarageRow {
   index: number;
 }
 
+/**
+ * Seconds the human leads the best other racer by (negative: behind the first to finish). A racer
+ * still running is estimated from the distance it has left and its speed.
+ */
+function raceLead(r: Race): number {
+  const total = r.laps * r.track.length;
+  const eta = (o: Racer): number =>
+    o.finished ? o.finishTime : r.time + Math.max(0, total - o.total) / Math.max(8, o.v.u);
+  let best = Infinity;
+  for (const o of r.racers) if (o !== r.human) best = Math.min(best, eta(o));
+  return best === Infinity ? 0 : best - eta(r.human);
+}
+
+/** Rivals within two seconds of the human, front or back (at the human's speed, at least 8 m/s). */
+function racersNear(r: Race): number {
+  const reach = 2 * Math.max(8, r.human.v.u);
+  return r.racers.filter((o) => o !== r.human && Math.abs(o.total - r.human.total) < reach).length;
+}
+
 export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameInstance => {
   const def = ctx.definition as RacingDefinition;
   if (!def || def.family !== "racing") throw new Error("not a racing game");
@@ -280,6 +299,10 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
       },
       tuning,
       items,
+      pace:
+        (Object.values(cupsFile.cups).find((c) => c.tracks.includes(trackId))?.pace ?? 0) *
+          klass.cupStep +
+        data.rivalPace,
       itemsOn: opts.itemsOn && !trialMode,
       seed: opts.seed,
       assist: { autoGas: bot ? false : save.auto, steering: bot ? false : save.steer },
@@ -1607,6 +1630,9 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
         laps: r?.laps ?? 0,
         item: r?.human.item ?? "",
         coins: r?.human.coins ?? 0,
+        // seconds ahead of the best rival (negative: behind the leader) and how many are within 2 s
+        lead: r ? Math.round(raceLead(r) * 100) / 100 : 0,
+        near: r ? racersNear(r) : 0,
         speed: Math.round((r?.human.v.u ?? 0) * 10) / 10,
         tracks: trackIds.length,
         cups: cupsFile.order.length,

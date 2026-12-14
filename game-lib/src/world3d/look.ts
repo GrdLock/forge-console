@@ -20,6 +20,17 @@ export const SURFACE_KINDS = [
   "painted",
   "fabric",
   "water",
+  // session 13d: non-toy surfaces (appended, so the old kinds keep their ids)
+  "concrete",
+  "plaster",
+  "tiles",
+  "rust",
+  "cobble",
+  "gravel",
+  "bark",
+  "mud",
+  "leather",
+  "glass",
 ] as const;
 export type SurfaceKind = (typeof SURFACE_KINDS)[number];
 
@@ -67,6 +78,12 @@ export const worldLookSchema = z
     lights: z.number().int().min(0).max(4).optional(),
     /** How strong the surface grain and bumps are (0 smooth, 1 normal, 1.5 rough). */
     grain: z.number().min(0).max(1.5).optional(),
+    /** Grime, scuffs and streaks over every surface (0 clean, 1 filthy). Session 13d. */
+    wear: unit.optional(),
+    /** Colour strength (0 grey, 1 as painted, 1.5 vivid). Session 13d. */
+    saturation: z.number().min(0).max(1.5).optional(),
+    /** The feel of the light (`world3d/mood.ts`); the look's own fields win over it. Session 13d. */
+    mood: z.enum(["bright", "overcast", "dusk", "night", "fog", "storm", "gloom"]).optional(),
   })
   .strict();
 export type WorldLook = z.infer<typeof worldLookSchema>;

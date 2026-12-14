@@ -35,7 +35,7 @@ import type {
   RenderFrame3D,
   SceneRenderer3D,
 } from "./lib.ts";
-import { primitiveModels } from "./lib.ts";
+import { applyMood, primitiveModels } from "./lib.ts";
 import { type LibrarySource, ModelCache } from "./models.ts";
 import { ObjectLayer } from "./objects.ts";
 import { Overlay, type OverlayContext } from "./overlay.ts";
@@ -242,7 +242,8 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
     objects.clear();
     effects.clear();
     thaw();
-    env = environments[level.environment] ?? DEFAULT_ENVIRONMENT;
+    env = applyMood(environments[level.environment] ?? DEFAULT_ENVIRONMENT);
+    textures.setWear(env.look?.wear ?? 0);
     const far = Math.max(600, env.fog.far * 1.35);
     camera.maxZ = far;
     cullDistance = env.fog.far * settings.reach + 30;

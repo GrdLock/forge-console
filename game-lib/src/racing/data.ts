@@ -202,6 +202,8 @@ export const trackSchema = z
     challenge: z.number().int().min(1).max(5),
     signature: z.enum(SIGNATURES),
     laps: z.number().int().min(1).max(5).default(3),
+    /** Added to the rivals' skill here: a track that is easy to drive well gets a harder field. */
+    rivalPace: z.number().min(-0.1).max(0.15).default(0),
     environment: id,
     music: id.nullable().default(null),
     /** The main road's control points [x, z, y], closed; the first is on the start line. */
@@ -298,6 +300,8 @@ export const cupSchema = z
     tracks: z.array(id).min(1).max(6),
     /** The rival raced in the last race of the cup. */
     rival: id.optional(),
+    /** How much harder the rivals drive here than in the class's own band (skill added, 0 to 0.2). */
+    pace: z.number().min(0).max(0.2).default(0),
     /** A story sequence shown after the cup. */
     after: id.optional(),
     look: id,
@@ -323,6 +327,8 @@ export const cupsFileSchema = z
             name: key,
             speed: z.number().min(0.6).max(1.4),
             skill: z.tuple([z.number().min(0.4).max(1), z.number().min(0.4).max(1)]),
+            /** How much of each cup's `pace` step this class uses (1 = all of it). */
+            cupStep: z.number().min(0).max(2).default(1),
             /** Most the catch-up may change a rival's pace (a fraction). */
             catchUp: z.number().min(0).max(0.1),
             mistakes: z.boolean(),

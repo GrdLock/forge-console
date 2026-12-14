@@ -385,6 +385,7 @@ export const TRACKS: Record<string, Json> = {
     challenge: 2,
     signature: "drifting",
     laps: 3,
+    rivalPace: 0.025,
     environment: "farm",
     music: "happy-tune",
     parts: [
@@ -430,6 +431,7 @@ export const TRACKS: Record<string, Json> = {
     challenge: 2,
     signature: "jumps",
     laps: 3,
+    rivalPace: 0.03,
     environment: "hills",
     music: "forest-walk",
     parts: [
@@ -464,6 +466,7 @@ export const TRACKS: Record<string, Json> = {
     challenge: 3,
     signature: "surfaces",
     laps: 3,
+    rivalPace: 0.02,
     environment: "beach",
     music: "surf-rock",
     parts: [
@@ -531,6 +534,7 @@ export const TRACKS: Record<string, Json> = {
     challenge: 3,
     signature: "splits",
     laps: 3,
+    rivalPace: 0.02,
     scenery: lamps(caves, "crystal", 36, 8, 1),
     environment: "caves",
     music: "forest-walk",
@@ -588,6 +592,7 @@ export const TRACKS: Record<string, Json> = {
     challenge: 4,
     signature: "wind",
     laps: 3,
+    rivalPace: 0.025,
     environment: "cliffs",
     music: "surf-rock",
     parts: [
