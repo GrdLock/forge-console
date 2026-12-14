@@ -6,7 +6,7 @@
 *.key
 
 # Claude Code personal settings
-.claude/settings.local.json
+.claude/
 
 # Node / TypeScript
 node_modules/
