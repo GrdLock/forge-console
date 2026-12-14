@@ -6,14 +6,18 @@
 import { readdirSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { format, resolveConfig } from "prettier";
 import { CAMERAS, FIXTURES, POINTS, ROOMS, carve } from "./building.ts";
 import { TEXT } from "./text.ts";
 import { NIGHTS } from "./nights.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const write = (path: string, value: unknown): void => {
-  mkdirSync(dirname(join(root, path)), { recursive: true });
-  writeFileSync(join(root, path), JSON.stringify(value, null, 2) + "\n");
+/** Writes a data file in Prettier's own format, so the repo's format check passes as generated. */
+const write = async (path: string, value: unknown): Promise<void> => {
+  const file = join(root, path);
+  mkdirSync(dirname(file), { recursive: true });
+  const options = { ...(await resolveConfig(file)), filepath: file };
+  writeFileSync(file, await format(JSON.stringify(value), options));
 };
 
 const building = {
@@ -151,10 +155,10 @@ const story = {
 };
 
 const tuning = {
-  walk: 1.7,
-  sneak: 0.85,
-  run: 3.6,
-  turn: 140,
+  walk: 2.8,
+  sneak: 1.4,
+  run: 4.8,
+  turn: 150,
   stamina: 5,
   battery: 420,
   eye: 1.62,
@@ -162,14 +166,14 @@ const tuning = {
   drain: { base: 0.0025, shutter: 0.0042, hatch: 0.003, monitor: 0.002 },
 };
 
-write("data/building.json", building);
-write("data/threats.json", threats);
-write("data/environments.json", environments);
-write("data/models.json", models);
-write("data/story.json", story);
-write("data/tuning.json", tuning);
-for (const n of NIGHTS) write(`data/nights/${n.id}.json`, n.data);
-write("text.json", TEXT);
+await write("data/building.json", building);
+await write("data/threats.json", threats);
+await write("data/environments.json", environments);
+await write("data/models.json", models);
+await write("data/story.json", story);
+await write("data/tuning.json", tuning);
+for (const n of NIGHTS) await write(`data/nights/${n.id}.json`, n.data);
+await write("text.json", TEXT);
 
 const assetFiles = readdirSync(join(root, "assets"));
 const assets: Record<string, { kind: string }> = {};
@@ -194,7 +198,7 @@ const data: Record<string, { schema: string }> = {
 };
 for (const n of NIGHTS) data[`data/nights/${n.id}.json`] = { schema: "horror.night" };
 
-write("forge-game.json", {
+await write("forge-game.json", {
   format: "game/1",
   id: "wexley",
   title: TEXT["game.title"],

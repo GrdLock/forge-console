@@ -1,20 +1,10 @@
 {
   "hall": {
     "sky": ["#050506", "#0a0a0c"],
-    "sun": {
-      "dir": [0.2, -1, 0.3],
-      "color": "#4a5060",
-      "intensity": 0.05
-    },
+    "sun": { "dir": [0.2, -1, 0.3], "color": "#4a5060", "intensity": 0.05 },
     "ambient": "#2e2b30",
-    "fog": {
-      "color": "#050506",
-      "near": 6,
-      "far": 34
-    },
-    "ground": {
-      "color": "#202020"
-    },
+    "fog": { "color": "#050506", "near": 6, "far": 34 },
+    "ground": { "color": "#202020" },
     "weather": "none",
     "clouds": 0,
     "scatter": {},

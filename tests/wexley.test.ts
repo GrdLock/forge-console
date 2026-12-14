@@ -142,3 +142,31 @@ describe("Wexley's doors", () => {
     expect(game.facts().torch).toBe(true);
   });
 });
+
+describe("Wexley's guidance", () => {
+  it("the compass points the way in the open, and Start opens the journal with the map", () => {
+    const vocab = vocabularyFor(bundle);
+    const rt = createHorrorRuntime(ctxFor(false));
+    let frame: Record<string, unknown> | null = null;
+    const press = (p: Partial<typeof NO_BUTTONS>, n = 1) => {
+      for (let i = 0; i < n; i++) {
+        const out = rt.step({ ...NO_BUTTONS, ...p });
+        for (const sc of out.scenes)
+          if ((sc as { type: string }).type === "frame3d") frame = sc as never;
+      }
+      rt.step(NO_BUTTONS);
+    };
+    // through the title, the story and the night's card, A at a time
+    for (let i = 0; i < 40; i++) press({ a: true }, 1);
+    // put the work order down and walk a few steps
+    press({}, 120);
+    press({ up: true }, 30);
+    const room = () => (frame as { room?: { guide?: unknown; map?: unknown } } | null)?.room;
+    expect(room()?.guide).toBeDefined();
+    press({ start: true });
+    expect(room()?.map).toMatchObject({ floor: 0 });
+    expect((room()?.map as { seen: number[] }).seen.length).toBeGreaterThan(0);
+    const checked = checkFrameScene3d(frame, vocab);
+    expect(checked.faults).toEqual([]);
+  });
+});

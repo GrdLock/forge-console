@@ -27,12 +27,7 @@
     "gltf": "moth",
     "size": [1.2, 0.6, 0.8],
     "shadow": 1.3499999999999999,
-    "animations": {
-      "idle": "idle",
-      "scare": "scare",
-      "hang": "hang",
-      "fly": "fly"
-    }
+    "animations": { "idle": "idle", "scare": "scare", "hang": "hang", "fly": "fly" }
   },
   "troupe-a": {
     "gltf": "troupe-a",

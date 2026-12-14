@@ -4,11 +4,7 @@
   "adds": "night.1.adds",
   "challenge": 1,
   "signature": "watch",
-  "new": {
-    "threat": "lamplighter",
-    "tool": "torch",
-    "room": "wax-hall"
-  },
+  "new": { "threat": "lamplighter", "tool": "torch", "room": "wax-hall" },
   "hourSeconds": 70,
   "rounds": 4,
   "start": {
@@ -20,34 +16,11 @@
     "torch": false
   },
   "tasks": [
-    {
-      "id": "order",
-      "text": "task.order",
-      "hint": "hint.order"
-    },
-    {
-      "id": "cameras",
-      "text": "task.cameras",
-      "hint": "hint.cameras"
-    },
-    {
-      "id": "tag",
-      "text": "task.tag",
-      "hint": "hint.tag",
-      "done": {
-        "flag": "tagged"
-      }
-    },
-    {
-      "id": "locker",
-      "text": "task.locker",
-      "hint": "hint.locker"
-    },
-    {
-      "id": "fuses",
-      "text": "task.fuses",
-      "hint": "hint.fuses"
-    }
+    { "id": "order", "text": "task.order", "hint": "hint.order" },
+    { "id": "cameras", "text": "task.cameras", "hint": "hint.cameras" },
+    { "id": "tag", "text": "task.tag", "hint": "hint.tag", "done": { "flag": "tagged" } },
+    { "id": "locker", "text": "task.locker", "hint": "hint.locker" },
+    { "id": "fuses", "text": "task.fuses", "hint": "hint.fuses" }
   ],
   "interact": [
     {
@@ -56,14 +29,7 @@
       "h": 0.8,
       "kind": "note",
       "prompt": "prompt.read",
-      "do": [
-        {
-          "read": "note.work-order"
-        },
-        {
-          "flag": "order"
-        }
-      ]
+      "do": [{ "read": "note.work-order" }, { "flag": "order" }]
     },
     {
       "id": "logbook",
@@ -71,11 +37,7 @@
       "h": 0.8,
       "kind": "note",
       "prompt": "prompt.logbook",
-      "do": [
-        {
-          "read": "note.logbook"
-        }
-      ]
+      "do": [{ "read": "note.logbook" }]
     },
     {
       "id": "monitor",
@@ -83,18 +45,9 @@
       "h": 1,
       "kind": "switch",
       "prompt": "prompt.monitor",
-      "if": {
-        "flag": "torch"
-      },
+      "if": { "flag": "torch" },
       "once": false,
-      "do": [
-        {
-          "monitor": true
-        },
-        {
-          "flag": "cameras"
-        }
-      ]
+      "do": [{ "monitor": true }, { "flag": "cameras" }]
     },
     {
       "id": "card",
@@ -102,11 +55,7 @@
       "h": 1.2,
       "kind": "card",
       "prompt": "prompt.card",
-      "do": [
-        {
-          "read": "card.lamplighter"
-        }
-      ]
+      "do": [{ "read": "card.lamplighter" }]
     },
     {
       "id": "tag-1",
@@ -114,21 +63,8 @@
       "h": 1,
       "kind": "switch",
       "prompt": "prompt.tag",
-      "if": {
-        "flag": "cameras"
-      },
-      "do": [
-        {
-          "flag": "tag-1"
-        },
-        {
-          "sub": "sub.tag",
-          "secs": 2.5
-        },
-        {
-          "sound": "click"
-        }
-      ]
+      "if": { "flag": "cameras" },
+      "do": [{ "flag": "tag-1" }, { "sub": "sub.tag", "secs": 2.5 }, { "sound": "click" }]
     },
     {
       "id": "tag-2",
@@ -136,21 +72,8 @@
       "h": 1,
       "kind": "switch",
       "prompt": "prompt.tag",
-      "if": {
-        "flag": "tag-1"
-      },
-      "do": [
-        {
-          "flag": "tag-2"
-        },
-        {
-          "sub": "sub.tag",
-          "secs": 2.5
-        },
-        {
-          "sound": "click"
-        }
-      ]
+      "if": { "flag": "tag-1" },
+      "do": [{ "flag": "tag-2" }, { "sub": "sub.tag", "secs": 2.5 }, { "sound": "click" }]
     },
     {
       "id": "tag-3",
@@ -158,17 +81,8 @@
       "h": 1,
       "kind": "switch",
       "prompt": "prompt.tag",
-      "if": {
-        "flag": "tag-2"
-      },
-      "do": [
-        {
-          "flag": "tagged"
-        },
-        {
-          "sound": "click"
-        }
-      ]
+      "if": { "flag": "tag-2" },
+      "do": [{ "flag": "tagged" }, { "sound": "click" }]
     },
     {
       "id": "clock",
@@ -178,11 +92,7 @@
       "prompt": "prompt.clock",
       "clue": "locker",
       "once": false,
-      "do": [
-        {
-          "read": "note.clock"
-        }
-      ]
+      "do": [{ "read": "note.clock" }]
     },
     {
       "id": "locker",
@@ -191,9 +101,7 @@
       "kind": "panel",
       "prompt": "prompt.locker",
       "puzzle": "locker",
-      "if": {
-        "flag": "torch"
-      },
+      "if": { "flag": "torch" },
       "once": false
     },
     {
@@ -204,11 +112,7 @@
       "prompt": "prompt.chart",
       "clue": "fuses",
       "once": false,
-      "do": [
-        {
-          "read": "note.fuses"
-        }
-      ]
+      "do": [{ "read": "note.fuses" }]
     },
     {
       "id": "fusebox",
@@ -217,16 +121,7 @@
       "kind": "panel",
       "prompt": "prompt.fusebox",
       "puzzle": "fuses",
-      "if": {
-        "all": [
-          {
-            "flag": "blackout"
-          },
-          {
-            "has": "fuse"
-          }
-        ]
-      },
+      "if": { "all": [{ "flag": "blackout" }, { "has": "fuse" }] },
       "once": false
     },
     {
@@ -235,25 +130,9 @@
       "h": 1.4,
       "kind": "switch",
       "prompt": "prompt.fusebox",
-      "if": {
-        "not": {
-          "all": [
-            {
-              "flag": "blackout"
-            },
-            {
-              "has": "fuse"
-            }
-          ]
-        }
-      },
+      "if": { "not": { "all": [{ "flag": "blackout" }, { "has": "fuse" }] } },
       "once": false,
-      "do": [
-        {
-          "sub": "sub.fusebox-early",
-          "secs": 3
-        }
-      ]
+      "do": [{ "sub": "sub.fusebox-early", "secs": 3 }]
     },
     {
       "id": "portrait",
@@ -261,11 +140,7 @@
       "h": 1.8,
       "kind": "card",
       "prompt": "prompt.portrait",
-      "do": [
-        {
-          "read": "note.portrait"
-        }
-      ]
+      "do": [{ "read": "note.portrait" }]
     },
     {
       "id": "front",
@@ -274,12 +149,7 @@
       "kind": "exit",
       "prompt": "prompt.front",
       "once": false,
-      "do": [
-        {
-          "sub": "sub.front",
-          "secs": 3
-        }
-      ]
+      "do": [{ "sub": "sub.front", "secs": 3 }]
     },
     {
       "id": "desk",
@@ -287,9 +157,7 @@
       "h": 0.8,
       "kind": "desk",
       "prompt": "prompt.desk",
-      "if": {
-        "flag": "fuses"
-      },
+      "if": { "flag": "fuses" },
       "once": false
     },
     {
@@ -341,81 +209,22 @@
       "once": false
     }
   ],
-  "threats": [
-    {
-      "id": "lamplighter",
-      "at": "lamplighter-home",
-      "wake": {
-        "flag": "cameras"
-      }
-    }
-  ],
+  "threats": [{ "id": "lamplighter", "at": "lamplighter-home", "wake": { "flag": "cameras" } }],
   "events": [
+    { "on": { "flag": "cameras" }, "do": [{ "sub": "sub.cameras", "secs": 5 }] },
     {
-      "on": {
-        "flag": "cameras"
-      },
+      "on": { "flag": "tagged" },
       "do": [
-        {
-          "sub": "sub.cameras",
-          "secs": 5
-        }
+        { "light": ["main", false] },
+        { "light": ["cases", false] },
+        { "flag": "blackout" },
+        { "sub": "sub.blackout", "secs": 5 },
+        { "checkpoint": true }
       ]
     },
-    {
-      "on": {
-        "flag": "tagged"
-      },
-      "do": [
-        {
-          "light": ["main", false]
-        },
-        {
-          "light": ["cases", false]
-        },
-        {
-          "flag": "blackout"
-        },
-        {
-          "sub": "sub.blackout",
-          "secs": 5
-        },
-        {
-          "checkpoint": true
-        }
-      ]
-    },
-    {
-      "on": {
-        "flag": "locker"
-      },
-      "do": [
-        {
-          "checkpoint": true
-        }
-      ]
-    },
-    {
-      "on": {
-        "zone": "wax-hall"
-      },
-      "do": [
-        {
-          "sub": "sub.wax-hall",
-          "secs": 4
-        }
-      ]
-    },
-    {
-      "on": {
-        "hour": 2
-      },
-      "do": [
-        {
-          "scare": "far-bang"
-        }
-      ]
-    }
+    { "on": { "flag": "locker" }, "do": [{ "checkpoint": true }] },
+    { "on": { "zone": "wax-hall" }, "do": [{ "sub": "sub.wax-hall", "secs": 4 }] },
+    { "on": { "hour": 2 }, "do": [{ "scare": "far-bang" }] }
   ],
   "puzzles": [
     {
@@ -424,19 +233,10 @@
       "length": 4,
       "title": "panel.locker",
       "do": [
-        {
-          "flag": "locker"
-        },
-        {
-          "give": "fuse"
-        },
-        {
-          "battery": 0.6
-        },
-        {
-          "sub": "sub.locker",
-          "secs": 4
-        }
+        { "flag": "locker" },
+        { "give": "fuse" },
+        { "battery": 0.6 },
+        { "sub": "sub.locker", "secs": 4 }
       ]
     },
     {
@@ -445,50 +245,21 @@
       "length": 5,
       "title": "panel.fuses",
       "do": [
-        {
-          "light": ["main", true]
-        },
-        {
-          "light": ["cases", true]
-        },
-        {
-          "flag": "fuses"
-        },
-        {
-          "sub": "sub.fuses",
-          "secs": 5
-        },
-        {
-          "checkpoint": true
-        }
+        { "light": ["main", true] },
+        { "light": ["cases", true] },
+        { "flag": "fuses" },
+        { "sub": "sub.fuses", "secs": 5 },
+        { "checkpoint": true }
       ]
     }
   ],
-  "scares": [
-    {
-      "id": "far-bang",
-      "kind": "bang",
-      "sound": "bang"
-    }
-  ],
+  "scares": [{ "id": "far-bang", "kind": "bang", "sound": "bang" }],
   "lastHour": {
     "seconds": 120,
     "plan": [
-      {
-        "t": 14,
-        "who": "lamplighter",
-        "door": "left"
-      },
-      {
-        "t": 52,
-        "who": "lamplighter",
-        "door": "left"
-      },
-      {
-        "t": 88,
-        "who": "lamplighter",
-        "door": "left"
-      }
+      { "t": 14, "who": "lamplighter", "door": "left" },
+      { "t": 52, "who": "lamplighter", "door": "left" },
+      { "t": 88, "who": "lamplighter", "door": "left" }
     ],
     "wait": 7,
     "power": 0.8

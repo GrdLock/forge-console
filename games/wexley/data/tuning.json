@@ -1,22 +1,11 @@
 {
-  "walk": 1.7,
-  "sneak": 0.85,
-  "run": 3.6,
-  "turn": 140,
+  "walk": 2.8,
+  "sneak": 1.4,
+  "run": 4.8,
+  "turn": 150,
   "stamina": 5,
   "battery": 420,
   "eye": 1.62,
-  "noise": {
-    "walk": 5,
-    "sneak": 1.2,
-    "run": 14,
-    "water": 12,
-    "door": 8
-  },
-  "drain": {
-    "base": 0.0025,
-    "shutter": 0.0042,
-    "hatch": 0.003,
-    "monitor": 0.002
-  }
+  "noise": { "walk": 5, "sneak": 1.2, "run": 14, "water": 12, "door": 8 },
+  "drain": { "base": 0.0025, "shutter": 0.0042, "hatch": 0.003, "monitor": 0.002 }
 }

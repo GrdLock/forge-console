@@ -212,14 +212,7 @@
       "range": 10,
       "circuit": "main"
     },
-    {
-      "at": [5, 3],
-      "h": 3.2,
-      "kind": "sconce",
-      "color": "#ffbf80",
-      "range": 7,
-      "circuit": "main"
-    },
+    { "at": [5, 3], "h": 3.2, "kind": "sconce", "color": "#ffbf80", "range": 7, "circuit": "main" },
     {
       "at": [5, 9],
       "h": 3.2,
@@ -229,14 +222,7 @@
       "circuit": "main",
       "flicker": 0.15
     },
-    {
-      "at": [2, 16],
-      "h": 3,
-      "kind": "bulb",
-      "color": "#ffc27a",
-      "range": 6,
-      "circuit": "main"
-    },
+    { "at": [2, 16], "h": 3, "kind": "bulb", "color": "#ffc27a", "range": 6, "circuit": "main" },
     {
       "at": [2, 22],
       "h": 3,
@@ -246,30 +232,9 @@
       "circuit": "main",
       "flicker": 0.3
     },
-    {
-      "at": [24.5, 6],
-      "h": 3,
-      "kind": "bulb",
-      "color": "#ffc27a",
-      "range": 6,
-      "circuit": "main"
-    },
-    {
-      "at": [24.5, 14],
-      "h": 3,
-      "kind": "bulb",
-      "color": "#ffc27a",
-      "range": 6,
-      "circuit": "main"
-    },
-    {
-      "at": [24.5, 22],
-      "h": 3,
-      "kind": "bulb",
-      "color": "#ffc27a",
-      "range": 6,
-      "circuit": "main"
-    },
+    { "at": [24.5, 6], "h": 3, "kind": "bulb", "color": "#ffc27a", "range": 6, "circuit": "main" },
+    { "at": [24.5, 14], "h": 3, "kind": "bulb", "color": "#ffc27a", "range": 6, "circuit": "main" },
+    { "at": [24.5, 22], "h": 3, "kind": "bulb", "color": "#ffc27a", "range": 6, "circuit": "main" },
     {
       "at": [29, 14],
       "h": 2.4,
@@ -335,60 +300,18 @@
     }
   ],
   "props": [
-    {
-      "model": "warden",
-      "at": [21.2, 14.2],
-      "yaw": -135
-    },
-    {
-      "model": "diver",
-      "at": [12.8, 21.5],
-      "yaw": 90
-    },
-    {
-      "model": "troupe-a",
-      "at": [13, 8],
-      "yaw": 90,
-      "h": 0.3
-    },
-    {
-      "model": "troupe-b",
-      "at": [20, 8],
-      "yaw": -90,
-      "h": 0.3
-    },
-    {
-      "model": "troupe-c",
-      "at": [20, 3],
-      "yaw": -90,
-      "h": 0.3
-    },
-    {
-      "model": "moth",
-      "at": [13, 3],
-      "yaw": 90,
-      "h": 1.2,
-      "scale": 0.6
-    }
+    { "model": "warden", "at": [21.2, 14.2], "yaw": -135 },
+    { "model": "diver", "at": [12.8, 21.5], "yaw": 90 },
+    { "model": "troupe-a", "at": [13, 8], "yaw": 90, "h": 0.3 },
+    { "model": "troupe-b", "at": [20, 8], "yaw": -90, "h": 0.3 },
+    { "model": "troupe-c", "at": [20, 3], "yaw": -90, "h": 0.3 },
+    { "model": "moth", "at": [13, 3], "yaw": 90, "h": 1.2, "scale": 0.6 }
   ],
   "doors": [
-    {
-      "id": "lodge-left",
-      "at": [6, 18]
-    },
-    {
-      "id": "lodge-right",
-      "at": [11, 18]
-    },
-    {
-      "id": "front",
-      "at": [17, 25],
-      "locked": true
-    },
-    {
-      "id": "store",
-      "at": [26, 21]
-    }
+    { "id": "lodge-left", "at": [6, 18] },
+    { "id": "lodge-right", "at": [11, 18] },
+    { "id": "front", "at": [17, 25], "locked": true },
+    { "id": "store", "at": [26, 21] }
   ],
   "points": {
     "lodge-seat": [8.5, 19],

@@ -5,10 +5,5 @@
   },
   "nights": ["1-inventory"],
   "credits": ["credits.1", "credits.2", "credits.3", "credits.4"],
-  "title": {
-    "from": [17, 23.2],
-    "h": 1.7,
-    "to": [17, 12],
-    "th": 2.6
-  }
+  "title": { "from": [17, 23.2], "h": 1.7, "to": [17, 12], "th": 2.6 }
 }
