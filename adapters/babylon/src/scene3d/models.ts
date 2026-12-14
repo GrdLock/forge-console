@@ -12,9 +12,12 @@ import {
   type AnimationGroup,
   type AssetContainer,
   LoadAssetContainerAsync,
-  type Mesh,
+  Matrix,
+  Mesh,
+  Quaternion,
   type Scene,
   TransformNode,
+  VertexData,
 } from "./babylon3d.ts";
 import { type Materials, makeLitMesh, makeMesh } from "./build.ts";
 import type { GltfModel, Model, PackageModelsFile } from "./lib.ts";
@@ -320,6 +323,7 @@ export class ModelCache {
       const container = await LoadAssetContainerAsync(bytes, this.scene, {
         pluginExtension: ".glb",
       });
+      mergeRigidParts(container);
       const entry: ModelEntry = {
         file: "",
         source: "package",
@@ -364,6 +368,58 @@ export class ModelCache {
     for (const l of this.loaded.values()) l?.container.dispose();
     this.loaded.clear();
   }
+}
+
+/**
+ * Joins a loaded model's parts that hang from the same node and share a material into one mesh
+ * (a jointed figure is often dozens of small parts on a dozen joints): every copy of the model
+ * then has far fewer meshes for the engine to cull, sort and draw each frame. Nothing an
+ * animation moves, a skinned or morphing part or a part with children of its own is touched,
+ * and a part missing a vertex attribute the others have gets a neutral one (no change to it).
+ */
+export function mergeRigidParts(container: AssetContainer): number {
+  const animated = new Set<unknown>();
+  for (const g of container.animationGroups)
+    for (const t of g.targetedAnimations) animated.add(t.target);
+  const groups = new Map<string, Mesh[]>();
+  for (const m of container.meshes) {
+    if (!(m instanceof Mesh) || !m.parent || !m.material || animated.has(m)) continue;
+    if (m.skeleton || m.morphTargetManager || m.getChildren().length > 0) continue;
+    if (m.getTotalVertices() === 0 || m.geometry === null) continue;
+    const key = `${m.parent.uniqueId}|${m.material.uniqueId}|${m.isVisible}`;
+    const list = groups.get(key);
+    if (list) list.push(m);
+    else groups.set(key, [m]);
+  }
+  let removed = 0;
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    try {
+      const parts = list.map((m) => {
+        const vd = VertexData.ExtractFromMesh(m, true, true);
+        const q = m.rotationQuaternion ?? Quaternion.FromEulerVector(m.rotation);
+        vd.transform(Matrix.Compose(m.scaling, q, m.position));
+        return vd;
+      });
+      const [first, ...rest] = parts;
+      first!.merge(rest, true, false, false, true);
+      const keep = list[0]!;
+      keep.position.setAll(0);
+      keep.scaling.setAll(1);
+      keep.rotation.setAll(0);
+      keep.rotationQuaternion = null;
+      first!.applyToMesh(keep, false);
+      for (const m of list.slice(1)) {
+        const at = container.meshes.indexOf(m);
+        if (at >= 0) container.meshes.splice(at, 1);
+        m.dispose(false, false);
+        removed++;
+      }
+    } catch {
+      // parts that can't be joined: keep them as they were
+    }
+  }
+  return removed;
 }
 
 let serial = 0;
