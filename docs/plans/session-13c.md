@@ -8,7 +8,7 @@ Written 2026-12-14. Session 13c of [game-quality-plan.md](../game-quality-plan.m
 - **What 13d brings, and what this session depends on** ([session-13d.md](session-13d.md)):
   - **B1, a package's own glTF models** (`.glb` assets, the GLB check, loading from bundle bytes). This is essential: every threat and most props are the game's own models.
   - **B2, the new surfaces** (`concrete plaster tiles rust cobble gravel bark mud leather glass`), plus **`wear`, `saturation` and the `gloom` and `night` moods**. Essential.
-  - **A4, text roles and the built-in fonts** (`serif`, `typewriter`, `display`, `mono`). This session carries roles and fonts into the 3D overlay.
+  - **A4, text roles and the built-in font names** (`serif`, `typewriter`, `display`, `mono`). This session carries roles and fonts into the 3D overlay. It uses only what that set holds without any download: where a name has no font file, it resolves to 13d's fallback (DejaVu Serif and Sans Mono, which the OS image already builds, and the system's serif and monospace on a PC). Nothing in this game needs a particular font file to look right.
   - **A1, image shapes in looks and `images.json`**, for paper, cards and the lodge's dials in the 3D overlay.
   - **A3 and B1's shell rule**: a kid-made bundle can't carry `image` or `model` assets.
   - **Decision 9's proof tools**: the golden scene hashes and `games:shots --baseline/--compare`. They prove the other four games don't change.
@@ -54,10 +54,9 @@ Written 2026-12-14. Session 13c of [game-quality-plan.md](../game-quality-plan.m
    - Scares are checkable. Sting sounds are a named class, and a frame may carry a `scare` level. With `gentle` set by the shell (never by the game), the page drops sting sounds, caps shake, flash and sudden volume, and turns a `scare` frame into a fade. A game can't turn this off.
    - What the page can't see, such as a threat model simply standing near the camera, is the gentle setting's job inside the library, and later the vision and art checks (sessions 14 to 16, and 18). This plan doesn't claim more.
 7. **The game is original.** Working title: ***The Keeper of Wexley Hall***. A web search on 2026-12-14 found no game called *Wexley Hall*. It is set in a closing museum of curiosities, with five exhibits that move at night, each with its own rule. The mystery is why. There are no animatronics, no pizzeria and no phone calls.
-8. **It looks real and grim, made without downloads.**
+8. **It looks real and grim, and nothing depends on a download** (the supervisor's rule, 2026-12-14: no fonts, model packs, textures or music fetched by the owner). Every model, texture, image, sound and letter comes from what is in the repo, what the OS image already builds, or what this session makes itself: procedural surfaces, glTF models built by a script, images painted by a script, script-made audio, and 13d's font set with its fallbacks. 13d's mention of Poly Haven props and owner downloads for 13c is withdrawn.
    - The threats and props are the game's own glTF models, built by a script: a mesh kit in TypeScript writing GLB files. Their textures are painted by Canvas painters in headless Chromium, the same way as Sparkwing's art. Everything is committed and deterministic.
    - Rooms come from the library's interior builder with 13d's surfaces, plus a few new ones, under the `gloom` mood.
-   - Blender would be an upgrade only if the owner wants it (question 5).
    - **The look checkpoint comes before any game logic.** Contact sheets of every room, threat, the lodge, the CCTV view and the title go to `.forge/sheets/`, and the session stops for the supervisor.
 9. **Every night can be won without help, proved by a fair pilot.** The pilot plays from **cues a player could have** (what is in view and lit, what is heard and from where, what the cameras show while up, the door lamps), not from the threats' inner state. Every night is cleared with the assist and without it. The whole game is played from a fresh save, and both endings are reached.
 10. **Sound and music are made by script** (`scripts/make-sounds.ts`), CC0, our own. There are no voices: recordings and notes are subtitled text with a gramophone-crackle texture under them.
@@ -215,7 +214,7 @@ Each puzzle names a kind and its answer, and lists its **clues**: interactables 
 | --- | --- |
 | **Brightness** | Shown on the first start and in Settings: "Turn up until the left mark is just visible." It sets exposure within a bounded range |
 | **Title** | The hall's front at night in fog, rain on the lamps, a slow push in. Continue / New game / Nights / Settings / Extras / Leave |
-| **Story** | The opening, three panels: the auction house's letter (typed), arriving in the rain, the porter's handover note (handwriting font, question 9). One panel after each night (the logbook), three at the end |
+| **Story** | The opening, three panels: the auction house's letter (typed), arriving in the rain, the porter's handover note (`serif` italic in ink colour on painted paper). One panel after each night (the logbook), three at the end |
 | **Night card** | "Night 2 — The Sounding Room — 12:00 AM", with the night's new thing named in one line |
 | **Settings** | Scares (Full or Gentle; locked to Gentle in kid mode), helper mode (off until chosen; never called "easier"), brightness, sound, music, subtitle size, camera shake, look-assist |
 | **Pause** | Resume, the journal (tasks, notes, recordings, catalogue cards, the map of the floors you have seen), settings, restart from the checkpoint, quit to title |
@@ -619,7 +618,7 @@ After the adapter work, the surfaces, the models and the building's rooms exist 
 - `wexley13c-threats.png`: each threat as a turntable in its case light, in its wing in the dark, lit by the torch at 3 m and close up (the catch framing), with every clip's key pose.
 - `wexley13c-lodge.png`: the lodge's three views, the hatch, the monitor up, and door lamps on and off.
 - `wexley13c-cctv.png`: each camera's view with and without static.
-- `wexley13c-title.png`: the title, a story panel, a note on paper with the typewriter and handwriting fonts, the night card, dawn and the found-you card.
+- `wexley13c-title.png`: the title, a story panel, a note on paper in the `typewriter` and `serif` italic roles (with and without 13d's font files, to prove the fallbacks read well), the night card, dawn and the found-you card.
 - `wexley13c-tiers.png`: one room at Low, Medium and High.
 
 The session looks at them itself. The bar is grim and real, not cartoony: wax that looks like wax, brass that looks used, rooms that look damp and old, readable in the dark without being flat. It fixes what's off, then **stops for the supervisor's review**.
@@ -676,7 +675,7 @@ Starts only after 13d's steps 2 to 8 have landed (its platform). Sparkwing's gam
 
 - **Per-child content settings** (session 18). This session only declares the levels and forces gentle in kid mode.
 - **The AI making horror games** (session 14). The guide teaches the family, but the AI's tools don't build packages yet.
-- **Generated art** (session 15) and **model packs** (no Poly Haven set; question 5).
+- **Generated art** (session 15), and **anything downloaded**: no model packs, photo textures, fonts or music.
 - **Voices.**
 - **Skinned characters** (rigid parts only).
 - **Exponential fog outdoors.**
@@ -689,7 +688,7 @@ If time runs short, the bonus night is cut first, then the catalogue turntables 
 
 | Risk | What we do |
 | --- | --- |
-| Script-built models look like primitives, not grim exhibits | The checkpoint comes before game logic, with rounds of fixes against the sheets. Rigid wax, brass, wood and clockwork suit a mesh kit, and the dark hides edges. If they still fall short, the owner is asked about Blender (question 5) for the five threats only |
+| Script-built models look like primitives, not grim exhibits | The checkpoint comes before game logic, with rounds of fixes against the sheets. Rigid wax, brass, wood and clockwork suit a mesh kit, and the dark hides edges. If they still fall short, the threats lean harder on the dark: tighter framing, case light from below, the torch's falloff, silhouettes over detail. There is no download to fall back on |
 | First-person tank controls feel clumsy on a D-pad | Look-assist, smooth turning with acceleration, and a short playtest of night 1 in the simulator before nights 2 to 5. The grid-step alternative is held in question 2 |
 | The frame time on the handheld (many lights, post) | One floor drawn, merged chunks, a small fixed light pool, no shadows below High, post by tier, and the governor. `games:fps` at 4x on every heavy moment |
 | A fair pilot is hard to make strong enough | Its rules mirror the catalogue cards, so a pilot failure points at an unfair night, and the night is fixed, not the pilot given more knowledge. The assist run proves completion separately |
@@ -697,16 +696,22 @@ If time runs short, the bonus night is cut first, then the catalogue turntables 
 | 13d changes or slips | This session starts only after 13d's platform lands, and plans on what landed. The parts it needs are listed above |
 | Session 12 or 13d edit the same files | 13c edits no racing, Whizzwood or Sparkwing files. Adapter edits start only after 13d's adapter work is pushed. It commits only its own files |
 
+## Open issues (no download allowed)
+
+- **Handwriting.** No handwriting lettering can be made without a font file, and a painted picture of handwriting would put words outside `text.json`. Instead: `serif` italic in ink colour on painted paper (question 9).
+- **Stencilled and display lettering** (`display`, `typewriter`) look as intended only if 13d's font set holds those files. Without them they fall back to serif and mono. The title is then the hall's façade with its name in `serif` capitals with wide spacing, which still reads as period and grim.
+- **Organic detail** (cloth folds, faces) is limited to what a script-built mesh and a painted texture can give. The threats are designed as rigid exhibits so this matters less (question 5).
+
 ## Questions for the owner (each with a recommended default)
 
 1. **Name, setting and cast.** Recommended: *The Keeper of Wexley Hall*, set in a closing museum of curiosities. The cast is Ada Rook (you), Tobias Marsh (the last keeper, by his logbook), Cornelius Wexley (the founder, by his recordings) and the five exhibits: the Lamplighter, the Diver, the Moth, the Troupe and the Warden. The id is `wexley` (`builtin-wexley`). Renames are `text.json` changes.
 2. **Movement.** Recommended: smooth tank controls on the D-pad (Up and Down walk, Left and Right turn, L sneak, R run), with look-assist and touch to look. The alternative is grid steps of 2 m with quarter turns, which is simpler to play and to test but stiffer in a chase.
 3. **Content levels.** Recommended: full `{ scary: 3, violence: 1, jumpScares: 3 }`, gentle `{ scary: 2, jumpScares: 0 }`. It is an adult built-in game, and kid mode sees it only once approved and always plays it gentle.
 4. **The gentle setting.** Recommended: no jump scares at all (a catch is a fade and a card), no stings, less shake, slightly slower threats. The alternative is "few", with one softened scare at catches only.
-5. **How the models get made.** Recommended: built by a script with painted textures, with no downloads. Blender, if you have it or want to install it, would give better organic shapes for the five threats. A Poly Haven prop set is not recommended: about 2 to 5 MB a model at 1k is too big for the package.
+5. **How real the threats look.** Recommended: rigid-part exhibits (wax, brass, wood, clockwork) built by the script's mesh kit with painted textures, which suit a mesh kit and the dark. The alternative is softer, more organic shapes from the same kit (noise displacement and subdivision), at more triangles and build time. Both work without downloads.
 6. **Length.** Recommended: six nights of 7 to 9 minutes (45 to 55 minutes in all), plus the bonus night, The Auction.
 7. **Puzzle answers.** Recommended: new answers for each new game (seeded), with the clues always agreeing. The alternative is fixed answers, as in Dead Hours.
-8. **Voices.** Recommended: none. Subtitles over a gramophone crackle for the recordings, and handwriting and typewriter text for notes. Text-to-speech varies by device and isn't in the image.
-9. **One more font** (owner download). Recommended: yes, **Caveat** (SIL OFL 1.1, Google Fonts) for handwriting, added to the built-in set as `hand`, into `.forge/downloads/fonts/` beside 13d's. Without it, notes use `typewriter`.
+8. **Voices.** Recommended: none. Subtitles over a gramophone crackle for the recordings, and `typewriter` and `serif` italic text for notes. Text-to-speech varies by device and isn't in the image.
+9. **Handwritten notes.** Recommended: `serif` italic in ink colour on painted, stained paper, since a handwriting font would be a download and a painted image of handwriting would carry words outside `text.json` (kid-mode screening). The alternative is plain `typewriter` for every note.
 10. **Difficulty.** Recommended: helper mode, off until chosen (slower threats, longer waits, a safe lodge during the rounds, slower drain, hints at once), and the bonus night for players who want it hard. There is no separate hard mode.
-11. **Music.** Recommended: script-made, sparse and mostly drones, with the music-box title. CC0 ambient loops you download can swap in by name later if wanted.
+11. **Music.** Recommended: script-made, sparse and mostly drones, with the music-box title. Nothing downloaded.
