@@ -121,6 +121,14 @@ export const createHorrorRuntime: RuntimeFactory = (rawCtx: RuntimeContext): Gam
   const save = cleanSave(ctx.save, order.length, ctx.seed);
   let saveDirty = ctx.save === null;
 
+  /** The props that are a threat's own model: hidden on a night when that threat is out. */
+  const exhibitProps = new Map<string, number[]>();
+  building.data.props.forEach((p, i) => {
+    const list = exhibitProps.get(p.model) ?? [];
+    list.push(i);
+    exhibitProps.set(p.model, list);
+  });
+
   const levelScene: LevelScene3D = {
     type: "level3d",
     environment: building.environment,
@@ -609,19 +617,28 @@ export const createHorrorRuntime: RuntimeFactory = (rawCtx: RuntimeContext): Gam
       tension: gentle ? tension * 0.6 : tension,
       scare: gentle ? Math.min(1, scare) : scare,
       ...(cctv ? {} : guideFor(s)),
+      ...hiddenFor(s),
       ...(screen === "pause" ? { map: mapFor(s) } : {}),
     };
   }
 
   /** The compass: the next point on the way to the current task, and the metres left. */
+  /** The sleeping exhibits that are tonight's threats: they are out of their places. */
+  function hiddenFor(s: NightSim): Pick<RoomFrame, "hiddenProps"> {
+    const hidden: number[] = [];
+    for (const th of s.threats) hidden.push(...(exhibitProps.get(th.data.model) ?? []));
+    return hidden.length ? { hiddenProps: [...new Set(hidden)].slice(0, 64) } : {};
+  }
+
   function guideFor(s: NightSim): Pick<RoomFrame, "guide"> {
     if (s.phase !== "rounds" || s.monitor || s.hidden || s.reading || s.panel) return {};
     if (tick - guideCache.tick >= 15) {
       const target = pilotTarget(s);
       if (!target) guideCache = { tick, guide: undefined };
       else {
-        const way = waypointTo(s, target);
-        const dist = Math.round(Math.hypot(target.x - s.x, target.z - s.z));
+        const leg = legToward(s, target);
+        const way = waypointTo(s, leg);
+        const dist = Math.round(Math.hypot(leg.x - s.x, leg.z - s.z));
         guideCache = { tick, guide: { x: way.gx, z: way.gz, dist } };
       }
     }
@@ -642,7 +659,7 @@ export const createHorrorRuntime: RuntimeFactory = (rawCtx: RuntimeContext): Gam
       x: s.x,
       z: s.z,
       yaw: s.yaw,
-      marks: target ? [{ x: target.x, z: target.z }] : [],
+      marks: target ? [(({ x, z }) => ({ x, z }))(legToward(s, target))] : [],
     };
   }
 
@@ -1052,16 +1069,22 @@ export const createHorrorRuntime: RuntimeFactory = (rawCtx: RuntimeContext): Gam
       pilotWait = 6;
       return { ...NO_BUTTONS, a: true };
     }
-    const { gx, gz, path } = waypointTo(s, target);
+    const leg = legToward(s, target);
+    const { gx, gz, path } = waypointTo(s, leg);
     // a shut door on the way: open it
     if (fo && fo.kind === "door" && s.open(fo.index) < 0.5) {
       const d = building.doors[fo.index]!;
       const onPath = path.some((p) => cellOf(p[0]) === d.x && cellOf(p[1]) === d.y);
-      if (onPath && tick % 10 === 0) return { ...NO_BUTTONS, a: true };
+      // press once and let it swing (a second press would shut it again)
+      if (onPath && tick % 10 === 0) {
+        pilotWait = 45;
+        return { ...NO_BUTTONS, a: true };
+      }
     }
     let a = Math.atan2(gx - s.x, gz - s.z) - s.yaw;
     a = Math.atan2(Math.sin(a), Math.cos(a));
-    const near = Math.hypot(target.x - s.x, target.z - s.z);
+    // a stair is walked onto, not stopped short of
+    const near = leg.stair ? 9 : Math.hypot(target.x - s.x, target.z - s.z);
     const turnOnly = Math.abs(a) > 0.6 || (near < 1.3 && Math.abs(a) > 0.2);
     return {
       ...NO_BUTTONS,
@@ -1072,8 +1095,8 @@ export const createHorrorRuntime: RuntimeFactory = (rawCtx: RuntimeContext): Gam
     };
   }
 
-  function pilotTarget(s: NightSim): { id: string; x: number; z: number } | null {
-    let best: { id: string; x: number; z: number } | null = null;
+  function pilotTarget(s: NightSim): { id: string; x: number; z: number; f: number } | null {
+    let best: { id: string; x: number; z: number; f: number } | null = null;
     let bestD = Infinity;
     const want = s.currentTask() === null ? "desk" : null;
     for (const it of s.night.interact) {
@@ -1088,14 +1111,36 @@ export const createHorrorRuntime: RuntimeFactory = (rawCtx: RuntimeContext): Gam
         it.do.some((e) => ("flag" in e && !s.flags.has(e.flag)) || ("give" in e && !s.has(e.give)));
       if (!useful) continue;
       const p = s.placeOf(it);
-      if (p.f !== s.f) continue;
-      const d = Math.hypot(p.x - s.x, p.z - s.z);
+      // another floor counts as far: finish this one first
+      const d = Math.hypot(p.x - s.x, p.z - s.z) + (p.f === s.f ? 0 : 1000);
       if (d < bestD) {
         bestD = d;
-        best = { id: it.id, x: p.x, z: p.z };
+        best = { id: it.id, x: p.x, z: p.z, f: p.f };
       }
     }
     return best;
+  }
+
+  /**
+   * Where to walk for a target: the target itself on this floor, or else the end of the stair
+   * that leads toward its floor (directly, or by way of another floor).
+   */
+  function legToward(
+    s: NightSim,
+    target: { x: number; z: number; f: number },
+  ): { x: number; z: number; stair: boolean } {
+    if (target.f === s.f) return { x: target.x, z: target.z, stair: false };
+    let via: { x: number; z: number } | null = null;
+    for (const st of building.stairs)
+      for (const [from, to] of [
+        [st.a, st.b],
+        [st.b, st.a],
+      ] as const) {
+        if (from.f !== s.f) continue;
+        if (to.f === target.f) return { x: from.x, z: from.z, stair: true };
+        via ??= { x: from.x, z: from.z };
+      }
+    return via ? { ...via, stair: true } : { x: target.x, z: target.z, stair: false };
   }
 
   /**

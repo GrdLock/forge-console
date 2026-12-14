@@ -1276,6 +1276,190 @@ export const FURNITURE: Readonly<Record<InteriorFurnitureKind, Build>> = {
       "plaster",
     );
   },
+  "stairs-up": (s, t) => {
+    // a flight rising away from you (toward -z), with a banister each side and a dark landing
+    const c = t ?? C.oak;
+    for (let i = 0; i < 9; i++) {
+      const h = 0.18 * (i + 1);
+      s.box(0, h / 2, 0.9 - i * 0.22 - 0.11, 1.7, h, 0.22, i % 2 ? c : C.woodD, "wood");
+      s.box(0, h + 0.005, 0.9 - i * 0.22 - 0.11, 1.4, 0.01, 0.2, C.velvet, "carpet");
+    }
+    for (const x of [-0.9, 0.9]) {
+      s.box(x, 1.45, 0, 0.08, 0.08, 2.1, C.woodD, "wood", 0, 40);
+      s.box(x, 0.55, 0.95, 0.1, 1.1, 0.1, C.woodD, "wood");
+      s.ball(x, 1.14, 0.95, 0.07, 0.07, 0.07, C.brass, "metal");
+      for (let k = 0; k < 6; k++)
+        s.box(x, 0.6 + k * 0.17, 0.75 - k * 0.3, 0.03, 0.8, 0.03, C.woodD, "wood");
+    }
+    s.box(0, 1.65, -0.95, 1.7, 0.02, 0.1, C.black);
+  },
+  "stairs-down": (s, t) => {
+    // a stairwell: the opening is dark, the first steps show, and rails stand round three sides
+    s.box(0, 0.006, 0, 1.8, 0.01, 1.8, C.black);
+    const c = t ?? C.iron;
+    for (let i = 0; i < 3; i++)
+      s.box(
+        0,
+        0.012 + i * 0.002,
+        0.75 - i * 0.3,
+        1.6,
+        0.012,
+        0.26,
+        [0.12 - i * 0.03, 0.1 - i * 0.03, 0.08 - i * 0.025],
+        "wood",
+      );
+    for (const [x, z, w, d] of [
+      [-0.92, 0, 0.05, 1.8],
+      [0.92, 0, 0.05, 1.8],
+      [0, -0.92, 1.8, 0.05],
+    ] as const) {
+      s.box(x, 0.95, z, w, 0.05, d, c, "metal");
+      s.box(x, 0.5, z, w, 0.03, d, c, "metal");
+    }
+    for (const [x, z] of [
+      [-0.92, -0.92],
+      [0.92, -0.92],
+      [-0.92, 0.9],
+      [0.92, 0.9],
+    ] as const)
+      s.box(x, 0.5, z, 0.06, 1.0, 0.06, c, "metal");
+  },
+  boiler: (s) => {
+    // a riveted boiler on its side, a firebox door, a gauge and a stack into the ceiling
+    s.cyl(0, 0.95, 0, 0.75, 2.0, C.iron, "rust", 14, "x").box(
+      0,
+      0.12,
+      0,
+      1.9,
+      0.24,
+      1.2,
+      C.iron,
+      "metal",
+    );
+    for (const x of [-0.8, 0, 0.8]) s.cyl(x, 0.95, 0, 0.78, 0.06, C.steel, "metal", 14, "x");
+    s.box(1.02, 0.7, 0, 0.06, 0.5, 0.5, C.black).glowBox(
+      1.05,
+      0.62,
+      0,
+      0.01,
+      0.12,
+      0.36,
+      [1, 0.35, 0.08],
+    );
+    s.cyl(0.4, 1.95, 0.3, 0.12, 0.04, C.cream, "painted", 12, "z").cyl(
+      -0.5,
+      2.6,
+      0,
+      0.2,
+      1.5,
+      C.iron,
+      "rust",
+      10,
+    );
+  },
+  generator: (s) => {
+    s.box(0, 0.15, 0, 2.0, 0.3, 1.0, C.iron, "metal").box(
+      -0.3,
+      0.7,
+      0,
+      1.2,
+      0.8,
+      0.8,
+      [0.22, 0.3, 0.24],
+      "metal",
+    );
+    s.cyl(0.65, 0.75, 0, 0.32, 0.6, [0.22, 0.3, 0.24], "metal", 12, "x").cyl(
+      0.98,
+      0.75,
+      0,
+      0.36,
+      0.06,
+      C.steel,
+      "metal",
+      12,
+      "x",
+    );
+    s.box(-0.3, 1.15, 0.2, 0.5, 0.1, 0.3, C.steel, "metal").cyl(
+      -0.6,
+      1.2,
+      -0.2,
+      0.15,
+      0.3,
+      [0.5, 0.12, 0.08],
+      "metal",
+      10,
+    );
+    s.box(0.2, 0.9, 0.41, 0.3, 0.2, 0.01, C.cream, "painted").glowBox(
+      0.3,
+      0.95,
+      0.42,
+      0.03,
+      0.03,
+      0.01,
+      [0.2, 1, 0.3],
+    );
+  },
+  cage: (s, t) => {
+    // a wire store cage, 2 m a side, its door at the front
+    const c = t ?? [0.3, 0.3, 0.28];
+    for (const x of [-0.95, 0.95])
+      for (const z of [-0.95, 0.95]) s.box(x, 1.1, z, 0.05, 2.2, 0.05, c, "metal");
+    for (let k = 0; k < 9; k++) {
+      const o = -0.85 + k * 0.21;
+      s.box(o, 1.1, -0.95, 0.015, 2.2, 0.015, c, "metal").box(
+        -0.95,
+        1.1,
+        o,
+        0.015,
+        2.2,
+        0.015,
+        c,
+        "metal",
+      );
+      s.box(0.95, 1.1, o, 0.015, 2.2, 0.015, c, "metal").box(
+        o,
+        1.1,
+        0.95,
+        0.015,
+        2.2,
+        0.015,
+        c,
+        "metal",
+      );
+    }
+    for (const y of [0.05, 1.1, 2.18]) {
+      s.box(0, y, -0.95, 1.9, 0.04, 0.04, c, "metal").box(0, y, 0.95, 1.9, 0.04, 0.04, c, "metal");
+      s.box(-0.95, y, 0, 0.04, 0.04, 1.9, c, "metal").box(0.95, y, 0, 0.04, 0.04, 1.9, c, "metal");
+    }
+    stuff(s, -0.8, 0.8, 0, -0.4, 0.8);
+    s.box(0.5, 1.2, 0.98, 0.12, 0.16, 0.03, C.brass, "metal");
+  },
+  bell: (s) => {
+    s.box(0, 0.05, 0, 0.6, 0.1, 0.6, C.woodD, "wood");
+    for (const x of [-0.25, 0.25]) s.box(x, 0.8, 0, 0.08, 1.5, 0.08, C.woodD, "wood");
+    s.box(0, 1.56, 0, 0.66, 0.1, 0.12, C.woodD, "wood").cyl(
+      0,
+      1.3,
+      0,
+      0.14,
+      0.32,
+      C.brass,
+      "metal",
+      12,
+      "y",
+      0.08,
+    );
+    s.cyl(0, 1.12, 0, 0.17, 0.04, C.brass, "metal", 12).box(
+      0,
+      1.0,
+      0.0,
+      0.02,
+      0.4,
+      0.02,
+      C.rope,
+      "fabric",
+    );
+  },
 };
 
 /** Every piece of a floor, joined: one lit mesh and one glowing mesh. */

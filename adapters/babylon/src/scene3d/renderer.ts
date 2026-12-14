@@ -508,7 +508,14 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
       const room = latest.room;
       if (interior && room) applyRoom(room, dt);
       objects.update(
-        props.length ? [...props, ...latest.objects] : latest.objects,
+        props.length
+          ? [
+              ...(room?.hiddenProps?.length
+                ? props.filter((_, i) => !room.hiddenProps!.includes(i))
+                : props),
+              ...latest.objects,
+            ]
+          : latest.objects,
         latest.camera,
         cullDistance,
         seconds,

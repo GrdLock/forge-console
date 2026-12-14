@@ -313,6 +313,11 @@ function checkRoom(
     tension: raw.tension as number,
     scare: raw.scare as number,
     ...checkGuide(raw.guide, fault),
+    ...(raw.hiddenProps === undefined
+      ? {}
+      : idxList(raw.hiddenProps, C.props, 64)
+        ? { hiddenProps: raw.hiddenProps }
+        : (fault("bad room"), {})),
     ...checkMap(raw.map, fault),
   };
 }

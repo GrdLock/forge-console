@@ -788,9 +788,28 @@ export class NightSim implements DoorView {
           Math.abs(this.speed) > 0.2
         ) {
           this.f = to.f;
-          // out the other end, a step clear
-          this.x = to.x + Math.sin(this.yaw) * 1.1;
-          this.z = to.z + Math.cos(this.yaw) * 1.1;
+          // out the other end, a step clear: on the way you were going, or else the open side
+          const ways = [
+            this.yaw,
+            ...[0, Math.PI / 2, Math.PI, -Math.PI / 2].sort(
+              (p, q) =>
+                Math.abs(Math.atan2(Math.sin(p - this.yaw), Math.cos(p - this.yaw))) -
+                Math.abs(Math.atan2(Math.sin(q - this.yaw), Math.cos(q - this.yaw))),
+            ),
+          ];
+          const open = (a: number) =>
+            !blocksBody(
+              this.b,
+              this,
+              to.f,
+              cellOf(to.x + Math.sin(a) * 1.1),
+              cellOf(to.z + Math.cos(a) * 1.1),
+              KEEPER,
+            );
+          const way = ways.find(open) ?? this.yaw;
+          this.yaw = way;
+          this.x = to.x + Math.sin(way) * 1.1;
+          this.z = to.z + Math.cos(way) * 1.1;
           this.sounds.push("stairs");
           return;
         }
@@ -913,8 +932,12 @@ export class NightSim implements DoorView {
     if (it.kind === "note" || it.kind === "card" || it.kind === "recording") this.stats.notes++;
     if (it.kind === "pickup") this.sounds.push("take");
     this.apply(it.do);
-    if (it.clue && this.reading)
-      this.reading = { key: this.reading.key, args: this.answers.get(it.clue) ?? [] };
+    if (it.clue && this.reading) {
+      // a sequence's parts are numbered from 1 on the panel, so its clue counts from 1 too
+      const seq = this.night.puzzles.find((p) => p.id === it.clue)?.kind === "sequence";
+      const ans = this.answers.get(it.clue) ?? [];
+      this.reading = { key: this.reading.key, args: seq ? ans.map((v) => v + 1) : ans };
+    }
   }
 
   private stepPanel(intent: Intent): void {

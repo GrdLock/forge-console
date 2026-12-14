@@ -116,6 +116,12 @@ export const INTERIOR_FURNITURE = [
   "workbench",
   "wardrobe",
   "wax-figure",
+  "stairs-up",
+  "stairs-down",
+  "boiler",
+  "generator",
+  "cage",
+  "bell",
 ] as const;
 export type InteriorFurnitureKind = (typeof INTERIOR_FURNITURE)[number];
 export const INTERIOR_DOOR_KINDS = ["plain", "staff", "heavy", "shutter"] as const;
@@ -363,6 +369,8 @@ export interface RoomFrame {
    * to (round corners and through doors) and the metres left to the task itself.
    */
   readonly guide?: { readonly x: number; readonly z: number; readonly dist: number };
+  /** Props of the interior (by index) not drawn now: an exhibit that is out of its place. */
+  readonly hiddenProps?: readonly number[];
   /**
    * The map screen, drawn from the interior's own floor plan: the floor shown, the rooms seen
    * (indices into that floor's zones; the rest stay dark), where the keeper is and faces, and up
