@@ -316,6 +316,17 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
 
     async "game.play"(m, req) {
       const { game } = await visibleGame(m, gameId(req));
+      // Kid mode plays a frightening game only in its gentle setting; one with sudden frights
+      // and no gentle setting is not played at all. The request can't say otherwise.
+      const content =
+        game.kind === "package"
+          ? (game.bundle as { manifest?: { content?: { jumpScares?: number; gentle?: unknown } } })
+              .manifest?.content
+          : undefined;
+      const hasGentle = content?.gentle !== undefined;
+      if (m === "kid" && (content?.jumpScares ?? 0) > 0 && !hasGentle)
+        throw new ShellError("unavailable", "This game has no gentle setting.");
+      const gentle = m === "kid" && hasGentle;
       await requireTime(m);
       await stopPlay();
       const playId = randomId();
@@ -324,8 +335,24 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       await record(m, { kind: "played", text: game.title, gameId: game.id, ok: true });
       const saved = await readSave(m === "kid" ? kidStore : adultStore, game.id, game.kind);
       return game.kind === "package"
-        ? { playId, kind: "package", recipe: null, package: game.bundle, title: game.title, saved }
-        : { playId, kind: "recipe", recipe: game.recipe, package: null, title: game.title, saved };
+        ? {
+            playId,
+            kind: "package",
+            recipe: null,
+            package: game.bundle,
+            title: game.title,
+            saved,
+            gentle,
+          }
+        : {
+            playId,
+            kind: "recipe",
+            recipe: game.recipe,
+            package: null,
+            title: game.title,
+            saved,
+            gentle: false,
+          };
     },
 
     async "retro.list"(m) {

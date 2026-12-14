@@ -9,6 +9,8 @@ export type GameRoute =
   | { readonly kind: "package" }
   /** The game's save data from the last play, which the shell handed out with the play. */
   | { readonly kind: "saved" }
+  /** The play's settings from the shell (`{ gentle }`), which the page passes on to the game. */
+  | { readonly kind: "settings" }
   | { readonly kind: "library"; readonly path: string }
   /** `worker` marks the game worker's script: the only response that may carry eval's CSP. */
   | { readonly kind: "app"; readonly path: string; readonly worker: boolean }
@@ -74,6 +76,7 @@ export function routeGameRequest(pathname: string): GameRoute {
   if (pathname === "/recipe.json") return { kind: "recipe" };
   if (pathname === "/package.json") return { kind: "package" };
   if (pathname === "/saved.json") return { kind: "saved" };
+  if (pathname === "/settings.json") return { kind: "settings" };
   if (pathname.startsWith("/library/")) {
     const parts = safeSegments(pathname.slice("/library/".length));
     return parts?.length ? { kind: "library", path: parts.join("/") } : { kind: "denied" };

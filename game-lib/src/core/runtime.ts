@@ -32,6 +32,8 @@ export interface RuntimeContext {
   readonly save: unknown;
   readonly seed: number;
   readonly assist: { readonly invulnerable: boolean };
+  /** Play the game's gentle setting: softer frights (kid mode always plays so). */
+  readonly gentle?: boolean;
   readonly maxSaveBytes: number;
 }
 

@@ -46,8 +46,23 @@ export const manifestSchema = z
       .object({
         scary: z.number().int().min(0).max(3),
         violence: z.number().int().min(0).max(3),
+        /** Sudden frights (session 13c): 0 none to 3 many. */
+        jumpScares: z.number().int().min(0).max(3).optional(),
+        /** The game's gentle setting: its levels when played gently (kid mode always plays so). */
+        gentle: z
+          .object({
+            scary: z.number().int().min(0).max(3),
+            jumpScares: z.number().int().min(0).max(3),
+          })
+          .strict()
+          .optional(),
       })
-      .strict(),
+      .strict()
+      .refine(
+        (c) =>
+          !c.gentle || (c.gentle.scary <= c.scary && c.gentle.jumpScares <= (c.jumpScares ?? 0)),
+        { message: "the gentle setting can't be stronger than the full game" },
+      ),
     /** Set by the shell when it stores the game; whatever a bundle says is ignored. */
     madeIn: z.enum(["adult", "kid"]).optional(),
   })

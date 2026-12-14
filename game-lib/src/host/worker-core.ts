@@ -130,6 +130,7 @@ export function createWorkerCore(env: WorkerEnv): WorkerCore {
       save: msg.save,
       seed: msg.seed,
       assist: msg.assist,
+      gentle: msg.gentle === true,
       maxSaveBytes: msg.maxSaveBytes,
     });
     last = env.now();

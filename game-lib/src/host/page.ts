@@ -72,6 +72,8 @@ export interface GameHostOptions {
   readonly seed: number;
   readonly saved: unknown;
   readonly assist?: AssistSettings;
+  /** The game's gentle setting: passed to the game, and its frames' frights clamped here too. */
+  readonly gentle?: boolean;
   /** Dev log: why a game stopped, and how long each level took to build. Never shown to a player. */
   readonly debug?: (line: string) => void;
   /** Called once per second or so with the worker's step timing, for the dev overlay. */
@@ -249,7 +251,7 @@ export function createGameHost(options: GameHostOptions): GameHost {
           count(checked.faults.length);
           if (checked.scene && running) {
             (renderer as SceneRenderer3D).showFrame({
-              ...checked.scene,
+              ...(options.gentle ? gentleFrame(checked.scene) : checked.scene),
               texts: checked.scene.texts.map((t) => ({ ...t, text: words(t) })),
             });
             options.onStats?.({ faults, stepMs: stats });
@@ -316,6 +318,7 @@ export function createGameHost(options: GameHostOptions): GameHost {
     save: options.saved,
     seed: options.seed,
     assist: options.assist ?? { invulnerable: false },
+    gentle: options.gentle === true,
     test: options.testBridge,
     maxSaveBytes: maxSave,
   };
@@ -365,4 +368,18 @@ export function createGameHost(options: GameHostOptions): GameHost {
       return levels;
     },
   };
+}
+
+/**
+ * The page's own hold on the gentle setting (session 13c): whatever the game sends, a gentle
+ * frame has no sudden fright above the mildest, no colour split and no camera shake.
+ */
+export function gentleFrame<
+  T extends { camera: { shake: number }; room?: { scare: number; chroma: number } },
+>(frame: T): T {
+  const camera = frame.camera.shake > 0.3 ? { ...frame.camera, shake: 0.3 } : frame.camera;
+  const room = frame.room
+    ? { ...frame.room, scare: Math.min(1, frame.room.scare), chroma: 0 }
+    : undefined;
+  return { ...frame, camera, ...(room ? { room } : {}) };
 }

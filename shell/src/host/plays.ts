@@ -12,6 +12,8 @@ export interface PlayRegistry {
   kindFor(playId: string): "recipe" | "package" | undefined;
   /** The save data the shell handed out with the play, or null. */
   savedFor(playId: string): unknown;
+  /** The play's settings for the game page: `gentle` (kid mode's gentle setting). */
+  settingsFor(playId: string): { gentle: boolean };
   has(playId: string): boolean;
   ids(): ReadonlySet<string>;
   forget(playId: string): void;
@@ -22,6 +24,7 @@ interface Entry {
   recipe: unknown;
   bundle: unknown;
   saved: unknown;
+  gentle: boolean;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -41,6 +44,7 @@ export function createPlayRegistry(): PlayRegistry {
           recipe: isPackage ? undefined : data.recipe,
           bundle: isPackage ? data.package : undefined,
           saved: data.saved ?? null,
+          gentle: data.gentle === true,
         });
       }
       if (request.type === "play.stop" && typeof request.playId === "string") {
@@ -51,6 +55,8 @@ export function createPlayRegistry(): PlayRegistry {
     packageFor: (playId) => plays.get(playId)?.bundle,
     kindFor: (playId) => plays.get(playId)?.kind,
     savedFor: (playId) => plays.get(playId)?.saved ?? null,
+    // an unknown play gets the gentle setting: the stricter default
+    settingsFor: (playId) => ({ gentle: plays.get(playId)?.gentle ?? true }),
     has: (playId) => plays.has(playId),
     ids: () => new Set(plays.keys()),
     forget: (playId) => {

@@ -85,6 +85,11 @@ setInterval(() => {
 async function runPackage(bundle: Bundle): Promise<void> {
   canvas.style.display = "none";
   const saved: unknown = await (await fetch("/saved.json")).json();
+  // the shell's settings for this play; anything unreadable plays gently (the stricter default)
+  const settings = (await (await fetch("/settings.json")).json().catch(() => null)) as {
+    gentle?: unknown;
+  } | null;
+  const gentle = settings?.gentle !== false;
   const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
   // the manifest's dimension picks the adapter; each is loaded only when a game needs it
   const run =
@@ -97,6 +102,7 @@ async function runPackage(bundle: Bundle): Promise<void> {
     libraryUrl: LIBRARY,
     worker,
     saved,
+    gentle,
     testBridge: testHook,
     api: {
       ready: () => api.ready(),

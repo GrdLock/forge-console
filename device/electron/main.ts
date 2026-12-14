@@ -292,6 +292,8 @@ async function main(): Promise<void> {
             return kind === "package" ? Response.json(plays.packageFor(playId)) : notFound();
           case "saved":
             return Response.json(plays.savedFor(playId));
+          case "settings":
+            return Response.json(plays.settingsFor(playId));
           case "app":
             return serveFile(insideDir(gameDir, route.path));
           case "library":

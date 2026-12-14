@@ -31,6 +31,8 @@ export interface StartMessage {
   readonly save: unknown;
   readonly seed: number;
   readonly assist: AssistSettings;
+  /** Play the game's gentle setting (kid mode always does, session 13c). */
+  readonly gentle?: boolean;
   /** The page wants the test interface (dev builds in adult mode only). */
   readonly test: boolean;
   readonly maxSaveBytes: number;
@@ -155,6 +157,7 @@ export function parsePageMessage(raw: unknown): PageMessage | null {
             save: raw.save ?? null,
             seed: raw.seed,
             assist: { invulnerable: (raw.assist as Record<string, unknown>).invulnerable === true },
+            gentle: raw.gentle === true,
             test: raw.test === true,
             maxSaveBytes: raw.maxSaveBytes,
           } as StartMessage)

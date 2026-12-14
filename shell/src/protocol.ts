@@ -111,6 +111,8 @@ export interface Protocol {
       title: string;
       /** What the game saved last time in this mode: named numbers (recipes) or a package save. */
       saved: Readonly<Record<string, unknown>> | null;
+      /** Play the game's gentle setting: always true in kid mode for a game that has one. */
+      gentle: boolean;
     },
   ];
   /** Retro games this mode may see: all of them for an adult, only approved ones for a kid. */
