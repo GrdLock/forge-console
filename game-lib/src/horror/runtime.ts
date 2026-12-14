@@ -34,7 +34,7 @@ import {
   type ThreatsFile,
   type Tuning,
 } from "./data.ts";
-import { KEEPER, cellOf, pathOn, sightClear } from "./grid.ts";
+import { KEEPER, cellOf, pathOn, walkClear } from "./grid.ts";
 import { type Intent, NO_INTENT, NightSim, puzzleAnswer } from "./night.ts";
 import { nightDepth } from "./depth.ts";
 
@@ -1119,8 +1119,8 @@ export const createHorrorRuntime: RuntimeFactory = (rawCtx: RuntimeContext): Gam
       const oz = (dx / l) * 0.3;
       if (
         k === 1 ||
-        (sightClear(building, s, s.f, s.x + ox, s.z + oz, p[0] + ox, p[1] + oz) &&
-          sightClear(building, s, s.f, s.x - ox, s.z - oz, p[0] - ox, p[1] - oz))
+        (walkClear(building, s, s.f, s.x + ox, s.z + oz, p[0] + ox, p[1] + oz, KEEPER) &&
+          walkClear(building, s, s.f, s.x - ox, s.z - oz, p[0] - ox, p[1] - oz, KEEPER))
       )
         return { gx: p[0], gz: p[1], path };
     }

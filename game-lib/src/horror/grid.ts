@@ -131,6 +131,31 @@ export function sightClear(
   return true;
 }
 
+/**
+ * Whether a body can walk straight from one point to another on a floor: like `sightClear`, but
+ * furniture and glass cases, which the eye sees past, stop it.
+ */
+export function walkClear(
+  b: Building,
+  doors: DoorView,
+  f: number,
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  who: Mover,
+): boolean {
+  const d = Math.hypot(bx - ax, bz - az);
+  const n = Math.max(1, Math.ceil(d / 0.4));
+  for (let i = 1; i < n; i++) {
+    const t = i / n;
+    const x = cellOf(ax + (bx - ax) * t);
+    const y = cellOf(az + (bz - az) * t);
+    if (blocksBody(b, doors, f, x, y, who)) return false;
+  }
+  return true;
+}
+
 /** A path of cell centres (world metres) from one place to another on a floor, or null. */
 export function pathOn(
   b: Building,

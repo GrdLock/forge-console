@@ -196,9 +196,13 @@ export class Overlay {
             ? lit
               ? "#8a6a3a"
               : "#3a2f22"
-            : lit
-              ? "#b8a888"
-              : "#2a251e";
+            : ch === "o" || ch === "c" || ch === "h"
+              ? lit
+                ? "#7a6e5a"
+                : "#221e19"
+              : lit
+                ? "#b8a888"
+                : "#2a251e";
         ctx.fillRect(ox + x * k, oy + y * k, Math.ceil(k), Math.ceil(k));
       }
     // the rooms' outlines

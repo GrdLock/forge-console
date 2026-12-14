@@ -6,6 +6,7 @@
 export type {
   Effect3DName,
   FrameScene3D,
+  InteriorFurnitureKind,
   InteriorScene,
   RoomFrame,
   Sound3D,

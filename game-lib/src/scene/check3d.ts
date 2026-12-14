@@ -21,6 +21,7 @@ import {
 import {
   EFFECT3D_NAMES,
   INTERIOR_CELLS,
+  INTERIOR_FURNITURE,
   INTERIOR_DOOR_KINDS,
   INTERIOR_FIXTURE_KINDS,
   type FrameScene3D,
@@ -205,7 +206,26 @@ function checkInterior(
   );
   for (const c of cameras)
     if (!isRecord(c) || !num(c.x, -W, W) || !num(c.y, -W, W) || !num(c.z, -W, W)) return null;
-  return { cell: 2, floors, doors, fixtures, props, cameras };
+  let furniture: InteriorScene["furniture"] | undefined;
+  if (raw.furniture !== undefined) {
+    const list = cappedList<NonNullable<InteriorScene["furniture"]>[number]>(
+      "objects",
+      raw.furniture,
+      fault,
+      C.furniture,
+    );
+    for (const p of list)
+      if (
+        !isRecord(p) ||
+        !(INTERIOR_FURNITURE as readonly unknown[]).includes(p.kind) ||
+        !inside(p.floor, p.x, p.z) ||
+        !num(p.yaw, -360, 360) ||
+        !opt(p.tint, isHex)
+      )
+        return null;
+    furniture = list;
+  }
+  return { cell: 2, floors, doors, fixtures, props, cameras, ...(furniture ? { furniture } : {}) };
 }
 
 /** A frame's room: lamps, doors, the torch, the view and sounds; null (and a fault) if bad. */

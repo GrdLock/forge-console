@@ -16,6 +16,7 @@ import {
   Vector3,
 } from "./babylon3d.ts";
 import { type Materials, alphaMaterial, freezeStatic, makeLitMesh, makeMesh } from "./build.ts";
+import { buildFurniture } from "./furniture.ts";
 import {
   DOOR_HEIGHT,
   cellAt,
@@ -93,6 +94,20 @@ export class Interior {
         const glass = makeMesh(scene, `interior-glass-${i}`, g.glass, glassMat);
         freezeStatic(glass);
         meshes.push(glass);
+      }
+      // the floor's furniture: one lit mesh, and one for its lit screens and pilot lamps
+      const fur = buildFurniture(data.furniture ?? [], i, f.level);
+      if (!isEmpty(fur.lit)) {
+        const m = makeLitMesh(scene, `interior-furniture-${i}`, fur.lit, materials);
+        freezeStatic(m);
+        rig.receive(m);
+        meshes.push(m);
+      }
+      if (!isEmpty(fur.glow)) {
+        const m = makeMesh(scene, `interior-furniture-glow-${i}`, fur.glow, materials.glow);
+        freezeStatic(m);
+        rig.addGlow(m);
+        meshes.push(m);
       }
       this.floors.push(meshes);
     });

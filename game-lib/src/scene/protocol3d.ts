@@ -56,7 +56,68 @@ export interface SceneryBatch {
  * `horror/data.ts` CELL_CHARS), each zone's surfaces and ceiling height, the doors, the lamps,
  * the props and the CCTV points. The page builds walls, floors, ceilings and doors from it.
  */
-export const INTERIOR_CELLS = "#.dkHSvh=~wc " as const;
+export const INTERIOR_CELLS = "#.dkHSvh=~wco " as const;
+/**
+ * Furniture the page draws in an interior: a set dresser's kit of period pieces (session 13c).
+ * A package names a kind, a place, a turn and a tint; the shapes are the adapter's.
+ */
+export const INTERIOR_FURNITURE = [
+  "plinth",
+  "bust",
+  "statue",
+  "mannequin",
+  "portrait",
+  "landscape",
+  "mirror",
+  "plaque",
+  "notice-board",
+  "wall-clock",
+  "grandfather-clock",
+  "bench",
+  "chair",
+  "armchair",
+  "sofa",
+  "table",
+  "desk",
+  "lodge-desk",
+  "crt",
+  "telephone",
+  "bureau",
+  "filing-cabinet",
+  "locker",
+  "bookcase",
+  "shelves",
+  "archive-boxes",
+  "crate",
+  "crates",
+  "dust-sheet",
+  "sheeted-figure",
+  "barrier",
+  "sign-stand",
+  "coat-stand",
+  "radiator",
+  "pipes",
+  "fuse-box",
+  "breaker-panel",
+  "keypad",
+  "glass-cabinet",
+  "vitrine",
+  "candelabra",
+  "rug",
+  "palm",
+  "fireplace",
+  "piano",
+  "counter",
+  "trolley",
+  "ladder",
+  "bucket",
+  "curtains",
+  "easel",
+  "workbench",
+  "wardrobe",
+  "wax-figure",
+] as const;
+export type InteriorFurnitureKind = (typeof INTERIOR_FURNITURE)[number];
 export const INTERIOR_DOOR_KINDS = ["plain", "staff", "heavy", "shutter"] as const;
 export type InteriorDoorKind = (typeof INTERIOR_DOOR_KINDS)[number];
 export const INTERIOR_FIXTURE_KINDS = [
@@ -124,6 +185,15 @@ export interface InteriorScene {
     readonly tint?: string;
   }[];
   readonly cameras: readonly { readonly x: number; readonly y: number; readonly z: number }[];
+  /** Furniture: x and z in metres on the floor, yaw in degrees (a wall piece faces out along it). */
+  readonly furniture?: readonly {
+    readonly kind: InteriorFurnitureKind;
+    readonly floor: number;
+    readonly x: number;
+    readonly z: number;
+    readonly yaw: number;
+    readonly tint?: string;
+  }[];
 }
 
 export interface LevelScene3D {
@@ -323,6 +393,7 @@ export const SCENE3D_CAPS = {
   doors: 64,
   fixtures: 400,
   props: 2000,
+  furniture: 1500,
   cameras: 16,
   sounds3d: 16,
   objects: 300,

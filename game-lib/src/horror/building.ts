@@ -342,5 +342,16 @@ export function interiorScene(b: Building): InteriorScene {
       };
     }),
     cameras: b.cameras.map((c) => ({ x: c.x, y: c.y, z: c.z })),
+    furniture: b.data.furniture.map((p) => {
+      const at = placeOf(p.at);
+      return {
+        kind: p.kind,
+        floor: at.f,
+        x: at.x,
+        z: at.z,
+        yaw: p.yaw,
+        ...(p.tint ? { tint: p.tint } : {}),
+      };
+    }),
   };
 }

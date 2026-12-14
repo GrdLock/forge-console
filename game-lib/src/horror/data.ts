@@ -7,6 +7,7 @@
  */
 import { z } from "zod";
 import { SURFACE_KINDS } from "../world3d/look.ts";
+import { INTERIOR_FURNITURE } from "../scene/protocol3d.ts";
 
 const textKey = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/);
 const id = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,39}$/);
@@ -25,10 +26,12 @@ export const BUILDING_MAX = { floors: 3, width: 64, height: 48 } as const;
  * Cell characters. `#` wall, `.` floor, `d` door, `k` staff door (needs a key), `H` heavy door
  * (a threat with `override` opens it, slowly), `S` lodge shutter (uses power), `v` vent (threats
  * with `vents` only), `h` hide spot, `=` stairs, `~` shallow water (loud), `w` window (blocks,
- * lets light through), `c` display case (blocks, see-through), space: outside.
+ * lets light through), `c` display case (blocks, see-through), `o` furniture that blocks (the
+ * building's `furniture` draws it; see-through), space: outside.
  */
-export const CELL_CHARS = "#.dkHSvh=~wc " as const;
-export type CellChar = "#" | "." | "d" | "k" | "H" | "S" | "v" | "h" | "=" | "~" | "w" | "c" | " ";
+export const CELL_CHARS = "#.dkHSvh=~wco " as const;
+export type CellChar =
+  "#" | "." | "d" | "k" | "H" | "S" | "v" | "h" | "=" | "~" | "w" | "c" | "o" | " ";
 
 /** A place in the building: cell x, cell y (fractions allowed), and the floor (default 0). */
 const at = z.union([
@@ -122,6 +125,17 @@ const propSchema = z
   })
   .strict();
 
+const furnitureSchema = z
+  .object({
+    kind: z.enum(INTERIOR_FURNITURE),
+    /** Cell x, cell y (fractions place it within the cell), floor. */
+    at,
+    /** Degrees: the way the piece faces (a wall piece faces out of its wall). */
+    yaw: n(-360, 360).default(0),
+    tint: hex.optional(),
+  })
+  .strict();
+
 const doorNameSchema = z
   .object({
     id,
@@ -145,6 +159,7 @@ export const buildingSchema = z
     fixtures: z.array(fixtureSchema).max(400).default([]),
     cameras: z.array(cameraSchema).max(16).default([]),
     props: z.array(propSchema).max(2000).default([]),
+    furniture: z.array(furnitureSchema).max(1500).default([]),
     doors: z.array(doorNameSchema).max(64).default([]),
     points: z.record(id, at),
     /** The lodge: where the Last Hour is held. */
