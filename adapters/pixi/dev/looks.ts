@@ -1,7 +1,9 @@
 /**
  * The look page: draws a game's sample strips (`tools/strips.json`) with its own looks, themes and
  * skies through the real renderer, with bullets, shadows and effects, so a theme can be judged
- * before any game logic exists. `looks.html?game=sparkwing&strip=harbour`. Dev only.
+ * before any game logic exists. `looks.html?game=sparkwing&strip=harbour`. `&strips=paint` shows
+ * the painted strips (`tools/paint/strips.json`) with the game's whole built bundle, so its
+ * images and style are drawn too. Dev only.
  */
 import type { Bundle, LevelScene, RenderFrame, SceneSprite } from "@forge/game-lib";
 import { createPixiRenderer } from "../src/renderer.ts";
@@ -18,11 +20,12 @@ fit();
 const game = params.get("game") ?? "sparkwing";
 const raw = async (path: string): Promise<unknown> =>
   (await fetch(`/api/raw/${game}/${path}`)).json();
+const painted = params.get("strips") === "paint";
 const [looks, tiles, backgrounds, strips] = await Promise.all([
   raw("data/looks.json"),
   raw("data/tiles.json"),
   raw("data/backgrounds.json"),
-  raw("tools/strips.json"),
+  raw(painted ? "tools/paint/strips.json" : "tools/strips.json"),
 ]);
 type Strip = {
   theme: string;
@@ -30,6 +33,7 @@ type Strip = {
   rows: string[];
   show: [string, number, number, number?][];
   bullets: [string, number][];
+  craft?: string;
 };
 const strip = (strips as Record<string, Strip>)[params.get("strip") ?? "harbour"]!;
 
@@ -58,21 +62,25 @@ const CHARS: Record<string, number> = {
   H: 20,
   c: 21,
 };
-const bundle = {
-  manifest: {
-    data: {
-      "data/looks.json": { schema: "looks" },
-      "data/tiles.json": { schema: "tiles" },
-      "data/backgrounds.json": { schema: "backgrounds" },
-    },
-  },
-  data: {
-    "data/looks.json": looks,
-    "data/tiles.json": tiles,
-    "data/backgrounds.json": backgrounds,
-  },
-} as unknown as Bundle;
+const bundle = painted
+  ? ((await (await fetch(`/api/games/${game}`)).json()) as Bundle)
+  : ({
+      manifest: {
+        data: {
+          "data/looks.json": { schema: "looks" },
+          "data/tiles.json": { schema: "tiles" },
+          "data/backgrounds.json": { schema: "backgrounds" },
+        },
+      },
+      data: {
+        "data/looks.json": looks,
+        "data/tiles.json": tiles,
+        "data/backgrounds.json": backgrounds,
+      },
+    } as unknown as Bundle);
 
+/** The painted strips use the game's painted panels. */
+const hud = (name: string) => (painted ? `ww-${name}` : name);
 const renderer = await createPixiRenderer({
   host: stage,
   bundle,
@@ -101,7 +109,9 @@ const t0 = performance.now();
 function frame(): void {
   tick++;
   const t = (performance.now() - t0) / 1000;
-  camY = Math.max(0, height - 18 - t * 0.6);
+  // `&at=0.5` holds the view half way up the strip (for screenshots)
+  const at = params.get("at");
+  camY = at ? (height - 18) * (1 - Number(at)) : Math.max(0, height - 18 - t * 0.6);
   const sprites: SceneSprite[] = strip.show.map(([look, x, y, lift], i) => ({
     id: `s${i}`,
     look,
@@ -115,7 +125,15 @@ function frame(): void {
   }));
   const cx = camX + 16;
   const cy = camY + 12;
-  sprites.push({ id: "craft", look: "sparkwing", x: cx, y: cy + 3, lift: 3, z: 2, state: "run" });
+  sprites.push({
+    id: "craft",
+    look: strip.craft ?? "sparkwing",
+    x: cx,
+    y: cy + 3,
+    lift: 3,
+    z: 2,
+    state: "run",
+  });
   const bullets = strip.bullets.map(([look, n], g) => {
     const xy: number[] = [];
     for (let i = 0; i < n; i++) {
@@ -130,12 +148,22 @@ function frame(): void {
     };
   });
   bullets.push({
-    look: "s-seed",
+    look: painted ? "ww-s-tracer" : "s-seed",
     xy: [cx - 0.5, cy + 1, cx + 0.5, cy + 1, cx, cy - 1, cx - 1, cy],
     ang: [0, 0, 0, 0],
   });
-  const effects =
-    tick % 70 === 10
+  const effects = painted
+    ? tick % 70 === 10
+      ? [{ name: "flak" as const, x: cx - 4, y: camY + 8 }]
+      : tick % 70 === 45
+        ? [
+            { name: "debris" as const, x: cx + 4, y: camY + 7 },
+            { name: "smoke-trail" as const, x: cx + 4, y: camY + 7 },
+          ]
+        : tick % 210 === 100
+          ? [{ name: "water-column" as const, x: cx, y: camY + 5 }]
+          : []
+    : tick % 70 === 10
       ? [{ name: "boom" as const, x: cx - 4, y: camY + 8 }]
       : tick % 70 === 45
         ? [
@@ -154,13 +182,13 @@ function frame(): void {
     tileEdits: [],
     texts: [],
     hud: [
-      { look: "side-panel", x: 80, y: 360 },
-      { look: "side-panel", x: 1200, y: 360 },
-      { look: "hud-box", x: 80, y: 80 },
-      { look: "hud-box-tall", x: 1200, y: 140 },
-      ...[0, 1, 2].map((i) => ({ look: "hud-pip", x: 1150 + i * 30, y: 70 })),
-      ...[0, 1].map((i) => ({ look: "hud-life", x: 1160 + i * 40, y: 120 })),
-      ...[0, 1, 2].map((i) => ({ look: "hud-bomb", x: 1150 + i * 30, y: 170 })),
+      { look: hud("side-panel"), x: 80, y: 360 },
+      { look: hud("side-panel"), x: 1200, y: 360 },
+      { look: hud("hud-box"), x: 80, y: 80 },
+      { look: hud("hud-box-tall"), x: 1200, y: 140 },
+      ...[0, 1, 2].map((i) => ({ look: hud("hud-pip"), x: 1150 + i * 30, y: 70 })),
+      ...[0, 1].map((i) => ({ look: hud("hud-life"), x: 1160 + i * 40, y: 120 })),
+      ...[0, 1, 2].map((i) => ({ look: hud("hud-bomb"), x: 1150 + i * 30, y: 170 })),
     ],
     effects,
     sounds: [],

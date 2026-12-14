@@ -224,12 +224,25 @@ export class AerialTileLayer {
     this.water.addChild(this.shimmer);
   }
 
-  private readonly fills = new Map<number, FillInput>();
-  /** A kind's top: its theme `texture` laid in world space (seams line up), or its colour. */
-  private fillOf(code: number, color: string): FillInput {
+  private readonly fills = new Map<string, FillInput>();
+  /** Soft edges: textures, feathered shores and no cartoon detail (session 13d). */
+  private get soft(): boolean {
+    return this.art.edges === "soft";
+  }
+  /** Whether a kind is drawn from its theme's texture. */
+  private textured(code: number): boolean {
+    const name = this.styles[String(code)]?.texture;
+    return !!name && !!this.art.bank?.entry(name);
+  }
+  /**
+   * A kind's top: its theme `texture` laid in world space (seams line up), or its colour. `tint`
+   * darkens the texture (a cliff face is its own rock in shade).
+   */
+  private fillOf(code: number, color: string, tint = "#ffffff"): FillInput {
     const name = this.styles[String(code)]?.texture;
     if (!name || !this.art.bank) return color;
-    const hit = this.fills.get(code);
+    const key = `${String(code)}${tint}`;
+    const hit = this.fills.get(key);
     if (hit) return hit;
     const tex = this.art.bank.whole(name);
     const entry = this.art.bank.entry(name);
@@ -237,11 +250,11 @@ export class AerialTileLayer {
     const k = K / entry.scale;
     const fill: FillInput = {
       texture: tex,
-      color: "#ffffff",
+      color: tint,
       textureSpace: "global",
       matrix: new Matrix().scale(k, k),
     };
-    this.fills.set(code, fill);
+    this.fills.set(key, fill);
     return fill;
   }
 
@@ -403,17 +416,37 @@ export class AerialTileLayer {
         for (const [ii, j] of mine)
           if (this.cellPath(g, ii, j, inside, face * 0.45 + 4, face + 6, L))
             g.fill({ color: "#1a1030", alpha: 0.2 });
-      if (face > 0)
-        for (const [ii, j] of mine)
-          if (this.cellPath(g, ii, j, inside, 0, face, L)) g.fill(p.front);
+      const soft = this.soft && this.textured(L);
+      if (face > 0) {
+        const front = soft ? this.fillOf(L, p.front, p.front) : p.front;
+        for (const [ii, j] of mine) if (this.cellPath(g, ii, j, inside, 0, face, L)) g.fill(front);
+      }
       const top = this.fillOf(L, p.fill);
+      if (soft && L === A.FOREST)
+        // a wood stands up: its canopy throws a shadow down and to the right
+        for (const [ii, j] of mine)
+          if (this.cellPath(g, ii, j, inside, 5, 8, L)) g.fill({ color: "#0a0c08", alpha: 0.35 });
+      if (soft && face < 6 && L !== A.FOREST)
+        // a flat kind fades into the one below it instead of ending on a hard line
+        for (const [width, alpha] of [
+          [22, 0.25],
+          [11, 0.45],
+        ] as const)
+          for (const [ii, j] of mine)
+            if (this.cellEdge(g, ii, j, inside, 0, 0, L)) {
+              const t = top as { texture?: unknown };
+              g.stroke(
+                t.texture ? { ...(top as object), width, alpha } : { color: p.fill, width, alpha },
+              );
+            }
       for (const [ii, j] of mine) if (this.cellPath(g, ii, j, inside, 0, 0, L)) g.fill(top);
       if (face >= 10 && this.art.edges !== "soft")
         for (const [ii, j] of mine)
           if (this.cellEdge(g, ii, j, inside, 0, 0, L))
             g.stroke({ color: p.accent, width: 3, alpha: 0.75 });
-      for (let y = ys - 2; y < ye; y++)
-        for (let x = xs - 1; x <= xe; x++) if (this.at(x, y) === L) this.drawDetail(g, x, y);
+      if (!soft)
+        for (let y = ys - 2; y < ye; y++)
+          for (let x = xs - 1; x <= xe; x++) if (this.at(x, y) === L) this.drawDetail(g, x, y);
     }
     if (!surf) this.drawSurf(g, cells);
 
@@ -447,13 +480,21 @@ export class AerialTileLayer {
         continue;
       // the open sea breaks white on its shores; ponds and rivers only shine a little
       const k = cs.some((c) => c === A.DEEP || c === A.SHALLOW) ? 1 : 0.45;
-      for (const [width, alpha] of [
-        [14, 0.18],
-        [7, 0.35],
-        [2.5, 0.9],
-      ] as const)
+      // soft edges: a pale wash of surf, not a white line
+      const surf = this.soft
+        ? ([
+            [18, 0.1],
+            [8, 0.18],
+            [3, 0.32],
+          ] as const)
+        : ([
+            [14, 0.18],
+            [7, 0.35],
+            [2.5, 0.9],
+          ] as const);
+      for (const [width, alpha] of surf)
         if (this.cellEdge(g, ii, j, land, 0, 0, 99))
-          g.stroke({ color: "#ffffff", width, alpha: alpha * k });
+          g.stroke({ color: this.soft ? "#e6ece6" : "#ffffff", width, alpha: alpha * k });
     }
   }
 
@@ -561,7 +602,10 @@ export class AerialTileLayer {
     const below = this.at(x, y + 1);
     if (c === A.ROOF) {
       g.rect(px + 8, py + 14, K, K).fill({ color: "#1a1030", alpha: 0.2 });
-      if (below !== A.ROOF) {
+      if (below !== A.ROOF && this.soft) {
+        // a plain wall in shade, no painted windows
+        g.rect(px, py + K, K, 10).fill(darker(p.front, 0.2));
+      } else if (below !== A.ROOF) {
         g.rect(px, py + K, K, 12).fill(mix(p.front, "#e8d8c0", 0.55));
         g.rect(px + 8, py + K + 3, 7, 6).fill("#5a7aa8");
         g.rect(px + 24, py + K + 3, 7, 6).fill("#5a7aa8");
@@ -579,6 +623,7 @@ export class AerialTileLayer {
     const c = this.at(x, y);
     if (c !== A.FIELD && c !== A.GRASS) return;
     const p = this.pal(c);
+    const soft = this.soft;
     const px = x * K;
     const py = y * K;
     for (const [dx, dy] of [
@@ -590,6 +635,13 @@ export class AerialTileLayer {
       for (let k = 0; k < K; k += 7) {
         const hx = dy !== 0 ? px + k + 3 : px;
         const hy = dy !== 0 ? py : py + k + 3;
+        if (soft) {
+          // bocage: a dark, ragged line of shrubs with its shadow
+          const rr = 2.6 + hash(hx, hy, 3) * 1.8;
+          g.circle(hx + 2, hy + 3, rr).fill({ color: "#0a0c08", alpha: 0.3 });
+          g.circle(hx, hy, rr).fill(darker(p.front, 0.25 + hash(hx, hy, 4) * 0.15));
+          continue;
+        }
         g.circle(hx + 1.5, hy + 2, 4).fill({ color: "#1a1030", alpha: 0.2 });
         g.circle(hx, hy, 4).fill(darker(p.front, 0.1));
       }
@@ -602,6 +654,10 @@ export class AerialTileLayer {
     const p = this.pal(c);
     const px = x * K;
     const py = y * K;
+    if (this.soft && BUILT.has(c) && this.textured(c)) {
+      this.drawBuiltSoft(g, x, y);
+      return;
+    }
     const h = (n: number) => hash(x, y, n);
     // on a tile at the edge of its kind, details keep to the middle, inside the rounded outline
     const edge =
@@ -923,6 +979,43 @@ export class AerialTileLayer {
     }
   }
 
+  /** A built tile in a soft style: its texture, and only the shade a real one would show. */
+  private drawBuiltSoft(g: Graphics, x: number, y: number): void {
+    const c = this.at(x, y);
+    const p = this.pal(c);
+    const px = x * K;
+    const py = y * K;
+    if (c === A.DOCK) g.rect(px + 3, py + 5, K, K).fill({ color: "#05080a", alpha: 0.3 });
+    g.rect(px, py, K, K).fill(this.fillOf(c, p.fill));
+    const n = (dx: number, dy: number) => this.at(x + dx, y + dy) === c;
+    if (c === A.ROAD) {
+      // verges: the road's edge darkens where it meets the ground
+      if (!n(-1, 0)) g.rect(px, py, 3, K).fill({ color: p.edge, alpha: 0.6 });
+      if (!n(1, 0)) g.rect(px + K - 3, py, 3, K).fill({ color: p.edge, alpha: 0.6 });
+      if (!n(0, -1)) g.rect(px, py, K, 3).fill({ color: p.edge, alpha: 0.6 });
+      if (!n(0, 1)) g.rect(px, py + K - 3, K, 3).fill({ color: p.edge, alpha: 0.6 });
+    } else if (c === A.ROOF) {
+      // a row of gabled houses: lit and shaded roof halves, a ridge, now and then a chimney
+      g.rect(px, py, K, K / 2).fill({ color: "#ffffff", alpha: 0.1 });
+      g.rect(px, py + K / 2, K, K / 2).fill({ color: "#000000", alpha: 0.2 });
+      g.rect(px, py + K / 2 - 1, K, 2).fill({ color: "#000000", alpha: 0.35 });
+      if (hash(x, y, 41) > 0.55)
+        g.rect(px + K - 1.5, py + 2, 1.5, K - 4).fill({ color: "#000000", alpha: 0.35 });
+      if (hash(x, y, 42) > 0.7) {
+        g.rect(px + 9, py + 8, 6, 5).fill({ color: "#000000", alpha: 0.35 });
+        g.rect(px + 7, py + 6, 6, 5).fill(darker(p.front, 0.3));
+      }
+      if (!n(0, 1)) g.rect(px, py + K - 3, K, 3).fill({ color: "#000000", alpha: 0.3 });
+    } else if (c === A.DECK || c === A.DOCK) {
+      // a lit top edge and a shaded right and bottom edge where the kind ends
+      if (!n(0, -1)) g.rect(px, py, K, 2).fill({ color: "#ffffff", alpha: 0.18 });
+      if (!n(1, 0)) g.rect(px + K - 3, py, 3, K).fill({ color: "#000000", alpha: 0.3 });
+      if (!n(0, 1)) g.rect(px, py + K - 3, K, 3).fill({ color: "#000000", alpha: 0.3 });
+    } else if (c === A.FIELD) {
+      if (!n(0, -1) || !n(-1, 0)) g.rect(px, py, K, 1.5).fill({ color: "#000000", alpha: 0.12 });
+    }
+  }
+
   // ---- water shimmer -----------------------------------------------------------------------
 
   private drawShimmer(camX: number, camY: number, t: number, viewW: number, viewH: number): void {
@@ -948,7 +1041,7 @@ export class AerialTileLayer {
             .stroke({
               color: c === A.POND ? p.accent : "#ffffff",
               width: 2,
-              alpha: 0.35 * Math.sin(Math.PI * k),
+              alpha: (this.soft ? 0.14 : 0.35) * Math.sin(Math.PI * k),
             });
         }
         if (c === A.RIVER && ph < 0.4) {

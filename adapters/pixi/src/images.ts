@@ -38,7 +38,9 @@ export interface ImageDecoder {
 export const browserDecoder: ImageDecoder = {
   async decode(bytes) {
     const blob = new Blob([bytes as BlobPart], { type: "image/png" });
-    const bitmap = await createImageBitmap(blob, { premultiplyAlpha: "none" });
+    // WebGL can't premultiply an ImageBitmap on upload, so the bitmap comes premultiplied (see
+    // the texture's alphaMode below): soft edges and see-through clouds then blend as painted
+    const bitmap = await createImageBitmap(blob, { premultiplyAlpha: "premultiply" });
     return { width: bitmap.width, height: bitmap.height, source: bitmap };
   },
   canvas(width, height) {
@@ -105,6 +107,7 @@ export async function loadImages(
       }
       const smooth = entry.smooth;
       const tex = Texture.from(source as never);
+      if (!isPixelImage(entry)) tex.source.alphaMode = "premultiplied-alpha";
       tex.source.scaleMode = smooth ? "linear" : "nearest";
       if (entry.repeat) tex.source.addressMode = "repeat";
       wholes.set(id, tex);
