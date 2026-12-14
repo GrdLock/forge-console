@@ -109,5 +109,7 @@ export default defineConfig({
     strictPort: true,
     // the dev page is served from `dev/`, the library sources and the packages live above it
     fs: { allow: [root] },
+    // scripted runs (shots, frame times) on a tree others are editing: no reloads mid-run
+    ...(process.env.FORGE_NO_HMR ? { hmr: false, watch: null } : {}),
   },
 });
