@@ -512,6 +512,8 @@ export async function wholeGame(
     };
   const report = await deps.playtester.run({
     bundle: built.bundle,
+    // the game's own levels (a racing game also lists each track in its other classes)
+    levels: levelFiles(draft, family.levelSchema).map(([p]) => levelIdOf(p)),
     gentle: mode === "kid",
     maxSeconds: profile.levelSeconds,
   });

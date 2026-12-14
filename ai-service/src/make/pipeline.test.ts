@@ -162,7 +162,7 @@ describe("building a game package", () => {
     const deps = scriptedDeps(
       {
         foundation: foundationScript(),
-        level: (prompt) => [...levelScript()(prompt), ["submit_level", {}]],
+        level: (prompt) => [...levelScript()(prompt, false), ["submit_level", {}]],
         fix: fixScript,
       },
       inProcessPlaytester(),

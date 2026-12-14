@@ -45,7 +45,9 @@ export interface TrackDepth {
   run: RunCounts;
 }
 
-const BAND: Record<number, { length: number; bends: number; features: number }> = {
+export const TRACK_BANDS: Readonly<
+  Record<number, { length: number; bends: number; features: number }>
+> = {
   1: { length: 450, bends: 3, features: 1 },
   2: { length: 600, bends: 5, features: 2 },
   3: { length: 800, bends: 7, features: 3 },
@@ -133,7 +135,7 @@ export function trackDepth(
 /** What falls short of the track's claimed challenge. */
 export function depthProblems(d: TrackDepth): string[] {
   const out: string[] = [];
-  const band = BAND[d.challenge] ?? BAND[1]!;
+  const band = TRACK_BANDS[d.challenge] ?? TRACK_BANDS[1]!;
   if (d.length < band.length)
     out.push(`challenge ${d.challenge} needs a track of ${band.length} m, this is ${d.length} m`);
   if (d.bends < band.bends)
