@@ -1,6 +1,6 @@
 # Built-in asset library: sources and licences
 
-Every file in this folder comes from a CC0 (public domain) pack. CC0 asks for nothing, but we
+Every model, sound and music file in this folder comes from a CC0 (public domain) pack or was made for Forge; the fonts are listed at the end. CC0 asks for nothing, but we
 credit the makers anyway. `manifest.json` names the source of each file by the keys below.
 `scripts/import-assets.ts` rebuilds the folder from the downloaded packs.
 
@@ -30,3 +30,16 @@ CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/
 Changes we made: kept only the clips the kit uses and renamed them, recoloured a few models
 (golden fish, green and red gems, seashell, boost pad, thorn bush), quantized the meshes and
 re-encoded the music at 96 kbit/s.
+
+## Fonts (`fonts/`, session 13d)
+
+Nothing here was downloaded for Forge. The DejaVu files are the ones the OS image installs
+(Buildroot's `dejavu` 2.37 package, copied from the image's build so the PC simulator draws the
+same letters as the device); the Forge fonts were drawn for Forge as glyph data and are written by
+`scripts/make-fonts.ts`.
+
+| Files | Font | Licence |
+| --- | --- | --- |
+| `DejaVuSans*.ttf`, `DejaVuSerif*.ttf`, `DejaVuSansMono*.ttf`, `DejaVuSansCondensed*.ttf`, `DejaVuSerifCondensed-Bold.ttf` | DejaVu 2.37 (https://dejavu-fonts.github.io) | Bitstream Vera Fonts licence and Arev licence, with DejaVu's changes in the public domain; the full text is `fonts/DejaVu-LICENSE.txt` |
+| `ForgeStencil.ttf` | Forge Stencil | CC0 1.0 (made for Forge) |
+| `ForgePixel.ttf` | Forge Pixel | CC0 1.0 (made for Forge) |
