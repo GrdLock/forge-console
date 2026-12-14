@@ -4,6 +4,7 @@
  * the line that must hold in kid mode (docs/plans/session-10.md, decision 5).
  */
 import type { LookState } from "../looks/schema.ts";
+import type { TextRole } from "../looks/style.ts";
 import type { TextArg } from "../text/table.ts";
 
 /** A level's tiles and surroundings, sent once when a level (or the map, or a menu) starts. */
@@ -26,6 +27,23 @@ export interface LevelScene {
    * or from high in the sky (a shooter's aerial view, with its own tile codes).
    */
   readonly view?: "side" | "top" | "aerial";
+  /**
+   * Looks laid on the level once (houses, trees, craters, road marks): the page bakes them into
+   * the tiles' cache, so they cost nothing a frame. `over` ones are drawn above the sprites.
+   */
+  readonly decals?: readonly Decal[];
+}
+
+export interface Decal {
+  readonly look: string;
+  /** World tiles. */
+  readonly x: number;
+  readonly y: number;
+  readonly rot?: number;
+  readonly sx?: number;
+  readonly sy?: number;
+  readonly tint?: string;
+  readonly layer?: "ground" | "over";
 }
 
 export interface SceneSprite {
@@ -74,6 +92,8 @@ export interface SceneText {
   readonly chars?: number;
   /** Wrap the line at this width in pixels (at 1280x720). */
   readonly wrap?: number;
+  /** What the text is for; the game's `style.json` says how each role looks (none: `body`). */
+  readonly role?: TextRole;
 }
 
 export interface HudIcon {
@@ -105,6 +125,16 @@ export const EFFECT_NAMES = [
   "gears",
   "smoke",
   "streak",
+  /** A dark burst of anti-aircraft fire. */
+  "flak",
+  /** Bits of metal and wood flung out and falling. */
+  "debris",
+  /** A short trail of grey smoke from something hit. */
+  "smoke-trail",
+  /** A tall column of water thrown up from the sea. */
+  "water-column",
+  /** A small parachute drifting down. */
+  "chute",
 ] as const;
 export type EffectName = (typeof EFFECT_NAMES)[number];
 export interface SceneEffect {
@@ -173,4 +203,6 @@ export const SCENE_CAPS = {
   levelTiles: 200 * 100,
   /** The widest (or tallest) level. */
   levelSide: 400,
+  /** Looks laid on a level once. */
+  decals: 4000,
 } as const;

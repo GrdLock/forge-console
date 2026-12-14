@@ -1,7 +1,8 @@
 /**
  * Vector art as data: a look is a few parts, each a few shapes, with small procedural animation
  * per state. Used for characters, enemies, items and props (and, scaled, for panels). The
- * adapter draws it; nothing here can carry text or an image.
+ * adapter draws it. A part may also show one of the package's images (`images.json`) by id, with
+ * flipbook frames per state; nothing here can carry text, or an image's bytes or address.
  */
 import { z } from "zod";
 
@@ -43,6 +44,23 @@ export const shapeSchema = z.discriminatedUnion("t", [
     .strict(),
   /** A white eye with a pupil that looks the way the sprite faces, and blinks now and then. */
   z.object({ t: z.literal("eye"), x: num, y: num, r: z.number().min(0.01).max(5) }).strict(),
+  /**
+   * One of the package's images (`images.json`), by id: drawn in the box `x, y, w, h` (tiles,
+   * relative to the look's origin). `frame` picks a frame of a sheet (the part's `frames` animate
+   * it instead); `tint` multiplies it by the sprite's colour (camouflage masks, paint schemes).
+   */
+  z
+    .object({
+      t: z.literal("image"),
+      img: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,39}$/),
+      frame: z.number().int().min(0).max(4095).optional(),
+      x: num,
+      y: num,
+      w: z.number().min(0.01).max(200),
+      h: z.number().min(0.01).max(200),
+      tint: z.boolean().optional(),
+    })
+    .strict(),
 ]);
 export type Shape = z.infer<typeof shapeSchema>;
 
@@ -74,9 +92,20 @@ const wiggle = z
   .strict();
 export type Wiggle = z.infer<typeof wiggle>;
 
+/** Flipbook frames of the part's images in a state: frame numbers shown in turn, `fps` a second. */
+const flipbook = z
+  .object({
+    list: z.array(z.number().int().min(0).max(4095)).min(1).max(16),
+    fps: z.number().min(0).max(60).default(8),
+  })
+  .strict();
+export type Flipbook = z.infer<typeof flipbook>;
+
 export const partSchema = z
   .object({
     shapes: z.array(shapeSchema).min(1).max(24),
+    /** Images in this part show these frames per state (a state with none uses the shape's `frame`). */
+    frames: z.partialRecord(z.enum(STATES), flipbook).optional(),
     /** Where the part turns, relative to the look's origin (feet, bottom centre). */
     pivot: z.tuple([num, num]).optional(),
     anim: z.partialRecord(z.enum(STATES), wiggle).optional(),

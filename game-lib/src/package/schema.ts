@@ -33,7 +33,7 @@ export const manifestSchema = z
         z.string().regex(/^[a-z0-9][a-z0-9._-]{0,39}$/),
         z
           .object({
-            kind: z.enum(["sound", "music", "image"]),
+            kind: z.enum(["sound", "music", "image", "model"]),
             bytes: z.number().int().min(0),
             sha256,
           })

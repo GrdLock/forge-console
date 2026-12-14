@@ -5,6 +5,7 @@
  */
 import { type Bundle, type Manifest, TEXT_KEY, manifestSchema } from "./schema.ts";
 import { DATA_SCHEMAS } from "./data-schemas.ts";
+import { artProblems } from "./art.ts";
 import { canonicalJson, sha256Hex, utf8Bytes } from "./hash.ts";
 import { BUNDLE_FORMAT, LIBRARY_VERSION, PACKAGE_LIMITS } from "./limits.ts";
 import { textButtonProblems } from "../text/table.ts";
@@ -146,6 +147,11 @@ export async function checkPackage(raw: unknown): Promise<PackageCheck> {
     if (typeof b64 !== "string") err(`missing asset ${id}`);
     else if ((await sha256Hex(b64)) !== a.sha256) err(`asset ${id} was changed`);
   }
+
+  // 4b. Pictures: every image used is declared, every declared image is a real one in its limits
+  // (only once the data files have passed their schemas, which the cross-check relies on)
+  if (errors.length === 0)
+    for (const p of artProblems(manifest, data, assets as Record<string, string>)) err(p);
 
   // 5. Text: the manifest's words are the table's, and nothing else in the data can be shown.
   if (text["game.title"] !== manifest.title)

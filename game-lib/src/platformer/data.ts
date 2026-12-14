@@ -47,8 +47,21 @@ export const tileStyleSchema = z
     accent: color.optional(),
     /** Top-down levels: the colour of a block's front face. */
     front: color.optional(),
+    /** A seamless image (`images.json`) that fills the tile's shapes in world space, over `fill`. */
+    texture: id.optional(),
+    /**
+     * The tile drawn from an image sheet instead of shapes: `frames` are variants picked by a
+     * stable hash of the place, or, with `autotile: 16`, 16 frames picked by which of the four
+     * neighbours (up 1, right 2, down 4, left 8) are the same kind of tile.
+     */
+    image: id.optional(),
+    frames: z.array(z.number().int().min(0).max(4095)).min(1).max(16).optional(),
+    autotile: z.literal(16).optional(),
   })
-  .strict();
+  .strict()
+  .refine((t) => t.autotile === undefined || (t.image !== undefined && t.frames?.length === 16), {
+    message: "autotile needs an image and 16 frames",
+  });
 export type TileStyle = z.infer<typeof tileStyleSchema>;
 
 const themeSchema = z
@@ -92,6 +105,8 @@ export const BACKGROUND_KINDS = [
   "high-clouds",
   /** Aerial levels: the sea far below, seen through open sky. */
   "sea-far",
+  /** One of the package's images (`image`), repeated sideways (and up, in an aerial level). */
+  "image",
 ] as const;
 
 /** Where an aerial level's layer sits: under the ground (seen through open sky), low over it, or high above the planes. */
@@ -122,8 +137,14 @@ const backgroundSchema = z
             shape: z.enum(FOREGROUND_SHAPES).optional(),
             /** Aerial levels only: which depth the layer is drawn at (default under). */
             place: z.enum(LAYER_PLACES).optional(),
+            /** For an `image` layer: the image (`images.json`), and its height as a share of the screen. */
+            image: id.optional(),
+            height: z.number().min(0.05).max(4).optional(),
           })
           .strict()
+          .refine((l) => (l.kind === "image") === (l.image !== undefined), {
+            message: "an image layer names an image, and only an image layer does",
+          })
           .refine(
             (l) =>
               l.kind === "foreground" || l.factor <= 1 || l.place === "low" || l.place === "high",

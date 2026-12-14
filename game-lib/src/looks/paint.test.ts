@@ -31,6 +31,7 @@ const everyShape: Look = {
         { t: "poly", pts: [0, 0, 1, 0, 1, 1], fill: "#0000ff" },
         { t: "line", pts: [0, 0, 1, 1], color: "#000000", width: 0.1 },
         { t: "eye", x: 0, y: 0, r: 0.2 },
+        { t: "image", img: "ship", x: -0.5, y: -1, w: 1, h: 1, tint: true },
       ],
     },
   ],
@@ -50,8 +51,10 @@ describe("the look painter", () => {
         tint: "#123456",
         flip: true,
         alpha: 0.5,
+        image: () => calls.push("image"),
       });
       expect(calls.length).toBeGreaterThan(10);
+      expect(calls).toContain("image");
       expect(calls.filter((c) => c === "save").length).toBe(
         calls.filter((c) => c === "restore").length,
       );

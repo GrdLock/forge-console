@@ -39,6 +39,16 @@ export interface PaintOptions {
   readonly tint?: string;
   readonly flip?: boolean;
   readonly alpha?: number;
+  /**
+   * Draws one of the package's images in the box (pixels, in the part's current transform); the
+   * host has decoded them. Without it, image shapes are left out.
+   */
+  readonly image?: (
+    img: string,
+    frame: number,
+    box: { x: number; y: number; w: number; h: number },
+    tint: string | null,
+  ) => void;
 }
 
 const resolveColor = (c: string | undefined, tint: string): string | undefined =>
@@ -58,7 +68,24 @@ function roundedRect(ctx: PaintContext, x: number, y: number, w: number, h: numb
   ctx.closePath();
 }
 
-function paintShape(ctx: PaintContext, shape: Shape, k: number, tint: string, blink: boolean) {
+function paintShape(
+  ctx: PaintContext,
+  shape: Shape,
+  k: number,
+  tint: string,
+  blink: boolean,
+  o: PaintOptions,
+  frame: number | undefined,
+) {
+  if (shape.t === "image") {
+    o.image?.(
+      shape.img,
+      frame ?? shape.frame ?? 0,
+      { x: shape.x * k, y: shape.y * k, w: shape.w * k, h: shape.h * k },
+      shape.tint ? tint : null,
+    );
+    return;
+  }
   const fill = "fill" in shape ? resolveColor(shape.fill, tint) : undefined;
   const stroke = "stroke" in shape ? shape.stroke : undefined;
   ctx.beginPath();
@@ -175,7 +202,9 @@ export function paintLook(ctx: PaintContext, look: Look, o: PaintOptions): void 
     ctx.rotate(p.rot);
     ctx.scale(p.sx, p.sy);
     ctx.translate(-px, -py);
-    for (const shape of part.shapes) paintShape(ctx, shape, k, tint, blink);
+    const book = part.frames?.[state];
+    const frame = book ? book.list[Math.floor(t * book.fps) % book.list.length] : undefined;
+    for (const shape of part.shapes) paintShape(ctx, shape, k, tint, blink, o, frame);
     ctx.restore();
   }
   ctx.restore();

@@ -4,6 +4,8 @@
  */
 import type { ZodType } from "zod";
 import { looksFileSchema } from "../looks/schema.ts";
+import { imagesFileSchema } from "../looks/images.ts";
+import { style2dSchema } from "../looks/style.ts";
 import { modelsFileSchema } from "../models/schema.ts";
 import { environmentsFileSchema } from "../world3d/schema.ts";
 import {
@@ -41,6 +43,8 @@ import * as shooter from "../shooter/data.ts";
 
 export const DATA_SCHEMAS: Record<string, ZodType> = {
   looks: looksFileSchema,
+  images: imagesFileSchema,
+  style2d: style2dSchema,
   models: modelsFileSchema,
   environments: environmentsFileSchema,
   tiles: tilesFileSchema,
