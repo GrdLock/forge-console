@@ -5,6 +5,8 @@
  * anything that can't be decided, such as damaged data, ends up as the kid behaviour.
  */
 import type { AiService, KeySource, Plan, ProviderChoice } from "@forge/ai-service";
+import type { RemoteMaker } from "@forge/ai-service/remote";
+import { type Builds, createBuilds } from "./builds.ts";
 import type { RomCatalog, RomEntry } from "@forge/emulator";
 import { cleanSaveData } from "@forge/game-kit";
 import { cleanPackageSave } from "@forge/game-lib";
@@ -63,6 +65,20 @@ export interface ShellOptions {
   readonly builtinGames?: readonly unknown[];
   /** The retro games (ROM files) on the device. Without one there are none to list or play. */
   readonly retro?: RomCatalog;
+  /**
+   * Builds the package maker for the current accounts (session 14). On a PC it is the AI
+   * service's utility process; in the OS image `maker` is given instead, over the mode's socket.
+   */
+  readonly createMaker?: (config: {
+    main: ProviderChoice;
+    fallback?: ProviderChoice;
+    keys: KeySource;
+  }) => RemoteMaker;
+  readonly maker?: RemoteMaker;
+  /** Pictures of a made game for the look check (a hidden window); without it there are none. */
+  readonly snapshot?: (bundle: unknown, shots: readonly unknown[]) => Promise<string[] | null>;
+  /** Waits between build polls (tests). */
+  readonly buildWait?: () => Promise<void>;
   /** PBKDF2 rounds for the PIN, for the default guard. Tests use a small number. */
   readonly pinIterations?: number;
 }
@@ -91,6 +107,10 @@ export interface Shell {
    * whose approval was taken away since. Never throws.
    */
   retroLaunch(playId: unknown): Promise<RetroLaunch | undefined>;
+  /** Carries on with builds that were cut off (the host calls it once at start, not awaited). */
+  resumeBuilds(): Promise<void>;
+  /** Resolves once no build is running (tests). */
+  buildsIdle(): Promise<void>;
 }
 
 export interface RetroLaunch {
@@ -113,6 +133,12 @@ const ACCESS: Record<RequestType, "both" | "adult"> = {
   "play.stop": "both",
   "make.plan": "both",
   "make.build": "both",
+  "make.questions": "both",
+  "make.design": "both",
+  "make.start": "both",
+  "make.builds": "both",
+  "make.cancel": "both",
+  "make.approve": "adult",
   "game.refine": "both",
   "game.undo": "both",
   "mode.enterAdult": "both",
@@ -189,6 +215,10 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
   );
 
   const plans = new Map<string, { plan: Plan; mode: Mode }>();
+  const designs = new Map<
+    string,
+    { design: unknown; title: string; request: string; mode: Mode }
+  >();
   /** The one running play: a recipe game or a retro game. */
   let active:
     | { kind: "game"; playId: string; gameId: string; gameKind: "recipe" | "package" }
@@ -287,6 +317,29 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       keys: keySourceOf(access.keys),
     });
   }
+
+  async function maker(): Promise<RemoteMaker> {
+    if (options.maker) return options.maker;
+    if (!options.createMaker)
+      throw new ShellError("ai", "No AI service is set up.", "provider-down");
+    const access = await guard.aiAccess();
+    return options.createMaker({
+      main: { id: access.main },
+      ...(access.fallback ? { fallback: { id: access.fallback } } : {}),
+      keys: keySourceOf(access.keys),
+    });
+  }
+
+  const builds: Builds = createBuilds({
+    maker,
+    stores: { adult: adultStore, kid: kidStore },
+    now: () => clock.now(),
+    keep: async (m, bundle) => (await library.createPackage(m, bundle)).id,
+    ...(options.snapshot ? { snapshot: options.snapshot } : {}),
+    ...(options.buildWait ? { wait: options.buildWait } : {}),
+    record: (m, title, ok, id) =>
+      record(m, { kind: "made", text: title, ok, ...(id ? { gameId: id } : {}) }),
+  });
 
   async function aiCall<T>(m: Mode, request: string, run: () => Promise<T>): Promise<T> {
     try {
@@ -430,6 +483,63 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       const game = await library.create(m, pending.plan.title, out.result);
       await record(m, { kind: "made", text: game.title, gameId: game.id, ok: true });
       return { game: summary(m, game, await approvedGames()) };
+    },
+
+    async "make.questions"(m, req) {
+      const request = text(req, "request", 500);
+      await requireTime(m);
+      await record(m, { kind: "request", text: request, ok: true });
+      const out = await aiCall(m, request, async () => (await maker()).questions(request, m));
+      return { questions: out.questions };
+    },
+
+    async "make.design"(m, req) {
+      const request = text(req, "request", 500);
+      const answers = Array.isArray(req.answers)
+        ? req.answers
+            .slice(0, 3)
+            .flatMap((a) =>
+              isRecord(a) && typeof a.question === "string" && typeof a.answer === "string"
+                ? [{ question: a.question.slice(0, 80), answer: a.answer.slice(0, 30) }]
+                : [],
+            )
+        : [];
+      await requireTime(m);
+      const out = await aiCall(m, request, async () =>
+        (await maker()).design(request, m, { answers }),
+      );
+      const designId = randomId();
+      designs.set(designId, { design: out.design, title: out.plan.title, request, mode: m });
+      return { designId, ...out.plan };
+    },
+
+    async "make.start"(m, req) {
+      const designId = text(req, "designId", 40);
+      const pending = designs.get(designId);
+      if (!pending || pending.mode !== m)
+        throw new ShellError("not-found", "That plan has expired.");
+      // a kid needs time left to start a build; the build itself doesn't use any
+      await requireTime(m);
+      designs.delete(designId);
+      const build = await builds.start(m, {
+        title: pending.title,
+        request: pending.request,
+        design: pending.design,
+      });
+      return { build };
+    },
+
+    async "make.builds"(m) {
+      return { builds: await builds.list(m) };
+    },
+
+    async "make.cancel"(m, req) {
+      await builds.cancel(m, text(req, "id", 40));
+      return {};
+    },
+
+    async "make.approve"(_m, req) {
+      return { build: await builds.approve(text(req, "id", 40)) };
     },
 
     async "game.refine"(m, req) {
@@ -594,6 +704,8 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         return false;
       }
     },
+    resumeBuilds: () => builds.resume(),
+    buildsIdle: () => builds.idle(),
     async retroLaunch(playId) {
       try {
         if (!active || active.kind !== "retro") return undefined;

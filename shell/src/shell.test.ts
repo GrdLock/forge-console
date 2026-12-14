@@ -54,8 +54,14 @@ describe("kid mode is default-deny", () => {
   });
 
   it("covers every request type exactly once", () => {
-    expect(KID_ALLOWED.size + ADULT_ONLY.length).toBe(25);
+    expect(KID_ALLOWED.size + ADULT_ONLY.length).toBe(31);
     for (const t of ADULT_ONLY) expect(KID_ALLOWED.has(t)).toBe(false);
+  });
+
+  it("lets a kid make package games but not approve them (session 14)", () => {
+    for (const t of ["make.questions", "make.design", "make.start", "make.builds", "make.cancel"])
+      expect(KID_ALLOWED.has(t)).toBe(true);
+    expect(ADULT_ONLY).toContain("make.approve");
   });
 
   it("ignores a mode claimed in the request", async () => {

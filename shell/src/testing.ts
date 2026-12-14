@@ -236,6 +236,8 @@ async function pairedShell(opts: TestShellOptions): Promise<TestShell> {
     handle,
     saveGame: (playId, data) => current.saveGame(playId, data),
     retroLaunch: (playId) => current.retroLaunch(playId),
+    resumeBuilds: () => current.resumeBuilds(),
+    buildsIdle: () => current.buildsIdle(),
   };
   return {
     shell,

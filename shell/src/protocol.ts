@@ -88,6 +88,9 @@ export interface HistoryEntry {
   readonly ok: boolean;
 }
 
+export type { BuildView } from "./builds.ts";
+import type { BuildView } from "./builds.ts";
+
 export interface PlanView {
   readonly planId: string;
   readonly title: string;
@@ -122,6 +125,20 @@ export interface Protocol {
   "play.stop": [{ playId: string }, { time: TimeStatus }];
   "make.plan": [{ request: string }, PlanView];
   "make.build": [{ planId: string }, { game: GameSummary }];
+  /** Game packages (session 14): up to three questions about a request. */
+  "make.questions": [{ request: string }, { questions: { question: string; options: string[] }[] }];
+  /** The design of a package game, with the player's answers; returns a plan to agree. */
+  "make.design": [
+    { request: string; answers?: { question: string; answer: string }[] },
+    { designId: string; title: string; summary: string; style: string },
+  ];
+  /** Starts building an agreed design in the background. */
+  "make.start": [{ designId: string }, { build: BuildView }];
+  /** This mode's builds, with their stage lines. */
+  "make.builds": [Empty, { builds: BuildView[] }];
+  "make.cancel": [{ id: string }, Empty];
+  /** An adult lets in a kid's game whose look nobody could check. */
+  "make.approve": [{ id: string }, { build: BuildView }];
   "game.refine": [{ id: string; request: string }, { game: GameSummary }];
   "game.undo": [{ id: string }, { game: GameSummary }];
   "game.delete": [{ id: string }, Empty];
