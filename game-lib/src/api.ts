@@ -4,6 +4,7 @@
  * game writes is the few lines that say which kind of game it is and what extra rules it has.
  */
 import type { AdventureDefinition } from "./adventure/runtime.ts";
+import type { HorrorDefinition } from "./horror/runtime.ts";
 import type { PlatformerDefinition } from "./platformer/runtime.ts";
 import type { RacingDefinition } from "./racing/runtime.ts";
 import type { ShooterDefinition } from "./shooter/runtime.ts";
@@ -79,6 +80,22 @@ export function defineShooter(options: ShooterOptions): ShooterDefinition {
   const def: ShooterDefinition = {
     family: "shooter",
     craft: String(options.craft),
+    ...(options.intro !== undefined ? { intro: String(options.intro) } : {}),
+    ...(options.ending !== undefined ? { ending: String(options.ending) } : {}),
+  };
+  return Object.freeze(def);
+}
+
+export interface HorrorOptions {
+  /** Names of story sequences (in `story.json`) played before the first night and after the last. */
+  readonly intro?: string;
+  readonly ending?: string;
+}
+
+/** Declares a first-person night-survival game made of the package's building, nights and threats. */
+export function defineHorror(options: HorrorOptions = {}): HorrorDefinition {
+  const def: HorrorDefinition = {
+    family: "horror",
     ...(options.intro !== undefined ? { intro: String(options.intro) } : {}),
     ...(options.ending !== undefined ? { ending: String(options.ending) } : {}),
   };

@@ -7,6 +7,13 @@ import { looksFileSchema } from "../looks/schema.ts";
 import { imagesFileSchema } from "../looks/images.ts";
 import { style2dSchema } from "../looks/style.ts";
 import { modelsFileSchema } from "../models/schema.ts";
+import {
+  buildingSchema as horrorBuildingSchema,
+  nightSchema as horrorNightSchema,
+  storyFileSchema as horrorStorySchema,
+  threatsFileSchema as horrorThreatsSchema,
+  tuningSchema as horrorTuningSchema,
+} from "../horror/data.ts";
 import { environmentsFileSchema } from "../world3d/schema.ts";
 import {
   cupsFileSchema,
@@ -80,4 +87,9 @@ export const DATA_SCHEMAS: Record<string, ZodType> = {
   "shooter.story": shooter.storyFileSchema,
   "shooter.tuning": shooter.tuningSchema,
   "shooter.hangar": shooter.hangarSchema,
+  "horror.building": horrorBuildingSchema,
+  "horror.night": horrorNightSchema,
+  "horror.threats": horrorThreatsSchema,
+  "horror.tuning": horrorTuningSchema,
+  "horror.story": horrorStorySchema,
 };

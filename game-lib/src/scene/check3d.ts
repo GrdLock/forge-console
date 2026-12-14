@@ -20,7 +20,14 @@ import {
 } from "./check.ts";
 import {
   EFFECT3D_NAMES,
+  INTERIOR_CELLS,
+  INTERIOR_DOOR_KINDS,
+  INTERIOR_FIXTURE_KINDS,
   type FrameScene3D,
+  type InteriorScene,
+  type InteriorZone,
+  type RoomFrame,
+  type Sound3D,
   type LevelScene3D,
   OBJECT_STATES,
   PART_KINDS,
@@ -100,6 +107,194 @@ function checkLevelLook(raw: unknown, fault: (why: string) => void): LevelLook |
   return out;
 }
 
+const surfaceOk = (v: unknown): boolean => (SURFACE_KINDS as readonly unknown[]).includes(v);
+
+/** An interior: everything in bounds, every surface and model known, counts capped. Null if bad. */
+function checkInterior(
+  raw: unknown,
+  vocab: SceneVocabulary,
+  fault: (why: string) => void,
+): InteriorScene | null {
+  if (!isRecord(raw) || raw.cell !== 2) return null;
+  const C = SCENE3D_CAPS;
+  if (!Array.isArray(raw.floors) || raw.floors.length < 1 || raw.floors.length > C.floors)
+    return null;
+  const floors: InteriorScene["floors"][number][] = [];
+  for (const f of raw.floors as unknown[]) {
+    if (!isRecord(f)) return null;
+    const { w, h, cells } = f;
+    if (!Number.isInteger(w) || !Number.isInteger(h) || !num(w, 1, 64) || !num(h, 1, 48))
+      return null;
+    if (typeof cells !== "string" || cells.length !== (w as number) * (h as number)) return null;
+    for (const ch of cells) if (!INTERIOR_CELLS.includes(ch)) return null;
+    if (!num(f.level, -40, 40) || !Array.isArray(f.zones) || f.zones.length > C.zones) return null;
+    const zones: InteriorZone[] = [];
+    for (const z of f.zones as unknown[]) {
+      const ok =
+        isRecord(z) &&
+        [z.x, z.y, z.w, z.h].every((v) => Number.isInteger(v)) &&
+        num(z.x, 0, 63) &&
+        num(z.y, 0, 47) &&
+        num(z.w, 1, 64) &&
+        num(z.h, 1, 48) &&
+        num(z.height, 2.4, 8) &&
+        surfaceOk(z.floor) &&
+        surfaceOk(z.wall) &&
+        surfaceOk(z.ceiling) &&
+        opt(z.dado, surfaceOk) &&
+        opt(z.floorTint, isHex) &&
+        opt(z.wallTint, isHex) &&
+        opt(z.light, isHex);
+      if (!ok) return null;
+      zones.push(z as unknown as InteriorZone);
+    }
+    floors.push({ level: f.level as number, w: w as number, h: h as number, cells, zones });
+  }
+  const inside = (floor: unknown, x: unknown, z: unknown): boolean => {
+    if (!Number.isInteger(floor) || !num(floor, 0, floors.length - 1)) return false;
+    const fl = floors[floor as number]!;
+    return num(x, -1, fl.w * 2 + 1) && num(z, -1, fl.h * 2 + 1);
+  };
+  const doors = cappedList<InteriorScene["doors"][number]>("objects", raw.doors, fault, C.doors);
+  for (const d of doors) {
+    if (
+      !isRecord(d) ||
+      !Number.isInteger(d.x) ||
+      !Number.isInteger(d.y) ||
+      !inside(d.floor, (d.x as number) * 2, (d.y as number) * 2) ||
+      (d.axis !== "x" && d.axis !== "z") ||
+      !(INTERIOR_DOOR_KINDS as readonly unknown[]).includes(d.kind)
+    )
+      return null;
+  }
+  const fixtures = cappedList<InteriorScene["fixtures"][number]>(
+    "objects",
+    raw.fixtures,
+    fault,
+    C.fixtures,
+  );
+  for (const fx of fixtures) {
+    if (
+      !isRecord(fx) ||
+      !inside(fx.floor, fx.x, fx.z) ||
+      !num(fx.y, -40, 60) ||
+      !(INTERIOR_FIXTURE_KINDS as readonly unknown[]).includes(fx.kind) ||
+      !isHex(fx.color) ||
+      !num(fx.range, 1, 30)
+    )
+      return null;
+  }
+  const props = cappedList<InteriorScene["props"][number]>("objects", raw.props, fault, C.props);
+  for (const p of props) {
+    if (
+      !isRecord(p) ||
+      !modelOk(p.model, vocab) ||
+      !inside(p.floor, p.x, p.z) ||
+      !num(p.y, -40, 60) ||
+      !num(p.yaw, -360, 360) ||
+      !num(p.scale, 0.05, 10) ||
+      !opt(p.tint, isHex)
+    )
+      return null;
+  }
+  const cameras = cappedList<InteriorScene["cameras"][number]>(
+    "objects",
+    raw.cameras,
+    fault,
+    C.cameras,
+  );
+  for (const c of cameras)
+    if (!isRecord(c) || !num(c.x, -W, W) || !num(c.y, -W, W) || !num(c.z, -W, W)) return null;
+  return { cell: 2, floors, doors, fixtures, props, cameras };
+}
+
+/** A frame's room: lamps, doors, the torch, the view and sounds; null (and a fault) if bad. */
+function checkRoom(
+  raw: unknown,
+  vocab: SceneVocabulary,
+  fault: (why: string) => void,
+): RoomFrame | undefined {
+  if (raw === undefined) return undefined;
+  const C = SCENE3D_CAPS;
+  const idxList = (v: unknown, max: number, cap: number): v is number[] =>
+    Array.isArray(v) && v.length <= cap && v.every((i) => Number.isInteger(i) && i >= 0 && i < max);
+  if (!isRecord(raw)) {
+    fault("bad room");
+    return undefined;
+  }
+  const t = isRecord(raw.torch) ? raw.torch : {};
+  const torchOk =
+    typeof t.on === "boolean" &&
+    num(t.x, -W, W) &&
+    num(t.y, -W, W) &&
+    num(t.z, -W, W) &&
+    num(t.dx, -1.01, 1.01) &&
+    num(t.dy, -1.01, 1.01) &&
+    num(t.dz, -1.01, 1.01) &&
+    num(t.power, 0, 1);
+  const ok =
+    Number.isInteger(raw.floor) &&
+    num(raw.floor, 0, C.floors - 1) &&
+    idxList(raw.off, C.fixtures, C.fixtures) &&
+    idxList(raw.flicker, C.fixtures, C.fixtures) &&
+    idxList(raw.alarm, C.fixtures, 8) &&
+    Array.isArray(raw.doors) &&
+    raw.doors.length <= C.doors &&
+    raw.doors.every((d) => num(d, 0, 1)) &&
+    torchOk &&
+    (raw.view === "eye" || raw.view === "cctv") &&
+    num(raw.static, 0, 1) &&
+    num(raw.grain, 0, 1) &&
+    num(raw.vignette, 0, 1) &&
+    num(raw.chroma, 0, 1) &&
+    num(raw.tension, 0, 1) &&
+    Number.isInteger(raw.scare) &&
+    num(raw.scare, 0, 3) &&
+    (raw.ambience === null || (typeof raw.ambience === "string" && vocab.music.has(raw.ambience)));
+  if (!ok) {
+    fault("bad room");
+    return undefined;
+  }
+  const sounds3d = cappedList<Sound3D>("sounds", raw.sounds3d, fault, C.sounds3d).filter((s) => {
+    const good =
+      isRecord(s) &&
+      typeof s.name === "string" &&
+      vocab.sounds.has(s.name) &&
+      num(s.x, -W, W) &&
+      num(s.y, -W, W) &&
+      num(s.z, -W, W) &&
+      num(s.vol, 0, 1);
+    if (!good) fault("unknown sound");
+    return good;
+  });
+  return {
+    floor: raw.floor as number,
+    off: raw.off as number[],
+    flicker: raw.flicker as number[],
+    alarm: raw.alarm as number[],
+    doors: raw.doors as number[],
+    torch: {
+      on: t.on as boolean,
+      x: t.x as number,
+      y: t.y as number,
+      z: t.z as number,
+      dx: t.dx as number,
+      dy: t.dy as number,
+      dz: t.dz as number,
+      power: t.power as number,
+    },
+    view: raw.view as "eye" | "cctv",
+    static: raw.static as number,
+    grain: raw.grain as number,
+    vignette: raw.vignette as number,
+    chroma: raw.chroma as number,
+    sounds3d: sounds3d.map((s) => ({ name: s.name, x: s.x, y: s.y, z: s.z, vol: s.vol })),
+    ambience: raw.ambience as string | null,
+    tension: raw.tension as number,
+    scare: raw.scare as number,
+  };
+}
+
 export function checkLevelScene3d(raw: unknown, vocab: SceneVocabulary): Checked<LevelScene3D> {
   if (!isRecord(raw) || raw.type !== "level3d")
     return { scene: null, faults: ["not a 3d level scene"] };
@@ -159,6 +354,13 @@ export function checkLevelScene3d(raw: unknown, vocab: SceneVocabulary): Checked
   }
 
   const look = checkLevelLook(raw.look, fault);
+  let interior: InteriorScene | undefined;
+  if (raw.interior !== undefined) {
+    const checked = checkInterior(raw.interior, vocab, fault);
+    if (!checked) return { scene: null, faults: [...faults, "bad interior"] };
+    if (roads.length) return { scene: null, faults: [...faults, "an interior has no roads"] };
+    interior = checked;
+  }
   return {
     scene: {
       type: "level3d",
@@ -168,6 +370,7 @@ export function checkLevelScene3d(raw: unknown, vocab: SceneVocabulary): Checked
       scenery,
       music: raw.music as string | null,
       ...(look ? { look } : {}),
+      ...(interior ? { interior } : {}),
     },
     faults,
   };
@@ -271,6 +474,7 @@ export function checkFrameScene3d(raw: unknown, vocab: SceneVocabulary): Checked
       : (fault("bad engine"), { pitch: 1, volume: 0 });
 
   const common = checkCommonParts(raw, vocab, fault);
+  const room = checkRoom(raw.room, vocab, fault);
   return {
     scene: {
       type: "frame3d",
@@ -285,6 +489,7 @@ export function checkFrameScene3d(raw: unknown, vocab: SceneVocabulary): Checked
       sounds: common.sounds,
       overlay: { fade: common.overlay.fade, dim: common.overlay.dim },
       minimap: raw.minimap === true,
+      ...(room ? { room } : {}),
     },
     faults,
   };

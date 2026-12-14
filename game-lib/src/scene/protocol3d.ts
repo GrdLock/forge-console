@@ -5,7 +5,7 @@
  * not send them.
  */
 import type { SceneText, HudIcon, ResolvedText } from "./protocol.ts";
-import type { LevelLook } from "../world3d/look.ts";
+import type { LevelLook, SurfaceKind } from "../world3d/look.ts";
 
 /** Metres between road samples in a level scene. */
 export const ROAD_STEP = 2;
@@ -51,6 +51,81 @@ export interface SceneryBatch {
   readonly t: readonly number[];
 }
 
+/**
+ * An interior (session 13c, the horror family): floors of 2 m cells (the characters of
+ * `horror/data.ts` CELL_CHARS), each zone's surfaces and ceiling height, the doors, the lamps,
+ * the props and the CCTV points. The page builds walls, floors, ceilings and doors from it.
+ */
+export const INTERIOR_CELLS = "#.dkHSvh=~wc " as const;
+export const INTERIOR_DOOR_KINDS = ["plain", "staff", "heavy", "shutter"] as const;
+export type InteriorDoorKind = (typeof INTERIOR_DOOR_KINDS)[number];
+export const INTERIOR_FIXTURE_KINDS = [
+  "bulb",
+  "tube",
+  "sconce",
+  "chandelier",
+  "exit-sign",
+  "case-light",
+  "work-lamp",
+  "desk-lamp",
+] as const;
+
+export interface InteriorZone {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly height: number;
+  readonly floor: SurfaceKind;
+  readonly wall: SurfaceKind;
+  readonly dado?: SurfaceKind;
+  readonly ceiling: SurfaceKind;
+  readonly floorTint?: string;
+  readonly wallTint?: string;
+  /** The faint colour of the room's own dark. */
+  readonly light?: string;
+}
+
+export interface InteriorScene {
+  /** Metres a cell is across. */
+  readonly cell: number;
+  readonly floors: readonly {
+    readonly level: number;
+    readonly w: number;
+    readonly h: number;
+    readonly cells: string;
+    readonly zones: readonly InteriorZone[];
+  }[];
+  readonly doors: readonly {
+    readonly floor: number;
+    readonly x: number;
+    readonly y: number;
+    readonly axis: "x" | "z";
+    readonly kind: InteriorDoorKind;
+  }[];
+  readonly fixtures: readonly {
+    readonly floor: number;
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly kind: (typeof INTERIOR_FIXTURE_KINDS)[number];
+    readonly color: string;
+    readonly range: number;
+  }[];
+  readonly props: readonly {
+    readonly model: string;
+    readonly floor: number;
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    /** Degrees. */
+    readonly yaw: number;
+    readonly scale: number;
+    readonly tint?: string;
+  }[];
+  readonly cameras: readonly { readonly x: number; readonly y: number; readonly z: number }[];
+}
+
 export interface LevelScene3D {
   readonly type: "level3d";
   readonly environment: string;
@@ -60,6 +135,8 @@ export interface LevelScene3D {
   readonly music: string | null;
   /** What this level changes about the environment's look (time of day, ground surface). */
   readonly look?: LevelLook;
+  /** A building to walk through (the horror family); a level with one has no roads. */
+  readonly interior?: InteriorScene;
 }
 
 export const OBJECT_STATES = [
@@ -71,6 +148,14 @@ export const OBJECT_STATES = [
   "spin",
   "happy",
   "sad",
+  // session 13c: figures that walk, reach and crawl (a model maps each to a clip)
+  "walk",
+  "run",
+  "reach",
+  "crawl",
+  "hang",
+  "fly",
+  "scare",
 ] as const;
 export type ObjectState = (typeof OBJECT_STATES)[number];
 
@@ -108,6 +193,9 @@ export const EFFECT3D_NAMES = [
   "snow-spray",
   "leaves",
   "stars",
+  // session 13c
+  "dust-motes",
+  "drip",
 ] as const;
 export type Effect3DName = (typeof EFFECT3D_NAMES)[number];
 export interface SceneEffect3D {
@@ -151,6 +239,55 @@ export interface FrameScene3D {
   readonly overlay: { readonly fade: number; readonly dim: number };
   /** Draw the minimap (the race), or not (menus). */
   readonly minimap: boolean;
+  /** Interior frames (session 13c): what is lit, open and heard, and how the picture looks. */
+  readonly room?: RoomFrame;
+}
+
+/** A positional sound: a package or library sound at a place, at a loudness. */
+export interface Sound3D {
+  readonly name: string;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly vol: number;
+}
+
+export interface RoomFrame {
+  /** The floor drawn (the one the camera is on). */
+  readonly floor: number;
+  /** Fixture indices that are off, and those flickering. */
+  readonly off: readonly number[];
+  readonly flicker: readonly number[];
+  /** How open each door is, 0 to 1, by index. */
+  readonly doors: readonly number[];
+  /** Lamps by fixture index drawn red (a door lamp that warns), at most 8. */
+  readonly alarm: readonly number[];
+  readonly torch: {
+    readonly on: boolean;
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly dx: number;
+    readonly dy: number;
+    readonly dz: number;
+    /** Battery, 0 to 1 (a weak torch is dim and yellow). */
+    readonly power: number;
+  };
+  /** "cctv" draws the picture as a camera's: grey, lined, noisy. */
+  readonly view: "eye" | "cctv";
+  /** Static over the camera picture, 0 to 1. */
+  readonly static: number;
+  readonly grain: number;
+  readonly vignette: number;
+  readonly chroma: number;
+  /** Positional loops and sounds, at most 16. */
+  readonly sounds3d: readonly Sound3D[];
+  /** The room's sound loop (a music name), or null. */
+  readonly ambience: string | null;
+  /** 0 to 1: drives the drone and the heartbeat. */
+  readonly tension: number;
+  /** 0 to 3: how sudden this moment is (the page fades it in the gentle setting). */
+  readonly scare: number;
 }
 
 export type Scene3D = LevelScene3D | FrameScene3D;
@@ -161,6 +298,15 @@ export type RenderFrame3D = Omit<FrameScene3D, "texts"> & {
 };
 
 export const SCENE3D_CAPS = {
+  /** Interiors (session 13c). */
+  floors: 3,
+  floorCells: 64 * 48,
+  zones: 40,
+  doors: 64,
+  fixtures: 400,
+  props: 2000,
+  cameras: 16,
+  sounds3d: 16,
   objects: 300,
   effects: 64,
   markers: 16,

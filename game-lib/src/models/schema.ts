@@ -100,6 +100,13 @@ export const ANIMATION_ROLES = [
   "attack",
   "open",
   "use",
+  // session 13c: the exhibits that move at night
+  "walk",
+  "reach",
+  "crawl",
+  "hang",
+  "fly",
+  "scare",
 ] as const;
 export type AnimationRole = (typeof ANIMATION_ROLES)[number];
 

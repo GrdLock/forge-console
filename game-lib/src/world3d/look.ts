@@ -31,6 +31,13 @@ export const SURFACE_KINDS = [
   "mud",
   "leather",
   "glass",
+  // session 13c: interiors (appended, so the old kinds keep their ids)
+  "parquet",
+  "wallpaper",
+  "marble",
+  "carpet",
+  "panelling",
+  "ceiling",
 ] as const;
 export type SurfaceKind = (typeof SURFACE_KINDS)[number];
 

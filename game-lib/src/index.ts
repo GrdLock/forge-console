@@ -42,3 +42,6 @@ export * as adventure from "./adventure/index.ts";
 export { createShooterRuntime } from "./shooter/runtime.ts";
 export type { ShooterDefinition } from "./shooter/runtime.ts";
 export * as shooter from "./shooter/index.ts";
+export { createHorrorRuntime } from "./horror/runtime.ts";
+export type { HorrorDefinition, HorrorSave } from "./horror/runtime.ts";
+export * as horror from "./horror/index.ts";
