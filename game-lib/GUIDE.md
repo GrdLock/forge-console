@@ -150,7 +150,7 @@ Every field is optional, and a missing one is the old look:
 
 - `tiles.outline` is the outline width in px round blocks, planks and switch blocks (old look 3, 0 none); `highlight` the light strip on top edges; `edges: "soft"` draws raised ground in aerial levels without a dark outline.
 - `eye`: `cartoon` (the old white eye with a pupil), `simple` (a dark dot) or `none`.
-- `text` styles each text role: `body title heading menu hud story small`. Fonts come only from the built-in set, `rounded plain serif mono condensed stencil typewriter pixel display`; a package can't bring a font.
+- `text` styles each text role: `body title heading menu hud story small`. Fonts come only from the built-in set, `rounded plain serif mono condensed stencil typewriter pixel display`; a package can't bring a font. `stencil` is a heavy stencilled capital (lower case draws as capitals), `pixel` a 5x7 pixel face (crisp at sizes in steps of 8 px), `condensed` and `display` are poster and title faces; the others are DejaVu Sans, Serif and Mono. Lettering that must look a particular way, such as a game's title, can be painted as an image instead.
 - `pixel.size` (2 to 6) draws the world at that many screen pixels per art pixel; the HUD and text stay sharp.
 - Level scenes may carry `decals` (looks laid once on the level: houses, craters, piers), and effects include `flak debris smoke-trail water-column chute`.
 

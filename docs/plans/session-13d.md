@@ -162,21 +162,25 @@ Tests are listed under Tests (kid mode 1 to 8).
   - a `size` factor.
 
   With no style file, every text is drawn exactly as `drawTexts` draws it now.
-- **The built-in font set** (`assets/library/fonts/`, served from `'self'` like the library's sounds, so `font-src 'self'` holds):
+- **The built-in font set** (`assets/library/fonts/`, served from `'self'` at `/library/fonts/` like the library's sounds, so `font-src 'self'` holds). **Nothing is downloaded** (changed 2026-12-14, see question 6): every font is either one the OS image already installs or one Forge draws itself.
 
-  | Name | Look | Font (licence) | Fallback with no font file |
+  | Name | Look | Font | Where it comes from (licence) |
   | --- | --- | --- | --- |
-  | `rounded` | Today's: system-ui 800 with an outline | none (the system font) | itself |
-  | `plain` | A clean sans | DejaVu Sans, already in the OS image (Bitstream Vera licence) | `sans-serif` |
-  | `serif` | Book and storybook | DejaVu Serif | `serif` |
-  | `mono` | Terminals and typewriters | DejaVu Sans Mono | `monospace` |
-  | `condensed` | Posters and military labels | Oswald (SIL OFL 1.1) | DejaVu Sans Condensed Bold |
-  | `stencil` | Stencilled crates and period titles | Black Ops One (SIL OFL 1.1) | `condensed` |
-  | `typewriter` | Dossiers and notes | Special Elite (Apache 2.0) | `mono` |
-  | `pixel` | Retro pixel art | Press Start 2P (SIL OFL 1.1) | `mono` |
-  | `display` | Grand serif titles (fantasy, horror) | Cinzel (SIL OFL 1.1) | `serif` |
+  | `rounded` | Today's: system-ui 800 with an outline | the system font | no file (on the device, fontconfig's DejaVu Sans) |
+  | `plain` | A clean sans | DejaVu Sans, regular and bold | the OS image |
+  | `serif` | Book and storybook | DejaVu Serif, regular and bold | the OS image |
+  | `mono` | Terminals | DejaVu Sans Mono, regular and bold | the OS image |
+  | `condensed` | Posters and military labels | DejaVu Sans Condensed, regular and bold | the OS image |
+  | `stencil` | Stencilled crates and period titles | Forge Stencil (capitals; lower case draws as capitals) | made for Forge (CC0) |
+  | `typewriter` | Dossiers and notes | DejaVu Sans Mono for now | the OS image |
+  | `pixel` | Retro pixel art | Forge Pixel (5x7 on a 6-pixel cell, full ASCII) | made for Forge (CC0) |
+  | `display` | Grand titles (fantasy, horror) | DejaVu Serif Condensed Bold | the OS image |
 
-  The owner downloads the five named font files (owner question 6), and `assets/library/LICENSES.md` records them, with each OFL text kept beside its font. If they aren't downloaded, each falls back as shown, which still lets a game look plain, serif or mono, just not stencilled. The DejaVu files ship in the library too (the owner downloads them from the DejaVu project), so the PC and the device draw the same letters.
+  - **The OS image's fonts.** `BR2_PACKAGE_DEJAVU=y` installs the whole DejaVu 2.37 set (Sans, Serif, Mono, Sans Condensed, Serif Condensed, with bold, oblique and light faces) into `/usr/share/fonts/dejavu/`. The nine faces above are copied from the image's own build output (`~/forge-os/out/<target>/target/usr/share/fonts/dejavu/`, byte for byte the same in both targets) into the library, so the PC simulator and the device draw the same letters. The Bitstream Vera and Arev licences allow this; the full text sits beside them as `DejaVu-LICENSE.txt`. About 4.4 MB.
+  - **Forge's own fonts.** `scripts/make-fonts.ts` writes `ForgeStencil.ttf` and `ForgePixel.ttf` from glyph data in `scripts/fonts/` (bars, slanted strokes and ring arcs for the stencil; 5x7 bitmaps for the pixel face) with a small TrueType writer, the same bytes every run. They are original to Forge, so there is nothing to license. A font a face lacks a letter for falls to its partner: stencil to condensed, pixel to mono, display to serif.
+  - **Title lettering** that has to look a particular way (Sparkwing's title and stage titles) is painted by the game's painters as images, so it needs no font at all.
+  - **Loading.** The PixiJS renderer loads only the fonts a game's style names, from the library, before the first text is measured (`adapters/pixi/src/fonts.ts`). A game with no style file loads nothing and looks as it does now.
+  - **Later, if wanted:** a made typewriter face (slab-serif, monospaced) in the same way, and Buildroot's `liberation` or `cantarell` packages if a game ever needs another sans.
 - **Pixel art.** `pixel.size` (2 to 6) draws the world (tiles, decals, sprites, bullets, effects) into a render texture at 1/size resolution and scales it up with nearest-neighbour, so even vector shapes come out as true pixels. Positions snap to the art pixel. The HUD and text stay sharp unless a role sets `font: "pixel"`. Images with `smooth: false` are nearest-neighbour on their own, without this.
 
 **Proof that the defaults are today:**
@@ -541,7 +545,7 @@ The same files as 13b, rewritten:
 4. The shell: a kid-made `createPackage` or kid refine with an `image` or `model` asset is refused. An adult-made one is stored, and kid mode sees it only once approved and loses it when un-approved.
 5. `builtin-sparkwing`: not found in kid mode until approved, playable once approved, hidden again once un-approved (13b's shell test, kept). `games:e2e` plays the remade game in kid mode.
 6. The game page CSP strings are unchanged (exact match), and the page never builds a URL from a package asset other than a `blob:` (a test on the image loader with a fake `createImageBitmap`).
-7. Fonts: a style naming a font outside the built-in set is refused by the schema, and every built-in font name resolves to a library file or its fallback.
+7. Fonts: a style naming a font outside the built-in set is refused by the schema; every built-in font name but `rounded` names files that are in the library, and nothing else is there but the licence; the made fonts match their script byte for byte, and every file is whole (checksum, tables) and covers the letters a game writes.
 8. Prompts: the kid-mode content rules are pinned, and the adult note has no "cartoon" (C2).
 
 **Platform:**
@@ -606,7 +610,7 @@ The same files as 13b, rewritten:
 3. `feat(game-lib):` the `images` schema, PNG and pixel-image checks, image shapes, `texture` and sheet tiles, `image` background layers, level decals, text roles, `style2d`, the new effect names, and the package and scene checks with tests 1 and 2.
 4. `feat(shell):` kid-made bundles can't carry `image` or `model` assets (test 4).
 5. `feat(adapter-pixi):` image loading and drawing, silhouettes, texture fills and soft edges in the three painters, image backgrounds, decals, the style options (outline, highlight, rounding, eye, text roles and fonts, pixel), and the new effects. Baselines compared after each commit.
-6. `feat(assets):` the font set (if the owner has downloaded it; otherwise the fallbacks only, said in the report).
+6. `feat(assets):` the font set: DejaVu from the OS image's build, and Forge Stencil and Forge Pixel written by `scripts/make-fonts.ts`; the PixiJS renderer loads the style's fonts from the library.
 7. `feat(game-lib):` the GLB check and `gltf` model entries. `feat(adapter-babylon):` loading from bytes. New surfaces, `wear`, `saturation` and moods. Whizzwood compared, and texture hashes checked.
 8. `feat(ai-service):` the plan's style, the hint, the mode notes and the tests. `docs(game-lib):` the style section of the guide.
 9. `feat(games):` the Sparkwing painting kit and painters, `images.json`, `style.json`, themes, backgrounds and the sounds and music.
@@ -641,7 +645,7 @@ If time runs short, the Moonlight Run's new boss art is cut first: it reuses the
 
 ## Questions for the owner (each with a recommended default)
 
-**Answered 2026-12-14:** the owner took every recommended default below ("go with your best recommendations, as this is just a reference game"). For question 6, the font files go in `.forge/downloads/fonts/` (gitignored) for step 6 to import. Until they are there, the build uses the fallbacks, and the report says so.
+**Answered 2026-12-14:** the owner took every recommended default below ("go with your best recommendations, as this is just a reference game"). Question 6 was changed the same day: nothing is downloaded (see below).
 
 1. **Name and cast.**
    - Recommended: *Sparkwing Squadron* as the title, with the pilot Wren Ashby, Squadron Leader Isa Morrow, Chief Hollis Brand and the wingmates Dutch and Penny.
@@ -660,10 +664,9 @@ If time runs short, the Moonlight Run's new boss art is cut first: it reuses the
    - Recommended: yes in what happens, no in how it looks. It looks like a real air war: smoke, flak, sinking ships. But nobody is shown hurt: crews parachute and row away, and the finale ends in a surrender, not a sinking with all hands.
    - Content `{ scary: 0, violence: 2 }`, an adult game kid mode sees only once approved.
    - If you'd prefer `violence: 1`, the wrecks become "forced down" (planes glide away smoking) and nothing sinks.
-6. **Fonts** (owner download).
-   - Recommended: yes. Download Oswald, Black Ops One, Press Start 2P and Cinzel (SIL OFL 1.1, Google Fonts), Special Elite (Apache 2.0), and DejaVu Sans, Serif and Sans Mono (Bitstream Vera licence, dejavu-fonts.github.io) into a folder for this session to import.
-   - About 1 MB in all.
-   - Without them, the lettering uses fallbacks and Sparkwing's titles won't be stencilled.
+6. **Fonts.**
+   - **Changed 2026-12-14** (the owner: "this won't be possible in the future so the session needs to work with whatever fonts it can"). There is no download step and no `.forge/downloads/fonts/`.
+   - The set is the OS image's DejaVu faces, copied from its build into the library, and two fonts Forge draws itself (Forge Stencil and Forge Pixel). Sparkwing's title and stage titles are painted as images. See "The built-in font set" above.
 7. **Music.**
    - Recommended: new script-made period loops first.
    - If you want richer music, three or four CC0 orchestral or march loops you download (OpenGameArt, CC0 only) swap in by name.
