@@ -292,6 +292,12 @@ const cases: { file: string; code: string; allowed: boolean; why: string }[] = [
   },
   {
     file: "ai-service/src/pipeline.ts",
+    code: 'import "@forge/game-lib";',
+    allowed: true,
+    why: "ai-service builds, checks and playtests game packages with game-lib",
+  },
+  {
+    file: "ai-service/src/pipeline.ts",
     code: 'import "node:crypto";',
     allowed: true,
     why: "ai-service runs in Node",

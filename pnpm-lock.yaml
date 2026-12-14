@@ -277,6 +277,9 @@ importers:
       '@forge/game-kit':
         specifier: workspace:*
         version: link:../game-kit
+      '@forge/game-lib':
+        specifier: workspace:*
+        version: link:../game-lib
       openai:
         specifier: ^7.72.0
         version: 7.72.0(undici@7.30.5)(zod@4.6.7)
