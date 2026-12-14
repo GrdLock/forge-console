@@ -579,6 +579,55 @@ Each life has a shield of 3 pips; a hit takes a pip and two seconds of blink. **
 
 Screens: the title (the title stage scrolling behind, Continue when there is a save; New game over a save asks first, No is the default), story panels, the stage intro, play, pause (Keep flying, helper on and off, back to the last checkpoint, back to the title), Keep going?, the results (score, foes beaten, best chain, the feather, no-hit, continues and a rank), a callsign for a new high score, stage select, high scores, the hangar (colours unlocked by ranks and medals) and the ending with credits. Every screen goes back with B and shows a button hint. The text keys it needs are `REQUIRED_UI` and the looks `REQUIRED_LOOKS` (`shooter/stage-check.ts`; the check names any missing).
 
+## Night-survival horror (`family: "horror"`, `dimension: "3d"`, library `1.4`)
+
+A horror game is data plus one line of code: `export default defineHorror({ intro: "intro", ending: "ending" });`. The library supplies the keeper (first person: walk, turn, step aside, run, sneak, a torch with a battery), doors and shutters, lights on circuits, the camera monitor, hiding places, notes, puzzle panels, threats with one brain and traits from data, the night's clock and its director, the Last Hour at the lodge, the journal with the map, the compass to the current task, catches and retries from checkpoints, the gentle setting, the save and the bot. You supply the building, the nights, the threats, the story and the words.
+
+**Make the game the request asks for.** The built-in one (a night keeper in a closing museum of curiosities, with exhibits that move) is one answer; its building and nights are an example, not a skeleton. Pick the place, the threats and their rules, the nights and the story from the request.
+
+Scary content is declared in the manifest: `content.scary`, `content.violence` and `content.jumpScares` (0 to 3), and a game with any jump scares must also give `content.gentle` (the levels of its gentler setting). Kid mode always plays the gentle setting, and a game with jump scares and no gentle setting is refused there. Nobody is shown hurt: a catch is a scare, not violence.
+
+### Files
+
+| File | Schema | What |
+| --- | --- | --- |
+| `data/building.json` | `horror.building` | Floors, rooms, stairs, lamps, cameras, props, furniture, named doors and points, the lodge |
+| `data/nights/<id>.json` | `horror.night` | One per night, in story order |
+| `data/threats.json` | `horror.threats` | Each threat's model, senses, speeds and traits, and its catalogue card |
+| `data/story.json` | `horror.story` | Story sequences, the night order, the credits, the title camera |
+| `data/tuning.json` | `horror.tuning` | Walk, sneak and run speeds, turning, stamina, battery, eye height, noise radii, power drain |
+| `data/models.json`, `environments.json` | | The threats' and props' models; the building's light and mood (`gloom`) |
+
+### The building
+
+At most 3 floors, each at most 64 by 48 cells of 2 m, with a `level` (its height in metres). Draw each floor in `rows`, one character a cell: `#` wall, `.` floor, `d` door, `k` staff door, `H` heavy door (only a threat with `override` opens it), `S` lodge shutter, `v` vent (only threats with `vents`), `h` hiding place, `=` stair, `~` shallow water (loud to wade), `w` window, `c` glass case, `o` furniture that blocks, space outside. **Zones** are the rooms: a rectangle, a name (text key), surfaces for floor, walls, dado and ceiling (`parquet`, `wallpaper`, `marble`, `carpet`, `panelling`, `ceiling`, `plaster`, `brick`, `concrete`, `tiles`, `wood` and the rest of the surface kinds), tints, a ceiling height, a light colour, an ambience loop and `safe: true` where nothing hunts.
+
+- **Stairs** join two cells on two floors (`{ a, b }`); walking onto one carries the keeper to the other end. Put a `stairs-up` piece on the lower end and `stairs-down` on the upper end so it looks like a stair.
+- **Doors** found in the rows can be named (`doors`: `id`, `at`, `locked`, `open`, `key`); an effect unlocks, opens, shuts or locks a named door. Lock a wing's door in the building and unlock it on the night that opens it.
+- **Fixtures** (`bulb`, `tube`, `sconce`, `chandelier`, `exit-sign`, `case-light`, `work-lamp`, `desk-lamp`) each sit on a `circuit` an effect turns off and on. **Cameras** (at most 16) are what the monitor shows.
+- **Furniture** dresses the rooms: name a `kind`, a place and a `yaw` (and a `tint`); the page builds it. Wall pieces hang on the wall the place's cell edge touches: `portrait`, `landscape`, `mirror`, `plaque`, `notice-board`, `wall-clock`, `radiator`, `pipes`, `fuse-box`, `breaker-panel`, `keypad`, `curtains`. Floor pieces: `plinth`, `bust`, `statue`, `mannequin`, `grandfather-clock`, `bench`, `chair`, `armchair`, `sofa`, `table`, `desk`, `lodge-desk`, `crt`, `telephone`, `bureau`, `filing-cabinet`, `locker`, `bookcase`, `shelves`, `archive-boxes`, `crate`, `crates`, `dust-sheet`, `sheeted-figure`, `barrier`, `sign-stand`, `coat-stand`, `glass-cabinet`, `vitrine`, `candelabra`, `rug`, `palm`, `fireplace`, `piano`, `counter`, `trolley`, `ladder`, `bucket`, `easel`, `workbench`, `wardrobe`, `wax-figure`, `stairs-up`, `stairs-down`, `boiler`, `generator`, `cage`, `bell`. Mark the cell of a piece that stands in the way `o`, so the keeper and the threats walk round it; leave doorways, the arches and the cells of things to use clear. Dress every room: an empty room looks unfinished.
+- **Props** are models (a sleeping exhibit). A prop whose model is a threat on tonight's night is hidden while that night runs.
+- The **lodge**: the seat, the way the desk faces, the left and right shutters (and a `hatch`), and where a visitor waits at each.
+
+### A night
+
+`title`, `subtitle`, `adds` (the one line on the night card), `challenge` (1 to 5), `signature` (`watch`, `quiet`, `dark`, `hide`, `power`, `remix`, `custom`), `new` (what it adds: a `threat`, `rule`, `room` or `tool`), `hourSeconds` and `rounds` (hours of rounds before the Last Hour), `start` (where the keeper sits, the items and flags they carry), then:
+
+- **Tasks** in order (`text` and `hint` keys; a task is done when its flag is set, or by its `done` condition). The compass and the journal's map point to the nearest thing that moves the current night on, on any floor (by way of the stairs).
+- **Interact**: things to use, each a `kind` (`pickup`, `note`, `recording`, `card`, `panel`, `switch`, `lever`, `hide`, `desk`, `exit`), a place, a `prompt`, an `if` condition and `do` effects. A `note` with `clue: <puzzle>` shows that puzzle's answer in its text (`{0}` onward; a sequence's parts count from 1). The `desk` ends the rounds; on a night with no Last Hour, put the `desk` where the night ends (the front door).
+- **Puzzles**: `keypad` (digits), `diagram` (breakers up and down) and `sequence` (parts in order, named by `parts`). The answer is the save's own, so every player reads it from the clue.
+- **Events** on the start, a flag, an hour or entering a zone, with **effects**: `flag`, `clear`, `give`, `take`, `sub`, `read`, `blackout`, `flicker`, `light`, `door`, `wake`, `sleep`, `sound`, `noise` (at a point: hearing threats come), `scare`, `checkpoint`, `battery`, `power`, `hide`, `monitor`.
+- **Threats** on the night: which, where it starts (a point), and when it wakes (`start`, a flag or an hour). Wake them as the night goes on, not all at once.
+- **The Last Hour**: `seconds`, the `plan` of visits (at `t`, `who` comes to `left`, `right` or `hatch` and waits), the default `wait`, and the `power` it starts with. Leave it `null` on a finale.
+
+### Threats
+
+Speeds (patrol and chase), `hear` (a factor on noise), `seeLit` and `seeDark` (metres; 0 for blind), `fov`, `lose` (seconds out of sight before it gives up), `reach`, a `loop` and an `alert` sound, and traits: `statue` (moves only while unseen: not in the torch, not on a watched camera), `drawnToLight` (sees only a lit torch), `lureable`, `vents`, `ping` (knows roughly where you are every n seconds unless you are hidden), `override` (opens heavy doors after n seconds), `noDoors`. Each has a catalogue `card` that teaches its rule without saying it, and a `rule` said plainly on the "found you" screen. Give each night's new threat a rule the nights before didn't have.
+
+### What the bot holds you to
+
+The pilot plays every night with the assist: it reads the work order, walks to each task by the stairs and doors, works the panels, sits at the desk and keeps the Last Hour. A night it can't finish fails the game's tests; the depth report counts its rooms, tasks, threats and their traits, notes, hiding places, puzzles, scares, Last Hour visits and how often the keeper was caught.
+
 ## Saves
 
 At most 4 KB of JSON: numbers, booleans and short ids (`^[a-z0-9._:-]{1,40}$`), keys short ids, nested at most 3 levels. Kept per game and per mode. A save that breaks any rule is a fresh start, never a partial one. The platformer keeps its own (levels done, lanterns, dewdrops spent, owned cosmetics, helper mode, map node).
