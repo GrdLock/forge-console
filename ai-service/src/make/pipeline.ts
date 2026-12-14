@@ -377,20 +377,29 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
       }
       const level = design.levels[i]!;
       const path = family.levelPath(i, level.id);
+      const previous = levelFiles(cp.draft!, family.levelSchema).at(-1)?.[0] ?? null;
+      const nextLevel = design.levels[i + 1];
+      const links = family.levelLinks?.(
+        previous,
+        path,
+        nextLevel ? family.levelPath(i + 1, nextLevel.id) : null,
+      );
       emit({ kind: "level", n: i + 1, of: total, name: level.name });
       let accepted: Draft | null = null;
       for (let attempt = 0; attempt < 2 && !accepted; attempt++) {
         const ctx = context(
           cloneDraft(cp.draft!),
           (p) =>
-            p === path || family.foundation.some((f) => f.path === p && f.schema !== "style2d"),
+            p === path ||
+            (family.linksPrevious === true && p === previous) ||
+            family.foundation.some((f) => f.path === p && f.schema !== "style2d"),
         );
         await runIn(
           `level ${i + 1}`,
           "level",
           attempt > 0,
           ctx,
-          levelPrompt(design, level, i, path, ctx.draft, family),
+          levelPrompt(design, level, i, path, ctx.draft, family, links),
           [...buildTools(ctx), ...levelTools(ctx, path)],
         );
         if (ctx.accepted) accepted = ctx.draft;

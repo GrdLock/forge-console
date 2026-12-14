@@ -51,6 +51,10 @@ export interface FamilyAdapter {
    * adds `levels`, the number of levels, itself).
    */
   readonly facts: readonly string[];
+  /** A level task may also change the level before it (adventure doorways must meet). */
+  readonly linksPrevious?: boolean;
+  /** How a level joins the ones around it, for its task (paths; null at the ends). */
+  levelLinks?(previous: string | null, current: string, next: string | null): string;
 }
 
 /** The ids in a draft's data file of a schema (looks, tiles, backgrounds...). */

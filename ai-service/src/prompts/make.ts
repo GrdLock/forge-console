@@ -148,13 +148,14 @@ export function levelPrompt(
   path: string,
   draft: Draft,
   family: FamilyAdapter,
+  links?: string,
 ): string {
   return `The game's design:\n${designJson(design)}
 
 What is built so far:
 ${foundationSummary(draft, family)}
 
-Build level ${index + 1} of ${design.levels.length}: "${level.name}" (design id ${level.id}). Write it to ${path} (the file name is the level's id, ${levelIdOf(path)}); its title is a text key you add with write_text. Give it challenge ${level.challenge} and signature ${level.signature}. Its set piece: ${level.setPiece}. What is new: ${level.twist}. Notes: ${level.notes}.
+Build level ${index + 1} of ${design.levels.length}: "${level.name}" (design id ${level.id}). Write it to ${path} (the file name is the level's id, ${levelIdOf(path)}); its title is a text key you add with write_text. Give it challenge ${level.challenge} and signature ${level.signature}. Its set piece: ${level.setPiece}. What is new: ${level.twist}. Notes: ${level.notes}.${links ? `\n\n${links}` : ""}
 
 Use the themes, backgrounds and looks the foundation has. If this level needs a new one (a new place, a boss, a hazard's look), add it with patch_data on that file, keeping everything already there: earlier levels use it.
 
