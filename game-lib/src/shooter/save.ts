@@ -7,7 +7,8 @@
 import type { Rank, Weapon } from "./data.ts";
 import { HIGH_ROWS, type HighScore } from "./score.ts";
 
-export const SAVE_VERSION = 1;
+// 2 (session 13d): Sparkwing remade as Sparkwing Squadron, so an old save is a fresh start
+export const SAVE_VERSION = 2;
 
 export interface StageBest {
   /** Best score on the stage. */

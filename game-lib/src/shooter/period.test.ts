@@ -12,6 +12,7 @@ import { Boss, type BossHost } from "./bosses.ts";
 import { bossSchema, tuningSchema, waveSchema } from "./data.ts";
 import { FIXTURE_FILES, fixtureContext } from "./fixture.ts";
 import { loadCatalog } from "./parse.ts";
+import { NO_INTENT } from "./player.ts";
 import { createShooterRuntime } from "./runtime.ts";
 import { StageSim, WRECK_TIME } from "./stage.ts";
 import { checkShooter } from "./stage-check.ts";
@@ -59,12 +60,11 @@ function beatBees(sim: StageSim) {
     12,
     6,
   );
-  for (let i = 0; i < 90; i++)
-    sim.step({ mx: 0, my: 0, fire: false, focus: false, bomb: false, roll: false });
-  sim.step({ mx: 0, my: 0, fire: false, focus: false, bomb: false, roll: false });
+  for (let i = 0; i < 90; i++) sim.step(NO_INTENT);
+  sim.step(NO_INTENT);
   for (const e of sim.enemies) sim.hitEnemy(e, 99, false);
 }
-const idle = { mx: 0, my: 0, fire: false, focus: false, bomb: false, roll: false };
+const idle = NO_INTENT;
 
 describe("shooter: wrecks and sinking", () => {
   it("a beaten plane falls away trailing smoke and its crew's parachute opens", () => {

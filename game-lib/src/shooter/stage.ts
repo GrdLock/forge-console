@@ -686,8 +686,9 @@ export class StageSim implements FireHost, BossHost {
           wy: this.terrain.wy(e.y),
           x: e.x,
           y: e.y,
-          vx: (this.rng.next() - 0.5) * 2,
-          spin: (this.rng.next() < 0.5 ? -1 : 1) * (1.5 + this.rng.next() * 2),
+          // from its id, not the stage's random numbers, so play is the same as with a burst
+          vx: (((e.uid * 37) % 11) / 10 - 0.5) * 2,
+          spin: (e.uid % 2 ? -1 : 1) * (1.5 + ((e.uid * 13) % 7) / 3.5),
           rot: e.rot,
           lift: e.anchor === "air" ? (e.spec.lift ?? 3) : (e.spec.lift ?? 0),
           t: 0,
