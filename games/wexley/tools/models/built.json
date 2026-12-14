@@ -5,13 +5,7 @@
     "sha256": "6063faf855b15038d90171e84d18bd61a56bb95353add95df62a7906e4acfe94",
     "triangles": 10372,
     "nodes": 18,
-    "clips": [
-      "idle",
-      "walk",
-      "run",
-      "reach",
-      "scare"
-    ]
+    "clips": ["idle", "walk", "run", "reach", "scare"]
   },
   {
     "id": "diver",
@@ -19,13 +13,7 @@
     "sha256": "fe4348d10439ceb352e503a186e45c2933a5b62ca9d6138d73c497d976c6cf2d",
     "triangles": 7112,
     "nodes": 17,
-    "clips": [
-      "idle",
-      "walk",
-      "run",
-      "reach",
-      "scare"
-    ]
+    "clips": ["idle", "walk", "run", "reach", "scare"]
   },
   {
     "id": "moth",
@@ -33,12 +21,7 @@
     "sha256": "054152bab16606f608981f13c14675c816d447a5ecdabd63ac6820ec04528534",
     "triangles": 3616,
     "nodes": 7,
-    "clips": [
-      "idle",
-      "fly",
-      "hang",
-      "scare"
-    ]
+    "clips": ["idle", "fly", "hang", "scare"]
   },
   {
     "id": "troupe-a",
@@ -46,15 +29,7 @@
     "sha256": "0689121bd38a474ffc56962d3ed290639d16d541567aadb0bf2f554d32fd38e0",
     "triangles": 7040,
     "nodes": 16,
-    "clips": [
-      "idle",
-      "walk",
-      "run",
-      "reach",
-      "scare",
-      "crawl",
-      "hang"
-    ]
+    "clips": ["idle", "walk", "run", "reach", "scare", "crawl", "hang"]
   },
   {
     "id": "troupe-b",
@@ -62,15 +37,7 @@
     "sha256": "1657ea0b3ed995bcd3ab49d01c650acc601bedf9607366be4c2ddd2d02b0b027",
     "triangles": 6536,
     "nodes": 16,
-    "clips": [
-      "idle",
-      "walk",
-      "run",
-      "reach",
-      "scare",
-      "crawl",
-      "hang"
-    ]
+    "clips": ["idle", "walk", "run", "reach", "scare", "crawl", "hang"]
   },
   {
     "id": "troupe-c",
@@ -78,15 +45,7 @@
     "sha256": "80517f0e6010a9412fa08a36aab100a9308a58f941585fca046d626068bf40d9",
     "triangles": 7040,
     "nodes": 16,
-    "clips": [
-      "idle",
-      "walk",
-      "run",
-      "reach",
-      "scare",
-      "crawl",
-      "hang"
-    ]
+    "clips": ["idle", "walk", "run", "reach", "scare", "crawl", "hang"]
   },
   {
     "id": "warden",
@@ -94,12 +53,6 @@
     "sha256": "c01b71cb71c23794fc2ba9d882aa83bb4e3149c04b48e7ecf367a39f0b8ada2e",
     "triangles": 10080,
     "nodes": 20,
-    "clips": [
-      "idle",
-      "walk",
-      "run",
-      "reach",
-      "scare"
-    ]
+    "clips": ["idle", "walk", "run", "reach", "scare"]
   }
 ]

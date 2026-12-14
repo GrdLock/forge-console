@@ -8,6 +8,7 @@
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { format, resolveConfig } from "prettier";
 import { dirname, join, resolve } from "node:path";
 import { type ModelSpec, stats, writeGlb } from "./glb.ts";
 import { paint, type PaintJob } from "./paint.ts";
@@ -92,8 +93,19 @@ async function main() {
   console.log(
     `${info.length} models, ${(total / 1024 / 1024).toFixed(2)} MB, ${Date.now() - t0} ms`,
   );
-  if (!check && !only.length)
-    writeFileSync(join(here, "built.json"), JSON.stringify(info, null, 2) + "\n");
+  if (!only.length) {
+    // written in Prettier's own format, so the repo's format check passes
+    const builtFile = join(here, "built.json");
+    const text = await format(JSON.stringify(info), {
+      ...(await resolveConfig(builtFile)),
+      filepath: builtFile,
+    });
+    if (!check) writeFileSync(builtFile, text);
+    else if (!existsSync(builtFile) || readFileSync(builtFile, "utf8") !== text) {
+      bad++;
+      console.log("differs: built.json");
+    }
+  }
   if (bad) process.exit(1);
 }
 
