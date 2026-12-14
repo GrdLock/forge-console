@@ -11,7 +11,9 @@ import {
   Color3,
   DirectionalLight,
   PointLight,
+  RawTexture,
   SpotLight,
+  Texture,
   TransformNode,
   Vector3,
 } from "./babylon3d.ts";
@@ -68,6 +70,14 @@ export class Interior {
   private floorShown = -1;
   private litKey = "";
   private torchFlicker = 0;
+  private readonly cookie: RawTexture;
+  /** The beam's direction, trailing the view a little as a hand-held light does. */
+  private readonly beam = new Vector3(0, 0, 1);
+  private readonly torchAt = new Vector3(0, -100, 0);
+  private beamOn = false;
+  private lastX = 0;
+  private lastZ = 0;
+  private stride = 0;
   /** Light where the beam lands, so the torch lights the room around its spot as spill does. */
   private readonly bounce: PointLight;
   /** The sun, off indoors (it would only take one of a material's light slots). */
@@ -150,7 +160,15 @@ export class Interior {
         floor: fx.floor,
         glow,
         body,
-        fixture: { x: fx.x, y: fx.y - 0.15, z: fx.z, color, range: fx.range, scale: 1 },
+        // a hanging lamp lights the room below it, not the plaster it hangs from
+        fixture: {
+          x: fx.x,
+          y: fx.y - (HANGING.has(fx.kind) ? 0.9 : fx.kind === "sconce" ? 0.35 : 0.15),
+          z: fx.z,
+          color,
+          range: fx.range,
+          scale: 1,
+        },
         seed: i * 1.37,
       });
     });
@@ -162,10 +180,13 @@ export class Interior {
       8,
       scene,
     );
-    // a wide cone with a steep falloff: the beam fades out before its edge, as a real one does
-    this.torch.angle = 1.6;
-    this.torch.exponent = 9;
+    // a real torch: a bright middle, a soft wide spill, and no edge you can see (the cookie
+    // fades the beam to nothing before the cone's own hard cut-off)
+    this.torch.angle = 1.25;
+    this.torch.exponent = 1.5;
     this.torch.range = 30;
+    this.cookie = torchCookie(scene);
+    this.torch.projectionTexture = this.cookie;
     this.torch.intensity = 0;
     this.torch.diffuse = new Color3(1, 0.93, 0.8);
     this.torch.specular = new Color3(0.35, 0.32, 0.28);
@@ -248,12 +269,29 @@ export class Interior {
       const rx = t.dz;
       const rz = -t.dx;
       const rl = Math.hypot(rx, rz) || 1;
-      this.torch.position.set(t.x + (rx / rl) * 0.16, t.y - 0.14, t.z + (rz / rl) * 0.16);
-      this.torch.direction.set(t.dx, t.dy, t.dz);
-      const power = (1.2 + 3.4 * Math.sqrt(p)) * this.torchFlicker;
+      // a walking step sways the beam a little; standing still it settles
+      const moved = Math.hypot(t.x - this.lastX, t.z - this.lastZ);
+      this.lastX = t.x;
+      this.lastZ = t.z;
+      const walking = moved < 0.5 ? Math.min(1, moved / Math.max(dt, 1e-3) / 1.6) : 0;
+      this.stride += moved * 3.4;
+      const sway = 0.018 * walking;
+      const lag = this.beamOn ? Math.min(1, dt * 13) : 1;
+      this.beamOn = true;
+      this.beam.set(
+        this.beam.x + (t.dx + (rx / rl) * Math.sin(this.stride) * sway - this.beam.x) * lag,
+        this.beam.y + (t.dy + Math.abs(Math.cos(this.stride)) * sway * 0.6 - this.beam.y) * lag,
+        this.beam.z + (t.dz + (rz / rl) * Math.sin(this.stride) * sway - this.beam.z) * lag,
+      );
+      this.beam.normalize();
+      // assigned, not changed in place: the light rebuilds its beam pattern's projection only then
+      this.torchAt.set(t.x + (rx / rl) * 0.16, t.y - 0.14, t.z + (rz / rl) * 0.16);
+      this.torch.position = this.torchAt;
+      this.torch.direction = this.beam;
+      const power = (2.4 + 4.8 * Math.sqrt(p)) * this.torchFlicker;
       this.torch.intensity = power;
-      this.torch.diffuse.set(1, 0.86 + 0.08 * p, 0.66 + 0.16 * p);
-      this.torch.range = 16 + 16 * p;
+      this.torch.diffuse.set(1, 0.88 + 0.07 * p, 0.7 + 0.14 * p);
+      this.torch.range = 18 + 14 * p;
       // walk the beam through the plan until it meets a wall, the floor or the ceiling
       const fl = this.data.floors[room.floor];
       const cell = this.data.cell;
@@ -291,6 +329,7 @@ export class Interior {
       bp.set(bp.x + (bx - bp.x) * k, bp.y + (by - bp.y) * k, bp.z + (bz - bp.z) * k);
       this.bounce.intensity = power * 0.28;
     } else {
+      this.beamOn = false;
       this.torch.intensity = 0;
       this.bounce.intensity = 0;
     }
@@ -304,10 +343,53 @@ export class Interior {
       l.body?.dispose();
     }
     this.torch.dispose();
+    this.cookie.dispose();
     this.bounce.dispose();
     for (const l of this.suns) l.setEnabled(true);
     for (const [m, n] of this.lightsBefore)
       (m as { maxSimultaneousLights: number }).maxSimultaneousLights = n;
     for (const e of this.extras) e.dispose();
   }
+}
+
+/**
+ * The torch's beam pattern: a bright middle that eases into a soft spill and fades to nothing
+ * well inside the square (the cone's own cut-off never shows). A touch of noise breaks up the
+ * steps a smooth gradient leaves in the dark.
+ */
+const HANGING = new Set(["chandelier", "tube", "bulb"]);
+
+function torchCookie(scene: Scene): RawTexture {
+  const size = 256;
+  const data = new Uint8Array(size * size * 4);
+  let seed = 12345;
+  const noise = (): number => {
+    seed = (seed * 1103515245 + 12345) >>> 0;
+    return ((seed >>> 8) & 0xffff) / 0xffff - 0.5;
+  };
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const r = Math.hypot((x + 0.5) / size - 0.5, (y + 0.5) / size - 0.5) / 0.46;
+      const fade = r >= 1 ? 0 : (1 - r * r) ** 2;
+      const core = Math.exp(-((r / 0.28) ** 2));
+      const v = Math.min(1, fade * (0.5 + 0.5 * core) + noise() * 0.012 * fade);
+      const i = (y * size + x) * 4;
+      const c = Math.round(Math.max(0, v) * 255);
+      data[i] = c;
+      data[i + 1] = c;
+      data[i + 2] = c;
+      data[i + 3] = 255;
+    }
+  const t = RawTexture.CreateRGBATexture(
+    data,
+    size,
+    size,
+    scene,
+    false,
+    false,
+    Texture.BILINEAR_SAMPLINGMODE,
+  );
+  t.wrapU = Texture.CLAMP_ADDRESSMODE;
+  t.wrapV = Texture.CLAMP_ADDRESSMODE;
+  return t;
 }

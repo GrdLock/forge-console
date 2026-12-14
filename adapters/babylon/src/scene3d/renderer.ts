@@ -582,7 +582,9 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
     stats.effects = effects.alive;
     if (freezeIn > 0) {
       warm(24);
-      if (--freezeIn === 0) scene.freezeMaterials();
+      // an interior's lights change slots as lamps are pooled and the torch comes on: a frozen
+      // shader would keep the old order (and the torch would light nothing), so it stays thawed
+      if (--freezeIn === 0 && !interior) scene.freezeMaterials();
     }
     // one waiting surface is painted per frame, so a level never stalls on painting
     textures.pump();
