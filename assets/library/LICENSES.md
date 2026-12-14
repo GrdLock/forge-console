@@ -22,7 +22,7 @@ credit the makers anyway. `manifest.json` names the source of each file by the k
 | kenney-music-jingles | Music Jingles | Kenney | https://kenney.nl/assets/music-jingles | CC0 1.0 |
 | oga-flowerbed-fields | Flowerbed Fields (loop) | Zane Little Music | https://opengameart.org/content/flowerbed-fields-loop | CC0 1.0 |
 | oga-pure-raceway | Pure Raceway | MintoDog | https://opengameart.org/content/pure-raceway | CC0 1.0 |
-| forge-made | Forge synthesised sounds, ambience and chiptune loops (scripts/make-sounds.ts) | Forge | this repository | CC0 1.0 |
+| forge-made | Forge synthesised sounds, ambience, chiptune loops and period loops (scripts/make-sounds.ts) | Forge | this repository | CC0 1.0 |
 | oga-calm-track | Calm Track | pmiller | https://opengameart.org/content/calm-track | CC0 1.0 |
 
 CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/

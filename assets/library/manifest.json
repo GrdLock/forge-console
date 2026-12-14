@@ -295,6 +295,51 @@
       "file": "sounds/graze.wav",
       "volume": 0.4,
       "source": "forge-made"
+    },
+    "prop": {
+      "file": "sounds/prop.wav",
+      "volume": 0.5,
+      "source": "forge-made"
+    },
+    "guns": {
+      "file": "sounds/guns.wav",
+      "volume": 0.4,
+      "source": "forge-made"
+    },
+    "cannon": {
+      "file": "sounds/cannon.wav",
+      "volume": 0.55,
+      "source": "forge-made"
+    },
+    "rocket": {
+      "file": "sounds/rocket.wav",
+      "volume": 0.5,
+      "source": "forge-made"
+    },
+    "flak": {
+      "file": "sounds/flak.wav",
+      "volume": 0.5,
+      "source": "forge-made"
+    },
+    "boom-ship": {
+      "file": "sounds/boom-ship.wav",
+      "volume": 0.6,
+      "source": "forge-made"
+    },
+    "splash-big": {
+      "file": "sounds/splash-big.wav",
+      "volume": 0.55,
+      "source": "forge-made"
+    },
+    "siren": {
+      "file": "sounds/siren.wav",
+      "volume": 0.45,
+      "source": "forge-made"
+    },
+    "radio": {
+      "file": "sounds/radio.wav",
+      "volume": 0.4,
+      "source": "forge-made"
     }
   },
   "music": {
@@ -362,6 +407,46 @@
     },
     "sky-boss": {
       "file": "music/sky-boss.wav",
+      "volume": 0.55,
+      "source": "forge-made"
+    },
+    "ww-title": {
+      "file": "music/ww-title.wav",
+      "volume": 0.55,
+      "source": "forge-made"
+    },
+    "ww-coast": {
+      "file": "music/ww-coast.wav",
+      "volume": 0.55,
+      "source": "forge-made"
+    },
+    "ww-fjord": {
+      "file": "music/ww-fjord.wav",
+      "volume": 0.55,
+      "source": "forge-made"
+    },
+    "ww-delta": {
+      "file": "music/ww-delta.wav",
+      "volume": 0.55,
+      "source": "forge-made"
+    },
+    "ww-ice": {
+      "file": "music/ww-ice.wav",
+      "volume": 0.55,
+      "source": "forge-made"
+    },
+    "ww-docks": {
+      "file": "music/ww-docks.wav",
+      "volume": 0.55,
+      "source": "forge-made"
+    },
+    "ww-storm": {
+      "file": "music/ww-storm.wav",
+      "volume": 0.55,
+      "source": "forge-made"
+    },
+    "ww-boss": {
+      "file": "music/ww-boss.wav",
       "volume": 0.55,
       "source": "forge-made"
     }
