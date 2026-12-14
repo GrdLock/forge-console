@@ -181,6 +181,8 @@ export class ObjectLayer {
     cullDistance: number,
     t: number,
     dt: number,
+    /** Whether a thing there can be seen at all (inside a building: walls and floors). */
+    sees?: (x: number, y: number, z: number) => boolean,
   ): void {
     this.frame++;
     this.spots.length = 0;
@@ -202,7 +204,7 @@ export class ObjectLayer {
       const dx = o.x - cam.x;
       const dy = o.y - cam.y;
       const dz = o.z - cam.z;
-      const near = dx * dx + dy * dy + dz * dz <= cull2;
+      const near = dx * dx + dy * dy + dz * dz <= cull2 && (!sees || sees(o.x, o.y, o.z));
       if (near !== v.lastEnabled) {
         v.root.setEnabled(near);
         v.lastEnabled = near;

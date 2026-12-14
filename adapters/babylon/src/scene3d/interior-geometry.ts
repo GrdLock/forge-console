@@ -52,6 +52,37 @@ export function cellAt(f: Floor, x: number, y: number): string {
   return f.cells[y * f.w + x]!;
 }
 
+/**
+ * Whether a line across a floor, from (ax, az) to (bx, bz) in metres, passes no wall, vent or
+ * shut door (`doorOpen` gives a door cell's opening, 0 to 1): the same cells stop sight as in
+ * the horror library's own sight.
+ */
+export function sightClear(
+  f: Floor,
+  cell: number,
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  doorOpen: (x: number, y: number) => number,
+): boolean {
+  const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.4);
+  let lastX = Math.floor(ax / cell);
+  let lastY = Math.floor(az / cell);
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const cx = Math.floor((ax + (bx - ax) * t) / cell);
+    const cy = Math.floor((az + (bz - az) * t) / cell);
+    if (cx === lastX && cy === lastY) continue;
+    lastX = cx;
+    lastY = cy;
+    const c = cellAt(f, cx, cy);
+    if (c === "#" || c === " " || c === "h" || c === "v") return false;
+    if ((c === "d" || c === "k" || c === "H" || c === "S") && doorOpen(cx, cy) < 0.4) return false;
+  }
+  return true;
+}
+
 export function zoneAt(f: Floor, x: number, y: number): Zone | null {
   // the last zone that holds the cell wins, as the library's zone map does
   let found: Zone | null = null;

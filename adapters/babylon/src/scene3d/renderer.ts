@@ -520,6 +520,7 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
         cullDistance,
         seconds,
         dt,
+        interior && room ? (x, y, z) => interior!.sees(latest!.camera, x, y, z) : undefined,
       );
       places.length = 0;
       for (const spot of objects.spots) {

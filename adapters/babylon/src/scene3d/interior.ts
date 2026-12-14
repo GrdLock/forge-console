@@ -27,6 +27,7 @@ import {
   doorLeaf,
   fittingBody,
   fittingGlow,
+  sightClear,
 } from "./interior-geometry.ts";
 import type { Fixture, LookRig } from "./lighting.ts";
 import type { InteriorScene, RoomFrame } from "./lib.ts";
@@ -83,6 +84,8 @@ export class Interior {
   /** The sun, off indoors (it would only take one of a material's light slots). */
   private readonly suns: DirectionalLight[] = [];
   private readonly lightsBefore = new Map<object, number>();
+  /** Door index by "floor,x,y" cell, for sight. */
+  private readonly doorAt = new Map<string, number>();
 
   constructor(
     private readonly scene: Scene,
@@ -143,6 +146,7 @@ export class Interior {
       if (d.axis === "x") pivot.position.set(d.x * cell, level, (d.y + 0.5) * cell);
       else pivot.position.set((d.x + 0.5) * cell, level, d.y * cell);
       pivot.rotation.y = base;
+      this.doorAt.set(`${d.floor},${d.x},${d.y}`, this.doors.length);
       this.doors.push({ floor: d.floor, pivot, kind: d.kind, base, open: 0 });
     }
     data.fixtures.forEach((fx, i) => {
@@ -333,6 +337,47 @@ export class Interior {
       this.torch.intensity = 0;
       this.bounce.intensity = 0;
     }
+  }
+
+  /**
+   * Whether a thing at (x, y, z) can be seen from the eye: it stands on the floor being shown,
+   * and a line from the eye to it (or to either side of it) passes no wall or shut door. What
+   * can't be seen isn't drawn, which keeps exhibits on other floors and behind walls off the GPU
+   * and the CPU.
+   */
+  sees(eye: { x: number; z: number }, x: number, y: number, z: number): boolean {
+    const fi = this.floorShown;
+    const f = this.data.floors[fi];
+    if (!f) return true;
+    if (y < f.level - 0.6) return false;
+    const above = this.data.floors[fi + 1];
+    if (above && y >= above.level - 0.3) return false;
+    const dx = x - eye.x;
+    const dz = z - eye.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 3) return true;
+    // to either side of it as well, so a figure half past a door frame still shows
+    const sx = (-dz / d) * 0.45;
+    const sz = (dx / d) * 0.45;
+    return (
+      this.clearTo(f, fi, eye.x, eye.z, x, z) ||
+      this.clearTo(f, fi, eye.x, eye.z, x + sx, z + sz) ||
+      this.clearTo(f, fi, eye.x, eye.z, x - sx, z - sz)
+    );
+  }
+
+  private clearTo(
+    f: InteriorScene["floors"][number],
+    fi: number,
+    ax: number,
+    az: number,
+    bx: number,
+    bz: number,
+  ): boolean {
+    return sightClear(f, this.data.cell, ax, az, bx, bz, (x, y) => {
+      const di = this.doorAt.get(`${fi},${x},${y}`);
+      return di === undefined ? 1 : this.doors[di]!.open;
+    });
   }
 
   dispose(): void {
