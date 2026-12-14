@@ -103,9 +103,9 @@ One session per row, in order. When a session is done and checked, its ⬜ becom
 - [x] 12. Reference game 2: racing
   - [ ] Playtested by the owner's daughter
 - [x] 13. Reference game 3: top-down adventure
-  - [ ] Playtested by the owner's daughter
+  - [x] Playtested by the owner's daughter
 - [x] 13b. Reference game 4: 2D top-down shooter
-  - [ ] Playtested by the owner's daughter
+  - [x] Playtested by the owner's daughter
 - [ ] 13c. Reference game 5: mystery-horror
   - [ ] Playtested by the owner's daughter
 - [ ] 14. AI service 2
