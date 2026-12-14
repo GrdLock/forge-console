@@ -1,0 +1,160 @@
+{
+  "format": "game/1",
+  "id": "wexley",
+  "title": "The Keeper of Wexley Hall",
+  "description": "A museum of curiosities is closing, and its exhibits move at night. Keep the hall until dawn: watch, listen and keep the doors.",
+  "dimension": "3d",
+  "family": "horror",
+  "library": "1.4",
+  "entry": "src/main.ts",
+  "modules": [
+    {
+      "path": "src/main.ts"
+    }
+  ],
+  "data": {
+    "data/models.json": {
+      "schema": "models"
+    },
+    "data/environments.json": {
+      "schema": "environments"
+    },
+    "data/building.json": {
+      "schema": "horror.building"
+    },
+    "data/threats.json": {
+      "schema": "horror.threats"
+    },
+    "data/story.json": {
+      "schema": "horror.story"
+    },
+    "data/tuning.json": {
+      "schema": "horror.tuning"
+    },
+    "data/nights/1-inventory.json": {
+      "schema": "horror.night"
+    }
+  },
+  "assets": {
+    "amb-hall": {
+      "kind": "music"
+    },
+    "bang": {
+      "kind": "sound"
+    },
+    "breaker": {
+      "kind": "sound"
+    },
+    "breath": {
+      "kind": "sound"
+    },
+    "cam-switch": {
+      "kind": "sound"
+    },
+    "catch": {
+      "kind": "sound"
+    },
+    "click": {
+      "kind": "sound"
+    },
+    "clock-chime": {
+      "kind": "sound"
+    },
+    "cupboard": {
+      "kind": "sound"
+    },
+    "dawn-chime": {
+      "kind": "sound"
+    },
+    "diver": {
+      "kind": "model"
+    },
+    "door-open": {
+      "kind": "sound"
+    },
+    "door-shut": {
+      "kind": "sound"
+    },
+    "lamplighter": {
+      "kind": "model"
+    },
+    "locked": {
+      "kind": "sound"
+    },
+    "moth": {
+      "kind": "model"
+    },
+    "override": {
+      "kind": "sound"
+    },
+    "panel": {
+      "kind": "sound"
+    },
+    "ping": {
+      "kind": "sound"
+    },
+    "power-down": {
+      "kind": "sound"
+    },
+    "shutter-down": {
+      "kind": "sound"
+    },
+    "shutter-up": {
+      "kind": "sound"
+    },
+    "solved": {
+      "kind": "sound"
+    },
+    "stairs": {
+      "kind": "sound"
+    },
+    "step-run": {
+      "kind": "sound"
+    },
+    "step-water": {
+      "kind": "sound"
+    },
+    "step": {
+      "kind": "sound"
+    },
+    "sting-1": {
+      "kind": "sound"
+    },
+    "take": {
+      "kind": "sound"
+    },
+    "torch": {
+      "kind": "sound"
+    },
+    "troupe-a": {
+      "kind": "model"
+    },
+    "troupe-b": {
+      "kind": "model"
+    },
+    "troupe-c": {
+      "kind": "model"
+    },
+    "warden": {
+      "kind": "model"
+    },
+    "wax-creak": {
+      "kind": "sound"
+    },
+    "wrong": {
+      "kind": "sound"
+    }
+  },
+  "save": {
+    "maxBytes": 4096
+  },
+  "content": {
+    "scary": 3,
+    "violence": 1,
+    "jumpScares": 2,
+    "gentle": {
+      "scary": 2,
+      "jumpScares": 0
+    }
+  }
+}

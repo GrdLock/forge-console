@@ -1,0 +1,412 @@
+{
+  "floors": [
+    {
+      "id": "ground",
+      "level": 0,
+      "rows": [
+        "##################################",
+        "#.........#...........h###########",
+        "#.........#............###########",
+        "#.........#..c......c..#..########",
+        "#.........#............#..########",
+        "#.........#............d..########",
+        "#.........d............#..########",
+        "#h........#............#..########",
+        "#.........#..c......c..#..########",
+        "#.........#............#.h########",
+        "#.........#............#..########",
+        "#.........#............#..########",
+        "##d#############...#####..########",
+        "#...########...........#..#.....##",
+        "#...########...........#..d.....##",
+        "#...########...........#..#.....##",
+        "#...########...........#..#.....##",
+        "#...###....#...........#..########",
+        "#.....S....S...........d..########",
+        "#...###....#...........#..#.....##",
+        "#...###....#...........#..#.....##",
+        "#...########...........#..d.....##",
+        "#...########...........#..#.....##",
+        "#...########h..........#..#....h##",
+        "#..h########...........#..########",
+        "#################H################",
+        "##################################"
+      ],
+      "zones": [
+        {
+          "id": "west-gallery",
+          "name": "room.west-gallery",
+          "rect": [1, 1, 9, 11],
+          "floor": "parquet",
+          "wall": "wallpaper",
+          "dado": "panelling",
+          "ceiling": "ceiling",
+          "height": 4.6,
+          "wallTint": "#5a3a3c",
+          "light": "#1a1210",
+          "ambience": "amb-hall"
+        },
+        {
+          "id": "wax-hall",
+          "name": "room.wax-hall",
+          "rect": [11, 1, 12, 11],
+          "floor": "marble",
+          "wall": "plaster",
+          "dado": "panelling",
+          "ceiling": "ceiling",
+          "height": 5.2,
+          "wallTint": "#6a6458",
+          "light": "#141210",
+          "ambience": "amb-hall"
+        },
+        {
+          "id": "entrance",
+          "name": "room.entrance",
+          "rect": [12, 13, 11, 12],
+          "floor": "tiles",
+          "wall": "wallpaper",
+          "dado": "panelling",
+          "ceiling": "ceiling",
+          "height": 6,
+          "wallTint": "#2f3f36",
+          "light": "#12140f",
+          "ambience": "amb-hall"
+        },
+        {
+          "id": "lodge",
+          "name": "room.lodge",
+          "rect": [7, 17, 4, 4],
+          "floor": "carpet",
+          "wall": "panelling",
+          "ceiling": "plaster",
+          "height": 2.8,
+          "floorTint": "#5a2a22",
+          "light": "#2a1a0e",
+          "ambience": "amb-hall",
+          "safe": true
+        },
+        {
+          "id": "west-corridor",
+          "name": "room.west-corridor",
+          "rect": [1, 13, 3, 12],
+          "floor": "carpet",
+          "wall": "wallpaper",
+          "dado": "panelling",
+          "ceiling": "plaster",
+          "height": 3.4,
+          "floorTint": "#3a2a40",
+          "wallTint": "#4e4636",
+          "light": "#100e0c",
+          "ambience": "amb-hall"
+        },
+        {
+          "id": "east-corridor",
+          "name": "room.east-corridor",
+          "rect": [24, 3, 2, 22],
+          "floor": "parquet",
+          "wall": "plaster",
+          "ceiling": "plaster",
+          "height": 3.4,
+          "wallTint": "#5d564a",
+          "light": "#0f0e0c",
+          "ambience": "amb-hall"
+        },
+        {
+          "id": "fuse-room",
+          "name": "room.fuse-room",
+          "rect": [27, 13, 5, 4],
+          "floor": "concrete",
+          "wall": "brick",
+          "ceiling": "concrete",
+          "height": 3,
+          "light": "#0c0c0c",
+          "ambience": "amb-hall"
+        },
+        {
+          "id": "store",
+          "name": "room.store",
+          "rect": [27, 19, 5, 5],
+          "floor": "concrete",
+          "wall": "plaster",
+          "ceiling": "concrete",
+          "height": 3,
+          "wallTint": "#585246",
+          "light": "#0c0c0b",
+          "ambience": "amb-hall"
+        }
+      ]
+    }
+  ],
+  "stairs": [],
+  "fixtures": [
+    {
+      "at": [17, 18],
+      "h": 5.2,
+      "kind": "chandelier",
+      "color": "#ffcf8a",
+      "range": 16,
+      "circuit": "main"
+    },
+    {
+      "at": [12.6, 15],
+      "h": 2.6,
+      "kind": "sconce",
+      "color": "#ffb870",
+      "range": 7,
+      "circuit": "main"
+    },
+    {
+      "at": [22.4, 15],
+      "h": 2.6,
+      "kind": "sconce",
+      "color": "#ffb870",
+      "range": 7,
+      "circuit": "main"
+    },
+    {
+      "at": [17, 24.5],
+      "h": 3.6,
+      "kind": "exit-sign",
+      "color": "#3aff7a",
+      "range": 3,
+      "circuit": "emergency"
+    },
+    {
+      "at": [13, 3],
+      "h": 2.3,
+      "kind": "case-light",
+      "color": "#ffe2b0",
+      "range": 4,
+      "circuit": "cases"
+    },
+    {
+      "at": [13, 8],
+      "h": 2.3,
+      "kind": "case-light",
+      "color": "#ffe2b0",
+      "range": 4,
+      "circuit": "cases",
+      "flicker": 0.4
+    },
+    {
+      "at": [20, 3],
+      "h": 2.3,
+      "kind": "case-light",
+      "color": "#ffe2b0",
+      "range": 4,
+      "circuit": "cases"
+    },
+    {
+      "at": [20, 8],
+      "h": 2.3,
+      "kind": "case-light",
+      "color": "#ffe2b0",
+      "range": 4,
+      "circuit": "cases"
+    },
+    {
+      "at": [16.5, 5.5],
+      "h": 4.9,
+      "kind": "tube",
+      "color": "#d8e6ff",
+      "range": 10,
+      "circuit": "main"
+    },
+    {
+      "at": [5, 3],
+      "h": 3.2,
+      "kind": "sconce",
+      "color": "#ffbf80",
+      "range": 7,
+      "circuit": "main"
+    },
+    {
+      "at": [5, 9],
+      "h": 3.2,
+      "kind": "sconce",
+      "color": "#ffbf80",
+      "range": 7,
+      "circuit": "main",
+      "flicker": 0.15
+    },
+    {
+      "at": [2, 16],
+      "h": 3,
+      "kind": "bulb",
+      "color": "#ffc27a",
+      "range": 6,
+      "circuit": "main"
+    },
+    {
+      "at": [2, 22],
+      "h": 3,
+      "kind": "bulb",
+      "color": "#ffc27a",
+      "range": 6,
+      "circuit": "main",
+      "flicker": 0.3
+    },
+    {
+      "at": [24.5, 6],
+      "h": 3,
+      "kind": "bulb",
+      "color": "#ffc27a",
+      "range": 6,
+      "circuit": "main"
+    },
+    {
+      "at": [24.5, 14],
+      "h": 3,
+      "kind": "bulb",
+      "color": "#ffc27a",
+      "range": 6,
+      "circuit": "main"
+    },
+    {
+      "at": [24.5, 22],
+      "h": 3,
+      "kind": "bulb",
+      "color": "#ffc27a",
+      "range": 6,
+      "circuit": "main"
+    },
+    {
+      "at": [29, 14],
+      "h": 2.4,
+      "kind": "work-lamp",
+      "color": "#fff0c8",
+      "range": 6,
+      "circuit": "main"
+    },
+    {
+      "at": [29, 21],
+      "h": 2.8,
+      "kind": "tube",
+      "color": "#d0e0f0",
+      "range": 7,
+      "circuit": "main",
+      "flicker": 0.5
+    },
+    {
+      "at": [9, 18],
+      "h": 1.1,
+      "kind": "desk-lamp",
+      "color": "#ffb060",
+      "range": 6,
+      "circuit": "lodge"
+    }
+  ],
+  "cameras": [
+    {
+      "id": "cam-entrance",
+      "name": "cam.entrance",
+      "at": [22.4, 13.6],
+      "h": 5,
+      "yaw": -135,
+      "pitch": -24,
+      "fov": 80
+    },
+    {
+      "id": "cam-wax",
+      "name": "cam.wax",
+      "at": [11.6, 1.6],
+      "h": 4.6,
+      "yaw": 45,
+      "pitch": -22,
+      "fov": 80
+    },
+    {
+      "id": "cam-gallery",
+      "name": "cam.gallery",
+      "at": [9.4, 11.4],
+      "h": 4,
+      "yaw": -140,
+      "pitch": -20,
+      "fov": 78
+    },
+    {
+      "id": "cam-corridor",
+      "name": "cam.corridor",
+      "at": [25.4, 3.6],
+      "h": 3,
+      "yaw": 180,
+      "pitch": -14,
+      "fov": 70
+    }
+  ],
+  "props": [
+    {
+      "model": "warden",
+      "at": [21.2, 14.2],
+      "yaw": -135
+    },
+    {
+      "model": "diver",
+      "at": [12.8, 21.5],
+      "yaw": 90
+    },
+    {
+      "model": "troupe-a",
+      "at": [13, 8],
+      "yaw": 90,
+      "h": 0.3
+    },
+    {
+      "model": "troupe-b",
+      "at": [20, 8],
+      "yaw": -90,
+      "h": 0.3
+    },
+    {
+      "model": "troupe-c",
+      "at": [20, 3],
+      "yaw": -90,
+      "h": 0.3
+    },
+    {
+      "model": "moth",
+      "at": [13, 3],
+      "yaw": 90,
+      "h": 1.2,
+      "scale": 0.6
+    }
+  ],
+  "doors": [
+    {
+      "id": "lodge-left",
+      "at": [6, 18]
+    },
+    {
+      "id": "lodge-right",
+      "at": [11, 18]
+    },
+    {
+      "id": "front",
+      "at": [17, 25],
+      "locked": true
+    },
+    {
+      "id": "store",
+      "at": [26, 21]
+    }
+  ],
+  "points": {
+    "lodge-seat": [8.5, 19],
+    "lodge-door": [9, 18],
+    "left-wait": [5, 18],
+    "right-wait": [12, 18],
+    "lamplighter-home": [16.5, 3.4],
+    "front-door": [17, 24],
+    "fuse-room": [29, 15],
+    "west-end": [2, 23]
+  },
+  "lodge": {
+    "seat": [8.5, 19],
+    "facing": -90,
+    "left": "lodge-left",
+    "right": "lodge-right",
+    "leftWait": [5, 18],
+    "rightWait": [12, 18]
+  },
+  "environment": "hall"
+}

@@ -1,0 +1,524 @@
+{
+  "title": "night.1.title",
+  "subtitle": "night.1.subtitle",
+  "adds": "night.1.adds",
+  "challenge": 1,
+  "signature": "watch",
+  "new": {
+    "threat": "lamplighter",
+    "tool": "torch",
+    "room": "wax-hall"
+  },
+  "hourSeconds": 70,
+  "rounds": 4,
+  "start": {
+    "at": "lodge-seat",
+    "facing": 0,
+    "items": [],
+    "flags": [],
+    "battery": 1,
+    "torch": false
+  },
+  "tasks": [
+    {
+      "id": "order",
+      "text": "task.order",
+      "hint": "hint.order"
+    },
+    {
+      "id": "torch",
+      "text": "task.torch",
+      "hint": "hint.torch"
+    },
+    {
+      "id": "cameras",
+      "text": "task.cameras",
+      "hint": "hint.cameras"
+    },
+    {
+      "id": "tag",
+      "text": "task.tag",
+      "hint": "hint.tag",
+      "done": {
+        "flag": "tagged"
+      }
+    },
+    {
+      "id": "locker",
+      "text": "task.locker",
+      "hint": "hint.locker"
+    },
+    {
+      "id": "fuses",
+      "text": "task.fuses",
+      "hint": "hint.fuses"
+    }
+  ],
+  "interact": [
+    {
+      "id": "work-order",
+      "at": [10, 19],
+      "h": 0.8,
+      "kind": "note",
+      "prompt": "prompt.read",
+      "do": [
+        {
+          "read": "note.work-order"
+        },
+        {
+          "flag": "order"
+        }
+      ]
+    },
+    {
+      "id": "logbook",
+      "at": [7, 20],
+      "h": 0.8,
+      "kind": "note",
+      "prompt": "prompt.logbook",
+      "do": [
+        {
+          "read": "note.logbook"
+        }
+      ]
+    },
+    {
+      "id": "torch",
+      "at": [7, 17],
+      "h": 1.4,
+      "kind": "pickup",
+      "prompt": "prompt.torch",
+      "if": {
+        "flag": "order"
+      },
+      "do": [
+        {
+          "give": "torch"
+        },
+        {
+          "flag": "torch"
+        },
+        {
+          "sub": "sub.torch"
+        }
+      ]
+    },
+    {
+      "id": "monitor",
+      "at": [10, 20],
+      "h": 1,
+      "kind": "switch",
+      "prompt": "prompt.monitor",
+      "if": {
+        "flag": "torch"
+      },
+      "once": false,
+      "do": [
+        {
+          "monitor": true
+        },
+        {
+          "flag": "cameras"
+        }
+      ]
+    },
+    {
+      "id": "card",
+      "at": [17, 2],
+      "h": 1.2,
+      "kind": "card",
+      "prompt": "prompt.card",
+      "do": [
+        {
+          "read": "card.lamplighter"
+        }
+      ]
+    },
+    {
+      "id": "tag-1",
+      "at": [14, 3],
+      "h": 1,
+      "kind": "switch",
+      "prompt": "prompt.tag",
+      "if": {
+        "flag": "cameras"
+      },
+      "do": [
+        {
+          "flag": "tag-1"
+        },
+        {
+          "sub": "sub.tag",
+          "secs": 2.5
+        },
+        {
+          "sound": "click"
+        }
+      ]
+    },
+    {
+      "id": "tag-2",
+      "at": [19, 8],
+      "h": 1,
+      "kind": "switch",
+      "prompt": "prompt.tag",
+      "if": {
+        "flag": "tag-1"
+      },
+      "do": [
+        {
+          "flag": "tag-2"
+        },
+        {
+          "sub": "sub.tag",
+          "secs": 2.5
+        },
+        {
+          "sound": "click"
+        }
+      ]
+    },
+    {
+      "id": "tag-3",
+      "at": [14, 8],
+      "h": 1,
+      "kind": "switch",
+      "prompt": "prompt.tag",
+      "if": {
+        "flag": "tag-2"
+      },
+      "do": [
+        {
+          "flag": "tagged"
+        },
+        {
+          "sound": "click"
+        }
+      ]
+    },
+    {
+      "id": "clock",
+      "at": [22, 20],
+      "h": 1.6,
+      "kind": "note",
+      "prompt": "prompt.clock",
+      "clue": "locker",
+      "once": false,
+      "do": [
+        {
+          "read": "note.clock"
+        }
+      ]
+    },
+    {
+      "id": "locker",
+      "at": [31, 21],
+      "h": 1.2,
+      "kind": "panel",
+      "prompt": "prompt.locker",
+      "puzzle": "locker",
+      "if": {
+        "flag": "torch"
+      },
+      "once": false
+    },
+    {
+      "id": "chart",
+      "at": [27, 13],
+      "h": 1.5,
+      "kind": "note",
+      "prompt": "prompt.chart",
+      "clue": "fuses",
+      "once": false,
+      "do": [
+        {
+          "read": "note.fuses"
+        }
+      ]
+    },
+    {
+      "id": "fusebox",
+      "at": [31, 14],
+      "h": 1.4,
+      "kind": "panel",
+      "prompt": "prompt.fusebox",
+      "puzzle": "fuses",
+      "if": {
+        "all": [
+          {
+            "flag": "blackout"
+          },
+          {
+            "has": "fuse"
+          }
+        ]
+      },
+      "once": false
+    },
+    {
+      "id": "fusebox-early",
+      "at": [31, 14],
+      "h": 1.4,
+      "kind": "switch",
+      "prompt": "prompt.fusebox",
+      "if": {
+        "not": {
+          "all": [
+            {
+              "flag": "blackout"
+            },
+            {
+              "has": "fuse"
+            }
+          ]
+        }
+      },
+      "once": false,
+      "do": [
+        {
+          "sub": "sub.fusebox-early",
+          "secs": 3
+        }
+      ]
+    },
+    {
+      "id": "portrait",
+      "at": [5, 1],
+      "h": 1.8,
+      "kind": "card",
+      "prompt": "prompt.portrait",
+      "do": [
+        {
+          "read": "note.portrait"
+        }
+      ]
+    },
+    {
+      "id": "front",
+      "at": [17, 24],
+      "h": 1.2,
+      "kind": "exit",
+      "prompt": "prompt.front",
+      "once": false,
+      "do": [
+        {
+          "sub": "sub.front",
+          "secs": 3
+        }
+      ]
+    },
+    {
+      "id": "desk",
+      "at": [8, 20],
+      "h": 0.8,
+      "kind": "desk",
+      "prompt": "prompt.desk",
+      "if": {
+        "flag": "fuses"
+      },
+      "once": false
+    },
+    {
+      "id": "hide-1",
+      "at": [1, 7],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-2",
+      "at": [22, 1],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-3",
+      "at": [12, 23],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-4",
+      "at": [25, 9],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-5",
+      "at": [31, 23],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    },
+    {
+      "id": "hide-6",
+      "at": [3, 24],
+      "h": 1,
+      "kind": "hide",
+      "prompt": "prompt.hide",
+      "once": false
+    }
+  ],
+  "threats": [
+    {
+      "id": "lamplighter",
+      "at": "lamplighter-home",
+      "wake": {
+        "flag": "cameras"
+      }
+    }
+  ],
+  "events": [
+    {
+      "on": {
+        "flag": "cameras"
+      },
+      "do": [
+        {
+          "sub": "sub.cameras",
+          "secs": 5
+        }
+      ]
+    },
+    {
+      "on": {
+        "flag": "tagged"
+      },
+      "do": [
+        {
+          "light": ["main", false]
+        },
+        {
+          "light": ["cases", false]
+        },
+        {
+          "flag": "blackout"
+        },
+        {
+          "sub": "sub.blackout",
+          "secs": 5
+        },
+        {
+          "checkpoint": true
+        }
+      ]
+    },
+    {
+      "on": {
+        "flag": "locker"
+      },
+      "do": [
+        {
+          "checkpoint": true
+        }
+      ]
+    },
+    {
+      "on": {
+        "zone": "wax-hall"
+      },
+      "do": [
+        {
+          "sub": "sub.wax-hall",
+          "secs": 4
+        }
+      ]
+    },
+    {
+      "on": {
+        "hour": 2
+      },
+      "do": [
+        {
+          "scare": "far-bang"
+        }
+      ]
+    }
+  ],
+  "puzzles": [
+    {
+      "id": "locker",
+      "kind": "keypad",
+      "length": 4,
+      "title": "panel.locker",
+      "do": [
+        {
+          "flag": "locker"
+        },
+        {
+          "give": "fuse"
+        },
+        {
+          "battery": 0.6
+        },
+        {
+          "sub": "sub.locker",
+          "secs": 4
+        }
+      ]
+    },
+    {
+      "id": "fuses",
+      "kind": "diagram",
+      "length": 5,
+      "title": "panel.fuses",
+      "do": [
+        {
+          "light": ["main", true]
+        },
+        {
+          "light": ["cases", true]
+        },
+        {
+          "flag": "fuses"
+        },
+        {
+          "sub": "sub.fuses",
+          "secs": 5
+        },
+        {
+          "checkpoint": true
+        }
+      ]
+    }
+  ],
+  "scares": [
+    {
+      "id": "far-bang",
+      "kind": "bang",
+      "sound": "bang"
+    }
+  ],
+  "lastHour": {
+    "seconds": 120,
+    "plan": [
+      {
+        "t": 14,
+        "who": "lamplighter",
+        "door": "left"
+      },
+      {
+        "t": 52,
+        "who": "lamplighter",
+        "door": "left"
+      },
+      {
+        "t": 88,
+        "who": "lamplighter",
+        "door": "left"
+      }
+    ],
+    "wait": 7,
+    "power": 0.8
+  },
+  "dawn": "dawn.1",
+  "music": null
+}

@@ -1,0 +1,25 @@
+{
+  "lamplighter": {
+    "name": "threat.lamplighter",
+    "card": "card.lamplighter",
+    "rule": "rule.lamplighter",
+    "model": "lamplighter",
+    "height": 2.1,
+    "speed": {
+      "patrol": 1.1,
+      "chase": 2.7
+    },
+    "hear": 0.6,
+    "seeLit": 14,
+    "seeDark": 6,
+    "fov": 200,
+    "traits": {
+      "statue": true
+    },
+    "lose": 8,
+    "reach": 0.95,
+    "loop": "wax-creak",
+    "alert": "breath",
+    "walk": "walk"
+  }
+}

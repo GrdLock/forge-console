@@ -1,0 +1,91 @@
+{
+  "lamplighter": {
+    "gltf": "lamplighter",
+    "size": [0.45, 2.1, 0.45],
+    "shadow": 0.6,
+    "animations": {
+      "idle": "idle",
+      "walk": "walk",
+      "run": "run",
+      "reach": "reach",
+      "scare": "scare"
+    }
+  },
+  "diver": {
+    "gltf": "diver",
+    "size": [0.5, 1.95, 0.5],
+    "shadow": 0.65,
+    "animations": {
+      "idle": "idle",
+      "walk": "walk",
+      "run": "run",
+      "reach": "reach",
+      "scare": "scare"
+    }
+  },
+  "moth": {
+    "gltf": "moth",
+    "size": [1.2, 0.6, 0.8],
+    "shadow": 1.3499999999999999,
+    "animations": {
+      "idle": "idle",
+      "scare": "scare",
+      "hang": "hang",
+      "fly": "fly"
+    }
+  },
+  "troupe-a": {
+    "gltf": "troupe-a",
+    "size": [0.3, 1.2, 0.25],
+    "shadow": 0.44999999999999996,
+    "animations": {
+      "idle": "idle",
+      "walk": "walk",
+      "run": "run",
+      "reach": "reach",
+      "scare": "scare",
+      "crawl": "crawl",
+      "hang": "hang"
+    }
+  },
+  "troupe-b": {
+    "gltf": "troupe-b",
+    "size": [0.3, 1.2, 0.25],
+    "shadow": 0.44999999999999996,
+    "animations": {
+      "idle": "idle",
+      "walk": "walk",
+      "run": "run",
+      "reach": "reach",
+      "scare": "scare",
+      "crawl": "crawl",
+      "hang": "hang"
+    }
+  },
+  "troupe-c": {
+    "gltf": "troupe-c",
+    "size": [0.3, 1.2, 0.25],
+    "shadow": 0.44999999999999996,
+    "animations": {
+      "idle": "idle",
+      "walk": "walk",
+      "run": "run",
+      "reach": "reach",
+      "scare": "scare",
+      "crawl": "crawl",
+      "hang": "hang"
+    }
+  },
+  "warden": {
+    "gltf": "warden",
+    "size": [0.45, 2, 0.4],
+    "shadow": 0.6,
+    "animations": {
+      "idle": "idle",
+      "walk": "walk",
+      "run": "run",
+      "reach": "reach",
+      "scare": "scare"
+    }
+  }
+}
