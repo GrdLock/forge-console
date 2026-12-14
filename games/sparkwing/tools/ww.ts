@@ -90,29 +90,29 @@ const below = (image: string, alpha = 0.5): Layer => ({
   place: "low",
 });
 export const WW_BACKGROUNDS = {
-  "ww-coast": sky("#7f8e94", "#b4bcbc", [shadows(0.4), wisps("cloud-day", 0.3)]),
+  "ww-coast": sky("#7f8e94", "#b4bcbc", [shadows(0.24), wisps("cloud-day", 0.3)]),
   "ww-fjord": sky("#5e6a72", "#9aa4a8", [
     below("cloud-thin", 0.22),
-    shadows(0.4),
+    shadows(0.24),
     wisps("cloud-thin", 0.3),
   ]),
   "ww-delta": sky("#8a8466", "#c0b48a", [
     below("cloud-thin", 0.18),
-    shadows(0.35),
+    shadows(0.21),
     wisps("cloud-thin", 0.25),
   ]),
   "ww-ice": sky("#7a8a96", "#c8d2d8", [
     below("cloud-thin", 0.25),
-    shadows(0.3),
+    shadows(0.18),
     wisps("cloud-day", 0.3),
   ]),
   "ww-docks": sky("#0c1018", "#1c2230", [below("cloud-night", 0.3), wisps("cloud-night", 0.35)]),
   "ww-storm": sky("#3e4448", "#8a7a5a", [
-    shadows(0.5),
+    shadows(0.3),
     below("cloud-storm", 0.35),
     wisps("cloud-storm", 0.35),
   ]),
-  "ww-moon": sky("#0a1020", "#1c2840", [shadows(0.4), wisps("cloud-night", 0.4)]),
+  "ww-moon": sky("#0a1020", "#1c2840", [shadows(0.24), wisps("cloud-night", 0.4)]),
 };
 
 /** The drawing style: soft edges, no cartoon eye, period lettering by role. */

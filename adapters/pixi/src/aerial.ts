@@ -500,7 +500,8 @@ export class AerialTileLayer {
 
   /** Where an edge between two tile centres is crossed, nudged along it so outlines wander. */
   private mid(kind: "h" | "v", x: number, y: number, seed: number): number {
-    return (hash(x, y, seed * 7 + (kind === "h" ? 1 : 2)) - 0.5) * K * 0.34;
+    // soft edges wander further, so a staircase of tiles reads as a ragged natural line
+    return (hash(x, y, seed * 7 + (kind === "h" ? 1 : 2)) - 0.5) * K * (this.soft ? 0.62 : 0.34);
   }
 
   /**
