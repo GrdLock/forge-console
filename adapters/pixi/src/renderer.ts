@@ -48,6 +48,10 @@ export interface PixiRenderer {
     mostBullets: number;
     /** Bullet looks that drew as nothing. */
     emptyBullets: readonly string[];
+    /** Screen texts that didn't fit their panel even at 60% (the walk fails on any). */
+    textSpill: readonly string[];
+    /** Texts shrunk to fit, with how far (for tuning a game's words and panels). */
+    textFitted: readonly string[];
   };
   /** The package's decoded pictures. */
   readonly images: ImageBank;
@@ -230,7 +234,15 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
   spriteLayer.addChild(groundShadows, lowHolder, bullets.root);
   lowHolder.addChild(aerialSky.low);
 
-  const stats = { sprites: 0, drawn: 0, bullets: 0, mostBullets: 0, emptyBullets: [] as string[] };
+  const stats = {
+    sprites: 0,
+    drawn: 0,
+    bullets: 0,
+    mostBullets: 0,
+    emptyBullets: [] as string[],
+    textSpill: [] as string[],
+    textFitted: [] as string[],
+  };
   const templates = new Map<string, LookTemplate>();
   const silhouettes = new Map<string, LookTemplate>();
   function silhouetteFor(name: string, color: string): LookTemplate | null {
@@ -360,14 +372,95 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
         node.style = look.style;
       }
       node.anchor.set(t.anchor === "l" ? 0 : t.anchor === "r" ? 1 : 0.5, 0.5);
+      node.scale.set(1);
       node.alpha = t.alpha ?? 1;
       node.visible = true;
       if (world) node.position.set(t.x * TILE_PX, t.y * TILE_PX);
       else node.position.set(t.x, t.y);
       void zoom;
     }
+    shownScreen = si;
     for (let i = si; i < screenTexts.length; i++) screenTexts[i]!.node.visible = false;
     for (let i = wi; i < worldTexts.length; i++) worldTexts[i]!.node.visible = false;
+  }
+
+  let shownScreen = 0;
+
+  // ---- text fits its panel ---------------------------------------------------------------------
+  /**
+   * Every screen text is measured with the font it is drawn in and must stay inside the panel
+   * under it (the smallest HUD look that holds its anchor and is big enough to be a panel), or
+   * inside the screen when it is on none. One that doesn't fit is shrunk to fit, down to 60%;
+   * past that it is noted in `stats.textSpill`, which the walk fails on.
+   */
+  const panelBounds = new Map<string, { x: number; y: number; w: number; h: number }>();
+  const spills = new Set<string>();
+  const fitted = new Set<string>();
+  const PAD = 3;
+  function fitTexts(): void {
+    const panels: { l: number; t: number; r: number; b: number; area: number; look: string }[] = [];
+    for (const v of hudViews) {
+      const root = v.view.root;
+      if (!root.visible || root.alpha < 0.3) continue;
+      let lb = panelBounds.get(v.look);
+      if (!lb) {
+        const b = root.getLocalBounds();
+        lb = { x: b.x, y: b.y, w: b.width, h: b.height };
+        panelBounds.set(v.look, lb);
+      }
+      const k = root.scale.x;
+      const w = lb.w * k;
+      const h = lb.h * k;
+      // a box text sits in: not a highlight bar under one line, a plane or a marker
+      if (w < 120 || h < 48) continue;
+      const l = root.position.x + lb.x * k;
+      const t = root.position.y + lb.y * k;
+      panels.push({ l, t, r: l + w, b: t + h, area: w * h, look: v.look });
+    }
+    for (let i = 0; i < shownScreen; i++) {
+      const node = screenTexts[i]!.node;
+      if (!node.visible || node.alpha < 0.05 || !node.text) continue;
+      const x = node.position.x;
+      const y = node.position.y;
+      // a text scrolling in or out (the credits) is not fitted while it is off the screen
+      if (y < 0 || y > HEIGHT) continue;
+      let box = { l: 0, t: 0, r: WIDTH, b: HEIGHT, look: "" };
+      let best = Infinity;
+      for (const p of panels)
+        if (
+          x > p.l + PAD * 2 &&
+          x < p.r - PAD * 2 &&
+          y > p.t + PAD &&
+          y < p.b - PAD &&
+          p.area < best
+        ) {
+          best = p.area;
+          box = p;
+        }
+      const w = node.width;
+      const h = node.height;
+      if (w <= 0 || h <= 0) continue;
+      const ax = node.anchor.x;
+      // room each side of the anchor, inside the box less a small margin
+      const left = x - box.l - PAD;
+      const right = box.r - x - PAD;
+      const roomW = ax === 0 ? right : ax === 1 ? left : 2 * Math.min(left, right);
+      // on the open screen only the width counts: a line may pass the top or the bottom edge
+      const roomH =
+        best === Infinity ? Infinity : 2 * Math.min(y - box.t - PAD / 2, box.b - y - PAD / 2);
+      const k = Math.max(0, Math.min(1, roomW / w, roomH / h));
+      if (k >= 1) continue;
+      node.scale.set(Math.max(0.6, k));
+      if (fitted.size < 80) {
+        fitted.add(`${Math.round(k * 100)}% "${node.text.slice(0, 40)}"`);
+        stats.textFitted = [...fitted];
+      }
+      if (k < 0.6 && spills.size < 40) {
+        const where = best === Infinity ? "the screen" : `its panel (${box.look})`;
+        spills.add(`"${node.text.slice(0, 40)}" overruns ${where} (needs ${Math.round(100 / k)}%)`);
+        stats.textSpill = [...spills];
+      }
+    }
   }
 
   // ---- hud -----------------------------------------------------------------------------------
@@ -589,6 +682,7 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
     effects.update(dt);
     drawTexts(frame.texts, zoom);
     drawHud(frame.hud);
+    fitTexts();
     drawOverlay(frame.overlay);
     if (pixelTexture) app.renderer.render({ container: pixelRoot, target: pixelTexture });
     for (const s of frame.sounds) audio.play(s);

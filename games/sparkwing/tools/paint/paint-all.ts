@@ -51,10 +51,10 @@ const jobs: Job[] = [
   { id: "ui-side", scale: 80, paint: () => plate(4, 18, 201, "#3e4030", "#24261e") },
   { id: "ui-box", scale: 80, paint: () => plate(3.4, 2.4, 202) },
   { id: "ui-box-tall", scale: 80, paint: () => plate(3.4, 4.6, 203) },
-  { id: "ui-menu", scale: 80, paint: () => plate(9, 7.5, 204) },
-  { id: "ui-menu-small", scale: 80, paint: () => plate(7, 4.2, 205) },
-  { id: "ui-menu-wide", scale: 80, paint: () => plate(16, 10, 206) },
-  { id: "ui-story", scale: 80, paint: () => paper(22, 3.4, 207) },
+  { id: "ui-menu", scale: 80, paint: () => plate(10, 8, 204) },
+  { id: "ui-menu-small", scale: 80, paint: () => plate(9, 5.2, 205) },
+  { id: "ui-menu-wide", scale: 80, paint: () => plate(17, 11, 206) },
+  { id: "ui-story", scale: 80, paint: () => paper(24, 4, 207) },
   // the story's and the fight's small pieces, one 128 px frame each, in CAST order
   { id: "cast", scale: 80, grid: [128, 128], paint: () => sheet(128, 128, paintCast()) },
   // the HUD marks share one sheet, one 64 px frame each, in MARKS order (pip, pip-empty, bomb, life)

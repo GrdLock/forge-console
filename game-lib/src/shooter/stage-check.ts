@@ -401,6 +401,7 @@ export function checkShooter(input: CheckInput): string[] {
     err("hangar: no colour owned from the start");
   if (cat.tuning.flyover) needLook(cat.tuning.flyover.look, "the strike's flyover");
   if (cat.tuning.muzzle) needLook(cat.tuning.muzzle, "the guns' muzzle flash");
+  if (cat.world.titleArt) needLook(cat.world.titleArt, "the title picture");
   if (
     cat.tuning.clear &&
     !(BUILTIN_SOUNDS as readonly string[]).includes(cat.tuning.clear) &&

@@ -25,7 +25,7 @@
  * Needs Playwright's Chromium (a headed window, so the frame loop runs). Starts the dev page for
  * the game's dimension on a port of its own. Screenshots land in `.forge/walk/`.
  */
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium, type Page } from "playwright";
 import { readGameFolder } from "./game-folder.ts";
@@ -58,7 +58,14 @@ type Forge = {
     levels: { workerMs: number; pageMs: number }[];
   };
   info: { faults: number };
-  renderer?: { stats: { mostBullets: number; emptyBullets: string[] } };
+  renderer?: {
+    stats: {
+      mostBullets: number;
+      emptyBullets: string[];
+      textSpill?: string[];
+      textFitted?: string[];
+    };
+  };
   test(call: string, args?: unknown[]): Promise<unknown>;
 };
 const problems: string[] = [];
@@ -187,7 +194,7 @@ async function walkRacer(): Promise<void> {
       await menus(page);
       await race(page);
     }
-    await page.context().close();
+    await closePage(page);
   }
 }
 
@@ -318,7 +325,7 @@ async function walkPlatformer(): Promise<void> {
       await press(page, t, "Space"); // the last row leaves the level for the map
       await press(page, t, "KeyJ");
     }
-    await page.context().close();
+    await closePage(page);
   }
 }
 
@@ -392,7 +399,7 @@ async function walkAdventure(): Promise<void> {
       await press(page, t, "KeyJ"); // No
       await expectScreen(page, t, "title");
     }
-    await page.context().close();
+    await closePage(page);
   }
 }
 
@@ -459,7 +466,7 @@ async function walkShooter(): Promise<void> {
       await press(page, t, "KeyJ"); // No
       await expectScreen(page, t, "title");
     }
-    await page.context().close();
+    await closePage(page);
   }
   await walkShooterRun();
 }
@@ -474,11 +481,18 @@ async function walkShooterRun(): Promise<void> {
   const t = "the whole run";
   const page = await open(t);
   const fly = (seconds: number) =>
-    page.evaluate(
-      (s) =>
-        (globalThis as never as { __forge: Forge }).__forge.test("fly", [s]) as Promise<string>,
-      seconds,
-    );
+    page
+      .evaluate(
+        (s) =>
+          (globalThis as never as { __forge: Forge }).__forge.test("fly", [s]) as Promise<string>,
+        seconds,
+      )
+      .catch(async (e: unknown) => {
+        const why = await page
+          .evaluate(() => (globalThis as never as { __forge: Forge }).__forge.host.stopReason)
+          .catch(() => null);
+        throw new Error(`${String(e)}; stop: ${why ?? "?"}`);
+      });
   await press(page, t, "Space", 500); // New game
   await press(page, t, "KeyJ", 500, 0); // skip the story
   await until(page, t, "Space", "play", 3);
@@ -494,7 +508,7 @@ async function walkShooterRun(): Promise<void> {
     const s = (await state(page)).screen;
     if (s === "title" && pictured.has("credits")) break;
     if (s === "play") {
-      await fly(15);
+      await fly(3);
       await page.waitForTimeout(80);
       continue;
     }
@@ -516,6 +530,24 @@ async function walkShooterRun(): Promise<void> {
   if (guns && guns.mostBullets === 0) problems.push(`${t}: no bullet was ever drawn`);
   if (guns?.emptyBullets.length)
     problems.push(`${t}: bullet looks drew as nothing: ${guns.emptyBullets.join(", ")}`);
+  await closePage(page);
+}
+
+/**
+ * Closes a page after the text check: on a 2D page every screen text is measured in its own font
+ * against the panel under it, and one that can't fit even shrunk is a problem.
+ */
+const fittedTexts = new Set<string>();
+async function closePage(page: Page): Promise<void> {
+  const text = await page
+    .evaluate(() => {
+      const f = (globalThis as never as { __forge: Forge }).__forge;
+      const st = f.renderer?.stats;
+      return st ? { spill: st.textSpill ?? [], fitted: st.textFitted ?? [] } : null;
+    })
+    .catch(() => null);
+  for (const s of text?.spill ?? []) problems.push(`${game}: text ${s}`);
+  for (const s of text?.fitted ?? []) fittedTexts.add(s);
   await page.context().close();
 }
 
@@ -582,7 +614,7 @@ async function walkRacerStarts(): Promise<void> {
     await press(page, id, "Space", 800);
     await begin(`trial ${id}`, id);
   }
-  await page.context().close();
+  await closePage(page);
 }
 
 /**
@@ -608,7 +640,7 @@ async function walkHorror(): Promise<void> {
     await press(page, t, "Space", 2500);
     await expectScreen(page, t, "night");
     if (way === "skip") {
-      await page.context().close();
+      await closePage(page);
       continue;
     }
     await shot(page, "night");
@@ -649,7 +681,7 @@ async function walkHorror(): Promise<void> {
     await press(page, t, "Space", 800);
     await expectScreen(page, t, "card");
     await shot(page, "card-2");
-    await page.context().close();
+    await closePage(page);
   }
 }
 
@@ -676,7 +708,7 @@ async function walkHorrorStarts(): Promise<void> {
     await shot(page, `slow-${id}`);
     await noteBuild(page, id);
   }
-  await page.context().close();
+  await closePage(page);
 }
 
 /** The throttled adventure walk: the title, the story, play, then every chapter start. */
@@ -704,7 +736,7 @@ async function walkAdventureStarts(): Promise<void> {
     await hold(page, id, ["ArrowRight"], 800);
     await noteBuild(page, `chapter ${id}`);
   }
-  await page.context().close();
+  await closePage(page);
 }
 
 /** The throttled platformer walk: the title, the map, a level with keys, then every level. */
@@ -737,7 +769,7 @@ async function walkPlatformerStarts(): Promise<void> {
     await hold(page, id, ["ArrowRight"], 800);
     await noteBuild(page, `level ${id}`);
   }
-  await page.context().close();
+  await closePage(page);
 }
 
 try {
@@ -766,6 +798,13 @@ try {
 }
 
 console.log(`${game}: ${steps} steps on the real page, screenshots in .forge/walk/`);
+if (fittedTexts.size) {
+  // texts the renderer shrank to fit their panels: fine, but worth a look when words change
+  writeFileSync(resolve(out, `${game}-text-fit.txt`), [...fittedTexts].sort().join("\n") + "\n");
+  console.log(
+    `${fittedTexts.size} text(s) shrunk to fit, listed in .forge/walk/${game}-text-fit.txt`,
+  );
+}
 if (buildTimes.length) {
   console.log(`\nLevel build times at ${throttle}x CPU, ${fpsCap} fps page (ms):`);
   console.log("  start".padEnd(24) + "worker step".padStart(12) + "page build".padStart(12));

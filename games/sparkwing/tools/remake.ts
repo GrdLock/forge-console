@@ -224,6 +224,12 @@ export function remakeLooks(old: Record<string, Look>): Record<string, Look> {
     const done = recolour(old[name], period);
     if (done) out[name] = done;
   }
+  // the painted title, the whole screen
+  if (IMAGES.title)
+    out["title-art"] = {
+      size: [16, 18],
+      parts: [{ shapes: [{ t: "image", img: "title", frame: 0, x: -16, y: -18, w: 32, h: 18 }] }],
+    };
   // the marsh's fog: banks of painted mist (drawn four at a time, stretched 2.4 wide)
   if (IMAGES["fog-bank"])
     out.fog = {
@@ -350,7 +356,24 @@ export const STAGE_LOOK: Record<string, { theme: string; background: string; mus
   tower: { theme: "ww-storm", background: "ww-storm", music: "ww-storm" },
   starlight: { theme: "ww-moon", background: "ww-moon", music: "ww-moon" },
 };
+/**
+ * Stage layouts re-cut for the period look: tile characters swapped where the old stage's ground
+ * doesn't suit its new place. Corvane's Anchorage was a sky fortress on clouds; it is now the
+ * Armada's anchorage, so its clouds and open sky are sea and its dirt is harbour shallows; Kessel Fjord's floor was dirt, which the
+ * fjord paints as snow, so its narrows are fjord water between the cliffs. Neither tile blocks
+ * anything, so the flying, the gaps and the forks are the same.
+ */
+const RECUT: Record<string, Record<string, string>> = {
+  tower: { c: "~", " ": "~", ",": "-" },
+  canyon: { ",": "~" },
+};
+
 export function remakeStage(id: string, stage: Record<string, unknown>): Record<string, unknown> {
   const look = STAGE_LOOK[id];
-  return look ? { ...stage, ...look, bossMusic: "ww-boss" } : stage;
+  const swap = RECUT[id];
+  const rows =
+    swap && Array.isArray(stage.rows)
+      ? (stage.rows as string[]).map((r) => [...r].map((ch) => swap[ch] ?? ch).join(""))
+      : stage.rows;
+  return look ? { ...stage, ...look, rows, bossMusic: "ww-boss" } : stage;
 }

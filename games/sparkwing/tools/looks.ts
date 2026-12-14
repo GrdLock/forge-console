@@ -1779,16 +1779,20 @@ add(
 );
 panel("hud-box", 3.4, 2.4);
 panel("hud-box-tall", 3.4, 4.6);
-panel("menu-panel", 9, 7.5);
-panel("menu-wide", 16, 10);
-panel("menu-small", 7, 4.2);
-panel("story-box", 22, 3.4);
+// sized for the screens' layouts: a menu's items, the cursor and the text all sit inside
+panel("menu-panel", 10, 8);
+panel("menu-wide", 17, 11);
+panel("menu-small", 9, 5.2);
+panel("story-box", 24, 4);
 add(
   "cursor",
-  [4, 0.7],
+  [4.6, 1.05],
   [
     part(
-      [rect(-4, -0.7, 8, 0.7, "#ffd23f", 0.35), rect(-3.85, -0.6, 7.7, 0.5, "#3a2a6a", 0.25, null)],
+      [
+        rect(-4.6, -1.05, 9.2, 1.05, "#ffd23f", 0.5),
+        rect(-4.45, -0.93, 8.9, 0.81, "#3a2a6a", 0.4, null),
+      ],
       { anim: anim({ idle: { sx: [0.015, 6] } }) },
     ),
   ],

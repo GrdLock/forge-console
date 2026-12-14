@@ -1403,8 +1403,8 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
     y0 = 250,
     gap = 58,
   ): void {
-    icon(c, items.length > 5 ? "menu-wide" : "menu-panel", 640, 360);
-    text(c, titleKey, 640, y0 - 70, 44, "c", undefined, "#ffe9b0");
+    icon(c, "menu-wide", 640, y0 - 100 + ((items.length - 1) * gap + 170) / 2, 0.8);
+    text(c, titleKey, 640, y0 - 64, 42, "c", undefined, "#ffe9b0");
     items.forEach((it, i) => {
       const y = y0 + i * gap;
       if (i === cursor) icon(c, "cursor", 640, y + 2);
@@ -1414,6 +1414,12 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
 
   function titleCanvas(c: Canvas): void {
     menuCanvas();
+    const art = cat.world.titleArt;
+    if (art) {
+      icon(c, art, 640, 360);
+      titleMenu(c, 960, 400, 44, 0.92);
+      return;
+    }
     // the Sparkwing flies over the harbour, banking now and then
     const t = menuT;
     c.sprites.push({
@@ -1449,23 +1455,31 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
     });
     icon(c, "logo-wings", 640, 150);
     text(c, cat.world.title, 640, 132, 58, "c", undefined, "#fff4d0");
+    titleMenu(c, 640, 330, 50, 1);
+  }
+
+  /** The title's menu (or the new-campaign question), its panel round its items. */
+  function titleMenu(c: Canvas, x: number, y0: number, gap: number, k: number): void {
+    const size = Math.round(28 * Math.min(1, k + 0.1));
     if (screen === "confirm") {
-      icon(c, "menu-panel", 640, 440, 0.9);
-      text(c, "ui.confirm-new", 640, 372, 24, "c", undefined, "#ffe9b0", 1, { wrap: 270 });
+      icon(c, "menu-panel", x, y0 + 110, 0.9 * k);
+      text(c, "ui.confirm-new", x, y0 + 50, 24, "c", undefined, "#ffe9b0", 1, {
+        wrap: Math.round(320 * k),
+      });
       [0, 1].forEach((i) => {
-        const y = 478 + i * 52;
-        if (i === cursor) icon(c, "cursor", 640, y + 2, 0.7);
-        text(c, i === 0 ? "ui.yes" : "ui.no", 640, y, 30, "c");
+        const y = y0 + 150 + Math.round(i * 52 * k);
+        if (i === cursor) icon(c, "cursor", x, y + 2, 0.7);
+        text(c, i === 0 ? "ui.yes" : "ui.no", x, y, size, "c");
       });
       hint(c, "ui.menu-hint");
       return;
     }
     const items = titleItems();
-    icon(c, "menu-panel", 640, 470, 0.92);
+    icon(c, "menu-panel", x, y0 + ((items.length - 1) * gap) / 2, k);
     items.forEach((it, i) => {
-      const y = 330 + i * 50;
-      if (i === cursor) icon(c, "cursor", 640, y + 2, 0.85);
-      text(c, it.key, 640, y, 28, "c", undefined, i === cursor ? "#ffffff" : "#e6dccb");
+      const y = y0 + i * gap;
+      if (i === cursor) icon(c, "cursor", x, y + 2, 0.85 * k);
+      text(c, it.key, x, y, size, "c", undefined, i === cursor ? "#ffffff" : "#e6dccb");
     });
     hint(c, "ui.title-hint");
   }
@@ -1487,13 +1501,13 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
         t: menuT + i,
       });
     icon(c, "story-box", 640, 600);
-    if (p.speaker) icon(c, p.speaker, 250, 600, 1.6);
+    if (p.speaker) icon(c, p.speaker, 230, 600, 1.6);
     const typed = storyT * 60 * 1.4;
-    text(c, p.text, p.speaker ? 330 : 240, 560, 28, "l", undefined, "#ffffff", 1, {
+    text(c, p.text, p.speaker ? 310 : 210, 596, 26, "l", undefined, "#ffffff", 1, {
       chars: typed,
-      wrap: p.speaker ? 700 : 800,
+      wrap: p.speaker ? 760 : 860,
     });
-    text(c, "ui.next", 1060, 660, 20, "r", undefined, "#ccddee", 0.5 + 0.5 * Math.sin(tick / 15));
+    text(c, "ui.next", 1090, 664, 18, "r", undefined, "#ccddee", 0.5 + 0.5 * Math.sin(tick / 15));
     hint(c, "ui.skip", 40);
   }
 
@@ -1501,31 +1515,31 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
     const id = order[run!.stage]!;
     const spec = stageSpec(id).spec;
     const k = Math.min(1, introT * 3) * Math.min(1, (3.2 - introT) * 3);
-    icon(c, "menu-small", 640, 300, 1.1, k);
-    text(c, "ui.stage-n", 640, 246, 24, "c", [run!.stage + 1], "#ffd98a", k);
-    text(c, spec.title, 640, 290, 44, "c", undefined, "#ffffff", k);
-    text(c, spec.goal, 640, 340, 24, "c", undefined, "#e6dccb", k, { wrap: 380 });
+    icon(c, "menu-small", 640, 290, 1.25, k);
+    text(c, "ui.stage-n", 640, 196, 22, "c", [run!.stage + 1], "#ffd98a", k);
+    text(c, spec.title, 640, 236, 38, "c", undefined, "#ffffff", k);
+    text(c, spec.goal, 640, 318, 22, "c", undefined, "#e6dccb", k, { wrap: 400 });
     if (spec.radio) {
-      icon(c, "story-box", 640, 610, 0.9, k);
-      icon(c, "nana", 300, 610, 1.3, k);
-      text(c, spec.radio, 370, 588, 24, "l", undefined, "#ffffff", k, {
+      icon(c, "story-box", 640, 600, 0.9, k);
+      icon(c, "nana", 270, 600, 1.3, k);
+      text(c, spec.radio, 340, 596, 23, "l", undefined, "#ffffff", k, {
         chars: introT * 60 * 1.6,
-        wrap: 600,
+        wrap: 700,
       });
     }
   }
 
   function pauseCanvas(c: Canvas): void {
-    list(c, pauseItems(), "ui.paused", 290, 62);
+    list(c, pauseItems(), "ui.paused", 290, 56);
     hint(c, "ui.pause-hint");
   }
 
   function yesNo(c: Canvas, titleKey: string, sub?: string): void {
-    icon(c, "menu-small", 640, 360, 1.1);
-    text(c, titleKey, 640, 290, 38, "c", undefined, "#ffe9b0", 1, { wrap: 330 });
-    if (sub) text(c, sub, 640, 336, 22, "c", undefined, "#e6dccb", 1, { wrap: 330 });
+    icon(c, "menu-small", 640, 360, 1.2);
+    text(c, titleKey, 640, 268, 34, "c", undefined, "#ffe9b0", 1, { wrap: 380 });
+    if (sub) text(c, sub, 640, 322, 20, "c", undefined, "#e6dccb", 1, { wrap: 380 });
     [0, 1].forEach((i) => {
-      const y = 390 + i * 54;
+      const y = 392 + i * 48;
       if (i === cursor) icon(c, "cursor", 640, y + 2, 0.7);
       text(c, i === 0 ? "ui.yes" : "ui.no", 640, y, 30, "c");
     });
@@ -1535,8 +1549,8 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
     const r = results!;
     const spec = stageSpec(r.stage).spec;
     icon(c, "menu-wide", 640, 360);
-    text(c, "ui.results", 640, 130, 40, "c", undefined, "#ffe9b0");
-    text(c, spec.title, 640, 176, 28, "c");
+    text(c, "ui.results", 640, 180, 38, "c", undefined, "#ffe9b0");
+    text(c, spec.title, 640, 222, 26, "c");
     const rows: [string, number | string, boolean][] = [
       ["ui.r-score", r.score, true],
       ["ui.r-beaten", r.beaten, true],
@@ -1548,29 +1562,29 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
     rows.forEach(([key, value, isNum], i) => {
       const at = 0.35 + i * 0.4;
       if (r.t < at) return;
-      const y = 236 + i * 48;
+      const y = 268 + i * 40;
       text(c, key, 430, y, 26, "l", undefined, "#e6dccb");
       if (isNum) num(c, Math.min(1, (r.t - at) / 0.4) * (value as number), 850, y, 28, "r");
       else text(c, value as string, 850, y, 28, "r");
     });
     if (r.t > 2.9) {
-      icon(c, "rank-s", 640, 560, 1.2);
-      text(c, RANK_KEY[r.rank], 640, 546, 52, "c", undefined, "#2a1f3d");
+      icon(c, "rank-s", 640, 528, 1.1);
+      text(c, RANK_KEY[r.rank], 640, 516, 48, "c", undefined, "#2a1f3d");
       if (r.newBest && tick % 40 < 30)
-        text(c, "ui.new-best", 840, 560, 28, "c", undefined, "#ffe27a");
+        text(c, "ui.new-best", 820, 528, 26, "c", undefined, "#ffe27a");
     }
     hint(c, "ui.results-hint", 690);
   }
 
   function callsignCanvas(c: Canvas): void {
     icon(c, "menu-wide", 640, 360);
-    text(c, "ui.new-high", 640, 140, 38, "c", undefined, "#ffe9b0");
-    num(c, callsignFor, 640, 190, 34);
+    text(c, "ui.new-high", 640, 186, 36, "c", undefined, "#ffe9b0");
+    num(c, callsignFor, 640, 232, 32);
     cat.world.callsigns.forEach((k, i) => {
-      const x = 340 + (i % 4) * 200;
-      const y = 270 + Math.floor(i / 4) * 70;
-      if (i === cursor) icon(c, "cursor", x, y + 2, 0.45);
-      text(c, k, x, y, 28, "c", undefined, i === cursor ? "#ffffff" : "#e6dccb");
+      const x = 640 + ((i % 4) - 1.5) * 150;
+      const y = 300 + Math.floor(i / 4) * 64;
+      if (i === cursor) icon(c, "cursor", x, y + 2, 0.4);
+      text(c, k, x, y, 24, "c", undefined, i === cursor ? "#ffffff" : "#e6dccb");
     });
     hint(c, "ui.callsign-hint", 690);
   }
@@ -1595,16 +1609,16 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
     const cur = items[cursor];
     const at = cur ? cat.world.map[cur.id] : undefined;
     if (at) icon(c, craftLook(), at[0], at[1] - 44 + Math.sin(tick / 12) * 4, 0.9);
-    icon(c, "menu-small", 640, 600, 1.05);
+    icon(c, "menu-small", 640, 580, 1);
     if (cur) {
       const spec = stageSpec(cur.id).spec;
       if (cur.open) {
-        text(c, spec.title, 640, 550, 32, "c");
+        text(c, spec.title, 640, 548, 28, "c");
         const best = save.best[cur.id];
-        text(c, "ui.best-score", 560, 600, 24, "c", [best?.s ?? 0], "#e6dccb");
-        if (best?.r) text(c, RANK_KEY[best.r], 720, 600, 30, "c", undefined, "#ffe27a");
-        icon(c, best?.f ? "hud-feather" : "hud-feather-empty", 780, 600);
-      } else text(c, "ui.locked", 640, 570, 30, "c", undefined, "#b8b0c8");
+        text(c, "ui.best-score", 580, 604, 24, "c", [best?.s ?? 0], "#e6dccb");
+        if (best?.r) text(c, RANK_KEY[best.r], 710, 604, 30, "c", undefined, "#ffe27a");
+        icon(c, best?.f ? "hud-feather" : "hud-feather-empty", 760, 604);
+      } else text(c, "ui.locked", 640, 580, 30, "c", undefined, "#b8b0c8");
     } else {
       text(c, "ui.back", 640, 580, 32, "c");
     }
@@ -1614,10 +1628,10 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
   function scoresCanvas(c: Canvas): void {
     menuCanvas();
     icon(c, "menu-wide", 640, 360);
-    text(c, "ui.scores-title", 640, 130, 42, "c", undefined, "#ffe9b0");
-    if (!save.high.length) text(c, "ui.scores-empty", 640, 330, 28, "c", undefined, "#e6dccb");
+    text(c, "ui.scores-title", 640, 180, 40, "c", undefined, "#ffe9b0");
+    if (!save.high.length) text(c, "ui.scores-empty", 640, 360, 28, "c", undefined, "#e6dccb");
     save.high.slice(0, HIGH_ROWS).forEach((h, i) => {
-      const y = 220 + i * 70;
+      const y = 250 + i * 60;
       num(c, i + 1, 380, y, 30, "c", "#ffd98a");
       const cs = cat.world.callsigns[h.callsign];
       if (cs) text(c, cs, 470, y, 30, "l");
@@ -1631,18 +1645,18 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
   function hangarCanvas(c: Canvas): void {
     menuCanvas();
     icon(c, "menu-wide", 640, 360);
-    text(c, "ui.hangar-title", 640, 130, 42, "c", undefined, "#ffe9b0");
+    text(c, "ui.hangar-title", 640, 180, 40, "c", undefined, "#ffe9b0");
     colours.forEach((col, i) => {
-      const x = 340 + (i % 4) * 200;
-      const y = 250 + Math.floor(i / 4) * 150;
+      const x = 640 + ((i % 4) - 1.5) * 150;
+      const y = 262 + Math.floor(i / 4) * 130;
       const own = save.own.includes(col.id);
       icon(c, col.look, x, y, i === cursor ? 1.5 : 1.2, own ? 1 : 0.3);
       text(
         c,
         own ? col.name : "ui.locked",
         x,
-        y + 62,
-        22,
+        y + 70,
+        20,
         "c",
         undefined,
         save.col === col.id ? "#ffe27a" : "#e6dccb",
@@ -1650,8 +1664,8 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
       if (i === cursor) icon(c, "sparkle-ring", x, y, 1.1);
     });
     const back = cursor === colours.length;
-    if (back) icon(c, "cursor", 640, 582, 0.6);
-    text(c, "ui.back", 640, 580, 28, "c");
+    if (back) icon(c, "cursor", 640, 528, 0.6);
+    text(c, "ui.back", 640, 526, 28, "c");
     const sel = colours[cursor];
     if (sel && !save.own.includes(sel.id)) {
       const u = sel.unlock;
@@ -1708,7 +1722,7 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
         if (screen === "pause") pauseCanvas(c);
         if (screen === "keep") yesNo(c, "ui.keep-going", "ui.keep-going-sub");
         if (screen === "offer") yesNo(c, "ui.helper-offer", "ui.helper-offer-sub");
-        if (screen !== "play") hint(c, "ui.menu-hint");
+        if (screen === "keep" || screen === "offer") hint(c, "ui.menu-hint");
         break;
       case "intro":
         playCanvas(c);
@@ -1748,7 +1762,8 @@ export const createShooterRuntime: RuntimeFactory = (ctx: RuntimeContext): GameI
       screen !== "offer" &&
       screen !== "intro" &&
       screen !== "results" &&
-      screen !== "callsign"
+      screen !== "callsign" &&
+      !(cat.world.titleArt && (screen === "title" || screen === "confirm"))
     )
       sidePanels(c);
     const f: FrameScene = {

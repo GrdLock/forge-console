@@ -61,14 +61,13 @@ export const TEXT: Record<string, string> = {
   "ui.keep-flying": "Keep flying",
   "ui.helper-on": "Helper mode: on",
   "ui.helper-off": "Helper mode: off",
-  "ui.restart-cp": "Back to the last checkpoint",
-  "ui.back-title": "Back to the title",
+  "ui.restart-cp": "Last checkpoint",
+  "ui.back-title": "Quit to title",
   "ui.pause-hint": "{btn:a} pick   {btn:back} keep flying",
   "ui.keep-going": "Fly again?",
   "ui.keep-going-sub": "A fresh plane from the last checkpoint. Your score stays.",
   "ui.helper-offer": "Try helper mode?",
-  "ui.helper-offer-sub":
-    "More armour plates and slower fire. You can turn it off in the pause menu.",
+  "ui.helper-offer-sub": "More armour and slower fire. Turn it off from the pause menu.",
   // results and scores
   "ui.results": "Mission report",
   "ui.r-score": "Score",
@@ -275,6 +274,7 @@ export const WORLD = {
   stages: [...STAGES],
   bonus: BONUS,
   titleScene: { stage: "harbour", row: 170 },
+  titleArt: "title-art",
   callsigns: CALLSIGNS.map((c) => `cs.${c}`),
   // the sorties on the map (screen pixels, between the side panels): up the coast
   map: {

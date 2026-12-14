@@ -122,9 +122,9 @@
   "tx-storm-shallow": [256, 256],
   "ui-box": [272, 192],
   "ui-box-tall": [272, 368],
-  "ui-menu": [720, 600],
-  "ui-menu-small": [560, 336],
-  "ui-menu-wide": [1280, 800],
+  "ui-menu": [800, 640],
+  "ui-menu-small": [720, 416],
+  "ui-menu-wide": [1360, 880],
   "ui-side": [320, 1440],
-  "ui-story": [1760, 272]
+  "ui-story": [1920, 320]
 }

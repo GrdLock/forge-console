@@ -6,6 +6,7 @@
     "stage": "harbour",
     "row": 170
   },
+  "titleArt": "title-art",
   "callsigns": [
     "cs.kestrel",
     "cs.ranger",

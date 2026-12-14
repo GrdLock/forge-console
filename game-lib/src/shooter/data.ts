@@ -540,6 +540,12 @@ export const worldSchema = z
     bonus: id.optional(),
     /** The stage and row seen behind the title, and where the craft flies over it. */
     titleScene: z.object({ stage: id, row: int(0, 399) }).strict(),
+    /**
+     * A painted title picture (a HUD look 32 by 18 tiles, the whole screen) with the game's name
+     * in it: drawn in place of the title text, the emblem and the side panels, with the menu at
+     * the right.
+     */
+    titleArt: id.optional(),
     /** Friendly names for the high-score table (text keys; never typed by the player). */
     callsigns: z.array(textKey).min(4).max(16),
     /** Where each stage sits on the stage-select map (screen pixels). */
