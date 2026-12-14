@@ -17253,5 +17253,2012 @@
         }
       }
     ]
+  },
+  "ww-side-panel": {
+    "size": [2, 18],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "ui-side",
+            "frame": 0,
+            "x": -2,
+            "y": -18,
+            "w": 4,
+            "h": 18
+          }
+        ]
+      }
+    ]
+  },
+  "ww-hud-box": {
+    "size": [1.7, 2.4],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "ui-box",
+            "frame": 0,
+            "x": -1.7,
+            "y": -2.4,
+            "w": 3.4,
+            "h": 2.4
+          }
+        ]
+      }
+    ]
+  },
+  "ww-hud-box-tall": {
+    "size": [1.7, 4.6],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "ui-box-tall",
+            "frame": 0,
+            "x": -1.7,
+            "y": -4.6,
+            "w": 3.4,
+            "h": 4.6
+          }
+        ]
+      }
+    ]
+  },
+  "ww-menu-panel": {
+    "size": [4.5, 7.5],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "ui-menu",
+            "frame": 0,
+            "x": -4.5,
+            "y": -7.5,
+            "w": 9,
+            "h": 7.5
+          }
+        ]
+      }
+    ]
+  },
+  "ww-menu-small": {
+    "size": [3.5, 4.2],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "ui-menu-small",
+            "frame": 0,
+            "x": -3.5,
+            "y": -4.2,
+            "w": 7,
+            "h": 4.2
+          }
+        ]
+      }
+    ]
+  },
+  "ww-menu-wide": {
+    "size": [8, 10],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "ui-menu-wide",
+            "frame": 0,
+            "x": -8,
+            "y": -10,
+            "w": 16,
+            "h": 10
+          }
+        ]
+      }
+    ]
+  },
+  "ww-story-box": {
+    "size": [11, 3.4],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "ui-story",
+            "frame": 0,
+            "x": -11,
+            "y": -3.4,
+            "w": 22,
+            "h": 3.4
+          }
+        ]
+      }
+    ]
+  },
+  "ww-hud-pip": {
+    "size": [0.4, 0.8],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "hud-marks",
+            "frame": 0,
+            "x": -0.4,
+            "y": -0.8,
+            "w": 0.8,
+            "h": 0.8
+          }
+        ]
+      }
+    ]
+  },
+  "ww-hud-pip-empty": {
+    "size": [0.4, 0.8],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "hud-marks",
+            "frame": 1,
+            "x": -0.4,
+            "y": -0.8,
+            "w": 0.8,
+            "h": 0.8
+          }
+        ]
+      }
+    ]
+  },
+  "ww-hud-bomb": {
+    "size": [0.4, 0.8],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "hud-marks",
+            "frame": 2,
+            "x": -0.4,
+            "y": -0.8,
+            "w": 0.8,
+            "h": 0.8
+          }
+        ]
+      }
+    ]
+  },
+  "ww-hud-life": {
+    "size": [0.4, 0.8],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "hud-marks",
+            "frame": 3,
+            "x": -0.4,
+            "y": -0.8,
+            "w": 0.8,
+            "h": 0.8
+          }
+        ]
+      }
+    ]
+  },
+  "ww-flak": {
+    "size": [0.135, 0.135],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "bullet-flak",
+            "frame": 0,
+            "x": -0.225,
+            "y": -0.225,
+            "w": 0.45,
+            "h": 0.45
+          }
+        ]
+      }
+    ]
+  },
+  "ww-flak-big": {
+    "size": [0.21, 0.21],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "bullet-flak-big",
+            "frame": 0,
+            "x": -0.35,
+            "y": -0.35,
+            "w": 0.7,
+            "h": 0.7
+          }
+        ]
+      }
+    ]
+  },
+  "ww-s-tracer": {
+    "size": [0.06, 0.18],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "bullet-s-tracer",
+            "frame": 0,
+            "x": -0.1,
+            "y": -0.3,
+            "w": 0.2,
+            "h": 0.6
+          }
+        ]
+      }
+    ]
+  },
+  "ww-shell": {
+    "size": [0.105, 0.105],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "bullet-shell",
+            "frame": 0,
+            "x": -0.175,
+            "y": -0.175,
+            "w": 0.35,
+            "h": 0.35
+          }
+        ]
+      }
+    ]
+  },
+  "ww-tracer": {
+    "size": [0.06, 0.15],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "bullet-tracer",
+            "frame": 0,
+            "x": -0.1,
+            "y": -0.25,
+            "w": 0.2,
+            "h": 0.5
+          }
+        ]
+      }
+    ]
+  },
+  "ww-ammo": {
+    "size": [0.12, 0.12],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "item-ammo",
+            "frame": 0,
+            "x": -0.15,
+            "y": -0.15,
+            "w": 0.3,
+            "h": 0.3
+          }
+        ]
+      }
+    ]
+  },
+  "ww-badge": {
+    "size": [0.13999999999999999, 0.13999999999999999],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "item-badge",
+            "frame": 0,
+            "x": -0.175,
+            "y": -0.175,
+            "w": 0.35,
+            "h": 0.35
+          }
+        ]
+      }
+    ]
+  },
+  "ww-can-cannon": {
+    "size": [0.2, 0.2],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "item-can-cannon",
+            "frame": 0,
+            "x": -0.25,
+            "y": -0.25,
+            "w": 0.5,
+            "h": 0.5
+          }
+        ]
+      }
+    ]
+  },
+  "ww-can-guns": {
+    "size": [0.2, 0.2],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "item-can-guns",
+            "frame": 0,
+            "x": -0.25,
+            "y": -0.25,
+            "w": 0.5,
+            "h": 0.5
+          }
+        ]
+      }
+    ]
+  },
+  "ww-can-rockets": {
+    "size": [0.2, 0.2],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "item-can-rockets",
+            "frame": 0,
+            "x": -0.25,
+            "y": -0.25,
+            "w": 0.5,
+            "h": 0.5
+          }
+        ]
+      }
+    ]
+  },
+  "ww-flare": {
+    "size": [0.13999999999999999, 0.13999999999999999],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "item-flare",
+            "frame": 0,
+            "x": -0.175,
+            "y": -0.175,
+            "w": 0.35,
+            "h": 0.35
+          }
+        ]
+      }
+    ]
+  },
+  "ww-goldwings": {
+    "size": [0.18000000000000002, 0.18000000000000002],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "item-goldwings",
+            "frame": 0,
+            "x": -0.225,
+            "y": -0.225,
+            "w": 0.45,
+            "h": 0.45
+          }
+        ]
+      }
+    ]
+  },
+  "ww-plate": {
+    "size": [0.13999999999999999, 0.13999999999999999],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "item-plate",
+            "frame": 0,
+            "x": -0.175,
+            "y": -0.175,
+            "w": 0.35,
+            "h": 0.35
+          }
+        ]
+      }
+    ]
+  },
+  "ww-strike": {
+    "size": [0.16000000000000003, 0.16000000000000003],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "item-strike",
+            "frame": 0,
+            "x": -0.2,
+            "y": -0.2,
+            "w": 0.4,
+            "h": 0.4
+          }
+        ]
+      }
+    ]
+  },
+  "ww-armourcar": {
+    "size": [0.32000000000000006, 0.32000000000000006],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "part-armourcar",
+            "frame": 0,
+            "x": -0.4,
+            "y": -0.4,
+            "w": 0.8,
+            "h": 0.8
+          }
+        ]
+      }
+    ]
+  },
+  "ww-coastgun": {
+    "size": [0.5599999999999999, 0.5599999999999999],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "part-coastgun",
+            "frame": 0,
+            "x": -0.7,
+            "y": -0.7,
+            "w": 1.4,
+            "h": 1.4
+          }
+        ]
+      }
+    ]
+  },
+  "ww-cranegun": {
+    "size": [0.5599999999999999, 0.5599999999999999],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "part-cranegun",
+            "frame": 0,
+            "x": -0.7,
+            "y": -0.7,
+            "w": 1.4,
+            "h": 1.4
+          }
+        ]
+      }
+    ]
+  },
+  "ww-flakpit": {
+    "size": [0.4, 0.4],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "part-flakpit",
+            "frame": 0,
+            "x": -0.5,
+            "y": -0.5,
+            "w": 1,
+            "h": 1
+          }
+        ]
+      }
+    ]
+  },
+  "ww-funnel": {
+    "size": [0.24, 0.24],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "part-funnel",
+            "frame": 0,
+            "x": -0.3,
+            "y": -0.3,
+            "w": 0.6,
+            "h": 0.6
+          }
+        ]
+      }
+    ]
+  },
+  "ww-pillbox": {
+    "size": [0.4, 0.4],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "part-pillbox",
+            "frame": 0,
+            "x": -0.5,
+            "y": -0.5,
+            "w": 1,
+            "h": 1
+          }
+        ]
+      }
+    ]
+  },
+  "ww-railgun": {
+    "size": [0.6400000000000001, 0.6400000000000001],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "part-railgun",
+            "frame": 0,
+            "x": -0.8,
+            "y": -0.8,
+            "w": 1.6,
+            "h": 1.6
+          }
+        ]
+      }
+    ]
+  },
+  "ww-searchlight": {
+    "size": [0.32000000000000006, 0.32000000000000006],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "part-searchlight",
+            "frame": 0,
+            "x": -0.4,
+            "y": -0.4,
+            "w": 0.8,
+            "h": 0.8
+          }
+        ]
+      }
+    ]
+  },
+  "ww-turret-big": {
+    "size": [0.5599999999999999, 0.5599999999999999],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "part-turret-big",
+            "frame": 0,
+            "x": -0.7,
+            "y": -0.7,
+            "w": 1.4,
+            "h": 1.4
+          }
+        ]
+      }
+    ]
+  },
+  "ww-turret-flak": {
+    "size": [0.24, 0.24],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "part-turret-flak",
+            "frame": 0,
+            "x": -0.3,
+            "y": -0.3,
+            "w": 0.6,
+            "h": 0.6
+          }
+        ]
+      }
+    ]
+  },
+  "ww-turret-mid": {
+    "size": [0.4, 0.4],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "part-turret-mid",
+            "frame": 0,
+            "x": -0.5,
+            "y": -0.5,
+            "w": 1,
+            "h": 1
+          }
+        ]
+      }
+    ]
+  },
+  "ww-turret-small": {
+    "size": [0.24, 0.24],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "part-turret-small",
+            "frame": 0,
+            "x": -0.3,
+            "y": -0.3,
+            "w": 0.6,
+            "h": 0.6
+          }
+        ]
+      }
+    ]
+  },
+  "ww-albatross": {
+    "size": [1.44, 1.44],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-albatross",
+            "frame": 0,
+            "x": -2,
+            "y": -2,
+            "w": 4,
+            "h": 4
+          }
+        ],
+        "frames": {
+          "hurt": {
+            "list": [1, 0],
+            "fps": 10
+          },
+          "hit": {
+            "list": [1]
+          }
+        }
+      },
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-albatross",
+            "frame": 2,
+            "x": -2,
+            "y": -2,
+            "w": 4,
+            "h": 4
+          }
+        ],
+        "frames": {
+          "idle": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "run": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "jump": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "fall": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hurt": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hit": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "attack": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "special": {
+            "list": [2, 3, 4],
+            "fps": 30
+          }
+        },
+        "z": 1
+      }
+    ]
+  },
+  "ww-bulwark": {
+    "size": [1.7999999999999998, 1.7999999999999998],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-bulwark",
+            "frame": 0,
+            "x": -2.5,
+            "y": -2.5,
+            "w": 5,
+            "h": 5
+          }
+        ],
+        "frames": {
+          "hurt": {
+            "list": [1, 0],
+            "fps": 10
+          },
+          "hit": {
+            "list": [1]
+          }
+        }
+      },
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-bulwark",
+            "frame": 2,
+            "x": -2.5,
+            "y": -2.5,
+            "w": 5,
+            "h": 5
+          }
+        ],
+        "frames": {
+          "idle": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "run": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "jump": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "fall": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hurt": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hit": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "attack": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "special": {
+            "list": [2, 3, 4],
+            "fps": 30
+          }
+        },
+        "z": 1
+      }
+    ]
+  },
+  "ww-corvid": {
+    "size": [0.792, 0.792],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-corvid",
+            "frame": 0,
+            "x": -1.1,
+            "y": -1.1,
+            "w": 2.2,
+            "h": 2.2
+          }
+        ],
+        "frames": {
+          "hurt": {
+            "list": [1, 0],
+            "fps": 10
+          },
+          "hit": {
+            "list": [1]
+          }
+        }
+      },
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-corvid",
+            "frame": 2,
+            "x": -1.1,
+            "y": -1.1,
+            "w": 2.2,
+            "h": 2.2
+          }
+        ],
+        "frames": {
+          "idle": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "run": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "jump": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "fall": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hurt": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hit": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "attack": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "special": {
+            "list": [2, 3, 4],
+            "fps": 30
+          }
+        },
+        "z": 1
+      }
+    ]
+  },
+  "ww-hake": {
+    "size": [0.504, 0.504],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-hake",
+            "frame": 0,
+            "x": -0.7,
+            "y": -0.7,
+            "w": 1.4,
+            "h": 1.4
+          }
+        ],
+        "frames": {
+          "hurt": {
+            "list": [1, 0],
+            "fps": 10
+          },
+          "hit": {
+            "list": [1]
+          }
+        }
+      },
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-hake",
+            "frame": 2,
+            "x": -0.7,
+            "y": -0.7,
+            "w": 1.4,
+            "h": 1.4
+          }
+        ],
+        "frames": {
+          "idle": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "run": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "jump": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "fall": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hurt": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hit": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "attack": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "special": {
+            "list": [2, 3, 4],
+            "fps": 30
+          }
+        },
+        "z": 1
+      }
+    ]
+  },
+  "ww-marlin": {
+    "size": [0.72, 0.72],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-marlin",
+            "frame": 0,
+            "x": -1,
+            "y": -1,
+            "w": 2,
+            "h": 2
+          }
+        ],
+        "frames": {
+          "hurt": {
+            "list": [1, 0],
+            "fps": 10
+          },
+          "hit": {
+            "list": [1]
+          }
+        }
+      },
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-marlin",
+            "frame": 2,
+            "x": -1,
+            "y": -1,
+            "w": 2,
+            "h": 2
+          }
+        ],
+        "frames": {
+          "idle": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "run": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "jump": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "fall": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hurt": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hit": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "attack": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "special": {
+            "list": [2, 3, 4],
+            "fps": 30
+          }
+        },
+        "z": 1
+      }
+    ]
+  },
+  "ww-nightjar": {
+    "size": [0.756, 0.756],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-nightjar",
+            "frame": 0,
+            "x": -1.05,
+            "y": -1.05,
+            "w": 2.1,
+            "h": 2.1
+          }
+        ],
+        "frames": {
+          "hurt": {
+            "list": [1, 0],
+            "fps": 10
+          },
+          "hit": {
+            "list": [1]
+          }
+        }
+      },
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-nightjar",
+            "frame": 2,
+            "x": -1.05,
+            "y": -1.05,
+            "w": 2.1,
+            "h": 2.1
+          }
+        ],
+        "frames": {
+          "idle": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "run": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "jump": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "fall": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hurt": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hit": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "attack": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "special": {
+            "list": [2, 3, 4],
+            "fps": 30
+          }
+        },
+        "z": 1
+      }
+    ]
+  },
+  "ww-skua": {
+    "size": [0.648, 0.648],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-skua",
+            "frame": 0,
+            "x": -0.9,
+            "y": -0.9,
+            "w": 1.8,
+            "h": 1.8
+          }
+        ],
+        "frames": {
+          "hurt": {
+            "list": [1, 0],
+            "fps": 10
+          },
+          "hit": {
+            "list": [1]
+          }
+        }
+      },
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-skua",
+            "frame": 2,
+            "x": -0.9,
+            "y": -0.9,
+            "w": 1.8,
+            "h": 1.8
+          }
+        ],
+        "frames": {
+          "idle": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "run": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "jump": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "fall": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hurt": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hit": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "attack": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "special": {
+            "list": [2, 3, 4],
+            "fps": 30
+          }
+        },
+        "z": 1
+      }
+    ]
+  },
+  "ww-swift": {
+    "size": [0.576, 0.576],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-swift",
+            "frame": 0,
+            "x": -0.8,
+            "y": -0.8,
+            "w": 1.6,
+            "h": 1.6
+          }
+        ],
+        "frames": {
+          "hurt": {
+            "list": [1, 0],
+            "fps": 10
+          },
+          "hit": {
+            "list": [1]
+          }
+        }
+      },
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-swift",
+            "frame": 2,
+            "x": -0.8,
+            "y": -0.8,
+            "w": 1.6,
+            "h": 1.6
+          }
+        ],
+        "frames": {
+          "idle": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "run": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "jump": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "fall": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hurt": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hit": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "attack": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "special": {
+            "list": [2, 3, 4],
+            "fps": 30
+          }
+        },
+        "z": 1
+      }
+    ]
+  },
+  "ww-swift-desert": {
+    "size": [0.576, 0.576],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-swift-desert",
+            "frame": 0,
+            "x": -0.8,
+            "y": -0.8,
+            "w": 1.6,
+            "h": 1.6
+          }
+        ],
+        "frames": {
+          "hurt": {
+            "list": [1, 0],
+            "fps": 10
+          },
+          "hit": {
+            "list": [1]
+          }
+        }
+      },
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-swift-desert",
+            "frame": 2,
+            "x": -0.8,
+            "y": -0.8,
+            "w": 1.6,
+            "h": 1.6
+          }
+        ],
+        "frames": {
+          "idle": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "run": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "jump": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "fall": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hurt": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hit": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "attack": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "special": {
+            "list": [2, 3, 4],
+            "fps": 30
+          }
+        },
+        "z": 1
+      }
+    ]
+  },
+  "ww-swift-gold": {
+    "size": [0.576, 0.576],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-swift-gold",
+            "frame": 0,
+            "x": -0.8,
+            "y": -0.8,
+            "w": 1.6,
+            "h": 1.6
+          }
+        ],
+        "frames": {
+          "hurt": {
+            "list": [1, 0],
+            "fps": 10
+          },
+          "hit": {
+            "list": [1]
+          }
+        }
+      },
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-swift-gold",
+            "frame": 2,
+            "x": -0.8,
+            "y": -0.8,
+            "w": 1.6,
+            "h": 1.6
+          }
+        ],
+        "frames": {
+          "idle": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "run": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "jump": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "fall": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hurt": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hit": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "attack": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "special": {
+            "list": [2, 3, 4],
+            "fps": 30
+          }
+        },
+        "z": 1
+      }
+    ]
+  },
+  "ww-swift-metal": {
+    "size": [0.576, 0.576],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-swift-metal",
+            "frame": 0,
+            "x": -0.8,
+            "y": -0.8,
+            "w": 1.6,
+            "h": 1.6
+          }
+        ],
+        "frames": {
+          "hurt": {
+            "list": [1, 0],
+            "fps": 10
+          },
+          "hit": {
+            "list": [1]
+          }
+        }
+      },
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-swift-metal",
+            "frame": 2,
+            "x": -0.8,
+            "y": -0.8,
+            "w": 1.6,
+            "h": 1.6
+          }
+        ],
+        "frames": {
+          "idle": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "run": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "jump": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "fall": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hurt": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hit": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "attack": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "special": {
+            "list": [2, 3, 4],
+            "fps": 30
+          }
+        },
+        "z": 1
+      }
+    ]
+  },
+  "ww-swift-night": {
+    "size": [0.576, 0.576],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-swift-night",
+            "frame": 0,
+            "x": -0.8,
+            "y": -0.8,
+            "w": 1.6,
+            "h": 1.6
+          }
+        ],
+        "frames": {
+          "hurt": {
+            "list": [1, 0],
+            "fps": 10
+          },
+          "hit": {
+            "list": [1]
+          }
+        }
+      },
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-swift-night",
+            "frame": 2,
+            "x": -0.8,
+            "y": -0.8,
+            "w": 1.6,
+            "h": 1.6
+          }
+        ],
+        "frames": {
+          "idle": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "run": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "jump": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "fall": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hurt": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hit": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "attack": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "special": {
+            "list": [2, 3, 4],
+            "fps": 30
+          }
+        },
+        "z": 1
+      }
+    ]
+  },
+  "ww-swift-olive": {
+    "size": [0.576, 0.576],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-swift-olive",
+            "frame": 0,
+            "x": -0.8,
+            "y": -0.8,
+            "w": 1.6,
+            "h": 1.6
+          }
+        ],
+        "frames": {
+          "hurt": {
+            "list": [1, 0],
+            "fps": 10
+          },
+          "hit": {
+            "list": [1]
+          }
+        }
+      },
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-swift-olive",
+            "frame": 2,
+            "x": -0.8,
+            "y": -0.8,
+            "w": 1.6,
+            "h": 1.6
+          }
+        ],
+        "frames": {
+          "idle": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "run": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "jump": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "fall": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hurt": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hit": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "attack": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "special": {
+            "list": [2, 3, 4],
+            "fps": 30
+          }
+        },
+        "z": 1
+      }
+    ]
+  },
+  "ww-swift-silver": {
+    "size": [0.576, 0.576],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-swift-silver",
+            "frame": 0,
+            "x": -0.8,
+            "y": -0.8,
+            "w": 1.6,
+            "h": 1.6
+          }
+        ],
+        "frames": {
+          "hurt": {
+            "list": [1, 0],
+            "fps": 10
+          },
+          "hit": {
+            "list": [1]
+          }
+        }
+      },
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-swift-silver",
+            "frame": 2,
+            "x": -0.8,
+            "y": -0.8,
+            "w": 1.6,
+            "h": 1.6
+          }
+        ],
+        "frames": {
+          "idle": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "run": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "jump": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "fall": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hurt": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hit": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "attack": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "special": {
+            "list": [2, 3, 4],
+            "fps": 30
+          }
+        },
+        "z": 1
+      }
+    ]
+  },
+  "ww-wingmate": {
+    "size": [0.432, 0.432],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-wingmate",
+            "frame": 0,
+            "x": -0.6,
+            "y": -0.6,
+            "w": 1.2,
+            "h": 1.2
+          }
+        ],
+        "frames": {
+          "hurt": {
+            "list": [1, 0],
+            "fps": 10
+          },
+          "hit": {
+            "list": [1]
+          }
+        }
+      },
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "plane-wingmate",
+            "frame": 2,
+            "x": -0.6,
+            "y": -0.6,
+            "w": 1.2,
+            "h": 1.2
+          }
+        ],
+        "frames": {
+          "idle": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "run": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "jump": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "fall": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hurt": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "hit": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "attack": {
+            "list": [2, 3, 4],
+            "fps": 30
+          },
+          "special": {
+            "list": [2, 3, 4],
+            "fps": 30
+          }
+        },
+        "z": 1
+      }
+    ]
+  },
+  "ww-armourbarge": {
+    "size": [0.525, 1.05],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "ship-armourbarge",
+            "frame": 0,
+            "x": -0.625,
+            "y": -1.25,
+            "w": 1.25,
+            "h": 2.5
+          }
+        ]
+      }
+    ]
+  },
+  "ww-carrier": {
+    "size": [0.63, 2.625],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "ship-carrier",
+            "frame": 0,
+            "x": -0.75,
+            "y": -3.125,
+            "w": 1.5,
+            "h": 6.25
+          }
+        ]
+      }
+    ]
+  },
+  "ww-destroyer": {
+    "size": [0.39899999999999997, 1.785],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "ship-destroyer",
+            "frame": 0,
+            "x": -0.475,
+            "y": -2.125,
+            "w": 0.95,
+            "h": 4.25
+          }
+        ]
+      }
+    ]
+  },
+  "ww-dreadnought": {
+    "size": [0.756, 3.36],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "ship-dreadnought",
+            "frame": 0,
+            "x": -0.9,
+            "y": -4,
+            "w": 1.8,
+            "h": 8
+          }
+        ]
+      }
+    ]
+  },
+  "ww-flakbarge": {
+    "size": [0.48299999999999993, 0.945],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "ship-flakbarge",
+            "frame": 0,
+            "x": -0.575,
+            "y": -1.125,
+            "w": 1.15,
+            "h": 2.25
+          }
+        ]
+      }
+    ]
+  },
+  "ww-freighter": {
+    "size": [0.42, 1.365],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "ship-freighter",
+            "frame": 0,
+            "x": -0.5,
+            "y": -1.625,
+            "w": 1,
+            "h": 3.25
+          }
+        ]
+      }
+    ]
+  },
+  "ww-gunboat": {
+    "size": [0.3675, 0.882],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "ship-gunboat",
+            "frame": 0,
+            "x": -0.4375,
+            "y": -1.05,
+            "w": 0.875,
+            "h": 2.1
+          }
+        ]
+      }
+    ]
+  },
+  "ww-icebreaker": {
+    "size": [0.525, 1.9949999999999999],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "ship-icebreaker",
+            "frame": 0,
+            "x": -0.625,
+            "y": -2.375,
+            "w": 1.25,
+            "h": 4.75
+          }
+        ]
+      }
+    ]
+  },
+  "ww-patrol": {
+    "size": [0.3255, 0.693],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "ship-patrol",
+            "frame": 0,
+            "x": -0.3875,
+            "y": -0.825,
+            "w": 0.775,
+            "h": 1.65
+          }
+        ]
+      }
+    ]
+  },
+  "ww-torpedo": {
+    "size": [0.3045, 0.63],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "ship-torpedo",
+            "frame": 0,
+            "x": -0.3625,
+            "y": -0.75,
+            "w": 0.725,
+            "h": 1.5
+          }
+        ]
+      }
+    ]
+  },
+  "ww-story-airfield": {
+    "size": [4.800000000000001, 2.7],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "story-airfield",
+            "frame": 0,
+            "x": -6,
+            "y": -3.375,
+            "w": 12,
+            "h": 6.75
+          }
+        ]
+      }
+    ]
+  },
+  "ww-title": {
+    "size": [6.4, 3.6],
+    "parts": [
+      {
+        "shapes": [
+          {
+            "t": "image",
+            "img": "title",
+            "frame": 0,
+            "x": -8,
+            "y": -4.5,
+            "w": 16,
+            "h": 9
+          }
+        ]
+      }
+    ]
   }
 }

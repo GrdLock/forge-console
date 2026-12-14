@@ -5,7 +5,7 @@
  *   node games/sparkwing/tools/make-data.ts
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { BACKGROUNDS, TILES } from "./content.ts";
 import { BOSSES, ENEMIES, HANGAR, PATTERNS, TUNING, WEAPONS } from "./game.ts";
@@ -18,6 +18,7 @@ import { starlight } from "./starlight.ts";
 import { tower } from "./tower.ts";
 import { LOOKS } from "./looks.ts";
 import { BONUS, STAGES, STORY, TEXT, WORLD } from "./text.ts";
+import { IMAGES, STYLE, WW_BACKGROUNDS, WW_LOOKS, WW_TILES } from "./ww.ts";
 
 const root = join(import.meta.dirname, "..");
 const write = (path: string, value: unknown) => {
@@ -44,9 +45,12 @@ const BUILT: Record<string, () => Record<string, unknown>> = {
 const story = STAGES.filter((s) => BUILT[s]);
 const bonus = BUILT[BONUS] ? BONUS : undefined;
 
-put("data/looks.json", "looks", LOOKS);
-put("data/tiles.json", "tiles", TILES);
-put("data/backgrounds.json", "backgrounds", BACKGROUNDS);
+// the WWII look (session 13d) sits beside the old one until the stages are rebuilt on it
+put("data/looks.json", "looks", { ...LOOKS, ...WW_LOOKS });
+put("data/tiles.json", "tiles", { ...TILES, ...WW_TILES });
+put("data/backgrounds.json", "backgrounds", { ...BACKGROUNDS, ...WW_BACKGROUNDS });
+put("data/images.json", "images", IMAGES);
+put("data/style.json", "style2d", STYLE);
 put("data/world.json", "shooter.world", {
   ...WORLD,
   stages: story,
@@ -92,7 +96,13 @@ write("forge-game.json", {
   entry: "src/main.ts",
   modules: [{ path: "src/main.ts" }],
   data,
-  assets: {},
+  // the painted pictures (tools/paint, `pnpm sparkwing:paint`)
+  assets: Object.fromEntries(
+    (existsSync(join(root, "assets")) ? readdirSync(join(root, "assets")) : [])
+      .filter((f) => f.endsWith(".png"))
+      .sort()
+      .map((f) => [f.slice(0, -4), { kind: "image" }]),
+  ),
   save: { maxBytes: 4096 },
   content: { scary: 0, violence: 1 },
   ...(old.madeIn ? { madeIn: old.madeIn } : {}),
@@ -115,6 +125,8 @@ execFileSync(
     "games/sparkwing/text.json",
     "games/sparkwing/forge-game.json",
     "games/sparkwing/tools/strips.json",
+    "games/sparkwing/tools/paint/images.json",
+    "games/sparkwing/tools/paint/sizes.json",
   ],
   {
     cwd: join(root, "../.."),

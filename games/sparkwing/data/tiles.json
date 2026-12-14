@@ -490,5 +490,656 @@
         "front": "#8a3424"
       }
     }
+  },
+  "ww-coast": {
+    "styles": {
+      "1": {
+        "fill": "#2f4650",
+        "edge": "#24363e",
+        "accent": "#4a6268",
+        "front": "#86847e",
+        "texture": "tx-coast-deep"
+      },
+      "2": {
+        "fill": "#4f706a",
+        "edge": "#3c5a58",
+        "accent": "#6f8c82",
+        "front": "#86847e",
+        "texture": "tx-coast-shallow"
+      },
+      "3": {
+        "fill": "#b8aa88",
+        "edge": "#9c9074",
+        "accent": "#d2c6a4",
+        "front": "#86847e",
+        "texture": "tx-coast-sand"
+      },
+      "4": {
+        "fill": "#5f6c45",
+        "edge": "#4a5638",
+        "accent": "#7c8656",
+        "front": "#86847e",
+        "texture": "tx-coast-grass"
+      },
+      "5": {
+        "fill": "#8a8248",
+        "edge": "#6e6a3c",
+        "accent": "#a89c5e",
+        "front": "#86847e",
+        "texture": "tx-coast-field"
+      },
+      "6": {
+        "fill": "#334028",
+        "edge": "#1e2818",
+        "accent": "#56633c",
+        "front": "#86847e",
+        "texture": "tx-coast-forest"
+      },
+      "7": {
+        "fill": "#5f5c56",
+        "edge": "#4c4a46",
+        "accent": "#77746c",
+        "front": "#86847e",
+        "texture": "tx-coast-road"
+      },
+      "8": {
+        "fill": "#76644a",
+        "edge": "#5c4c38",
+        "accent": "#94805e",
+        "front": "#86847e",
+        "texture": "tx-coast-dirt"
+      },
+      "10": {
+        "fill": "#6a5440",
+        "edge": "#4a3a2a",
+        "accent": "#8a7258",
+        "front": "#86847e",
+        "texture": "tx-coast-dock"
+      },
+      "11": {
+        "fill": "#6a6c66",
+        "edge": "#4a4c48",
+        "accent": "#8c8c84",
+        "front": "#86847e",
+        "texture": "tx-coast-rock"
+      },
+      "12": {
+        "fill": "#6a6c66",
+        "edge": "#4a4c48",
+        "accent": "#8c8c84",
+        "front": "#86847e",
+        "texture": "tx-coast-rock"
+      },
+      "13": {
+        "fill": "#6a6c66",
+        "edge": "#4a4c48",
+        "accent": "#8c8c84",
+        "front": "#86847e",
+        "texture": "tx-coast-rock"
+      },
+      "17": {
+        "fill": "#4f706a",
+        "edge": "#3c5a58",
+        "accent": "#6f8c82",
+        "front": "#86847e",
+        "texture": "tx-coast-shallow"
+      },
+      "18": {
+        "fill": "#646a6c",
+        "edge": "#4c5254",
+        "accent": "#80868a",
+        "front": "#86847e",
+        "texture": "tx-coast-deck"
+      },
+      "19": {
+        "fill": "#7a4c3c",
+        "edge": "#5a3a30",
+        "accent": "#94604a",
+        "front": "#86847e",
+        "texture": "tx-coast-roof"
+      },
+      "20": {
+        "fill": "#4a4c4e",
+        "edge": "#2e3032",
+        "accent": "#6a6c6e",
+        "front": "#1e2022"
+      },
+      "21": {
+        "fill": "#dfe3e6",
+        "edge": "#b6bec4",
+        "accent": "#f2f4f4",
+        "front": "#8e989e"
+      }
+    }
+  },
+  "ww-fjord": {
+    "styles": {
+      "1": {
+        "fill": "#1e2c32",
+        "edge": "#141e24",
+        "accent": "#34464a",
+        "front": "#86847e",
+        "texture": "tx-fjord-deep"
+      },
+      "2": {
+        "fill": "#33504c",
+        "edge": "#263a3a",
+        "accent": "#4f6a62",
+        "front": "#86847e",
+        "texture": "tx-fjord-shallow"
+      },
+      "4": {
+        "fill": "#525a44",
+        "edge": "#3e4636",
+        "accent": "#6c7058",
+        "front": "#86847e",
+        "texture": "tx-fjord-grass"
+      },
+      "6": {
+        "fill": "#24302a",
+        "edge": "#141c18",
+        "accent": "#3e4c42",
+        "front": "#86847e",
+        "texture": "tx-fjord-forest"
+      },
+      "7": {
+        "fill": "#4a4a48",
+        "edge": "#3a3a3a",
+        "accent": "#62625e",
+        "front": "#86847e",
+        "texture": "tx-fjord-road"
+      },
+      "10": {
+        "fill": "#54463a",
+        "edge": "#3a3028",
+        "accent": "#6c5c4c",
+        "front": "#86847e",
+        "texture": "tx-fjord-dock"
+      },
+      "11": {
+        "fill": "#34383a",
+        "edge": "#1e2022",
+        "accent": "#54585a",
+        "front": "#86847e",
+        "texture": "tx-fjord-rock"
+      },
+      "12": {
+        "fill": "#34383a",
+        "edge": "#1e2022",
+        "accent": "#54585a",
+        "front": "#86847e",
+        "texture": "tx-fjord-rock"
+      },
+      "13": {
+        "fill": "#34383a",
+        "edge": "#1e2022",
+        "accent": "#54585a",
+        "front": "#86847e",
+        "texture": "tx-fjord-rock"
+      },
+      "14": {
+        "fill": "#c6ced2",
+        "edge": "#9aa6ae",
+        "accent": "#eef2f2",
+        "front": "#86847e",
+        "texture": "tx-fjord-snow"
+      },
+      "15": {
+        "fill": "#a8bcc4",
+        "edge": "#8aa0aa",
+        "accent": "#d4e2e6",
+        "front": "#86847e",
+        "texture": "tx-fjord-ice"
+      },
+      "17": {
+        "fill": "#33504c",
+        "edge": "#263a3a",
+        "accent": "#4f6a62",
+        "front": "#86847e",
+        "texture": "tx-fjord-shallow"
+      },
+      "19": {
+        "fill": "#3e4448",
+        "edge": "#2c3034",
+        "accent": "#565c60",
+        "front": "#86847e",
+        "texture": "tx-fjord-roof"
+      },
+      "20": {
+        "fill": "#4a4c4e",
+        "edge": "#2e3032",
+        "accent": "#6a6c6e",
+        "front": "#1e2022"
+      },
+      "21": {
+        "fill": "#dfe3e6",
+        "edge": "#b6bec4",
+        "accent": "#f2f4f4",
+        "front": "#8e989e"
+      }
+    }
+  },
+  "ww-delta": {
+    "styles": {
+      "1": {
+        "fill": "#4c4a34",
+        "edge": "#3a3a2a",
+        "accent": "#66624a",
+        "front": "#86847e",
+        "texture": "tx-delta-deep"
+      },
+      "2": {
+        "fill": "#625e40",
+        "edge": "#4e4c34",
+        "accent": "#7c7654",
+        "front": "#86847e",
+        "texture": "tx-delta-shallow"
+      },
+      "3": {
+        "fill": "#a68a58",
+        "edge": "#8c7448",
+        "accent": "#c0a470",
+        "front": "#86847e",
+        "texture": "tx-delta-sand"
+      },
+      "4": {
+        "fill": "#727238",
+        "edge": "#5a5a30",
+        "accent": "#8e8a4c",
+        "front": "#86847e",
+        "texture": "tx-delta-grass"
+      },
+      "5": {
+        "fill": "#728444",
+        "edge": "#5a6a38",
+        "accent": "#8e9e58",
+        "front": "#86847e",
+        "texture": "tx-delta-field"
+      },
+      "6": {
+        "fill": "#38442a",
+        "edge": "#20281a",
+        "accent": "#58643c",
+        "front": "#86847e",
+        "texture": "tx-delta-forest"
+      },
+      "8": {
+        "fill": "#866a46",
+        "edge": "#6a5034",
+        "accent": "#a2865c",
+        "front": "#86847e",
+        "texture": "tx-delta-dirt"
+      },
+      "9": {
+        "fill": "#5e583c",
+        "edge": "#4a4630",
+        "accent": "#787052",
+        "front": "#86847e",
+        "texture": "tx-delta-river"
+      },
+      "10": {
+        "fill": "#66503a",
+        "edge": "#4a3a28",
+        "accent": "#806a50",
+        "front": "#86847e",
+        "texture": "tx-delta-dock"
+      },
+      "16": {
+        "fill": "#646a3a",
+        "edge": "#4e5230",
+        "accent": "#7e8250",
+        "front": "#86847e",
+        "texture": "tx-delta-marsh"
+      },
+      "17": {
+        "fill": "#625e40",
+        "edge": "#4e4c34",
+        "accent": "#7c7654",
+        "front": "#86847e",
+        "texture": "tx-delta-shallow"
+      },
+      "19": {
+        "fill": "#86744c",
+        "edge": "#6a5a3a",
+        "accent": "#9e8c60",
+        "front": "#86847e",
+        "texture": "tx-delta-roof"
+      },
+      "20": {
+        "fill": "#4a4c4e",
+        "edge": "#2e3032",
+        "accent": "#6a6c6e",
+        "front": "#1e2022"
+      },
+      "21": {
+        "fill": "#dfe3e6",
+        "edge": "#b6bec4",
+        "accent": "#f2f4f4",
+        "front": "#8e989e"
+      }
+    }
+  },
+  "ww-ice": {
+    "styles": {
+      "1": {
+        "fill": "#152026",
+        "edge": "#0c1418",
+        "accent": "#2a3a40",
+        "front": "#86847e",
+        "texture": "tx-ice-deep"
+      },
+      "2": {
+        "fill": "#2a3e44",
+        "edge": "#1c2c32",
+        "accent": "#46585c",
+        "front": "#86847e",
+        "texture": "tx-ice-shallow"
+      },
+      "11": {
+        "fill": "#40464a",
+        "edge": "#2a2e32",
+        "accent": "#62686c",
+        "front": "#86847e",
+        "texture": "tx-ice-rock"
+      },
+      "12": {
+        "fill": "#40464a",
+        "edge": "#2a2e32",
+        "accent": "#62686c",
+        "front": "#86847e",
+        "texture": "tx-ice-rock"
+      },
+      "13": {
+        "fill": "#40464a",
+        "edge": "#2a2e32",
+        "accent": "#62686c",
+        "front": "#86847e",
+        "texture": "tx-ice-rock"
+      },
+      "14": {
+        "fill": "#ccd6dc",
+        "edge": "#a4b0ba",
+        "accent": "#f4f8f8",
+        "front": "#86847e",
+        "texture": "tx-ice-snow"
+      },
+      "15": {
+        "fill": "#b2c6ce",
+        "edge": "#90a6b2",
+        "accent": "#e2eef0",
+        "front": "#86847e",
+        "texture": "tx-ice-ice"
+      },
+      "17": {
+        "fill": "#2a3e44",
+        "edge": "#1c2c32",
+        "accent": "#46585c",
+        "front": "#86847e",
+        "texture": "tx-ice-shallow"
+      },
+      "18": {
+        "fill": "#566064",
+        "edge": "#40484c",
+        "accent": "#727c80",
+        "front": "#86847e",
+        "texture": "tx-ice-deck"
+      },
+      "20": {
+        "fill": "#4a4c4e",
+        "edge": "#2e3032",
+        "accent": "#6a6c6e",
+        "front": "#1e2022"
+      },
+      "21": {
+        "fill": "#dfe3e6",
+        "edge": "#b6bec4",
+        "accent": "#f2f4f4",
+        "front": "#8e989e"
+      }
+    }
+  },
+  "ww-docks": {
+    "styles": {
+      "1": {
+        "fill": "#121a22",
+        "edge": "#0a0e14",
+        "accent": "#2a3038",
+        "front": "#86847e",
+        "texture": "tx-docks-deep"
+      },
+      "2": {
+        "fill": "#1c262c",
+        "edge": "#121a20",
+        "accent": "#343c40",
+        "front": "#86847e",
+        "texture": "tx-docks-shallow"
+      },
+      "4": {
+        "fill": "#1e261c",
+        "edge": "#141a14",
+        "accent": "#2c3428",
+        "front": "#86847e",
+        "texture": "tx-docks-grass"
+      },
+      "7": {
+        "fill": "#2c2c30",
+        "edge": "#1c1c20",
+        "accent": "#46443e",
+        "front": "#86847e",
+        "texture": "tx-docks-road"
+      },
+      "8": {
+        "fill": "#2c2620",
+        "edge": "#1e1a16",
+        "accent": "#403830",
+        "front": "#86847e",
+        "texture": "tx-docks-dirt"
+      },
+      "10": {
+        "fill": "#30261c",
+        "edge": "#1e1812",
+        "accent": "#463a2c",
+        "front": "#86847e",
+        "texture": "tx-docks-dock"
+      },
+      "17": {
+        "fill": "#1c262c",
+        "edge": "#121a20",
+        "accent": "#343c40",
+        "front": "#86847e",
+        "texture": "tx-docks-shallow"
+      },
+      "18": {
+        "fill": "#2c3236",
+        "edge": "#1e2226",
+        "accent": "#444a4c",
+        "front": "#86847e",
+        "texture": "tx-docks-deck"
+      },
+      "19": {
+        "fill": "#26262a",
+        "edge": "#18181c",
+        "accent": "#3a3a3c",
+        "front": "#86847e",
+        "texture": "tx-docks-roof"
+      },
+      "20": {
+        "fill": "#4a4c4e",
+        "edge": "#2e3032",
+        "accent": "#6a6c6e",
+        "front": "#1e2022"
+      },
+      "21": {
+        "fill": "#dfe3e6",
+        "edge": "#b6bec4",
+        "accent": "#f2f4f4",
+        "front": "#8e989e"
+      }
+    }
+  },
+  "ww-storm": {
+    "styles": {
+      "1": {
+        "fill": "#2c3a40",
+        "edge": "#1e282e",
+        "accent": "#4e5c60",
+        "front": "#86847e",
+        "texture": "tx-storm-deep"
+      },
+      "2": {
+        "fill": "#405452",
+        "edge": "#2e3e40",
+        "accent": "#5e726c",
+        "front": "#86847e",
+        "texture": "tx-storm-shallow"
+      },
+      "3": {
+        "fill": "#968a72",
+        "edge": "#7a705e",
+        "accent": "#b2a68a",
+        "front": "#86847e",
+        "texture": "tx-storm-sand"
+      },
+      "4": {
+        "fill": "#4c5640",
+        "edge": "#3a4232",
+        "accent": "#666e52",
+        "front": "#86847e",
+        "texture": "tx-storm-grass"
+      },
+      "10": {
+        "fill": "#58483a",
+        "edge": "#3e3228",
+        "accent": "#706050",
+        "front": "#86847e",
+        "texture": "tx-storm-dock"
+      },
+      "11": {
+        "fill": "#505454",
+        "edge": "#363a3a",
+        "accent": "#727470",
+        "front": "#86847e",
+        "texture": "tx-storm-rock"
+      },
+      "12": {
+        "fill": "#505454",
+        "edge": "#363a3a",
+        "accent": "#727470",
+        "front": "#86847e",
+        "texture": "tx-storm-rock"
+      },
+      "13": {
+        "fill": "#505454",
+        "edge": "#363a3a",
+        "accent": "#727470",
+        "front": "#86847e",
+        "texture": "tx-storm-rock"
+      },
+      "17": {
+        "fill": "#405452",
+        "edge": "#2e3e40",
+        "accent": "#5e726c",
+        "front": "#86847e",
+        "texture": "tx-storm-shallow"
+      },
+      "18": {
+        "fill": "#525a5e",
+        "edge": "#3c4246",
+        "accent": "#6c7478",
+        "front": "#86847e",
+        "texture": "tx-storm-deck"
+      },
+      "20": {
+        "fill": "#4a4c4e",
+        "edge": "#2e3032",
+        "accent": "#6a6c6e",
+        "front": "#1e2022"
+      },
+      "21": {
+        "fill": "#dfe3e6",
+        "edge": "#b6bec4",
+        "accent": "#f2f4f4",
+        "front": "#8e989e"
+      }
+    }
+  },
+  "ww-moon": {
+    "styles": {
+      "1": {
+        "fill": "#16223a",
+        "edge": "#0c1426",
+        "accent": "#3a4a66",
+        "front": "#86847e",
+        "texture": "tx-moon-deep"
+      },
+      "2": {
+        "fill": "#22344c",
+        "edge": "#162438",
+        "accent": "#46587a",
+        "front": "#86847e",
+        "texture": "tx-moon-shallow"
+      },
+      "3": {
+        "fill": "#5e6476",
+        "edge": "#4a5060",
+        "accent": "#7a8090",
+        "front": "#86847e",
+        "texture": "tx-moon-sand"
+      },
+      "4": {
+        "fill": "#1e2836",
+        "edge": "#141c28",
+        "accent": "#2e3a4a",
+        "front": "#86847e",
+        "texture": "tx-moon-grass"
+      },
+      "6": {
+        "fill": "#18202e",
+        "edge": "#0e1420",
+        "accent": "#2a3444",
+        "front": "#86847e",
+        "texture": "tx-moon-forest"
+      },
+      "11": {
+        "fill": "#2a3244",
+        "edge": "#1a2030",
+        "accent": "#465064",
+        "front": "#86847e",
+        "texture": "tx-moon-rock"
+      },
+      "12": {
+        "fill": "#2a3244",
+        "edge": "#1a2030",
+        "accent": "#465064",
+        "front": "#86847e",
+        "texture": "tx-moon-rock"
+      },
+      "13": {
+        "fill": "#2a3244",
+        "edge": "#1a2030",
+        "accent": "#465064",
+        "front": "#86847e",
+        "texture": "tx-moon-rock"
+      },
+      "17": {
+        "fill": "#22344c",
+        "edge": "#162438",
+        "accent": "#46587a",
+        "front": "#86847e",
+        "texture": "tx-moon-shallow"
+      },
+      "20": {
+        "fill": "#4a4c4e",
+        "edge": "#2e3032",
+        "accent": "#6a6c6e",
+        "front": "#1e2022"
+      },
+      "21": {
+        "fill": "#dfe3e6",
+        "edge": "#b6bec4",
+        "accent": "#f2f4f4",
+        "front": "#8e989e"
+      }
+    }
   }
 }

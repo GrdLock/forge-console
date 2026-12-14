@@ -238,5 +238,202 @@
         "place": "high"
       }
     ]
+  },
+  "ww-coast": {
+    "sky": ["#7f8e94", "#b4bcbc"],
+    "layers": [
+      {
+        "kind": "image",
+        "image": "cloud-shade",
+        "color": "#000000",
+        "factor": 1.12,
+        "alpha": 0.4,
+        "speed": 0.4,
+        "place": "low"
+      },
+      {
+        "kind": "image",
+        "image": "cloud-day",
+        "color": "#ffffff",
+        "factor": 1.5,
+        "alpha": 0.3,
+        "speed": 0.5,
+        "place": "high"
+      }
+    ]
+  },
+  "ww-fjord": {
+    "sky": ["#5e6a72", "#9aa4a8"],
+    "layers": [
+      {
+        "kind": "image",
+        "image": "cloud-thin",
+        "color": "#ffffff",
+        "factor": 0.7,
+        "alpha": 0.22,
+        "speed": 0.2,
+        "place": "low"
+      },
+      {
+        "kind": "image",
+        "image": "cloud-shade",
+        "color": "#000000",
+        "factor": 1.12,
+        "alpha": 0.4,
+        "speed": 0.4,
+        "place": "low"
+      },
+      {
+        "kind": "image",
+        "image": "cloud-thin",
+        "color": "#ffffff",
+        "factor": 1.5,
+        "alpha": 0.3,
+        "speed": 0.5,
+        "place": "high"
+      }
+    ]
+  },
+  "ww-delta": {
+    "sky": ["#8a8466", "#c0b48a"],
+    "layers": [
+      {
+        "kind": "image",
+        "image": "cloud-thin",
+        "color": "#ffffff",
+        "factor": 0.7,
+        "alpha": 0.18,
+        "speed": 0.2,
+        "place": "low"
+      },
+      {
+        "kind": "image",
+        "image": "cloud-shade",
+        "color": "#000000",
+        "factor": 1.12,
+        "alpha": 0.35,
+        "speed": 0.4,
+        "place": "low"
+      },
+      {
+        "kind": "image",
+        "image": "cloud-thin",
+        "color": "#ffffff",
+        "factor": 1.5,
+        "alpha": 0.25,
+        "speed": 0.5,
+        "place": "high"
+      }
+    ]
+  },
+  "ww-ice": {
+    "sky": ["#7a8a96", "#c8d2d8"],
+    "layers": [
+      {
+        "kind": "image",
+        "image": "cloud-thin",
+        "color": "#ffffff",
+        "factor": 0.7,
+        "alpha": 0.25,
+        "speed": 0.2,
+        "place": "low"
+      },
+      {
+        "kind": "image",
+        "image": "cloud-shade",
+        "color": "#000000",
+        "factor": 1.12,
+        "alpha": 0.3,
+        "speed": 0.4,
+        "place": "low"
+      },
+      {
+        "kind": "image",
+        "image": "cloud-day",
+        "color": "#ffffff",
+        "factor": 1.5,
+        "alpha": 0.3,
+        "speed": 0.5,
+        "place": "high"
+      }
+    ]
+  },
+  "ww-docks": {
+    "sky": ["#0c1018", "#1c2230"],
+    "layers": [
+      {
+        "kind": "image",
+        "image": "cloud-night",
+        "color": "#ffffff",
+        "factor": 0.7,
+        "alpha": 0.3,
+        "speed": 0.2,
+        "place": "low"
+      },
+      {
+        "kind": "image",
+        "image": "cloud-night",
+        "color": "#ffffff",
+        "factor": 1.5,
+        "alpha": 0.35,
+        "speed": 0.5,
+        "place": "high"
+      }
+    ]
+  },
+  "ww-storm": {
+    "sky": ["#3e4448", "#8a7a5a"],
+    "layers": [
+      {
+        "kind": "image",
+        "image": "cloud-shade",
+        "color": "#000000",
+        "factor": 1.12,
+        "alpha": 0.5,
+        "speed": 0.4,
+        "place": "low"
+      },
+      {
+        "kind": "image",
+        "image": "cloud-storm",
+        "color": "#ffffff",
+        "factor": 0.7,
+        "alpha": 0.35,
+        "speed": 0.2,
+        "place": "low"
+      },
+      {
+        "kind": "image",
+        "image": "cloud-storm",
+        "color": "#ffffff",
+        "factor": 1.5,
+        "alpha": 0.35,
+        "speed": 0.5,
+        "place": "high"
+      }
+    ]
+  },
+  "ww-moon": {
+    "sky": ["#0a1020", "#1c2840"],
+    "layers": [
+      {
+        "kind": "image",
+        "image": "cloud-shade",
+        "color": "#000000",
+        "factor": 1.12,
+        "alpha": 0.4,
+        "speed": 0.4,
+        "place": "low"
+      },
+      {
+        "kind": "image",
+        "image": "cloud-night",
+        "color": "#ffffff",
+        "factor": 1.5,
+        "alpha": 0.4,
+        "speed": 0.5,
+        "place": "high"
+      }
+    ]
   }
 }

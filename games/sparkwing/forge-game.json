@@ -22,6 +22,12 @@
     "data/backgrounds.json": {
       "schema": "backgrounds"
     },
+    "data/images.json": {
+      "schema": "images"
+    },
+    "data/style.json": {
+      "schema": "style2d"
+    },
     "data/world.json": {
       "schema": "shooter.world"
     },
@@ -68,7 +74,386 @@
       "schema": "shooter.stage"
     }
   },
-  "assets": {},
+  "assets": {
+    "bullet-flak-big": {
+      "kind": "image"
+    },
+    "bullet-flak": {
+      "kind": "image"
+    },
+    "bullet-s-tracer": {
+      "kind": "image"
+    },
+    "bullet-shell": {
+      "kind": "image"
+    },
+    "bullet-tracer": {
+      "kind": "image"
+    },
+    "cloud-day": {
+      "kind": "image"
+    },
+    "cloud-night": {
+      "kind": "image"
+    },
+    "cloud-shade": {
+      "kind": "image"
+    },
+    "cloud-storm": {
+      "kind": "image"
+    },
+    "cloud-thin": {
+      "kind": "image"
+    },
+    "hud-marks": {
+      "kind": "image"
+    },
+    "item-ammo": {
+      "kind": "image"
+    },
+    "item-badge": {
+      "kind": "image"
+    },
+    "item-can-cannon": {
+      "kind": "image"
+    },
+    "item-can-guns": {
+      "kind": "image"
+    },
+    "item-can-rockets": {
+      "kind": "image"
+    },
+    "item-flare": {
+      "kind": "image"
+    },
+    "item-goldwings": {
+      "kind": "image"
+    },
+    "item-plate": {
+      "kind": "image"
+    },
+    "item-strike": {
+      "kind": "image"
+    },
+    "part-armourcar": {
+      "kind": "image"
+    },
+    "part-coastgun": {
+      "kind": "image"
+    },
+    "part-cranegun": {
+      "kind": "image"
+    },
+    "part-flakpit": {
+      "kind": "image"
+    },
+    "part-funnel": {
+      "kind": "image"
+    },
+    "part-pillbox": {
+      "kind": "image"
+    },
+    "part-railgun": {
+      "kind": "image"
+    },
+    "part-searchlight": {
+      "kind": "image"
+    },
+    "part-turret-big": {
+      "kind": "image"
+    },
+    "part-turret-flak": {
+      "kind": "image"
+    },
+    "part-turret-mid": {
+      "kind": "image"
+    },
+    "part-turret-small": {
+      "kind": "image"
+    },
+    "plane-albatross": {
+      "kind": "image"
+    },
+    "plane-bulwark": {
+      "kind": "image"
+    },
+    "plane-corvid": {
+      "kind": "image"
+    },
+    "plane-hake": {
+      "kind": "image"
+    },
+    "plane-marlin": {
+      "kind": "image"
+    },
+    "plane-nightjar": {
+      "kind": "image"
+    },
+    "plane-skua": {
+      "kind": "image"
+    },
+    "plane-swift-desert": {
+      "kind": "image"
+    },
+    "plane-swift-gold": {
+      "kind": "image"
+    },
+    "plane-swift-metal": {
+      "kind": "image"
+    },
+    "plane-swift-night": {
+      "kind": "image"
+    },
+    "plane-swift-olive": {
+      "kind": "image"
+    },
+    "plane-swift-silver": {
+      "kind": "image"
+    },
+    "plane-swift": {
+      "kind": "image"
+    },
+    "plane-wingmate": {
+      "kind": "image"
+    },
+    "ship-armourbarge": {
+      "kind": "image"
+    },
+    "ship-carrier": {
+      "kind": "image"
+    },
+    "ship-destroyer": {
+      "kind": "image"
+    },
+    "ship-dreadnought": {
+      "kind": "image"
+    },
+    "ship-flakbarge": {
+      "kind": "image"
+    },
+    "ship-freighter": {
+      "kind": "image"
+    },
+    "ship-gunboat": {
+      "kind": "image"
+    },
+    "ship-icebreaker": {
+      "kind": "image"
+    },
+    "ship-patrol": {
+      "kind": "image"
+    },
+    "ship-torpedo": {
+      "kind": "image"
+    },
+    "story-airfield": {
+      "kind": "image"
+    },
+    "title": {
+      "kind": "image"
+    },
+    "tx-coast-deck": {
+      "kind": "image"
+    },
+    "tx-coast-deep": {
+      "kind": "image"
+    },
+    "tx-coast-dirt": {
+      "kind": "image"
+    },
+    "tx-coast-dock": {
+      "kind": "image"
+    },
+    "tx-coast-field": {
+      "kind": "image"
+    },
+    "tx-coast-forest": {
+      "kind": "image"
+    },
+    "tx-coast-grass": {
+      "kind": "image"
+    },
+    "tx-coast-road": {
+      "kind": "image"
+    },
+    "tx-coast-rock": {
+      "kind": "image"
+    },
+    "tx-coast-roof": {
+      "kind": "image"
+    },
+    "tx-coast-sand": {
+      "kind": "image"
+    },
+    "tx-coast-shallow": {
+      "kind": "image"
+    },
+    "tx-delta-deep": {
+      "kind": "image"
+    },
+    "tx-delta-dirt": {
+      "kind": "image"
+    },
+    "tx-delta-dock": {
+      "kind": "image"
+    },
+    "tx-delta-field": {
+      "kind": "image"
+    },
+    "tx-delta-forest": {
+      "kind": "image"
+    },
+    "tx-delta-grass": {
+      "kind": "image"
+    },
+    "tx-delta-marsh": {
+      "kind": "image"
+    },
+    "tx-delta-river": {
+      "kind": "image"
+    },
+    "tx-delta-roof": {
+      "kind": "image"
+    },
+    "tx-delta-sand": {
+      "kind": "image"
+    },
+    "tx-delta-shallow": {
+      "kind": "image"
+    },
+    "tx-docks-deck": {
+      "kind": "image"
+    },
+    "tx-docks-deep": {
+      "kind": "image"
+    },
+    "tx-docks-dirt": {
+      "kind": "image"
+    },
+    "tx-docks-dock": {
+      "kind": "image"
+    },
+    "tx-docks-grass": {
+      "kind": "image"
+    },
+    "tx-docks-road": {
+      "kind": "image"
+    },
+    "tx-docks-roof": {
+      "kind": "image"
+    },
+    "tx-docks-shallow": {
+      "kind": "image"
+    },
+    "tx-fjord-deep": {
+      "kind": "image"
+    },
+    "tx-fjord-dock": {
+      "kind": "image"
+    },
+    "tx-fjord-forest": {
+      "kind": "image"
+    },
+    "tx-fjord-grass": {
+      "kind": "image"
+    },
+    "tx-fjord-ice": {
+      "kind": "image"
+    },
+    "tx-fjord-road": {
+      "kind": "image"
+    },
+    "tx-fjord-rock": {
+      "kind": "image"
+    },
+    "tx-fjord-roof": {
+      "kind": "image"
+    },
+    "tx-fjord-shallow": {
+      "kind": "image"
+    },
+    "tx-fjord-snow": {
+      "kind": "image"
+    },
+    "tx-ice-deck": {
+      "kind": "image"
+    },
+    "tx-ice-deep": {
+      "kind": "image"
+    },
+    "tx-ice-ice": {
+      "kind": "image"
+    },
+    "tx-ice-rock": {
+      "kind": "image"
+    },
+    "tx-ice-shallow": {
+      "kind": "image"
+    },
+    "tx-ice-snow": {
+      "kind": "image"
+    },
+    "tx-moon-deep": {
+      "kind": "image"
+    },
+    "tx-moon-forest": {
+      "kind": "image"
+    },
+    "tx-moon-grass": {
+      "kind": "image"
+    },
+    "tx-moon-rock": {
+      "kind": "image"
+    },
+    "tx-moon-sand": {
+      "kind": "image"
+    },
+    "tx-moon-shallow": {
+      "kind": "image"
+    },
+    "tx-storm-deck": {
+      "kind": "image"
+    },
+    "tx-storm-deep": {
+      "kind": "image"
+    },
+    "tx-storm-dock": {
+      "kind": "image"
+    },
+    "tx-storm-grass": {
+      "kind": "image"
+    },
+    "tx-storm-rock": {
+      "kind": "image"
+    },
+    "tx-storm-sand": {
+      "kind": "image"
+    },
+    "tx-storm-shallow": {
+      "kind": "image"
+    },
+    "ui-box-tall": {
+      "kind": "image"
+    },
+    "ui-box": {
+      "kind": "image"
+    },
+    "ui-menu-small": {
+      "kind": "image"
+    },
+    "ui-menu-wide": {
+      "kind": "image"
+    },
+    "ui-menu": {
+      "kind": "image"
+    },
+    "ui-side": {
+      "kind": "image"
+    },
+    "ui-story": {
+      "kind": "image"
+    }
+  },
   "save": {
     "maxBytes": 4096
   },

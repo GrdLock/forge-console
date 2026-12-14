@@ -1,0 +1,587 @@
+{
+  "bullet-flak": {
+    "asset": "bullet-flak",
+    "scale": 80
+  },
+  "bullet-flak-big": {
+    "asset": "bullet-flak-big",
+    "scale": 80
+  },
+  "bullet-s-tracer": {
+    "asset": "bullet-s-tracer",
+    "scale": 80
+  },
+  "bullet-shell": {
+    "asset": "bullet-shell",
+    "scale": 80
+  },
+  "bullet-tracer": {
+    "asset": "bullet-tracer",
+    "scale": 80
+  },
+  "cloud-day": {
+    "asset": "cloud-day",
+    "scale": 40,
+    "repeat": true
+  },
+  "cloud-night": {
+    "asset": "cloud-night",
+    "scale": 40,
+    "repeat": true
+  },
+  "cloud-shade": {
+    "asset": "cloud-shade",
+    "scale": 30,
+    "repeat": true
+  },
+  "cloud-storm": {
+    "asset": "cloud-storm",
+    "scale": 40,
+    "repeat": true
+  },
+  "cloud-thin": {
+    "asset": "cloud-thin",
+    "scale": 40,
+    "repeat": true
+  },
+  "hud-marks": {
+    "asset": "hud-marks",
+    "grid": [64, 64],
+    "scale": 80
+  },
+  "item-ammo": {
+    "asset": "item-ammo",
+    "scale": 80
+  },
+  "item-badge": {
+    "asset": "item-badge",
+    "scale": 80
+  },
+  "item-can-cannon": {
+    "asset": "item-can-cannon",
+    "scale": 80
+  },
+  "item-can-guns": {
+    "asset": "item-can-guns",
+    "scale": 80
+  },
+  "item-can-rockets": {
+    "asset": "item-can-rockets",
+    "scale": 80
+  },
+  "item-flare": {
+    "asset": "item-flare",
+    "scale": 80
+  },
+  "item-goldwings": {
+    "asset": "item-goldwings",
+    "scale": 80
+  },
+  "item-plate": {
+    "asset": "item-plate",
+    "scale": 80
+  },
+  "item-strike": {
+    "asset": "item-strike",
+    "scale": 80
+  },
+  "part-armourcar": {
+    "asset": "part-armourcar",
+    "scale": 80
+  },
+  "part-coastgun": {
+    "asset": "part-coastgun",
+    "scale": 80
+  },
+  "part-cranegun": {
+    "asset": "part-cranegun",
+    "scale": 80
+  },
+  "part-flakpit": {
+    "asset": "part-flakpit",
+    "scale": 80
+  },
+  "part-funnel": {
+    "asset": "part-funnel",
+    "scale": 80
+  },
+  "part-pillbox": {
+    "asset": "part-pillbox",
+    "scale": 80
+  },
+  "part-railgun": {
+    "asset": "part-railgun",
+    "scale": 80
+  },
+  "part-searchlight": {
+    "asset": "part-searchlight",
+    "scale": 80
+  },
+  "part-turret-big": {
+    "asset": "part-turret-big",
+    "scale": 80
+  },
+  "part-turret-flak": {
+    "asset": "part-turret-flak",
+    "scale": 80
+  },
+  "part-turret-mid": {
+    "asset": "part-turret-mid",
+    "scale": 80
+  },
+  "part-turret-small": {
+    "asset": "part-turret-small",
+    "scale": 80
+  },
+  "plane-albatross": {
+    "asset": "plane-albatross",
+    "grid": [320, 320],
+    "scale": 80
+  },
+  "plane-bulwark": {
+    "asset": "plane-bulwark",
+    "grid": [400, 400],
+    "scale": 80
+  },
+  "plane-corvid": {
+    "asset": "plane-corvid",
+    "grid": [176, 176],
+    "scale": 80
+  },
+  "plane-hake": {
+    "asset": "plane-hake",
+    "grid": [112, 112],
+    "scale": 80
+  },
+  "plane-marlin": {
+    "asset": "plane-marlin",
+    "grid": [160, 160],
+    "scale": 80
+  },
+  "plane-nightjar": {
+    "asset": "plane-nightjar",
+    "grid": [168, 168],
+    "scale": 80
+  },
+  "plane-skua": {
+    "asset": "plane-skua",
+    "grid": [144, 144],
+    "scale": 80
+  },
+  "plane-swift": {
+    "asset": "plane-swift",
+    "grid": [128, 128],
+    "scale": 80
+  },
+  "plane-swift-desert": {
+    "asset": "plane-swift-desert",
+    "grid": [128, 128],
+    "scale": 80
+  },
+  "plane-swift-gold": {
+    "asset": "plane-swift-gold",
+    "grid": [128, 128],
+    "scale": 80
+  },
+  "plane-swift-metal": {
+    "asset": "plane-swift-metal",
+    "grid": [128, 128],
+    "scale": 80
+  },
+  "plane-swift-night": {
+    "asset": "plane-swift-night",
+    "grid": [128, 128],
+    "scale": 80
+  },
+  "plane-swift-olive": {
+    "asset": "plane-swift-olive",
+    "grid": [128, 128],
+    "scale": 80
+  },
+  "plane-swift-silver": {
+    "asset": "plane-swift-silver",
+    "grid": [128, 128],
+    "scale": 80
+  },
+  "plane-wingmate": {
+    "asset": "plane-wingmate",
+    "grid": [96, 96],
+    "scale": 80
+  },
+  "ship-armourbarge": {
+    "asset": "ship-armourbarge",
+    "scale": 80
+  },
+  "ship-carrier": {
+    "asset": "ship-carrier",
+    "scale": 80
+  },
+  "ship-destroyer": {
+    "asset": "ship-destroyer",
+    "scale": 80
+  },
+  "ship-dreadnought": {
+    "asset": "ship-dreadnought",
+    "scale": 80
+  },
+  "ship-flakbarge": {
+    "asset": "ship-flakbarge",
+    "scale": 80
+  },
+  "ship-freighter": {
+    "asset": "ship-freighter",
+    "scale": 80
+  },
+  "ship-gunboat": {
+    "asset": "ship-gunboat",
+    "scale": 80
+  },
+  "ship-icebreaker": {
+    "asset": "ship-icebreaker",
+    "scale": 80
+  },
+  "ship-patrol": {
+    "asset": "ship-patrol",
+    "scale": 80
+  },
+  "ship-torpedo": {
+    "asset": "ship-torpedo",
+    "scale": 80
+  },
+  "story-airfield": {
+    "asset": "story-airfield",
+    "scale": 40
+  },
+  "title": {
+    "asset": "title",
+    "scale": 40
+  },
+  "tx-coast-deck": {
+    "asset": "tx-coast-deck",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-coast-deep": {
+    "asset": "tx-coast-deep",
+    "scale": 40,
+    "repeat": true
+  },
+  "tx-coast-dirt": {
+    "asset": "tx-coast-dirt",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-coast-dock": {
+    "asset": "tx-coast-dock",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-coast-field": {
+    "asset": "tx-coast-field",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-coast-forest": {
+    "asset": "tx-coast-forest",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-coast-grass": {
+    "asset": "tx-coast-grass",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-coast-road": {
+    "asset": "tx-coast-road",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-coast-rock": {
+    "asset": "tx-coast-rock",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-coast-roof": {
+    "asset": "tx-coast-roof",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-coast-sand": {
+    "asset": "tx-coast-sand",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-coast-shallow": {
+    "asset": "tx-coast-shallow",
+    "scale": 40,
+    "repeat": true
+  },
+  "tx-delta-deep": {
+    "asset": "tx-delta-deep",
+    "scale": 40,
+    "repeat": true
+  },
+  "tx-delta-dirt": {
+    "asset": "tx-delta-dirt",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-delta-dock": {
+    "asset": "tx-delta-dock",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-delta-field": {
+    "asset": "tx-delta-field",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-delta-forest": {
+    "asset": "tx-delta-forest",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-delta-grass": {
+    "asset": "tx-delta-grass",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-delta-marsh": {
+    "asset": "tx-delta-marsh",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-delta-river": {
+    "asset": "tx-delta-river",
+    "scale": 40,
+    "repeat": true
+  },
+  "tx-delta-roof": {
+    "asset": "tx-delta-roof",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-delta-sand": {
+    "asset": "tx-delta-sand",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-delta-shallow": {
+    "asset": "tx-delta-shallow",
+    "scale": 40,
+    "repeat": true
+  },
+  "tx-docks-deck": {
+    "asset": "tx-docks-deck",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-docks-deep": {
+    "asset": "tx-docks-deep",
+    "scale": 40,
+    "repeat": true
+  },
+  "tx-docks-dirt": {
+    "asset": "tx-docks-dirt",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-docks-dock": {
+    "asset": "tx-docks-dock",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-docks-grass": {
+    "asset": "tx-docks-grass",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-docks-road": {
+    "asset": "tx-docks-road",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-docks-roof": {
+    "asset": "tx-docks-roof",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-docks-shallow": {
+    "asset": "tx-docks-shallow",
+    "scale": 40,
+    "repeat": true
+  },
+  "tx-fjord-deep": {
+    "asset": "tx-fjord-deep",
+    "scale": 40,
+    "repeat": true
+  },
+  "tx-fjord-dock": {
+    "asset": "tx-fjord-dock",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-fjord-forest": {
+    "asset": "tx-fjord-forest",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-fjord-grass": {
+    "asset": "tx-fjord-grass",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-fjord-ice": {
+    "asset": "tx-fjord-ice",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-fjord-road": {
+    "asset": "tx-fjord-road",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-fjord-rock": {
+    "asset": "tx-fjord-rock",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-fjord-roof": {
+    "asset": "tx-fjord-roof",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-fjord-shallow": {
+    "asset": "tx-fjord-shallow",
+    "scale": 40,
+    "repeat": true
+  },
+  "tx-fjord-snow": {
+    "asset": "tx-fjord-snow",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-ice-deck": {
+    "asset": "tx-ice-deck",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-ice-deep": {
+    "asset": "tx-ice-deep",
+    "scale": 40,
+    "repeat": true
+  },
+  "tx-ice-ice": {
+    "asset": "tx-ice-ice",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-ice-rock": {
+    "asset": "tx-ice-rock",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-ice-shallow": {
+    "asset": "tx-ice-shallow",
+    "scale": 40,
+    "repeat": true
+  },
+  "tx-ice-snow": {
+    "asset": "tx-ice-snow",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-moon-deep": {
+    "asset": "tx-moon-deep",
+    "scale": 40,
+    "repeat": true
+  },
+  "tx-moon-forest": {
+    "asset": "tx-moon-forest",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-moon-grass": {
+    "asset": "tx-moon-grass",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-moon-rock": {
+    "asset": "tx-moon-rock",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-moon-sand": {
+    "asset": "tx-moon-sand",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-moon-shallow": {
+    "asset": "tx-moon-shallow",
+    "scale": 40,
+    "repeat": true
+  },
+  "tx-storm-deck": {
+    "asset": "tx-storm-deck",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-storm-deep": {
+    "asset": "tx-storm-deep",
+    "scale": 40,
+    "repeat": true
+  },
+  "tx-storm-dock": {
+    "asset": "tx-storm-dock",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-storm-grass": {
+    "asset": "tx-storm-grass",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-storm-rock": {
+    "asset": "tx-storm-rock",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-storm-sand": {
+    "asset": "tx-storm-sand",
+    "scale": 64,
+    "repeat": true
+  },
+  "tx-storm-shallow": {
+    "asset": "tx-storm-shallow",
+    "scale": 40,
+    "repeat": true
+  },
+  "ui-box": {
+    "asset": "ui-box",
+    "scale": 80
+  },
+  "ui-box-tall": {
+    "asset": "ui-box-tall",
+    "scale": 80
+  },
+  "ui-menu": {
+    "asset": "ui-menu",
+    "scale": 80
+  },
+  "ui-menu-small": {
+    "asset": "ui-menu-small",
+    "scale": 80
+  },
+  "ui-menu-wide": {
+    "asset": "ui-menu-wide",
+    "scale": 80
+  },
+  "ui-side": {
+    "asset": "ui-side",
+    "scale": 80
+  },
+  "ui-story": {
+    "asset": "ui-story",
+    "scale": 80
+  }
+}
