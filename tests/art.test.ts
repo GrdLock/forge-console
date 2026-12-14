@@ -204,6 +204,9 @@ describe("the style file", () => {
     expect(
       style2dSchema.safeParse({ tiles: { outline: 0, highlight: false, edges: "soft" } }).success,
     ).toBe(true);
+    // effects: the old look or the period one, nothing else
+    expect(style2dSchema.safeParse({ fx: "period" }).success).toBe(true);
+    expect(style2dSchema.safeParse({ fx: "neon" }).success).toBe(false);
   });
 });
 

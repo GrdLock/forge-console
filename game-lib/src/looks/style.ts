@@ -81,6 +81,12 @@ export const style2dSchema = z
       .optional(),
     /** How an `eye` shape is drawn: the old white eye with a pupil, a dark dot, or nothing. */
     eye: z.enum(["cartoon", "simple", "none"]).optional(),
+    /**
+     * How effects and hit flashes are drawn: `cartoon` (the old look: bright puffs with a
+     * highlight, star sparks, rings, a white flash) or `period` (smoke and fire with no outline or
+     * highlight, hot embers, falling pieces, a short warm flash on a hit).
+     */
+    fx: z.enum(["cartoon", "period"]).optional(),
     /** Text styles by role (`body` is every text without a role). */
     text: z.partialRecord(z.enum(TEXT_ROLES), textStyle).optional(),
     /** Pixel art: the world is drawn at 1/size resolution and scaled up without smoothing. */

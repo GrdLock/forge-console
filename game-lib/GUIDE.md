@@ -94,7 +94,7 @@ The look of a game comes from the request. Cartoon is one choice, never the defa
 
 | Style | 2D | 3D |
 | --- | --- | --- |
-| Realistic and period | Pictures (`images.json`), `style.json` with `tiles.edges: "soft"`, `outline: 0`, `highlight: false`, `eye: "none"`, `condensed`, `stencil` or `serif` lettering without outlines, a muted palette | Real surfaces (`concrete plaster rust cobble`), `wear` 0.2 to 0.4, `overcast` or `dusk`, the game's own models |
+| Realistic and period | Pictures (`images.json`), `style.json` with `tiles.edges: "soft"`, `outline: 0`, `highlight: false`, `eye: "none"`, `fx: "period"`, `condensed`, `stencil` or `serif` lettering without outlines, a muted palette | Real surfaces (`concrete plaster rust cobble`), `wear` 0.2 to 0.4, `overcast` or `dusk`, the game's own models |
 | Gritty and industrial | Dark textures, rust and concrete pictures, low-contrast themes | `rust concrete gravel`, `wear`, `gloom` or `storm`, `saturation` 0.7 |
 | Retro pixel art | `pixels` images or sheets with `smooth: false`, `pixel.size` 3, the `pixel` font, a 16-colour palette | The Low tier's look: `grain` 0, primitives, flat colours |
 | Painterly and storybook | Soft textures, `serif` or `display` lettering, gentle outlines | `bright` or `dusk`, `fabric`, `wood`, `bark` |
@@ -150,6 +150,7 @@ Every field is optional, and a missing one is the old look:
 
 - `tiles.outline` is the outline width in px round blocks, planks and switch blocks (old look 3, 0 none); `highlight` the light strip on top edges; `edges: "soft"` draws raised ground in aerial levels without a dark outline.
 - `eye`: `cartoon` (the old white eye with a pupil), `simple` (a dark dot) or `none`.
+- `fx`: `cartoon` (the old look: bright puffs with a highlight, star sparks, rings and a white hit flash) or `period` (a hot core going to soft black smoke, embers and falling pieces, a glint for a sparkle, a short warm hit flash). Pick `period` for any realistic, gritty or war game.
 - `text` styles each text role: `body title heading menu hud story small`. Fonts come only from the built-in set, `rounded plain serif mono condensed stencil typewriter pixel display`; a package can't bring a font. `stencil` is a heavy stencilled capital (lower case draws as capitals), `pixel` a 5x7 pixel face (crisp at sizes in steps of 8 px), `condensed` and `display` are poster and title faces; the others are DejaVu Sans, Serif and Mono. Lettering that must look a particular way, such as a game's title, can be painted as an image instead.
 - `pixel.size` (2 to 6) draws the world at that many screen pixels per art pixel; the HUD and text stay sharp.
 - Level scenes may carry `decals` (looks laid once on the level: houses, craters, piers), and effects include `flak debris smoke-trail water-column chute`.

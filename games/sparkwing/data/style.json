@@ -6,6 +6,7 @@
     "edges": "soft"
   },
   "eye": "none",
+  "fx": "period",
   "text": {
     "title": {
       "font": "stencil",

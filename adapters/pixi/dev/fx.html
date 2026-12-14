@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- No eval on the page: Pixi runs through pixi.js/unsafe-eval. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ws: wss:"
+    />
+    <title>Forge effects</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #2f3a33;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Every effect in both looks, frozen at a moment (?at=0.15), for a contact sheet. -->
+    <script type="module" src="./fx.ts"></script>
+  </body>
+</html>

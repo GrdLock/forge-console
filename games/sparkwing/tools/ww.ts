@@ -164,6 +164,7 @@ export const WW_BACKGROUNDS = {
 export const STYLE = {
   tiles: { outline: 0, highlight: false, rounding: 0.4, edges: "soft" },
   eye: "none",
+  fx: "period",
   text: {
     title: {
       font: "stencil",

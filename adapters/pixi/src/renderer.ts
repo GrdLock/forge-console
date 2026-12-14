@@ -147,7 +147,10 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
   const world = new Container();
   const spriteLayer = new Container();
   spriteLayer.sortableChildren = true;
-  const effects = new Effects();
+  const effects = new Effects(style?.fx ?? "cartoon");
+  // a period hit is a short warm flash, not a white silhouette
+  const flash =
+    style?.fx === "period" ? { color: "#ffc890", alpha: 0.45 } : { color: "#ffffff", alpha: 1 };
   const worldText = new Container();
   const dark = new Graphics();
   const hudLayer = new Container();
@@ -425,7 +428,7 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
       // a hit flash: a white silhouette over the sprite
       if (s.flash && s.flash > 0.01) {
         if (!l.flash) {
-          const t = silhouetteFor(s.look, "#ffffff");
+          const t = silhouetteFor(s.look, flash.color);
           if (t) {
             l.flash = new LookView(t);
             r.addChild(l.flash.root);
@@ -433,7 +436,7 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
         }
         if (l.flash) {
           l.flash.root.visible = true;
-          l.flash.root.alpha = s.flash;
+          l.flash.root.alpha = s.flash * flash.alpha;
           l.flash.update(state, at);
         }
       } else if (l.flash) l.flash.root.visible = false;

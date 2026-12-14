@@ -23,20 +23,35 @@ interface Particle {
   grow: number;
   /** A ring's line width at the start. */
   width: number;
+  /** Period smoke and fire: soft layered circles with no shadow, highlight or outline. */
+  soft?: boolean;
 }
 
 const MAX = 600;
 const CONFETTI = ["#ff6b8b", "#ffd23f", "#4cc9f0", "#7bd88f", "#b388ff", "#ff9f43"];
 
+/** Smoke and fire have no edge: thin layers that build up toward the middle. */
+function softBlob(g: Graphics, x: number, y: number, r: number, color: string, a: number): void {
+  // more layers on a big one, so its steps stay too small to see
+  const n = Math.max(5, Math.min(16, Math.round(r / 6)));
+  for (let i = 0; i < n; i++) g.circle(x, y, r * (1 - (i / n) * 0.7)).fill({ color, alpha: a / n });
+}
+
 /** A deterministic-looking but local random: effects never affect the game. */
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
+
+/** Which way effects are drawn (`style.json`'s `fx`). */
+export type EffectsMode = "cartoon" | "period";
+
+const SMOKE = ["#3a3632", "#4a4540", "#2c2926", "#5a544c"];
+const FIRE = ["#ffb347", "#ff8a2a", "#e8561e", "#ffd27a"];
 
 export class Effects {
   readonly root = new Container();
   private readonly g = new Graphics();
   private particles: Particle[] = [];
 
-  constructor() {
+  constructor(private readonly mode: EffectsMode = "cartoon") {
     this.root.addChild(this.g);
   }
 
@@ -46,6 +61,7 @@ export class Effects {
     const add = (p: Partial<Particle>) => {
       if (this.particles.length >= MAX) return;
       this.particles.push({
+        ...(this.mode === "period" ? { soft: true } : {}),
         x,
         y,
         vx: 0,
@@ -63,6 +79,7 @@ export class Effects {
         ...p,
       });
     };
+    if (this.mode === "period" && this.period(e, x, y, add)) return;
     switch (e.name) {
       case "dust":
         for (let i = 0; i < 5; i++)
@@ -351,7 +368,8 @@ export class Effects {
         });
         break;
       case "water-column":
-        add({ life: 0.6, size: 10, grow: 30, color: "#ffffff", shape: "ring", width: 3 });
+        if (this.mode === "cartoon")
+          add({ life: 0.6, size: 10, grow: 30, color: "#ffffff", shape: "ring", width: 3 });
         for (let i = 0; i < 14; i++)
           add({
             x: x + rnd(-8, 8),
@@ -375,6 +393,7 @@ export class Effects {
           grow: 0,
           color: e.color ?? "#e8e2cf",
           shape: "puff",
+          soft: false,
         });
         add({ y: y + 12, vy: 18, life: 2.4, size: 2.5, color: "#2e2a24" });
         break;
@@ -382,6 +401,140 @@ export class Effects {
       case "snow":
         break; // weather belongs to the backdrop
     }
+  }
+
+  /**
+   * The period look of the effects whose old look is a cartoon (true when drawn here). Fire is a
+   * short hot core that goes to oily smoke; pieces fall; nothing has a ring, a star or a gear.
+   */
+  private period(
+    e: SceneEffect,
+    x: number,
+    y: number,
+    add: (p: Partial<Particle>) => void,
+  ): boolean {
+    const smoke = (n: number, k: number, life: number) => {
+      for (let i = 0; i < n; i++) {
+        const a = rnd(0, Math.PI * 2);
+        const v = rnd(8, 40) * k;
+        add({
+          x: x + Math.cos(a) * rnd(0, 8) * k,
+          y: y + Math.sin(a) * rnd(0, 8) * k,
+          vx: Math.cos(a) * v,
+          vy: Math.sin(a) * v + rnd(10, 30),
+          life: rnd(0.8, 1.2) * life,
+          size: rnd(7, 11) * k,
+          grow: rnd(14, 24) * k,
+          color: SMOKE[i % SMOKE.length]!,
+          shape: "puff",
+        });
+      }
+    };
+    const fire = (n: number, k: number) => {
+      add({ life: 0.12, size: 20 * k, color: "#fff1c8", shape: "circle" });
+      for (let i = 0; i < n; i++) {
+        const a = rnd(0, Math.PI * 2);
+        const v = rnd(15, 60) * k;
+        add({
+          vx: Math.cos(a) * v,
+          vy: Math.sin(a) * v,
+          life: rnd(0.25, 0.45),
+          size: rnd(8, 13) * k,
+          grow: rnd(4, 12) * k,
+          color: FIRE[i % FIRE.length]!,
+          shape: "puff",
+        });
+      }
+    };
+    const embers = (n: number, speed: number) => {
+      for (let i = 0; i < n; i++) {
+        const a = rnd(0, Math.PI * 2);
+        const v = rnd(0.5, 1) * speed;
+        add({
+          vx: Math.cos(a) * v,
+          vy: Math.sin(a) * v,
+          g: 120,
+          life: rnd(0.3, 0.7),
+          size: rnd(1.2, 2.2),
+          color: i % 2 ? "#ffc060" : "#ff7a2a",
+        });
+      }
+    };
+    const pieces = (n: number, speed: number) => {
+      for (let i = 0; i < n; i++) {
+        const a = rnd(0, Math.PI * 2);
+        const v = rnd(0.4, 1) * speed;
+        add({
+          vx: Math.cos(a) * v,
+          vy: Math.sin(a) * v,
+          g: 90,
+          life: rnd(0.5, 0.9),
+          size: rnd(2, 4.5),
+          color: i % 3 ? "#3e3b36" : "#6a665e",
+          shape: "square",
+          spin: rnd(-10, 10),
+        });
+      }
+    };
+    switch (e.name) {
+      case "boom":
+        // a burst of fuel going up over black smoke, with embers and pieces thrown out
+        smoke(6, 1, 1);
+        fire(8, 1.3);
+        embers(8, 170);
+        pieces(5, 140);
+        return true;
+      case "boom-big":
+        smoke(14, 1.9, 1.5);
+        fire(16, 2.4);
+        embers(18, 270);
+        pieces(12, 220);
+        return true;
+      case "spark":
+        // a hit: a small hot strike, a fleck or two and a wisp of smoke
+        add({ life: 0.07, size: 5, color: e.color ?? "#ffe2a0", shape: "circle" });
+        embers(3, 140);
+        add({
+          vx: rnd(-8, 8),
+          vy: rnd(15, 30),
+          life: rnd(0.4, 0.6),
+          size: 3,
+          grow: 8,
+          color: "#5a544c",
+          shape: "puff",
+        });
+        return true;
+      case "sparkle":
+        // a glint: a short soft light, no star
+        add({ life: 0.22, size: 10, color: e.color ?? "#fff4d0", shape: "circle" });
+        add({ life: 0.35, size: 4, grow: 6, color: "#ffe6a0", shape: "puff" });
+        return true;
+      case "shock":
+        // a squadron strike landing: a wide pale flash and a rolling bank of smoke
+        add({ life: 0.18, size: 170, color: "#fff0d0", shape: "circle" });
+        for (let i = 0; i < 18; i++) {
+          const a = (i / 18) * Math.PI * 2;
+          add({
+            vx: Math.cos(a) * rnd(260, 340),
+            vy: Math.sin(a) * rnd(260, 340),
+            life: rnd(0.7, 1.0),
+            size: rnd(14, 22),
+            grow: 30,
+            color: SMOKE[i % SMOKE.length]!,
+            shape: "puff",
+          });
+        }
+        return true;
+      case "gears":
+      case "pop":
+        pieces(8, 170);
+        smoke(3, 0.8, 0.8);
+        return true;
+      case "smoke":
+        smoke(2, 0.9, 1.1);
+        return true;
+    }
+    return false;
   }
 
   update(dt: number): void {
@@ -398,6 +551,10 @@ export class Effects {
       const a = 1 - t * t;
       switch (p.shape) {
         case "circle":
+          if (p.soft) {
+            softBlob(g, p.x, p.y, p.size * (1 - t * 0.4), p.color, a);
+            break;
+          }
           g.circle(p.x, p.y, p.size * (1 - t * 0.4)).fill({ color: p.color, alpha: a });
           break;
         case "ring":
@@ -409,6 +566,10 @@ export class Effects {
           break;
         case "puff": {
           const r = p.size + t * p.grow;
+          if (p.soft) {
+            softBlob(g, p.x, p.y, r, p.color, a);
+            break;
+          }
           g.circle(p.x, p.y + r * 0.12, r).fill({ color: "#3a2a40", alpha: a * 0.25 });
           g.circle(p.x, p.y, r).fill({ color: p.color, alpha: a * 0.9 });
           g.circle(p.x - r * 0.3, p.y - r * 0.3, r * 0.45).fill({

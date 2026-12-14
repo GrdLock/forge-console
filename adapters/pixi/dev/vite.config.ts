@@ -70,6 +70,7 @@ export default defineConfig({
       input: {
         main: resolve(import.meta.dirname, "index.html"),
         looks: resolve(import.meta.dirname, "looks.html"),
+        fx: resolve(import.meta.dirname, "fx.html"),
       },
     },
   },
