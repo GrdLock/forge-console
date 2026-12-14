@@ -779,9 +779,12 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
     });
   }
 
-  function drawRaceHud(c: Canvas, r: Race): void {
+  function drawRaceHud(c: Canvas, r: Race, paused: boolean): void {
     const h = r.human;
-    if (r.phase === "countdown") {
+    // the count, the GO and the first hint belong to the race, not to the pause menu over it
+    if (paused) {
+      // nothing here
+    } else if (r.phase === "countdown") {
       const n = Math.ceil(r.countdown);
       if (n > 0) text(c, "ui.count", 640, 300, 160, "c", [n], "#ffffff", 0.95);
     } else if (r.time < 1.2) text(c, "ui.go", 640, 300, 160, "c", undefined, "#7dffb0");
@@ -794,7 +797,7 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
       panel(c, "panel-item", 640, 70, 1, 0.9);
       c.hud.push({ look: `item-${h.item}`, x: 640, y: 70 });
     }
-    if (r.note && raceNoteAt !== null)
+    if (r.note && raceNoteAt !== null && !paused)
       text(
         c,
         r.note,
@@ -806,9 +809,10 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
         "#ffe27a",
         clamp(3.5 - (r.time - raceNoteAt), 0, 1),
       );
-    if (h.wrongWay > 1.2) text(c, "ui.wrongway", 640, 240, 56, "c", undefined, "#ff7a7a");
+    if (h.wrongWay > 1.2 && !paused)
+      text(c, "ui.wrongway", 640, 240, 56, "c", undefined, "#ff7a7a");
     if (h.finished) text(c, "ui.finish", 640, 300, 120, "c", undefined, "#ffe27a");
-    else if (r.time < 9) hint(c, "ui.hint.race", 640, 685);
+    else if (r.time < 9 && !paused) hint(c, "ui.hint.race", 640, 685);
   }
 
   function buildFrame(): FrameScene3D {
@@ -833,7 +837,7 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
           pitch: 0.6 + 0.9 * clamp(h.v.u / Math.max(1, h.h.top), 0, 1.3),
           volume: screen === "race" && r.phase !== "countdown" ? 0.35 : 0.15,
         };
-        drawRaceHud(c, r);
+        drawRaceHud(c, r, screen === "pause");
       }
     } else {
       objects = stageObjects(t);
@@ -1092,7 +1096,8 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
         overlay = { fade: 0, dim: 0.55 };
         text(c, "ui.paused", 640, 120, 64, "c");
         menuRows(c, pauseRows(), 240, 75, 640);
-        hint(c, "ui.pause.hint", 640, 660);
+        // above the host's controls bar, which fills the bottom of the screen
+        hint(c, "ui.pause.hint", 640, 610);
         break;
       case "race":
         overlay = { fade, dim: 0 };
