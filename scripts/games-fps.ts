@@ -33,21 +33,31 @@ const manifest = readGameFolder(resolve("games", game)).manifest as {
 const is3d = manifest.dimension === "3d";
 const adventure = manifest.family === "adventure";
 const shooter = manifest.family === "shooter";
+// a horror night is measured while its own pilot walks the rounds (rooms, doors, the torch)
+const horror = manifest.family === "horror";
 // a racer is measured on the busiest track of each cup (the most scenery, hazards and branches)
 const levelsAt = args.indexOf("--levels");
 const LEVELS =
   levelsAt >= 0
     ? args[levelsAt + 1]!.split(",")
-    : is3d
-      ? ["meadow", "beach", "caves", "town", "summit"]
-      : adventure
-        ? ["thimblewick", "mossmere", "saltreed", "kelpglass", "highwhistle", "edge", "margin"]
-        : shooter
-          ? ["harbour", "canyon", "marsh", "frost", "gears", "tower", "starlight"].flatMap((id) => [
-              `${id}@half`,
-              `${id}@boss`,
-            ])
-          : ["1-1", "2-2", "3-2", "4-3"];
+    : horror
+      ? [
+          "1-inventory",
+          "2-sounding-room",
+          "3-specimens",
+          "4-last-performance",
+          "5-below-stairs",
+          "6-closing-time",
+        ]
+      : is3d
+        ? ["meadow", "beach", "caves", "town", "summit"]
+        : adventure
+          ? ["thimblewick", "mossmere", "saltreed", "kelpglass", "highwhistle", "edge", "margin"]
+          : shooter
+            ? ["harbour", "canyon", "marsh", "frost", "gears", "tower", "starlight"].flatMap(
+                (id) => [`${id}@half`, `${id}@boss`],
+              )
+            : ["1-1", "2-2", "3-2", "4-3"];
 // a page of its own, so the measurement is of today's code even if an old `pnpm play` is up
 const page2d = await (is3d ? open3dPage() : open2dPage());
 const URL = page2d.url;
@@ -152,10 +162,16 @@ for (const tier of is3d ? TIERS : [""])
           if (done) break;
         }
       }
+      if (horror)
+        await page.evaluate(() =>
+          (globalThis as never as { __forge: { pilot(on: boolean): void } }).__forge.pilot(true),
+        );
       const cdp = await context.newCDPSession(page);
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttle });
       await page.bringToFront();
-      if (shooter)
+      if (horror) {
+        // the pilot drives
+      } else if (shooter)
         await page.keyboard.down("Space"); // fire all the way, weaving below
       else if (!is3d && !adventure) await page.keyboard.down("ArrowRight");
       else await page.keyboard.down("Space"); // gas; a racer drives itself into the track edge and is carried back
@@ -167,6 +183,10 @@ for (const tier of is3d ? TIERS : [""])
       );
       let turn = 0;
       while (Date.now() - t0 < (is3d ? 6000 : 2500) + seconds * 1000) {
+        if (horror) {
+          await page.waitForTimeout(500);
+          continue;
+        }
         if (is3d) {
           // swing left and right so the camera, the scenery and the drift effects all work
           const key = turn++ % 2 ? "ArrowLeft" : "ArrowRight";
