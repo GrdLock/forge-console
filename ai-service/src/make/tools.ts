@@ -6,6 +6,7 @@
 import { DATA_SCHEMAS, TEXT_KEY, stringsThatCouldBeText } from "@forge/game-lib";
 import { typecheckModules, staticCheck } from "@forge/game-lib/build";
 import { z } from "zod";
+import EXCERPTS from "../examples/excerpts.json" with { type: "json" };
 import { applyPatch, patchOpSchema } from "../patch.ts";
 import { blockingFindings, type LevelReport, type PlaytestReport } from "../playtest/core.ts";
 import type { Playtester } from "../playtest/runner.ts";
@@ -285,7 +286,37 @@ export function buildTools(ctx: BuildContext): ToolDef[] {
     },
   };
 
-  return [readGuide, listFiles, readFile, writeData, patchData, writeText, writeCode, missing];
+  const examples =
+    (EXCERPTS as Record<string, { system: string; what: string; json: string }[]>)[
+      ctx.family.family
+    ] ?? [];
+  const getExample: ToolDef = {
+    name: "get_example",
+    description: `A short piece of a built-in game showing how one system is written, with its names replaced by placeholders. Systems: ${examples.map((e) => e.system).join(", ") || "(none for this kind of game)"}.`,
+    input: { system: z.string().min(1).max(40) },
+    run({ system }) {
+      const e = examples.find((x) => x.system === system);
+      if (!e)
+        return err(
+          `No example for "${system}". Systems: ${examples.map((x) => x.system).join(", ")}`,
+        );
+      return ok(
+        `${e.what}. This shows how the data is written, nothing more: don't reuse its layout, its look or its shape; the game you are making has its own.\n${e.json}`,
+      );
+    },
+  };
+
+  return [
+    readGuide,
+    listFiles,
+    readFile,
+    writeData,
+    patchData,
+    writeText,
+    writeCode,
+    missing,
+    getExample,
+  ];
 }
 
 /** Runs the whole package's checks and the playtest of `levels`; plain text for the model. */

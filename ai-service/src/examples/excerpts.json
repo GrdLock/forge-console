@@ -1,0 +1,103 @@
+{
+ "platformer": [
+  {
+   "system": "look",
+   "what": "one look, drawn from shapes",
+   "json": "{\"size\":[0.35,0.95],\"parts\":[{\"shapes\":[{\"t\":\"line\",\"pts\":[0.5,-0.45,0.75,-0.45],\"color\":\"#ffe27a\",\"width\":0.06},{\"t\":\"line\",\"pts\":[0.3535533905932738,-0.09644660940672628,0.5303300858899107,0.08033008588991059],\"color\":\"#ffe27a\",\"width\":0.06},{\"t\":\"line\",\"pts\":[3.061616997868383e-17,0.04999999999999999,4.592425496802574e-17,0.3],\"color\":\"#ffe27a\",\"width\":0.06},{\"t\":\"line\",\"pts\":[-0.35355339059327373,-0.09644660940672622,-0.5303300858899106,0.0803300858899107],\"color\":\"#ffe27a\",\"width\":0.06},{\"t\":\"line\",\"pts\":[-0.5,-0.44999999999999996,-0.75,-0.4499999999999999],\"color\":\"#ffe27a\",\"width\":0.06},{\"t\":\"line\",\"pts\":[-0.35355339059327384,-0.8035533905932737,-0.5303300858899107,-0.9803300858899107],\"color\":\"#ffe27a\",\"width\":0.06},{\"t\":\"line\",\"pts\":[-9.184850993605148e-17,-0.95,-1.3777276490407724e-16,-1.2],\"color\":\"#ffe27a\",\"width\":0.06},{\"t\":\"line\",\"pts\":[0.3535533905932737,-0.8035533905932739,0.5303300858899105,-0.9803300858899107],\"color\":\"#ffe27a\",\"width\":0.06}],\"z\":-3,\"anim\":{\"idle\":{\"sx\":[0.1,3],\"sy\":[0.1,3]}}},{\"shapes\":[{\"t\":\"line\",\"pts\":[0,-0.95,0,-0.78],\"color\":\"#7a5a2a\",\"width\":0.06},{\"t\":\"rect\",\"x\":-0.2,\"y\":-0.8,\"w\":0.4,\"h\":0.1,\"r\":0.03,\"fill\":\"#b5842f\",\"stroke\":{\"color\":\"#2b2140\",\"width\":0.05}},{\"t\":\"rect\",\"x\":-0.22,\"y\":-0.7,\"w\":0.44,\"h\":0.55,\"r\":0.08,\"fill\":\"#ffd24a\",\"stroke\":{\"color\":\"#2b2140\",\"width\":0.05}},{\"t\":\"ellipse\",\"x\":0,\"y\":-0.42,\"rx\":0.12,\"ry\":0.2,\"fill\":\"#fffbe0\"},{\"t\":\"rect\",\"x\":-0.2,\"y\":-0.17,\"w\":0.4,\"h\":0.09,\"r\":0.03,\"fill\":\"#b5842f\",\"stroke\":{\"color\":\"#2b2140\",\"width\":0.05}}],\"pivot\":[0,-0.95],\"anim\":{\"idle\":{\"rot\":[0.08,2.5],\"y\":[0.04,3]}}}],\"float\":0.08}"
+  },
+  {
+   "system": "theme",
+   "what": "one tile theme",
+   "json": "{\"styles\":{\"1\":{\"fill\":\"#8fa8c8\",\"edge\":\"#46607f\",\"top\":\"#ffffff\",\"pattern\":\"crystals\",\"accent\":\"#b9d0ea\"},\"2\":{\"fill\":\"#a9c4e0\",\"edge\":\"#5a789a\",\"top\":\"#ffffff\"},\"3\":{\"fill\":\"#aee6ff\",\"edge\":\"#4fb0e0\",\"top\":\"#e6faff\",\"pattern\":\"stripes\",\"accent\":\"#d2f3ff\"},\"4\":{\"fill\":\"#c9d6ee\",\"edge\":\"#46607f\"},\"5\":{\"fill\":\"#4fa6e0\",\"edge\":\"#2767a0\",\"pattern\":\"waves\",\"accent\":\"#bfe6ff\"},\"6\":{\"fill\":\"#cfe2f3\",\"edge\":\"#7aa2c8\",\"pattern\":\"stripes\",\"accent\":\"#a9c8e4\"},\"7\":{\"fill\":\"#ffffff\",\"edge\":\"#b6cbe8\",\"pattern\":\"clouds\"}}}"
+  },
+  {
+   "system": "background",
+   "what": "one background with its layers",
+   "json": "{\"<background-1>\":[\"#8fd8ff\",\"#e6f8ff\"],\"layers\":[{\"kind\":\"sun\",\"color\":\"#fff3a8\",\"factor\":0,\"y\":0.18,\"alpha\":0.9},{\"kind\":\"clouds\",\"color\":\"#ffffff\",\"factor\":0.08,\"y\":0.25,\"seed\":3,\"speed\":0.4,\"alpha\":0.9},{\"kind\":\"far-hills\",\"color\":\"#cdeec4\",\"factor\":0.1,\"y\":0.74,\"seed\":6},{\"kind\":\"haze\",\"color\":\"#ffffff\",\"factor\":0.1,\"y\":0.76,\"alpha\":0.3},{\"kind\":\"hills\",\"color\":\"#a6e29a\",\"factor\":0.2,\"y\":0.84,\"seed\":1},{\"kind\":\"far-trees\",\"color\":\"#76c473\",\"factor\":0.3,\"y\":0.88,\"seed\":7},{\"kind\":\"hills\",\"color\":\"#7fcf7a\",\"factor\":0.4,\"y\":0.95,\"seed\":2},{\"kind\":\"trees\",\"color\":\"#4fa855\",\"factor\":0.55,\"y\":1,\"seed\":4},{\"kind\":\"foreground\",\"shape\":\"grass\",\"color\":\"#3d8f45\",\"factor\":1.25,\"alpha\":0.5,\"seed\":1}]}"
+  },
+  {
+   "system": "level-fields",
+   "what": "a level's fields, without its layout",
+   "json": "{\"title\":\"<text-39>\",\"theme\":\"<theme-3>\",\"background\":\"<theme-3>\",\"music\":\"forest-walk\",\"challenge\":3,\"signature\":\"ice\",\"signs\":{\"1\":\"<text-59>\",\"9\":\"<text-64>\"},\"deco\":{\"N\":\"pine\",\"Z\":\"snowman\",\"X\":\"crystal\",\"A\":\"cloud-d\"},\"hint\":\"<text-78>\"}"
+  },
+  {
+   "system": "level-piece",
+   "what": "one layout piece of a level (its rows read top to bottom)",
+   "json": "{\"name\":\"ridge-and-cave\",\"x\":107,\"y\":3,\"rows\":[\"                                                    A\",\"                                                                      A\",\" \",\"                           A     A\",\"                                              A              A\",\" \",\"A        A\",\"                    * L *\",\"               A   ========\",\" \",\" \",\" \",\"       X     e      N S       e     Z    * * *    s N e            N\",\"~~~~~~~~  ########~~~~~~~~~#########~~~~~~   #########~~~~~~~~~#   #####~~\",\"########  ################################   ###################   #######\",\"########  ################################   ###################   #######\",\"########  ################################   ###################   #######\",\"##\",\"##\",\"ff\",\"ff\",\"ff 9   X   *  *  *      e        X     *  *  Z  t      X\",\"##~~~~~~######~~~~~~~~######~~~~~~~~######~~~~~~~~######~~~~~~~~######~~~~\",\"##########################################################################\",\"##########################################################################\"]}"
+  }
+ ],
+ "racing": [
+  {
+   "system": "look",
+   "what": "one look, drawn from shapes",
+   "json": "{\"size\":[1.1,2.2],\"parts\":[{\"shapes\":[{\"t\":\"poly\",\"pts\":[-0.8,-1.9,-0.5,-2.5,-0.2,-2],\"closed\":true,\"fill\":\"#b8743a\",\"stroke\":{\"color\":\"#1d2a3f\",\"width\":0.06}},{\"t\":\"poly\",\"pts\":[0.8,-1.9,0.5,-2.5,0.2,-2],\"closed\":true,\"fill\":\"#b8743a\",\"stroke\":{\"color\":\"#1d2a3f\",\"width\":0.06}},{\"t\":\"circle\",\"x\":0,\"y\":-1.2,\"r\":1,\"fill\":\"#b8743a\",\"stroke\":{\"color\":\"#1d2a3f\",\"width\":0.06}},{\"t\":\"ellipse\",\"x\":0,\"y\":-0.85,\"rx\":0.55,\"ry\":0.42,\"fill\":\"#f6dfb4\"},{\"t\":\"eye\",\"x\":-0.36,\"y\":-1.4,\"r\":0.26},{\"t\":\"eye\",\"x\":0.36,\"y\":-1.4,\"r\":0.26},{\"t\":\"ellipse\",\"x\":0,\"y\":-0.95,\"rx\":0.17,\"ry\":0.12,\"fill\":\"#2a2030\"},{\"t\":\"poly\",\"pts\":[-0.75,-0.2,0.75,-0.2,0.9,0,-0.9,0],\"closed\":true,\"fill\":\"#44b36a\",\"stroke\":{\"color\":\"#1d2a3f\",\"width\":0.06}},{\"t\":\"ellipse\",\"x\":1.15,\"y\":-0.8,\"rx\":0.35,\"ry\":0.8,\"fill\":\"#c98644\",\"stroke\":{\"color\":\"#1d2a3f\",\"width\":0.06}}]}]}"
+  },
+  {
+   "system": "track",
+   "what": "a track (points cut short)",
+   "json": "{\"points\":[[0,0,0],[0,30.1,-0.1],[0,60.2,-0.5],[0,90.2,-0.9],[0,120.3,-1.5],[0.8,129.5,-1.6]],\"banks\":[],\"title\":\"<text-82>\",\"challenge\":3,\"signature\":\"splits\",\"laps\":2,\"rivalPace\":0.02,\"scenery\":[{\"model\":\"<model-64>\",\"at\":[-8,18],\"y\":0,\"yaw\":0,\"scale\":1},{\"model\":\"<model-64>\",\"at\":[8,54],\"y\":-0.4,\"yaw\":0,\"scale\":1},{\"model\":\"<model-64>\",\"at\":[-8,90],\"y\":-0.9,\"yaw\":0,\"scale\":1},{\"model\":\"<model-64>\",\"at\":[8.4,125.1],\"y\":-1.6,\"yaw\":0,\"scale\":1},{\"model\":\"<model-64>\",\"at\":[10.1,163.3],\"y\":-2.2,\"yaw\":0,\"scale\":1},{\"model\":\"<model-64>\",\"at\":[48.4,164.7],\"y\":-2.7,\"yaw\":0,\"scale\":1},{\"model\":\"<model-64>\",\"at\":[85.2,179.6],\"y\":-3,\"yaw\":0,\"scale\":1},{\"model\":\"<model-64>\",\"at\":[105.9,147.6],\"y\":-2.9,\"yaw\":0,\"scale\":1}],\"environment\":\"<environment-5>\",\"music\":\"forest-walk\",\"parts\":[{\"kind\":\"items\",\"s\":70,\"count\":3},{\"kind\":\"items\",\"s\":309,\"count\":3},{\"kind\":\"boost\",\"s\":233,\"lat\":0},{\"kind\":\"boost\",\"s\":610,\"lat\":0},{\"kind\":\"boost\",\"s\":770,\"lat\":0}],\"branches\":[{\"id\":\"pool\",\"kind\":\"split\",\"from\":307,\"to\":423,\"entry\":\"left\",\"risk\":\"narrow\",\"width\":10,\"points\":[[136.2,84.7,-3],[143.2,52.7,-3],[136.2,22.7,-2]],\"sections\":[{\"from\":10,\"to\":100,\"surface\":\"glow\",\"edge\":\"wall\"}]}],\"sections\":[{\"from\":40,\"to\":120,\"tunnel\":true,\"edge\":\"wall\"},{\"from\":223,\"to\":293,\"tunnel\":true,\"edge\":\"wall\"},{\"from\":498,\"to\":588,\"tunnel\":true,\"edge\":\"wall\"},{\"from\":213,\"to\":258,\"surface\":\"glow\"},{\"from\":748,\"to\":796,\"surface\":\"shallow-water\"}],\"scatter\":[{\"set\":\"crystals\",\"density\":14,\"seed\":100,\"near\":[7,30],\"clear\":9},{\"set\":\"crystals\",\"density\":30,\"seed\":101,\"near\":[30,110],\"clear\":9},{\"set\":\"crystals\",\"density\":26,\"seed\":102,\"near\":[110,260],\"clear\":9},{\"set\":\"<model-66>\",\"density\":12,\"seed\":110,\"near\":[6,40],\"clear\":9},{\"set\":\"<model-66>\",\"density\":14,\"seed\":111,\"near\":[40,120],\"clear\":9}]}"
+  },
+  {
+   "system": "racer",
+   "what": "a racer",
+   "json": "{\"name\":\"<text-96>\",\"kind\":\"kart\",\"model\":\"<model-20>\",\"portrait\":\"<look-25>\",\"tint\":\"#ffcf5a\",\"tint2\":\"#2a2a44\",\"weight\":2,\"personality\":\"bold\",\"skill\":1,\"kart\":\"<part-6>\",\"wheels\":\"<part-11>\",\"paint\":\"<part-15>\",\"flag\":\"<part-26>\",\"secret\":true}"
+  },
+  {
+   "system": "kart-part",
+   "what": "a vehicle part",
+   "json": "{\"name\":\"<text-100>\",\"kind\":\"body\",\"model\":\"<model-4>\",\"bonus\":{\"speed\":1,\"handling\":-1},\"weight\":1,\"price\":140}"
+  },
+  {
+   "system": "model",
+   "what": "a model made of primitives",
+   "json": "{\"size\":[0.7,2.4,0.7],\"parts\":[{\"s\":\"rbox\",\"p\":[0,0.588,0],\"size\":[1.12,1.12,0.84],\"c\":\"#2a2a44\"},{\"s\":\"sphere\",\"p\":[0,0.7,-0.7],\"size\":[0.644,0.644,0.14],\"c\":\"#ffffff\"},{\"s\":\"sphere\",\"p\":[0,0.7,-0.784],\"size\":[0.336,0.336,0.112],\"c\":\"#ffcf5a\"},{\"s\":\"box\",\"p\":[0,1.092,0.028],\"size\":[1.26,0.252,0.924],\"c\":\"#ffffff\",\"role\":\"sway\",\"rate\":2,\"amp\":0.05},{\"s\":\"box\",\"p\":[0,0.77,-0.588],\"size\":[0.42,0.84,0.14],\"c\":\"#ffffff\",\"role\":\"sway\",\"rate\":6,\"amp\":0.25},{\"s\":\"sphere\",\"p\":[0,1.68,0.07],\"size\":[1.33,1.19,1.26],\"c\":\"#ffcf5a\",\"role\":\"bob\",\"rate\":3,\"amp\":0.03},{\"s\":\"sphere\",\"p\":[0,1.568,0.532],\"size\":[0.77,0.588,0.56],\"c\":\"#fff4d0\"},{\"s\":\"sphere\",\"p\":[-0.336,1.82,0.588],\"size\":[0.28,0.336,0.168],\"c\":\"#ffffff\"},{\"s\":\"sphere\",\"p\":[0.336,1.82,0.588],\"size\":[0.28,0.336,0.168],\"c\":\"#ffffff\"},{\"s\":\"sphere\",\"p\":[-0.336,1.806,0.7],\"size\":[0.14,0.168,0.084],\"c\":\"#1f1a2e\"},{\"s\":\"sphere\",\"p\":[0.336,1.806,0.7],\"size\":[0.14,0.168,0.084],\"c\":\"#1f1a2e\"},{\"s\":\"sphere\",\"p\":[0,1.568,0.812],\"size\":[0.224,0.168,0.168],\"c\":\"#2a2030\"},{\"s\":\"cylinder\",\"p\":[-0.63,0.77,0.42],\"size\":[0.224,0.7,0.224],\"c\":\"#ffcf5a\",\"r\":[70,0,15]},{\"s\":\"cylinder\",\"p\":[0.63,0.77,0.42],\"size\":[0.224,0.7,0.224],\"c\":\"#ffcf5a\",\"r\":[70,0,-15]},{\"s\":\"sphere\",\"p\":[-0.252,1.54,0.7],\"size\":[0.112,0.42,0.084],\"c\":\"#3a2a1a\",\"r\":[0,0,8]},{\"s\":\"sphere\",\"p\":[0.252,1.54,0.7],\"size\":[0.112,0.42,0.084],\"c\":\"#3a2a1a\",\"r\":[0,0,-8]},{\"s\":\"sphere\",\"p\":[-0.42,2.73,0],\"size\":[0.308,0.308,0.28],\"c\":\"#ffcf5a\"},{\"s\":\"sphere\",\"p\":[0.42,2.73,0],\"size\":[0.308,0.308,0.28],\"c\":\"#ffcf5a\"},{\"s\":\"cylinder\",\"p\":[0,0.98,-1.26],\"size\":[0.252,1.4,0.112],\"c\":\"#ffcf5a\",\"r\":[-70,0,0],\"role\":\"wiggle\",\"rate\":11,\"amp\":0.4},{\"s\":\"sphere\",\"p\":[0,1.26,-1.82],\"size\":[0.392,0.336,0.42],\"c\":\"#2a2a44\",\"role\":\"wiggle\",\"rate\":11,\"amp\":0.4}],\"shadow\":0,\"mount\":\"seat\",\"surface\":\"fabric\"}"
+  },
+  {
+   "system": "environment",
+   "what": "an environment",
+   "json": "{\"sky\":[\"#79c4ff\",\"#fff1d6\"],\"sun\":{\"dir\":[0.3,-0.7,0.5],\"color\":\"#ffe9b8\",\"intensity\":1.1},\"ambient\":\"#b0a8a0\",\"fog\":{\"color\":\"#f0e4cc\",\"near\":130,\"far\":600},\"ground\":{\"color\":\"#9ac45a\",\"color2\":\"#cfae4a\",\"<environment-3>\":{\"height\":14,\"scale\":300,\"seed\":7}},\"surfaces\":{\"road\":\"#6a6358\",\"dirt\":\"#a87a4a\",\"mud\":\"#6a4a2a\"},\"kerb\":[\"#e8c24a\",\"#ffffff\"],\"fence\":\"#b8864e\",\"hedge\":\"#5aa84a\",\"look\":{\"ground\":\"grass\",\"glow\":0.8},\"weather\":\"leaves\",\"clouds\":10,\"scatter\":{\"trees\":[{\"model\":\"<model-42>\",\"weight\":3,\"scale\":[1,1.5]},{\"model\":\"<model-41>\",\"weight\":2,\"scale\":[0.9,1.3]},{\"model\":\"<model-47>\",\"weight\":3,\"scale\":[0.8,1.4]}],\"hay\":[{\"model\":\"<model-52>\",\"weight\":4,\"scale\":[1,1.5]},{\"model\":\"<model-53>\",\"weight\":3,\"scale\":[1,1]}],\"flowers\":[{\"model\":\"<model-50>\",\"weight\":6,\"scale\":[1,1.8]},{\"model\":\"<model-51>\",\"weight\":1,\"scale\":[1,1.6]}],\"rocks\":[{\"model\":\"<model-48>\",\"weight\":1,\"scale\":[0.8,1.4]}]}}"
+  }
+ ],
+ "adventure": [
+  {
+   "system": "look",
+   "what": "one look, drawn from shapes",
+   "json": "{\"size\":[0.4,0.9],\"parts\":[{\"shapes\":[{\"t\":\"poly\",\"pts\":[-0.28,-0.4,-0.24,-0.04,0.24,-0.04,0.28,-0.4],\"closed\":true,\"fill\":\"#c8693a\",\"stroke\":{\"color\":\"#2b2140\",\"width\":0.05}},{\"t\":\"rect\",\"x\":-0.32,\"y\":-0.46,\"w\":0.64,\"h\":0.12,\"r\":0.04,\"fill\":\"#e0845a\",\"stroke\":{\"color\":\"#2b2140\",\"width\":0.05}},{\"t\":\"line\",\"pts\":[-0.16,-0.36,-0.14,-0.1],\"color\":\"#a8502a\",\"width\":0.03}],\"pivot\":[0,0],\"anim\":{\"idle\":{},\"run\":{},\"jump\":{},\"fall\":{},\"hurt\":{\"rot\":[0.1,30]},\"attack\":{},\"special\":{},\"sleep\":{\"hold\":0.05},\"happy\":{\"y\":[0.05,12]}}},{\"shapes\":[{\"t\":\"poly\",\"pts\":[-0.04,-0.46,-0.1,-0.7,0.1,-0.7,0.04,-0.46],\"closed\":true,\"fill\":\"#58b85a\",\"stroke\":{\"color\":\"#2b2140\",\"width\":0.04}},{\"t\":\"poly\",\"pts\":[-0.1,-0.56,-0.4,-0.66,-0.3,-0.5],\"closed\":true,\"fill\":\"#6cc45a\",\"stroke\":{\"color\":\"#2b2140\",\"width\":0.035}},{\"t\":\"poly\",\"pts\":[0.1,-0.56,0.4,-0.66,0.3,-0.5],\"closed\":true,\"fill\":\"#6cc45a\",\"stroke\":{\"color\":\"#2b2140\",\"width\":0.035}}],\"z\":1,\"pivot\":[0,-0.46],\"anim\":{\"idle\":{\"rot\":[0.05,2.5]},\"run\":{\"rot\":[0.12,10]},\"hurt\":{\"rot\":[0.3,30]}}},{\"shapes\":[{\"t\":\"circle\",\"x\":0,\"y\":-0.84,\"r\":0.24,\"fill\":\"#6cc45a\",\"stroke\":{\"color\":\"#2b2140\",\"width\":0.05}},{\"t\":\"ellipse\",\"x\":-0.08,\"y\":-0.94,\"rx\":0.1,\"ry\":0.05,\"fill\":\"#a0e888\"},{\"t\":\"ellipse\",\"x\":0.02,\"y\":-0.76,\"rx\":0.14,\"ry\":0.1,\"fill\":\"#c0283a\",\"stroke\":{\"color\":\"#2b2140\",\"width\":0.05}},{\"t\":\"ellipse\",\"x\":0.02,\"y\":-0.74,\"rx\":0.08,\"ry\":0.05,\"fill\":\"#7a1220\"}],\"z\":2,\"pivot\":[0,-0.7],\"anim\":{\"idle\":{\"sy\":[0.03,3],\"rot\":[0.04,2.5]},\"run\":{\"rot\":[0.1,12]},\"special\":{\"sy\":[0.14,16],\"sx\":[0.1,16]},\"attack\":{\"sx\":[0.12,18]},\"hurt\":{\"rot\":[0.3,30]},\"sleep\":{\"hold\":0.3},\"happy\":{\"y\":[0.06,12]}}},{\"shapes\":[{\"t\":\"eye\",\"x\":-0.1,\"y\":-0.9,\"r\":0.06},{\"t\":\"eye\",\"x\":0.12,\"y\":-0.9,\"r\":0.06}],\"z\":3,\"pivot\":[0,-0.7],\"anim\":{\"idle\":{\"y\":[0.01,3]},\"run\":{\"y\":[0.05,16],\"rot\":[0.06,8]},\"hurt\":{\"rot\":[0.25,30]},\"sleep\":{\"y\":[0.02,2],\"hold\":0.25},\"happy\":{\"y\":[0.1,12]}}}],\"shadow\":true}"
+  },
+  {
+   "system": "theme",
+   "what": "one tile theme",
+   "json": "{\"styles\":{\"0\":{\"fill\":\"#05101a\",\"<theme-9>\":\"#05101a\",\"accent\":\"#05101a\",\"front\":\"#05101a\"},\"4\":{\"fill\":\"#4f8490\",\"<theme-9>\":\"#2c525c\",\"accent\":\"#74aab8\",\"front\":\"#2c525c\",\"pattern\":\"kelp\"},\"8\":{\"fill\":\"#2c4e60\",\"<theme-9>\":\"#1c3444\",\"accent\":\"#46788c\",\"front\":\"#1c3444\"},\"14\":{\"fill\":\"#030a10\",\"<theme-9>\":\"#02060a\",\"accent\":\"#0c1c28\",\"front\":\"#02060a\"},\"19\":{\"fill\":\"#1c5a86\",\"<theme-9>\":\"#164a70\",\"accent\":\"#3a86b8\",\"front\":\"#103a58\"},\"20\":{\"fill\":\"#3a98b0\",\"<theme-9>\":\"#2c8098\",\"accent\":\"#74c8d8\",\"front\":\"#1f6a7c\"}}}"
+  },
+  {
+   "system": "background",
+   "what": "one background with its layers",
+   "json": "{\"sky\":[\"#8fc0ee\",\"#cfe6fa\"],\"layers\":[{\"kind\":\"valley\",\"color\":\"#7fae6a\",\"factor\":0.12,\"seed\":4,\"alpha\":0.55},{\"kind\":\"cloudbank\",\"color\":\"#eef6ff\",\"factor\":0.25,\"seed\":7,\"alpha\":0.45,\"speed\":0.3},{\"kind\":\"clouds\",\"color\":\"#ffffff\",\"factor\":0.55,\"seed\":11,\"alpha\":0.85,\"speed\":0.8}]}"
+  },
+  {
+   "system": "area-fields",
+   "what": "an area's fields, without its tiles and parts",
+   "json": "{\"title\":\"<text-127>\",\"kind\":\"interior\",\"theme\":\"<theme-1>\",\"background\":\"<background-1>\",\"music\":\"happy-tune\",\"floor\":\"wood\",\"entries\":{\"in\":[10,7,\"n\"],\"<theme-10>\":[17,2,\"s\"]},\"exits\":[{\"x\":9,\"y\":9,\"w\":2,\"h\":1,\"to\":[\"<level-1>\",\"<level-2>\"]},{\"x\":17,\"y\":1,\"w\":1,\"h\":1,\"to\":[\"<theme-10>\",\"in\"],\"when\":{\"corners\":16}}]}"
+  },
+  {
+   "system": "room",
+   "what": "one 20 by 11 room of an area's rows, with the legend",
+   "json": "{\"rows\":[\"####################\",\"#'''____________'s'#\",\"#'''____________'''#\",\"#''''''''''''''''''#\",\"#''''''''''''''''''#\",\"#''''''''''''''''''#\",\"#''''''''''''''''''#\",\"#''''''''''''''''''#\",\"#''''''''''''''''''#\",\"#''''''''''''''''''#\",\"####################\"],\"parts\":[{\"kind\":\"sign\",\"dialogue\":\"<look-55>-map\",\"x\":10,\"y\":1},{\"kind\":\"chest\",\"give\":[{\"berries\":20}],\"x\":16,\"y\":8},{\"kind\":\"corner\",\"x\":3,\"y\":8},{\"kind\":\"sign\",\"dialogue\":\"<look-55>-margin-door\",\"x\":15,\"y\":1},{\"kind\":\"gate\",\"id\":\"g-margin\",\"w\":1,\"h\":1,\"style\":\"door\",\"when\":{\"not\":{\"corners\":16}},\"x\":17,\"y\":1}]}"
+  },
+  {
+   "system": "item",
+   "what": "an item or tool",
+   "json": "{\"name\":\"<text-57>\",\"desc\":\"<text-58>\",\"look\":\"<look-33>\",\"kind\":\"bigkey\"}"
+  },
+  {
+   "system": "enemy",
+   "what": "an enemy or boss",
+   "json": "{\"look\":\"<look-20>\",\"hearts\":2,\"speed\":2.2,\"brain\":\"flyer\",\"sight\":6,\"damage\":1,\"drops\":[1,2],\"weak\":[\"gust\"]}"
+  },
+  {
+   "system": "dialogue",
+   "what": "a talk tree",
+   "json": "{\"start\":\"n0\",\"nodes\":{\"n0\":{\"speaker\":\"<look-4>\",\"say\":\"<text-75>\",\"next\":\"n1\"},\"n1\":{\"speaker\":\"<look-4>\",\"say\":\"<text-76>\",\"next\":\"n2\"},\"n2\":{\"speaker\":\"hero\",\"say\":\"<text-77>\",\"next\":\"n3\"},\"n3\":{\"speaker\":\"<look-4>\",\"say\":\"<text-78>\",\"do\":[{\"set\":\"met-hollis\"},{\"quest\":\"map\"}]}}}"
+  }
+ ]
+}

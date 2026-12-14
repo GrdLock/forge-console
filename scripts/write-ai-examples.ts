@@ -1,5 +1,6 @@
 /**
- * Writes ai-service/src/examples/fingerprints.json: the variety check's fingerprints of the
+ * Writes ai-service/src/examples/: excerpts.json (short neutral pieces of the reference games for
+ * `get_example`) and fingerprints.json, the variety check's fingerprints of the
  * reference games (hashes only, session 14), so a made game is compared with them on the device
  * without shipping their data to the AI service. tests/ai-examples.test.ts fails when it is stale:
  * run `node scripts/write-ai-examples.ts`.
@@ -8,6 +9,7 @@ import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { buildBundle } from "@forge/game-lib/build";
 import { fingerprint } from "../ai-service/src/make/variety.ts";
+import { type Excerpt, excerptsOf } from "./ai-excerpts.ts";
 import { readGameFolder } from "./game-folder.ts";
 
 export const FINGERPRINTS_FILE = resolve(
@@ -18,17 +20,34 @@ export const FINGERPRINTS_FILE = resolve(
 /** Reference games compared with every made game. Sparkwing and Wexley join once 13c and 13d land. */
 export const REFERENCE_GAMES = ["lumi", "whizzwood", "tansy"] as const;
 
-export async function fingerprintsJson(): Promise<string> {
-  const prints = [];
+export const EXCERPTS_FILE = resolve(
+  import.meta.dirname,
+  "../ai-service/src/examples/excerpts.json",
+);
+
+async function bundles() {
+  const out = [];
   for (const id of REFERENCE_GAMES) {
     const built = await buildBundle(readGameFolder(resolve(import.meta.dirname, "../games", id)));
     if (!built.bundle) throw new Error(`${id} does not build: ${built.errors.join("; ")}`);
-    prints.push(fingerprint(built.bundle));
+    out.push(built.bundle);
   }
-  return `${JSON.stringify(prints)}\n`;
+  return out;
+}
+
+export async function fingerprintsJson(): Promise<string> {
+  return `${JSON.stringify((await bundles()).map(fingerprint))}\n`;
+}
+
+/** Excerpts by family, then system. */
+export async function excerptsJson(): Promise<string> {
+  const byFamily: Record<string, Excerpt[]> = {};
+  for (const b of await bundles()) (byFamily[b.manifest.family] ??= []).push(...excerptsOf(b));
+  return `${JSON.stringify(byFamily, null, 1)}\n`;
 }
 
 if (import.meta.main) {
   writeFileSync(FINGERPRINTS_FILE, await fingerprintsJson());
-  console.log(`wrote ${FINGERPRINTS_FILE}`);
+  writeFileSync(EXCERPTS_FILE, await excerptsJson());
+  console.log(`wrote ${FINGERPRINTS_FILE} and ${EXCERPTS_FILE}`);
 }

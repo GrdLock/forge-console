@@ -5,6 +5,10 @@ import { platformer } from "./families/platformer.ts";
 import { testDesign } from "../testing/design.ts";
 import { platformerDraft } from "../testing/platformer-draft.ts";
 import { type Fingerprint, fingerprint, tileWindows, varietyFindings } from "./variety.ts";
+import { buildTools } from "./tools.ts";
+import { designTools } from "./design-tools.ts";
+import { inProcessPlaytester } from "../playtest/in-process.ts";
+import { callTool } from "../tools.ts";
 
 const refs = REFERENCES as Fingerprint[];
 
@@ -42,5 +46,31 @@ describe("the variety check", () => {
 
   it("a fingerprint has no words in it", () => {
     for (const r of refs) expect(JSON.stringify(r.text)).not.toMatch(/[a-z]{3,} [a-z]{3,}/);
+  });
+  it("get_example gives a neutral piece with a warning, and is not a design tool", async () => {
+    const tools = buildTools({
+      draft: platformerDraft(1, "adult"),
+      design: testDesign(),
+      family: platformer,
+      mode: "adult",
+      playtester: inProcessPlaytester(),
+      writable: () => true,
+      flatBlocks: false,
+      levelSeconds: 20,
+      flatSubmits: 0,
+      reports: new Map(),
+    });
+    const out = (await callTool(tools, "get_example", { system: "level-piece" })) as {
+      content: string;
+    };
+    expect(out.content).toMatch(/don't reuse its layout/);
+    expect(out.content).not.toMatch(/lumi|lantern/i);
+    const none = await callTool(tools, "get_example", { system: "nope" });
+    expect(none.isError).toBe(true);
+    const design = designTools(
+      {},
+      { mode: "adult", families: [], signatures: () => [], levelRange: [3, 4] },
+    );
+    expect(design.map((t) => t.name)).not.toContain("get_example");
   });
 });
