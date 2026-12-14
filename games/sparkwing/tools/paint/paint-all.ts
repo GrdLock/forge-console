@@ -10,7 +10,7 @@ import { SOUT, paintPart, paintShip } from "./ships.ts";
 import { PAINTERS, THEMES, scaleOf } from "./terrain.ts";
 import { paintAirfield, paintTitle } from "./title.ts";
 import { paintCast } from "./cast.ts";
-import { BULLETS, MARKS, clouds, mark, paper, plate } from "./ui.ts";
+import { BULLETS, MARKS, clouds, fogBank, mark, paper, plate } from "./ui.ts";
 
 export interface Job {
   readonly id: string;
@@ -100,6 +100,14 @@ const jobs: Job[] = [
     scale: 40,
     repeat: true,
     paint: () => clouds(512, 304, 0.58, "#6a7892", "#141a28"),
+  },
+  // the marsh's fog banks: three torn banks of mist, one 512 x 192 frame each
+  {
+    id: "fog-bank",
+    scale: 40,
+    grid: [512, 192],
+    paint: () =>
+      sheet(512, 192, [fogBank(512, 192, 411), fogBank(512, 192, 412), fogBank(512, 192, 413)]),
   },
   ...PICKUPS.map((p): Job => ({
     id: `item-${p.id}`,

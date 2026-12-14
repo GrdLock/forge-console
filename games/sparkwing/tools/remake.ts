@@ -13,7 +13,7 @@
  *
  * The old vector looks that stay are small neutral marks (glints, beams, the map's pins).
  */
-import { WW_LOOKS } from "./ww.ts";
+import { IMAGES, WW_LOOKS } from "./ww.ts";
 
 type Look = Record<string, unknown>;
 type Shape = Record<string, unknown>;
@@ -224,6 +224,21 @@ export function remakeLooks(old: Record<string, Look>): Record<string, Look> {
     const done = recolour(old[name], period);
     if (done) out[name] = done;
   }
+  // the marsh's fog: banks of painted mist (drawn four at a time, stretched 2.4 wide)
+  if (IMAGES["fog-bank"])
+    out.fog = {
+      size: [4, 1.4],
+      parts: [
+        {
+          shapes: [
+            { t: "image", img: "fog-bank", frame: 0, x: -4.6, y: -1.5, w: 6.4, h: 2.4 },
+            { t: "image", img: "fog-bank", frame: 1, x: -1.8, y: -1.9, w: 6.4, h: 2.4 },
+            { t: "image", img: "fog-bank", frame: 2, x: -0.6, y: -0.9, w: 5.2, h: 2 },
+          ],
+          anim: { idle: { sx: [0.04, 0.3] } },
+        },
+      ],
+    } as Look;
   // the emblem sits above the title's lettering, not on it
   const emblem = WW_LOOKS["ww-emblem"] as { size: number[]; parts: { shapes: Shape[] }[] };
   out["logo-wings"] = {

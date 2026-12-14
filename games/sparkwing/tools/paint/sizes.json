@@ -10,6 +10,7 @@
   "cloud-shade": [512, 512],
   "cloud-storm": [512, 512],
   "cloud-thin": [512, 512],
+  "fog-bank": [1536, 192],
   "hud-marks": [256, 64],
   "item-ammo": [24, 24],
   "item-badge": [28, 28],

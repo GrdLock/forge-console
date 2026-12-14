@@ -49,6 +49,11 @@
     "scale": 40,
     "repeat": true
   },
+  "fog-bank": {
+    "asset": "fog-bank",
+    "grid": [512, 192],
+    "scale": 40
+  },
   "hud-marks": {
     "asset": "hud-marks",
     "grid": [64, 64],

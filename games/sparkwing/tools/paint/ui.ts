@@ -319,3 +319,31 @@ export function clouds(
   });
   return s;
 }
+
+/**
+ * A bank of low mist, wider than tall, feathered on every side so it has no edge: a lit top and a
+ * cooler underside, thicker in the middle and torn at the ends.
+ */
+export function fogBank(w: number, h: number, seed: number): Surface {
+  const s = surface(w, h);
+  const top = rgb("#e6ebe4");
+  const und = rgb("#9aa69c");
+  pixels(s, (x, y) => {
+    const u = (x / w) * 2 - 1;
+    const v = (y / h) * 2 - 1;
+    // an oval that fades to nothing at its rim
+    const body = clamp(1 - (u * u * 0.9 + v * v * 1.15));
+    const n = fbm((x / w) * 5, (y / h) * 2.2, seed, 5);
+    const wisp = fbm((x / w) * 11 + 3, (y / h) * 5, seed + 9, 4);
+    const d = body * smooth(0.28, 0.72, n * 0.75 + wisp * 0.35);
+    const a = smooth(0.03, 0.5, d);
+    const k = clamp(0.45 + (0.5 - v) * 0.35 + (n - 0.5) * 0.6);
+    return [
+      und[0] + (top[0] - und[0]) * k,
+      und[1] + (top[1] - und[1]) * k,
+      und[2] + (top[2] - und[2]) * k,
+      a * 232,
+    ];
+  });
+  return s;
+}

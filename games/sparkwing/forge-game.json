@@ -108,6 +108,9 @@
     "cloud-thin": {
       "kind": "image"
     },
+    "fog-bank": {
+      "kind": "image"
+    },
     "hud-marks": {
       "kind": "image"
     },
