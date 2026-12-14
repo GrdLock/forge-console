@@ -1,6 +1,7 @@
 import { tinyBundle } from "@forge/game-lib/testing";
 import { describe, expect, it } from "vitest";
 import { KID_ALLOWED } from "./shell.ts";
+import { carriesPictures, createLibrary } from "./library.ts";
 import { data, testShell } from "./testing.ts";
 
 const minute = 60_000;
@@ -165,6 +166,67 @@ describe("stored packages", () => {
     }
     const after = [...t.platform.stores.kid.data.keys()].filter((k) => k.startsWith("games/"));
     expect(after).toEqual(before);
+  });
+});
+
+/** A 1x1 PNG, and the tiny game with it as a picture one of its looks shows (session 13d). */
+const DOT_PNG =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+async function pictureBundle() {
+  const plain = await tinyBundle();
+  return tinyBundle({
+    manifest: {
+      ...(plain.manifest as unknown as Record<string, unknown>),
+      data: { "data/looks.json": { schema: "looks" }, "data/images.json": { schema: "images" } },
+      assets: { dot: { kind: "image" } },
+    },
+    data: {
+      "data/looks.json": {
+        dot: {
+          size: [0.5, 1],
+          parts: [{ shapes: [{ t: "image", img: "dot", x: -0.5, y: -1, w: 1, h: 1 }] }],
+        },
+      },
+      "data/images.json": { dot: { asset: "dot" } },
+    },
+    assets: { dot: DOT_PNG },
+  });
+}
+
+describe("pictures in kid-made games (session 13d)", () => {
+  it("knows a game that carries pictures", async () => {
+    expect(carriesPictures(await tinyBundle())).toBe(false);
+    expect(carriesPictures(await pictureBundle())).toBe(true);
+  });
+
+  it("never stores a kid-made game with pictures, but stores an adult-made one", async () => {
+    const t = await setup();
+    const lib = createLibrary(t.platform.stores, { now: () => 1 });
+    const pic = await pictureBundle();
+    await expect(lib.createPackage("kid", pic)).rejects.toThrow(/art check/);
+    await expect(lib.createPackage("kid", await tinyBundle())).resolves.toMatchObject({
+      madeIn: "kid",
+    });
+    await expect(lib.createPackage("adult", pic)).resolves.toMatchObject({ madeIn: "adult" });
+  });
+
+  it("leaves out a stored kid-made game with pictures; an adult one shows once approved", async () => {
+    const t = await setup();
+    const pic = await pictureBundle();
+    const kidId = await storePackage(t, "kid", pic, "kid-pic");
+    const adultId = await storePackage(t, "adult", pic, "adult-pic");
+    expect((await list(t)).map((g) => g.id)).toContain(adultId);
+    await kid(t);
+    let ids = (await list(t)).map((g) => g.id);
+    expect(ids).not.toContain(kidId);
+    expect(ids).not.toContain(adultId);
+    expect(await t.call("game.play", { id: kidId })).toMatchObject({ ok: false });
+    await adult(t);
+    data(await t.call("approvals.set", { kind: "games", id: adultId, approved: true }));
+    await kid(t);
+    ids = (await list(t)).map((g) => g.id);
+    expect(ids).toContain(adultId);
+    expect(ids).not.toContain(kidId);
   });
 });
 
