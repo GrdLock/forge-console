@@ -147,7 +147,7 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
   const world = new Container();
   const spriteLayer = new Container();
   spriteLayer.sortableChildren = true;
-  const effects = new Effects(style?.fx ?? "cartoon");
+  const effects = new Effects(style?.fx ?? "cartoon", app.renderer);
   // a period hit is a short warm flash, not a white silhouette
   const flash =
     style?.fx === "period" ? { color: "#ffc890", alpha: 0.45 } : { color: "#ffffff", alpha: 1 };

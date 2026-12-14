@@ -21,7 +21,7 @@ for (const [side, mode] of [
   [0, "cartoon"],
   [1, "period"],
 ] as const) {
-  const fx = new Effects(mode);
+  const fx = new Effects(mode, app.renderer);
   const box = new Container();
   box.x = side * (cols * cell + 20);
   box.addChild(fx.root);

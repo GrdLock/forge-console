@@ -2,7 +2,7 @@
  * Small particle effects (dust, sparkles, pops, confetti, splashes...). One graphics object is
  * redrawn each frame for every live particle, so a few hundred of them cost almost nothing.
  */
-import { Container, Graphics } from "pixi.js";
+import { Container, Graphics, type Renderer, Sprite, type Texture } from "pixi.js";
 import type { SceneEffect } from "@forge/game-lib";
 import { TILE_PX } from "./looks.ts";
 
@@ -30,10 +30,21 @@ interface Particle {
 const MAX = 600;
 const CONFETTI = ["#ff6b8b", "#ffd23f", "#4cc9f0", "#7bd88f", "#b388ff", "#ff9f43"];
 
+/** The baked soft disc's radius in pixels. */
+const BLOB = 64;
+
 /** Smoke and fire have no edge: thin layers that build up toward the middle. */
-function softBlob(g: Graphics, x: number, y: number, r: number, color: string, a: number): void {
+function softBlob(
+  g: Graphics,
+  x: number,
+  y: number,
+  r: number,
+  color: string,
+  a: number,
+  layers?: number,
+): void {
   // more layers on a big one, so its steps stay too small to see
-  const n = Math.max(5, Math.min(16, Math.round(r / 6)));
+  const n = layers ?? Math.max(5, Math.min(16, Math.round(r / 6)));
   for (let i = 0; i < n; i++) g.circle(x, y, r * (1 - (i / n) * 0.7)).fill({ color, alpha: a / n });
 }
 
@@ -51,7 +62,22 @@ export class Effects {
   private readonly g = new Graphics();
   private particles: Particle[] = [];
 
-  constructor(private readonly mode: EffectsMode = "cartoon") {
+  /** Period smoke and fire as sprites of one baked soft disc (far cheaper than layered circles). */
+  private readonly soft = new Container();
+  private readonly pool: Sprite[] = [];
+  private blob: Texture | null = null;
+
+  constructor(
+    private readonly mode: EffectsMode = "cartoon",
+    renderer?: Renderer,
+  ) {
+    if (mode === "period" && renderer) {
+      const disc = new Graphics();
+      softBlob(disc, BLOB, BLOB, BLOB, "#ffffff", 1, 24);
+      this.blob = renderer.generateTexture({ target: disc, resolution: 1, antialias: true });
+      disc.destroy();
+      this.root.addChild(this.soft);
+    }
     this.root.addChild(this.g);
   }
 
@@ -540,6 +566,22 @@ export class Effects {
   update(dt: number): void {
     const g = this.g.clear();
     const keep: Particle[] = [];
+    let used = 0;
+    const blob = this.blob;
+    const sprite = (x: number, y: number, r: number, color: string, alpha: number) => {
+      let sp = this.pool[used++];
+      if (!sp) {
+        sp = new Sprite(blob!);
+        sp.anchor.set(0.5);
+        this.pool.push(sp);
+        this.soft.addChild(sp);
+      }
+      sp.visible = true;
+      sp.position.set(x, y);
+      sp.scale.set(r / BLOB);
+      sp.tint = color;
+      sp.alpha = alpha;
+    };
     for (const p of this.particles) {
       p.age += dt;
       if (p.age >= p.life) continue;
@@ -552,7 +594,9 @@ export class Effects {
       switch (p.shape) {
         case "circle":
           if (p.soft) {
-            softBlob(g, p.x, p.y, p.size * (1 - t * 0.4), p.color, a);
+            const r = p.size * (1 - t * 0.4);
+            if (blob) sprite(p.x, p.y, r, p.color, a);
+            else softBlob(g, p.x, p.y, r, p.color, a);
             break;
           }
           g.circle(p.x, p.y, p.size * (1 - t * 0.4)).fill({ color: p.color, alpha: a });
@@ -567,7 +611,8 @@ export class Effects {
         case "puff": {
           const r = p.size + t * p.grow;
           if (p.soft) {
-            softBlob(g, p.x, p.y, r, p.color, a);
+            if (blob) sprite(p.x, p.y, r, p.color, a);
+            else softBlob(g, p.x, p.y, r, p.color, a);
             break;
           }
           g.circle(p.x, p.y + r * 0.12, r).fill({ color: "#3a2a40", alpha: a * 0.25 });
@@ -624,10 +669,12 @@ export class Effects {
       keep.push(p);
     }
     this.particles = keep;
+    for (let i = used; i < this.pool.length; i++) this.pool[i]!.visible = false;
   }
 
   clear(): void {
     this.particles = [];
     this.g.clear();
+    for (const sp of this.pool) sp.visible = false;
   }
 }
