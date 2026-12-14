@@ -2,8 +2,9 @@
  * Parallax backgrounds drawn from a few numbers (`backgrounds.json`): a sky gradient and layers
  * of hills, mountains, clouds, trees, waves and so on, each scrolling at its own speed.
  */
-import { Container, FillGradient, Graphics } from "pixi.js";
+import { Container, FillGradient, Graphics, TilingSprite } from "pixi.js";
 import type { BackgroundsFile } from "@forge/game-lib";
+import type { ImageBank } from "./images.ts";
 
 const W = 1280;
 const H = 720;
@@ -283,6 +284,8 @@ interface LayerView {
   readonly def: Layer;
   readonly node: Container;
   readonly copies: Graphics[];
+  /** An `image` layer: one tiling sprite, repeating sideways. */
+  readonly tiles?: TilingSprite;
 }
 
 export class Backdrop {
@@ -295,7 +298,7 @@ export class Backdrop {
   private overlayKind: "rain" | "snow" | "sun" | null = null;
   private weather: { x: number; y: number; v: number; s: number }[] = [];
 
-  constructor() {
+  constructor(private readonly bank: ImageBank | null = null) {
     this.root.addChild(this.sky);
   }
 
@@ -332,6 +335,21 @@ export class Backdrop {
           s: 1 + r() * 2,
         }));
         this.layers.push({ def: layer, node: new Container(), copies: [] });
+        continue;
+      }
+      if (layer.kind === "image") {
+        const tex = layer.image ? this.bank?.whole(layer.image) : undefined;
+        const node = new Container();
+        if (tex) {
+          const h = (layer.height ?? 1) * H;
+          const tiles = new TilingSprite({ texture: tex, width: W, height: h });
+          tiles.tileScale.set(h / tex.height);
+          tiles.y = (layer.y ?? 1) * H - h;
+          tiles.alpha = layer.alpha ?? 1;
+          node.addChild(tiles);
+          (layer.factor > 1 ? this.front : this.root).addChild(node);
+          this.layers.push({ def: layer, node, copies: [], tiles });
+        } else this.layers.push({ def: layer, node, copies: [] });
         continue;
       }
       if (layer.kind === "sun") {
@@ -373,9 +391,14 @@ export class Backdrop {
     const px = 40 * zoom;
     for (const l of this.layers) {
       const f = l.def.factor;
-      if (l.copies.length === 0) continue;
+      if (l.copies.length === 0 && !l.tiles) continue;
       const drift = (l.def.speed ?? 0) * t * 12;
       const x = -(camXTiles * px * f + drift);
+      if (l.tiles) {
+        l.tiles.tilePosition.x = x;
+        l.node.y = Math.max(0, camBottom - camYTiles) * px * f * (l.def.yFactor ?? 0.35);
+        continue;
+      }
       const wrapped = ((x % PERIOD) + PERIOD) % PERIOD;
       l.node.x = wrapped - PERIOD;
       const yf = l.def.yFactor ?? (l.def.kind === "foreground" ? 1 : 0.35);

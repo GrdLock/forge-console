@@ -14,8 +14,10 @@ import {
   type Renderer,
   Sprite,
   type Texture,
+  TilingSprite,
 } from "pixi.js";
 import type { BackgroundsFile } from "@forge/game-lib";
+import type { ImageBank } from "./images.ts";
 import { drawLayer as drawTopLayer } from "./top-backdrop.ts";
 
 const W = 1280;
@@ -170,6 +172,9 @@ function drawLayer(g: Graphics, layer: Layer): void {
 interface View {
   readonly def: Layer;
   readonly node: Container;
+  /** An `image` layer: one tiling sprite over the screen, repeating both ways. */
+  readonly tiles?: TilingSprite;
+  readonly scale?: number;
 }
 
 export class AerialSky {
@@ -183,7 +188,10 @@ export class AerialSky {
   private views: View[] = [];
   private textures: Texture[] = [];
 
-  constructor(private readonly renderer: Renderer) {}
+  constructor(
+    private readonly renderer: Renderer,
+    private readonly bank: ImageBank | null = null,
+  ) {}
 
   set(def: BackgroundsFile[string] | undefined): void {
     for (const v of this.views) v.node.destroy({ children: true });
@@ -208,6 +216,19 @@ export class AerialSky {
     this.sky.rect(0, 0, W, H).fill(grad);
     this.under.addChild(this.sky);
     for (const layer of def?.layers ?? []) {
+      if (layer.kind === "image") {
+        const tex = layer.image ? this.bank?.whole(layer.image) : undefined;
+        const entry = layer.image ? this.bank?.entry(layer.image) : undefined;
+        if (!tex || !entry) continue;
+        const node = new Container();
+        const tiles = new TilingSprite({ texture: tex, width: W, height: H });
+        tiles.alpha = layer.alpha ?? 1;
+        node.addChild(tiles);
+        const place = layer.place ?? "under";
+        (place === "high" ? this.high : place === "low" ? this.low : this.under).addChild(node);
+        this.views.push({ def: layer, node, tiles, scale: 40 / entry.scale });
+        continue;
+      }
       const known = [
         "valley",
         "clouds",
@@ -259,6 +280,12 @@ export class AerialSky {
       // drift runs down the screen by default (the craft flies up), sideways a little
       const x = -(camXTiles * px * f + sp * t * 4);
       const y = -(camYTiles * px * f) + sp * t * 12;
+      if (v.tiles) {
+        // the image keeps its own pixels per tile, zoomed with the world
+        v.tiles.tileScale.set((v.scale ?? 1) * zoom);
+        v.tiles.tilePosition.set(x, y);
+        continue;
+      }
       v.node.x = (((x % P) + P) % P) - P;
       v.node.y = (((y % P) + P) % P) - P;
     }

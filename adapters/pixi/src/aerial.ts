@@ -10,9 +10,17 @@
  * Water shimmers on a separate layer redrawn a few times a second. Every look comes from a few
  * colours a theme may override per code (`fill`, `edge`, `accent`, `front`, `pattern`).
  */
-import { Container, Graphics } from "pixi.js";
+import { Container, type FillInput, Graphics, Matrix } from "pixi.js";
 import type { TileStyle } from "@forge/game-lib";
+import type { ImageBank } from "./images.ts";
 import { TILE_PX } from "./looks.ts";
+
+/** A game's art choices for the tile painters (session 13d); none given is the old look. */
+export interface TileArt {
+  readonly bank?: ImageBank | null;
+  /** `soft`: no dark outline along raised edges. */
+  readonly edges?: "cartoon" | "soft";
+}
 
 const K = TILE_PX;
 const CHUNK = 16;
@@ -191,6 +199,7 @@ export class AerialTileLayer {
     readonly height: number,
     tiles: readonly number[],
     private readonly styles: Readonly<Record<string, TileStyle>>,
+    private readonly art: TileArt = {},
   ) {
     this.tiles = Uint8Array.from(tiles);
     this.chunksX = Math.ceil(width / CHUNK);
@@ -213,6 +222,27 @@ export class AerialTileLayer {
       this.chunks.push(g);
     }
     this.water.addChild(this.shimmer);
+  }
+
+  private readonly fills = new Map<number, FillInput>();
+  /** A kind's top: its theme `texture` laid in world space (seams line up), or its colour. */
+  private fillOf(code: number, color: string): FillInput {
+    const name = this.styles[String(code)]?.texture;
+    if (!name || !this.art.bank) return color;
+    const hit = this.fills.get(code);
+    if (hit) return hit;
+    const tex = this.art.bank.whole(name);
+    const entry = this.art.bank.entry(name);
+    if (!tex || !entry) return color;
+    const k = K / entry.scale;
+    const fill: FillInput = {
+      texture: tex,
+      color: "#ffffff",
+      textureSpace: "global",
+      matrix: new Matrix().scale(k, k),
+    };
+    this.fills.set(code, fill);
+    return fill;
   }
 
   private at(x: number, y: number): number {
@@ -376,8 +406,9 @@ export class AerialTileLayer {
       if (face > 0)
         for (const [ii, j] of mine)
           if (this.cellPath(g, ii, j, inside, 0, face, L)) g.fill(p.front);
-      for (const [ii, j] of mine) if (this.cellPath(g, ii, j, inside, 0, 0, L)) g.fill(p.fill);
-      if (face >= 10)
+      const top = this.fillOf(L, p.fill);
+      for (const [ii, j] of mine) if (this.cellPath(g, ii, j, inside, 0, 0, L)) g.fill(top);
+      if (face >= 10 && this.art.edges !== "soft")
         for (const [ii, j] of mine)
           if (this.cellEdge(g, ii, j, inside, 0, 0, L))
             g.stroke({ color: p.accent, width: 3, alpha: 0.75 });

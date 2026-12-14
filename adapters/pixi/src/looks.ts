@@ -3,22 +3,49 @@
  * it: a little sine wiggle per part and state, plus blinking eyes. A look is built once into
  * shared graphics contexts; every sprite using it is a cheap set of containers around them.
  */
-import { Container, Graphics, GraphicsContext } from "pixi.js";
+import { Container, Graphics, GraphicsContext, Sprite } from "pixi.js";
 import type { Look, LookState, Part, Shape } from "@forge/game-lib";
+import type { ImageBank } from "./images.ts";
 
 /** Pixels per tile at 1280 x 720. */
 export const TILE_PX = 40;
 
 type Fill = string | undefined;
 
+/** An image shape, drawn as a sprite so a flipbook can change its frame. */
+interface ImagePiece {
+  readonly img: string;
+  readonly frame: number;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly tint: boolean;
+  /** Its place among the part's drawn pieces (vector contexts and images keep their order). */
+  readonly order: number;
+}
 interface PartTemplate {
   readonly part: Part;
-  readonly contexts: GraphicsContext[];
+  readonly contexts: { ctx: GraphicsContext; order: number }[];
+  readonly images: ImagePiece[];
   readonly eyes: { x: number; y: number; r: number }[];
 }
 export interface LookTemplate {
   readonly look: Look;
   readonly parts: PartTemplate[];
+  readonly tint: string;
+  readonly bank: ImageBank | null;
+  /** Set for a hit flash or a ground shadow: images draw as this one colour. */
+  readonly silhouette: string | null;
+  /** How eyes are drawn (the style file's `eye`). */
+  readonly eye: EyeStyle;
+}
+export type EyeStyle = "cartoon" | "simple" | "none";
+
+export interface BuildOptions {
+  readonly bank?: ImageBank | null;
+  readonly silhouette?: string | null;
+  readonly eye?: EyeStyle;
 }
 
 const resolve = (c: Fill, tint: string): string | undefined => (c === "$tint" ? tint : c);
@@ -56,7 +83,8 @@ function drawShape(ctx: GraphicsContext, shape: Shape, tint: string): void {
       return;
     }
     case "eye":
-      return; // drawn live, so it can blink
+    case "image":
+      return; // drawn live: an eye blinks, an image may change frame
   }
   if (fill) ctx.fill({ color: fill });
   if (stroke) {
@@ -69,29 +97,70 @@ function drawShape(ctx: GraphicsContext, shape: Shape, tint: string): void {
   }
 }
 
-export function buildLook(look: Look, tint: string): LookTemplate {
+export function buildLook(look: Look, tint: string, o: BuildOptions = {}): LookTemplate {
   const parts: PartTemplate[] = look.parts.map((part) => {
-    const contexts: GraphicsContext[] = [];
+    const contexts: PartTemplate["contexts"] = [];
+    const images: ImagePiece[] = [];
     const eyes: PartTemplate["eyes"] = [];
+    let order = 0;
     for (const shape of part.shapes) {
       if (shape.t === "eye") {
         eyes.push({ x: shape.x * TILE_PX, y: shape.y * TILE_PX, r: shape.r * TILE_PX });
         continue;
       }
+      if (shape.t === "image") {
+        images.push({
+          img: shape.img,
+          frame: shape.frame ?? 0,
+          x: shape.x * TILE_PX,
+          y: shape.y * TILE_PX,
+          w: shape.w * TILE_PX,
+          h: shape.h * TILE_PX,
+          tint: shape.tint === true,
+          order: order++,
+        });
+        continue;
+      }
+      // one context per shape, as before
       const ctx = new GraphicsContext();
       drawShape(ctx, shape, tint);
-      contexts.push(ctx);
+      contexts.push({ ctx, order: order++ });
     }
-    return { part, contexts, eyes };
+    return { part, contexts, images, eyes };
   });
   parts.sort((a, b) => (a.part.z ?? 0) - (b.part.z ?? 0));
-  return { look, parts };
+  return {
+    look,
+    parts,
+    tint,
+    bank: o.bank ?? null,
+    silhouette: o.silhouette ?? null,
+    eye: o.eye ?? "cartoon",
+  };
 }
 
 interface PartView {
   readonly node: Container;
   readonly part: Part;
   readonly eyes: Container[];
+  readonly images: { sprite: Sprite; piece: ImagePiece; shown: number }[];
+}
+
+function makeEye(e: { x: number; y: number; r: number }, style: EyeStyle): Container {
+  const eye = new Container();
+  eye.position.set(e.x, e.y);
+  if (style === "simple") {
+    eye.addChild(new Graphics().circle(0, 0, e.r * 0.6).fill("#1a1712"));
+    return eye;
+  }
+  const white = new Graphics()
+    .circle(0, 0, e.r)
+    .fill("#ffffff")
+    .stroke({ color: "#2b2140", width: Math.max(1, e.r * 0.18) });
+  const pupil = new Graphics().circle(e.r * 0.28, e.r * 0.05, e.r * 0.55).fill("#2b2140");
+  const shine = new Graphics().circle(e.r * 0.45, -e.r * 0.25, e.r * 0.18).fill("#ffffff");
+  eye.addChild(white, pupil, shine);
+  return eye;
 }
 
 /** One sprite's worth of a look. Origin is the feet; `update` poses it. */
@@ -111,22 +180,25 @@ export class LookView {
       if (pivot) node.pivot.set(pivot[0] * TILE_PX, pivot[1] * TILE_PX);
       const rest = pivot ? { x: pivot[0] * TILE_PX, y: pivot[1] * TILE_PX } : { x: 0, y: 0 };
       node.position.set(rest.x, rest.y);
-      for (const ctx of p.contexts) node.addChild(new Graphics(ctx));
-      const eyes = p.eyes.map((e) => {
-        const eye = new Container();
-        eye.position.set(e.x, e.y);
-        const white = new Graphics()
-          .circle(0, 0, e.r)
-          .fill("#ffffff")
-          .stroke({ color: "#2b2140", width: Math.max(1, e.r * 0.18) });
-        const pupil = new Graphics().circle(e.r * 0.28, e.r * 0.05, e.r * 0.55).fill("#2b2140");
-        const shine = new Graphics().circle(e.r * 0.45, -e.r * 0.25, e.r * 0.18).fill("#ffffff");
-        eye.addChild(white, pupil, shine);
-        node.addChild(eye);
-        return eye;
-      });
+      const pieces: { order: number; view: Container }[] = p.contexts.map((c) => ({
+        order: c.order,
+        view: new Graphics(c.ctx),
+      }));
+      const images: PartView["images"] = [];
+      for (const piece of p.images) {
+        const sprite = new Sprite();
+        sprite.position.set(piece.x, piece.y);
+        images.push({ sprite, piece, shown: -1 });
+        pieces.push({ order: piece.order, view: sprite });
+      }
+      pieces.sort((a, b) => a.order - b.order);
+      for (const piece of pieces) node.addChild(piece.view);
+      const eyes = template.eye === "none" ? [] : p.eyes.map((e) => makeEye(e, template.eye));
+      for (const eye of eyes) node.addChild(eye);
       this.inner.addChild(node);
-      this.views.push({ node, part: p.part, eyes });
+      const view = { node, part: p.part, eyes, images };
+      this.views.push(view);
+      this.showFrames(view, "idle", 0);
     }
   }
 
@@ -156,6 +228,30 @@ export class LookView {
       v.node.rotation = rot;
       v.node.scale.set(sx, sy);
       for (const eye of v.eyes) eye.scale.y = blinking || state === "sleep" ? 0.12 : 1;
+      if (v.images.length) this.showFrames(v, state, t);
+    }
+  }
+
+  /** Points each image sprite at its frame: the part's flipbook for the state, or the shape's own. */
+  private showFrames(v: PartView, state: LookState, t: number): void {
+    const { bank, silhouette, tint } = this.template;
+    if (!bank) return;
+    const book = v.part.frames?.[state];
+    const flip = book ? book.list[Math.floor(t * (book.fps ?? 8)) % book.list.length] : undefined;
+    for (const im of v.images) {
+      const f = flip ?? im.piece.frame;
+      if (f === im.shown) continue;
+      im.shown = f;
+      // a silhouette is the frame in white, tinted to its colour (a Pixi tint can't make white)
+      const tex = silhouette
+        ? bank.silhouette(im.piece.img, f, "#ffffff")
+        : bank.frame(im.piece.img, f);
+      im.sprite.visible = tex !== undefined;
+      if (!tex) continue;
+      im.sprite.texture = tex;
+      im.sprite.width = im.piece.w;
+      im.sprite.height = im.piece.h;
+      im.sprite.tint = silhouette ?? (im.piece.tint ? tint : 0xffffff);
     }
   }
 

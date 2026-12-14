@@ -303,6 +303,81 @@ export class Effects {
             shape: "line",
           });
         break;
+      // session 13d: period air combat. Dark bursts, falling pieces, a trail, a column of sea
+      // water and a parachute. No fire: a hit shows as smoke and pieces.
+      case "flak":
+        add({ life: 0.9, size: 10, grow: 26, color: e.color ?? "#2a2724", shape: "puff" });
+        for (let i = 0; i < 5; i++)
+          add({
+            x: x + rnd(-10, 10),
+            y: y + rnd(-10, 10),
+            vx: rnd(-20, 20),
+            vy: rnd(-20, 20),
+            life: rnd(0.6, 1.1),
+            size: rnd(5, 9),
+            grow: 16,
+            color: e.color ?? "#3b3631",
+            shape: "puff",
+          });
+        add({ life: 0.08, size: 10, color: "#f3e3b8", g: 0 });
+        break;
+      case "debris":
+        for (let i = 0; i < 10; i++) {
+          const a = rnd(0, Math.PI * 2);
+          const v = rnd(50, 170);
+          add({
+            vx: Math.cos(a) * v,
+            vy: Math.sin(a) * v,
+            g: 60,
+            life: rnd(0.5, 1.0),
+            size: rnd(2, 5),
+            color: e.color ?? "#4a4640",
+            shape: "square",
+            spin: rnd(-9, 9),
+          });
+        }
+        break;
+      case "smoke-trail":
+        add({
+          x: x + rnd(-3, 3),
+          y: y + rnd(-3, 3),
+          vx: rnd(-8, 8),
+          vy: rnd(10, 30),
+          life: rnd(0.8, 1.3),
+          size: rnd(4, 7),
+          grow: 20,
+          color: e.color ?? "#55504a",
+          shape: "puff",
+        });
+        break;
+      case "water-column":
+        add({ life: 0.6, size: 10, grow: 30, color: "#ffffff", shape: "ring", width: 3 });
+        for (let i = 0; i < 14; i++)
+          add({
+            x: x + rnd(-8, 8),
+            vx: rnd(-25, 25),
+            vy: rnd(-260, -120),
+            g: 420,
+            life: rnd(0.6, 1.0),
+            size: rnd(4, 8),
+            grow: 10,
+            color: e.color ?? "#e9f1f2",
+            shape: "puff",
+          });
+        break;
+      case "chute":
+        // a canopy drifting down, drawn as a pale dome over a small dark dot
+        add({
+          vy: 18,
+          vx: rnd(-6, 6),
+          life: 2.4,
+          size: 9,
+          grow: 0,
+          color: e.color ?? "#e8e2cf",
+          shape: "puff",
+        });
+        add({ y: y + 12, vy: 18, life: 2.4, size: 2.5, color: "#2e2a24" });
+        break;
       case "rain":
       case "snow":
         break; // weather belongs to the backdrop

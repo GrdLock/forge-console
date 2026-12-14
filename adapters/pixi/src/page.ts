@@ -54,6 +54,7 @@ export async function runPackagePage(options: PackagePageOptions): Promise<Packa
       volume: (kind, name) => entry(kind, name)?.volume ?? 1,
     },
   });
+  for (const p of renderer.problems) options.debug?.(p);
   const pads = createPadReader();
   pads.onGesture(() => renderer.audio.unlock());
 

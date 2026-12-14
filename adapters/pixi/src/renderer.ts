@@ -15,6 +15,7 @@ import type {
   SceneSprite,
   TilesFile,
 } from "@forge/game-lib";
+import { type Style2d, style2dSchema } from "@forge/game-lib";
 import { type AudioSource, type GameAudio, createAudio } from "./audio.ts";
 import { AerialSky } from "./aerial-backdrop.ts";
 import { AerialTileLayer } from "./aerial.ts";
@@ -23,6 +24,9 @@ import { BulletLayer } from "./bullets.ts";
 import { Effects } from "./effects.ts";
 import { LookView, TILE_PX, buildLook, type LookTemplate } from "./looks.ts";
 import { TileLayer } from "./tiles.ts";
+import { type ImageBank, loadImages } from "./images.ts";
+import { textStyle } from "./text-style.ts";
+import { DecalLayer } from "./decals.ts";
 import { TopTileLayer } from "./topdown.ts";
 import { TopBackdrop } from "./top-backdrop.ts";
 
@@ -36,6 +40,10 @@ export interface PixiRenderer {
   readonly audio: GameAudio;
   /** Draw-time numbers for the dev overlay. */
   readonly stats: { sprites: number; drawn: number; bullets: number };
+  /** The package's decoded pictures. */
+  readonly images: ImageBank;
+  /** Why something couldn't be drawn (a picture that failed to decode): faults for the host. */
+  readonly problems: readonly string[];
   destroy(): void;
 }
 
@@ -44,6 +52,9 @@ export interface PixiRendererOptions {
   readonly bundle: Bundle;
   readonly audio: AudioSource;
 }
+
+const hasStyle = (bundle: Bundle) =>
+  Object.values(bundle.manifest.data).some((d) => d.schema === "style2d");
 
 /** One data file by its schema name (a package may name its files freely). */
 export function dataBySchema<T>(bundle: Bundle, schema: string): T {
@@ -73,6 +84,8 @@ function silhouette(look: Look, color: string): Look {
       shapes: part.shapes.map((sh) => {
         if (sh.t === "eye") return { t: "circle" as const, x: sh.x, y: sh.y, r: sh.r, fill: color };
         if (sh.t === "line") return { ...sh, color };
+        // an image stays; the look is built as a silhouette, which draws it in one colour
+        if (sh.t === "image") return sh;
         return {
           ...sh,
           ...(sh.fill ? { fill: color } : {}),
@@ -89,6 +102,14 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
   const themes = dataBySchema<TilesFile>(bundle, "tiles");
   const backgrounds = dataBySchema<BackgroundsFile>(bundle, "backgrounds");
   const audio = createAudio(options.audio);
+  const images = await loadImages(bundle);
+  // no style file: exactly the old look (and the check has proved a file that is there)
+  const styleRead = hasStyle(bundle)
+    ? style2dSchema.safeParse(dataBySchema<unknown>(bundle, "style2d"))
+    : null;
+  const style: Style2d | null = styleRead?.success ? styleRead.data : null;
+  const problems = [...images.failures];
+  const lookOptions = { bank: images, eye: style?.eye ?? "cartoon" } as const;
 
   const app = new Application();
   await app.init({
@@ -102,8 +123,8 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
   });
   host.appendChild(app.canvas);
 
-  const backdrop = new Backdrop();
-  const aerialSky = new AerialSky(app.renderer);
+  const backdrop = new Backdrop(images);
+  const aerialSky = new AerialSky(app.renderer, images);
   aerialSky.under.visible = aerialSky.high.visible = false;
   // high clouds never hide the action completely
   aerialSky.high.alpha = 0.8;
@@ -158,7 +179,7 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
     return Texture.from(canvas);
   })();
   const lightSprites: Sprite[] = [];
-  app.stage.addChild(
+  const scenery = [
     backdrop.root,
     topBackdrop.root,
     aerialSky.under,
@@ -168,11 +189,28 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
     dark,
     darkSprite,
     glow,
-    hudLayer,
-    shade,
-  );
+  ];
+  // Pixel art (the style file's `pixel`): the world is drawn at 1/size and scaled up with
+  // nearest-neighbour, so even vector shapes come out as true pixels. The HUD stays sharp.
+  const pixelSize = style?.pixel?.size ?? 0;
+  const pixelRoot = new Container();
+  const pixelTexture = pixelSize
+    ? RenderTexture.create({
+        width: Math.ceil(WIDTH / pixelSize),
+        height: Math.ceil(HEIGHT / pixelSize),
+        scaleMode: "nearest",
+      })
+    : null;
+  if (pixelTexture) {
+    pixelRoot.addChild(...scenery);
+    pixelRoot.scale.set(1 / pixelSize);
+    const shown = new Sprite(pixelTexture);
+    shown.scale.set(pixelSize);
+    app.stage.addChild(shown, hudLayer, shade);
+  } else app.stage.addChild(...scenery, hudLayer, shade);
   hudLayer.addChild(hudIcons, textLayer);
-  world.addChild(spriteLayer, effects.root, worldText);
+  const decals = new DecalLayer();
+  world.addChild(decals.ground, spriteLayer, decals.over, effects.root, worldText);
   spriteLayer.addChild(groundShadows, lowHolder, bullets.root);
   lowHolder.addChild(aerialSky.low);
 
@@ -185,7 +223,7 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
     const key = `${name}|${color}`;
     let t = silhouettes.get(key);
     if (!t) {
-      t = buildLook(silhouette(look, color), color);
+      t = buildLook(silhouette(look, color), color, { ...lookOptions, silhouette: color });
       silhouettes.set(key, t);
     }
     return t;
@@ -202,7 +240,7 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
     const key = `${name}|${color}`;
     let t = templates.get(key);
     if (!t) {
-      t = buildLook(look, color);
+      t = buildLook(look, color, lookOptions);
       templates.set(key, t);
     }
     return t;
@@ -230,7 +268,10 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
     if (topView) topBackdrop.set(backgrounds[scene.background]);
     if (aerial) {
       aerialSky.set(backgrounds[scene.background]);
-      tiles = new AerialTileLayer(scene.width, scene.height, scene.tiles, theme?.styles ?? {});
+      tiles = new AerialTileLayer(scene.width, scene.height, scene.tiles, theme?.styles ?? {}, {
+        bank: images,
+        edges: style?.tiles?.edges ?? "cartoon",
+      });
       world.addChildAt(tiles.solid, 0);
       world.addChildAt(tiles.water, 1);
       app.renderer.background.color = backgrounds[scene.background]?.sky[1] ?? "#0e0b18";
@@ -241,11 +282,18 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
       world.addChildAt(tiles.water, 1);
       app.renderer.background.color = theme?.styles["0"]?.fill ?? "#0e0b18";
     } else {
-      tiles = new TileLayer(scene.width, scene.height, scene.tiles, theme?.styles ?? {});
+      tiles = new TileLayer(scene.width, scene.height, scene.tiles, theme?.styles ?? {}, {
+        bank: images,
+        ...(style?.tiles?.outline !== undefined ? { outline: style.tiles.outline } : {}),
+        ...(style?.tiles?.highlight !== undefined ? { highlight: style.tiles.highlight } : {}),
+      });
       world.addChildAt(tiles.solid, 0);
       world.addChild(tiles.water);
     }
     world.addChild(worldText);
+    // decals lie on the tiles, under the sprites; `over` decals sit just above the sprites
+    world.addChildAt(decals.ground, world.getChildIndex(spriteLayer));
+    decals.set(scene.decals, templateFor);
     if (!topView && !aerial) app.renderer.background.color = 0x7fd0ff;
     if (!aerial) backdrop.set(backgrounds[scene.background]);
     audio.music(scene.music);
@@ -287,22 +335,13 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
       const color = t.color ?? "#ffffff";
       const shown = t.chars !== undefined ? t.text.slice(0, t.chars) : t.text;
       const wrap = t.wrap ?? 1100;
-      const sig = `${shown}|${size}|${color}|${t.anchor}|${wrap}`;
+      const sig = `${shown}|${size}|${color}|${t.anchor}|${wrap}|${t.role ?? ""}`;
       const node = slot.node;
       if (slot.sig !== sig) {
         slot.sig = sig;
-        node.text = shown;
-        node.style = {
-          fontFamily: "system-ui, 'Segoe UI', sans-serif",
-          fontSize: size,
-          fontWeight: "800",
-          fill: color,
-          align: t.anchor === "l" ? "left" : t.anchor === "r" ? "right" : "center",
-          stroke: { color: "#2b2140", width: Math.max(3, size / 7), join: "round" },
-          lineHeight: size * 1.2,
-          wordWrap: true,
-          wordWrapWidth: wrap,
-        };
+        const look = textStyle(t, size, wrap, style);
+        node.text = look.caps ? shown.toUpperCase() : shown;
+        node.style = look.style;
       }
       node.anchor.set(t.anchor === "l" ? 0 : t.anchor === "r" ? 1 : 0.5, 0.5);
       node.alpha = t.alpha ?? 1;
@@ -519,6 +558,12 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
       for (const e of frame.tileEdits) tiles.setTile(e.x, e.y, e.code);
       tiles.update(frame.camera.x, frame.camera.y, seconds);
     }
+    decals.update(
+      frame.camera.x,
+      frame.camera.y,
+      frame.camera.x + WIDTH / TILE_PX / zoom,
+      frame.camera.y + HEIGHT / TILE_PX / zoom,
+    );
     drawSprites(frame.sprites);
     bullets.draw(frame.bullets);
     stats.bullets = bullets.drawn;
@@ -527,6 +572,7 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
     drawTexts(frame.texts, zoom);
     drawHud(frame.hud);
     drawOverlay(frame.overlay);
+    if (pixelTexture) app.renderer.render({ container: pixelRoot, target: pixelTexture });
     for (const s of frame.sounds) audio.play(s);
   }
 
@@ -536,6 +582,8 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
     canvas: app.canvas,
     audio,
     stats,
+    images,
+    problems,
     destroy() {
       audio.stop();
       bullets.destroy();

@@ -3,7 +3,17 @@
  * container. Crumbling floors redraw just their chunk. Water goes in its own layer, above the
  * sprites, so swimming looks like swimming.
  */
-import { Container, Graphics } from "pixi.js";
+import { Container, type FillInput, Graphics, Matrix } from "pixi.js";
+import type { ImageBank } from "./images.ts";
+
+/** A platformer's art choices (the style file's `tiles`, session 13d); none is the old look. */
+export interface PlatformArt {
+  readonly bank?: ImageBank | null;
+  /** Outline width round blocks, planks and switch blocks (old: 3; 0 none). */
+  readonly outline?: number;
+  /** The light strip along top edges (old: on). */
+  readonly highlight?: boolean;
+}
 import { TILE, type TileStyle } from "@forge/game-lib";
 import { TILE_PX } from "./looks.ts";
 
@@ -61,6 +71,7 @@ export class TileLayer {
     readonly height: number,
     tiles: readonly number[],
     private readonly styles: Readonly<Record<string, TileStyle>>,
+    private readonly art: PlatformArt = {},
   ) {
     this.tiles = Uint8Array.from(tiles);
     this.chunksX = Math.ceil(width / CHUNK);
@@ -125,6 +136,32 @@ export class TileLayer {
     this.water.alpha = 0.88 + Math.sin(timeSec * 2) * 0.04;
   }
 
+  /** An outline width, scaled by the style's `outline` (3 is the old look, 0 none). */
+  private line(old: number): number {
+    return this.art.outline === undefined ? old : (old * this.art.outline) / 3;
+  }
+
+  private readonly fills = new Map<number, FillInput>();
+  /** A kind's fill: its theme `texture` laid in world space (seams line up), or its colour. */
+  private fillOf(code: number, color: string): FillInput {
+    const name = this.styles[String(code)]?.texture;
+    if (!name || !this.art.bank) return color;
+    const hit = this.fills.get(code);
+    if (hit) return hit;
+    const tex = this.art.bank.whole(name);
+    const entry = this.art.bank.entry(name);
+    if (!tex || !entry) return color;
+    const k = K / entry.scale;
+    const fill: FillInput = {
+      texture: tex,
+      color: "#ffffff",
+      textureSpace: "global",
+      matrix: new Matrix().scale(k, k),
+    };
+    this.fills.set(code, fill);
+    return fill;
+  }
+
   private drawChunk(cx: number, cy: number): void {
     const i = cy * this.chunksX + cx;
     const g = this.solidChunks[i]!.clear();
@@ -181,7 +218,7 @@ export class TileLayer {
     const below = this.joins(this.at(x, y + 1));
     const left = this.joins(this.at(x - 1, y));
     const right = this.joins(this.at(x + 1, y));
-    g.rect(px, py, K + 0.5, K + 0.5).fill(st.fill);
+    g.rect(px, py, K + 0.5, K + 0.5).fill(this.fillOf(code, st.fill));
     // texture
     const r1 = hash(x, y, 1);
     const r2 = hash(x, y, 2);
@@ -299,10 +336,12 @@ export class TileLayer {
             py + depth - 5 + hh,
           ]).fill(st.top);
         }
-        g.rect(px, py, K + 0.5, 3).fill({ color: "#ffffff", alpha: 0.28 });
+        if (this.art.highlight !== false)
+          g.rect(px, py, K + 0.5, 3).fill({ color: "#ffffff", alpha: 0.28 });
       } else {
         g.rect(px, py, K, line).fill(st.edge);
-        g.rect(px, py + line, K, 3).fill({ color: "#ffffff", alpha: 0.22 });
+        if (this.art.highlight !== false)
+          g.rect(px, py + line, K, 3).fill({ color: "#ffffff", alpha: 0.22 });
       }
     }
   }
@@ -361,10 +400,10 @@ export class TileLayer {
       return gr.poly([cx, cy - 9, cx + 9, cy + 7, cx - 9, cy + 7]);
     };
     if (solid) {
-      g.roundRect(px + 1, py + 1, K - 2, K - 2, 5)
-        .fill(fill)
-        .stroke({ color: edge, width: 3 });
-      g.rect(px + 4, py + 4, K - 8, 4).fill({ color: "#ffffff", alpha: 0.35 });
+      g.roundRect(px + 1, py + 1, K - 2, K - 2, 5).fill(fill);
+      if (this.line(3)) g.stroke({ color: edge, width: this.line(3) });
+      if (this.art.highlight !== false)
+        g.rect(px + 4, py + 4, K - 8, 4).fill({ color: "#ffffff", alpha: 0.35 });
       mark(g).fill({ color: "#ffffff", alpha: 0.85 });
     } else {
       const d = 6;
@@ -382,10 +421,10 @@ export class TileLayer {
     const st = this.style(ONEWAY);
     const px = x * K;
     const py = y * K;
-    g.roundRect(px, py, K + 0.5, 14, 5)
-      .fill(st.fill)
-      .stroke({ color: st.edge, width: 2.5 });
-    g.roundRect(px + 2, py + 2, K - 4, 4, 2).fill({ color: st.top ?? "#ffffff", alpha: 0.65 });
+    g.roundRect(px, py, K + 0.5, 14, 5).fill(this.fillOf(ONEWAY, st.fill));
+    if (this.line(2.5)) g.stroke({ color: st.edge, width: this.line(2.5) });
+    if (this.art.highlight !== false)
+      g.roundRect(px + 2, py + 2, K - 4, 4, 2).fill({ color: st.top ?? "#ffffff", alpha: 0.65 });
     g.circle(px + 8, py + 8, 1.6).fill(st.edge);
     g.circle(px + K - 8, py + 8, 1.6).fill(st.edge);
   }
