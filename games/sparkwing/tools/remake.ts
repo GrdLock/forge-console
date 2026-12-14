@@ -119,7 +119,6 @@ const REMAP: Record<string, [string, "fit" | "own"]> = {
   nana: ["ww-radio", "own"],
   gristle: ["ww-radio", "own"],
   puffin: ["ww-radio", "own"],
-  "logo-wings": ["ww-emblem", "own"],
   bunting: ["ww-light-on", "own"],
   tower: ["ww-light", "own"],
   // the HUD's marks
@@ -207,6 +206,33 @@ export function remakeLooks(old: Record<string, Look>): Record<string, Look> {
     if (!painted) throw new Error(`remake: no painted look ${to} for ${name}`);
     out[name] = how === "fit" && old[name] ? fitted(painted, old[name]) : painted;
   }
+  // period colours for the plain marks that stay vector: the menu cursor and the boss's bar
+  const recolour = (look: Look | undefined, map: Record<string, string>): Look | undefined =>
+    look
+      ? (JSON.parse(
+          JSON.stringify(look).replace(/#[0-9a-fA-F]{6}/g, (c) => map[c.toLowerCase()] ?? c),
+        ) as Look)
+      : undefined;
+  const period = {
+    "#ffd23f": "#c8a452",
+    "#2a1f3d": "#1c1e16",
+    "#3a2a6a": "#3e4430",
+    "#c89a52": "#8a7a4a",
+    "#ff5a8a": "#c8462e",
+  };
+  for (const name of ["cursor", "boss-bar", "boss-seg"]) {
+    const done = recolour(old[name], period);
+    if (done) out[name] = done;
+  }
+  // the emblem sits above the title's lettering, not on it
+  const emblem = WW_LOOKS["ww-emblem"] as { size: number[]; parts: { shapes: Shape[] }[] };
+  out["logo-wings"] = {
+    size: emblem.size,
+    parts: emblem.parts.map((p) => ({
+      ...p,
+      shapes: p.shapes.map((sh) => ({ ...sh, y: (sh.y as number) - 2.9 })),
+    })),
+  };
   // the strike: three of the squadron passing over in a vic
   const mate = WW_LOOKS["ww-swift"] as { size: number[]; parts: { shapes: Shape[] }[] };
   out["strike-flight"] = {
