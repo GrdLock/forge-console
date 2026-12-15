@@ -62,13 +62,17 @@ export function playLevel(
         findings.push({
           kind: "softlock",
           level,
-          detail: `no progress for ${stuck}s at ${Math.round(best * 100)}%`,
+          detail: `no progress for ${stuck}s at ${Math.round(best * 100)}%${where(game)}`,
         });
         break;
       }
     }
     if (!findings.length)
-      findings.push({ kind: "unwinnable", level, detail: `not finished in ${maxSeconds}s` });
+      findings.push({
+        kind: "unwinnable",
+        level,
+        detail: `not finished in ${maxSeconds}s${where(game)}`,
+      });
   } catch (error) {
     findings.push({
       kind: "crash",
@@ -84,6 +88,22 @@ export function playLevel(
     }
   })();
   return { level, won: false, seconds, hurt, findings };
+}
+
+/**
+ * What the game says about itself where the pilot gave up (its task, room, position…), so
+ * whoever fixes the level knows where to look. Empty when the game can't say.
+ */
+function where(game: GameUnderTest): string {
+  try {
+    const facts = Object.entries(game.facts())
+      .filter(([, v]) => v !== "" && v !== false)
+      .map(([k, v]) => `${k} ${String(v)}`)
+      .join(", ");
+    return facts ? ` (${facts.slice(0, 400)})` : "";
+  } catch {
+    return "";
+  }
 }
 
 export interface DepthResult extends PlayResult {

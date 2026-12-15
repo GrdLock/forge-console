@@ -444,5 +444,8 @@ describe("the bot", () => {
     const r = playLevel(runtime(walled).test, "yard", { maxSeconds: 240, assist: true, seed: 3 });
     expect(r.won).toBe(false);
     expect(r.findings.map((f) => f.kind)).toContain("softlock");
+    // and says where the game stood, from its own facts
+    const lock = r.findings.find((f) => f.kind === "softlock")!;
+    expect(lock.detail).toMatch(/\(.*screen play/);
   });
 });
