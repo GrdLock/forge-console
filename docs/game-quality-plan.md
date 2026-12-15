@@ -112,7 +112,7 @@ One session per row, in order. When a session is done and checked, its ⬜ becom
   - [ ] Playtested by the owner's daughter
 - [x] 13c. Reference game 5: mystery-horror
   - [ ] Playtested by the owner's daughter
-- [ ] 14. AI service 2
+- [x] 14. AI service 2
 - [ ] 15. Asset pipeline
 - [ ] 16. Quality benchmark tier and cost per game
 - [ ] 17. Launcher, guided creation and the new logo
