@@ -14,6 +14,11 @@ export interface KeyValueStore {
   delete(key: string): Promise<void>;
   /** Keys that start with `prefix`, sorted. */
   keys(prefix?: string): Promise<string[]>;
+  /**
+   * A short mark of what is stored under a key, that changes whenever the value does: lets a
+   * caller know a value it has seen without reading it again. A store may not have one.
+   */
+  tag?(key: string): Promise<string | undefined>;
 }
 
 export interface Clock {

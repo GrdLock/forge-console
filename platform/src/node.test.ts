@@ -36,6 +36,42 @@ describe("file store", () => {
     expect(await fileStore(dir, "adult").keys()).toEqual([]);
   });
 
+  it("keeps a large value in a file of its own, so a small save doesn't write it again", async () => {
+    const dir = tempDir();
+    const store = fileStore(dir, "adult");
+    const [one, two] = ["a".repeat(100_000), "b".repeat(100_000)];
+    await store.set("games/x", one);
+    await store.set("games/y", one);
+    await store.set("saves/x", "12");
+    expect(statSync(join(dir, "adult.json")).size).toBeLessThan(400);
+    const files = () => readdirSync(join(dir, "adult.files"));
+    expect(files()).toHaveLength(1);
+    expect(await fileStore(dir, "adult").get("games/x")).toBe(one);
+    expect(await fileStoreReader(dir, "adult").get("games/y")).toBe(one);
+
+    const tag = await store.tag!("games/x");
+    await store.set("games/x", two);
+    expect(await store.tag!("games/x")).not.toBe(tag);
+    expect(await fileStoreReader(dir, "adult").tag!("games/x")).toBe(await store.tag!("games/x"));
+    expect(files()).toHaveLength(2);
+    await store.delete("games/y");
+    await store.set("games/x", "small now");
+    expect(files()).toEqual([]);
+  });
+
+  it("a large value whose file was changed, removed or points elsewhere is no value", async () => {
+    const dir = tempDir();
+    const store = fileStore(dir, "kid");
+    await store.set("games/x", "a".repeat(100_000));
+    const file = join(dir, "kid.files", readdirSync(join(dir, "kid.files"))[0]!);
+    writeFileSync(file, "b".repeat(100_000));
+    expect(await store.get("games/x")).toBeUndefined();
+    rmSync(file);
+    expect(await store.get("games/x")).toBeUndefined();
+    writeFileSync(join(dir, "kid.json"), '{"games/x":{"file":"../secret.hex"}}');
+    expect(await fileStore(dir, "kid").keys()).toEqual([]);
+  });
+
   it("leaves no temporary file behind after a write", async () => {
     const dir = tempDir();
     await fileStore(dir, "system").set("mode", "kid");
@@ -83,7 +119,7 @@ describe("reading another process's store", () => {
     expect(await reader.keys("games/")).toEqual(["games/a"]);
     await owner.delete("games/a");
     expect(await reader.get("games/a")).toBeUndefined();
-    expect(Object.keys(reader).sort()).toEqual(["get", "keys"]);
+    expect(Object.keys(reader).sort()).toEqual(["get", "keys", "tag"]);
   });
 
   it("reads a damaged or odd file as empty", async () => {

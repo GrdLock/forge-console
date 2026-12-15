@@ -2,13 +2,12 @@
  * Storage for hosts that run on Node (the simulator on a PC, the device app on Linux): one JSON
  * file per profile in a data folder, and the AI-key secret in a file next to them. The folder is
  * private to its user (0700, files 0600), and a write replaces the file in one step, so a power
- * cut leaves either the old data or the new, never half a file. Kept out of the package's main
+ * cut leaves either the old data or the new, never half a file. Large values have files of their own. Kept out of the package's main
  * entry so pages never pull in Node.
  */
-import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { randomBytes } from "node:crypto";
+import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
 import { join } from "node:path";
-import { memoryStore } from "./memory.ts";
 import type { KeyValueStore } from "./types.ts";
 
 const DIR_MODE = 0o700;
@@ -27,16 +26,52 @@ function writeWhole(file: string, data: string, mode: number): void {
 
 const writePrivate = (file: string, data: string) => writeWhole(file, data, FILE_MODE);
 
-function readEntries(file: string): Map<string, string> {
+/**
+ * A value this long is kept in a file of its own beside the store (a game with pictures is
+ * megabytes), and the store's file holds only its name: the hash of what is in it. Otherwise
+ * saving a high score would write every game again.
+ */
+const LARGE = 32 * 1024;
+const FILE_NAME = /^[0-9a-f]{64}$/;
+
+interface Large {
+  readonly file: string;
+}
+type Entry = string | Large;
+const isLarge = (v: unknown): v is Large =>
+  typeof v === "object" &&
+  v !== null &&
+  typeof (v as Large).file === "string" &&
+  FILE_NAME.test((v as Large).file);
+const largeDir = (dir: string, name: string) => join(dir, `${name}.files`);
+const nameOf = (data: string) => createHash("sha256").update(data).digest("hex");
+
+function readEntries(file: string): Map<string, Entry> {
   try {
     const data: unknown = JSON.parse(readFileSync(file, "utf8"));
     if (typeof data !== "object" || data === null || Array.isArray(data)) return new Map();
     return new Map(
-      Object.entries(data).filter((e): e is [string, string] => typeof e[1] === "string"),
+      Object.entries(data).filter(
+        (e): e is [string, Entry] => typeof e[1] === "string" || isLarge(e[1]),
+      ),
     );
   } catch {
     // A missing or damaged file is empty; the shell treats damaged data as kid-strict.
     return new Map();
+  }
+}
+
+const tagOf = (entry: Entry | undefined): string | undefined =>
+  isLarge(entry) ? entry.file : entry === undefined ? undefined : nameOf(entry);
+
+/** The value of an entry. A file that is gone or isn't what its name says is no value at all. */
+function valueOf(dir: string, name: string, entry: Entry | undefined): string | undefined {
+  if (entry === undefined || typeof entry === "string") return entry;
+  try {
+    const data = readFileSync(join(largeDir(dir, name), entry.file), "utf8");
+    return nameOf(data) === entry.file ? data : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -57,18 +92,38 @@ export function fileStore(
   mkdirSync(dir, { recursive: true, mode: options.shared ? SHARED_DIR_MODE : DIR_MODE });
   const file = join(dir, `${name}.json`);
   const mode = options.shared ? SHARED_FILE_MODE : FILE_MODE;
-  const mem = memoryStore(readEntries(file));
-  const flush = () => writeWhole(file, JSON.stringify(Object.fromEntries(mem.data)), mode);
+  const entries = readEntries(file);
+  const large = largeDir(dir, name);
+  const flush = () => writeWhole(file, JSON.stringify(Object.fromEntries(entries)), mode);
+  /** Removes a value's own file once nothing names it. */
+  const drop = (old: Entry | undefined) => {
+    if (!isLarge(old)) return;
+    for (const e of entries.values()) if (isLarge(e) && e.file === old.file) return;
+    rmSync(join(large, old.file), { force: true });
+  };
   return {
-    get: mem.get,
-    keys: mem.keys,
-    set: async (k, v) => {
-      await mem.set(k, v);
+    get: async (key) => valueOf(dir, name, entries.get(key)),
+    tag: async (key) => tagOf(entries.get(key)),
+    keys: async (prefix = "") => [...entries.keys()].filter((k) => k.startsWith(prefix)).sort(),
+    set: async (key, value) => {
+      const old = entries.get(key);
+      if (value.length > LARGE) {
+        // the value first, then the name that points to it: a power cut leaves the old one whole
+        mkdirSync(large, { recursive: true, mode: options.shared ? SHARED_DIR_MODE : DIR_MODE });
+        // the umask may have taken the group's bits away
+        if (options.shared) chmodSync(large, SHARED_DIR_MODE);
+        const id = nameOf(value);
+        writeWhole(join(large, id), value, mode);
+        entries.set(key, { file: id });
+      } else entries.set(key, value);
       flush();
+      drop(old);
     },
-    delete: async (k) => {
-      await mem.delete(k);
+    delete: async (key) => {
+      const old = entries.get(key);
+      entries.delete(key);
       flush();
+      drop(old);
     },
   };
 }
@@ -77,10 +132,14 @@ export function fileStore(
  * Reads another process's store file, fresh on every call and never written: how the root helper
  * looks at the adult's games, which the adult's session owns and changes.
  */
-export function fileStoreReader(dir: string, name: string): Pick<KeyValueStore, "get" | "keys"> {
+export function fileStoreReader(
+  dir: string,
+  name: string,
+): Pick<KeyValueStore, "get" | "keys" | "tag"> {
   const file = join(dir, `${name}.json`);
   return {
-    get: async (key) => readEntries(file).get(key),
+    get: async (key) => valueOf(dir, name, readEntries(file).get(key)),
+    tag: async (key) => tagOf(readEntries(file).get(key)),
     keys: async (prefix = "") =>
       [...readEntries(file).keys()].filter((k) => k.startsWith(prefix)).sort(),
   };

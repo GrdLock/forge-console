@@ -8,6 +8,12 @@ export function memoryStore(initial?: Map<string, string>): KeyValueStore & {
   return {
     data,
     get: async (key) => data.get(key),
+    tag: async (key) => {
+      const v = data.get(key);
+      if (v === undefined) return undefined;
+      const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v));
+      return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    },
     set: async (key, value) => void data.set(key, value),
     delete: async (key) => void data.delete(key),
     keys: async (prefix = "") => [...data.keys()].filter((k) => k.startsWith(prefix)).sort(),

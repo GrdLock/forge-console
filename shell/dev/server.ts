@@ -14,7 +14,8 @@ import { randomBytes } from "node:crypto";
 import { join, resolve } from "node:path";
 import { createAiService } from "@forge/ai-service";
 import { createRomCatalog } from "@forge/emulator";
-import { type KeyValueStore, type Platform, type StoreId, memoryStore } from "@forge/platform";
+import type { Platform } from "@forge/platform";
+import { fileStore } from "@forge/platform/node";
 import { createServer } from "vite";
 import { createShell } from "../src/shell.ts";
 import { accessDataOf, remoteMaker } from "@forge/ai-service/remote";
@@ -24,33 +25,6 @@ import { fakeAi, fakeMaker } from "../src/testing.ts";
 const shellDir = resolve(import.meta.dirname, "..");
 const dataDir = process.env.FORGE_SHELL_DEV_DATA ?? join(shellDir, "..", ".forge", "shell-dev");
 mkdirSync(dataDir, { recursive: true });
-
-/** A key/value store that keeps itself in one JSON file. */
-function fileStore(id: StoreId): KeyValueStore {
-  const file = join(dataDir, `${id}.json`);
-  let initial: Map<string, string>;
-  try {
-    initial = new Map(
-      Object.entries(JSON.parse(readFileSync(file, "utf8")) as Record<string, string>),
-    );
-  } catch {
-    initial = new Map();
-  }
-  const mem = memoryStore(initial);
-  const flush = () => writeFileSync(file, JSON.stringify(Object.fromEntries(mem.data)));
-  return {
-    get: mem.get,
-    keys: mem.keys,
-    set: async (k, v) => {
-      await mem.set(k, v);
-      flush();
-    },
-    delete: async (k) => {
-      await mem.delete(k);
-      flush();
-    },
-  };
-}
 
 function secret(): Uint8Array {
   const file = join(dataDir, "secret.hex");
@@ -63,7 +37,11 @@ function secret(): Uint8Array {
   }
 }
 
-const stores = { adult: fileStore("adult"), kid: fileStore("kid"), system: fileStore("system") };
+const stores = {
+  adult: fileStore(dataDir, "adult"),
+  kid: fileStore(dataDir, "kid"),
+  system: fileStore(dataDir, "system"),
+};
 const platform: Platform = {
   store: (id) => stores[id],
   secret: async () => secret(),
