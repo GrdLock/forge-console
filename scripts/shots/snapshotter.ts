@@ -21,6 +21,9 @@ type Forge = {
   renderer?: { textures?: { flush(): void } };
 };
 
+/** 7 s at 60 Hz: the opening hint lasts 5 s and a boss takes a moment to come on. */
+const MIN_FRAMES = 60 * 7;
+
 /** The game's worker in Node, without the sandbox: the pads that take the pilot to `at`. */
 export function planPads(bundle: Bundle, level: string, at: number): PadState[] {
   let reply: unknown;
@@ -65,7 +68,10 @@ export function planPads(bundle: Bundle, level: string, at: number): PadState[] 
   const pads: PadState[] = [];
   for (let n = 0; n < 60 * 300; n++) {
     const st = call("status") as { progress: number; outcome: string };
-    if (st.progress >= at || st.outcome !== "playing") break;
+    if (st.outcome !== "playing") break;
+    // at least a few seconds in, so the level's opening (its title, the controls hint, a boss's
+    // entrance) is over: a picture of the opening shows none of what the level looks like
+    if (st.progress > at && n >= MIN_FRAMES) break;
     const pad = (call("pilot") as PadState | undefined) ?? NO_BUTTONS;
     pads.push(pad);
     call("step", [pad]);
@@ -124,7 +130,10 @@ export function playwrightSnapshotter(options: { port?: number } = {}): Snapshot
                   createElement(tag: "canvas"): {
                     width: number;
                     height: number;
-                    getContext(k: "2d"): { drawImage(...a: unknown[]): void } | null;
+                    getContext(k: "2d"): {
+                      imageSmoothingEnabled: boolean;
+                      drawImage(...a: unknown[]): void;
+                    } | null;
                     toDataURL(type: string): string;
                   };
                 };
@@ -135,7 +144,10 @@ export function playwrightSnapshotter(options: { port?: number } = {}): Snapshot
               const c = dom.document.createElement("canvas");
               c.width = 640;
               c.height = 360;
-              c.getContext("2d")!.drawImage(img, 0, 0, 640, 360);
+              const g = c.getContext("2d")!;
+              // nearest pixel: smoothing makes pixel art and pixel fonts look soft to the judge
+              g.imageSmoothingEnabled = false;
+              g.drawImage(img, 0, 0, 640, 360);
               return c.toDataURL("image/png").slice("data:image/png;base64,".length);
             }, full),
           );
