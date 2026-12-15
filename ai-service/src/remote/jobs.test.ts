@@ -12,7 +12,7 @@ const ACCESS = { main: "claude", keys: { anthropic: "sk-test-0123456789abcdef" }
 const notUsed = () => ({}) as never;
 
 /** A maker whose build waits on a gate, asks for pictures once, then finishes. */
-function fakeMaker(opts: { fail?: boolean; wantShots?: boolean } = {}) {
+function fakeMaker(opts: { fail?: boolean; wantShots?: boolean; previews?: number } = {}) {
   const gate: { open?: () => void } = {};
   const seen: { pictures?: string[]; aborted?: boolean } = {};
   const maker: Maker = {
@@ -38,6 +38,13 @@ function fakeMaker(opts: { fail?: boolean; wantShots?: boolean } = {}) {
         cost: NO_COST,
         steps: [],
       });
+      for (let n = 1; n <= (opts.previews ?? 0); n++)
+        o.onPreview?.({
+          bundle: { manifest: { id: "t" } } as never,
+          levels: Array.from({ length: n }, (_, i) => `level-${String(i + 1)}`),
+          of: 4,
+          look: { ok: true, problems: [], unsuitable: ["a frightening face"] } as never,
+        });
       await new Promise<void>((r) => (gate.open = r));
       o.signal?.throwIfAborted?.();
       if (o.signal?.aborted) {
@@ -95,6 +102,28 @@ describe("builds as jobs", () => {
     expect(done.state).toBe("ready");
     expect(done.events.map((e) => e.kind)).toEqual(["ready"]);
     expect(done.result).toBeDefined();
+  });
+
+  it("hands over the newest preview once, with its look check as it was said", async () => {
+    const f = fakeMaker({ previews: 2 });
+    const ai = remoteMaker(
+      wire(
+        fixedResolver(
+          "kid",
+          async () => ACCESS,
+          notUsed,
+          () => f.maker,
+        ),
+      ),
+    );
+    const { id } = await ai.start("kid", { design: testDesign() });
+    await tick();
+    const first = await ai.poll("kid", id, 0);
+    expect(first.preview?.levels).toEqual(["level-1", "level-2"]);
+    expect(first.preview?.of).toBe(4);
+    // what keeps a kid out of it must survive the trip between the processes
+    expect(first.preview?.look).toMatchObject({ unsuitable: ["a frightening face"] });
+    expect((await ai.poll("kid", id, first.next)).preview).toBeUndefined();
   });
 
   it("asks the shell for pictures and goes on with what it sends", async () => {
