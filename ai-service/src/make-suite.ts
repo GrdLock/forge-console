@@ -286,7 +286,10 @@ async function main(): Promise<void> {
 
   const rows = new Map<string, SuiteRow>();
   if (values["report-only"]) {
-    for (const e of entries) rows.set(e.id, rowOf(e, join(runDir, e.id), 0));
+    // only games with no saved row are read again (their time is unknown then)
+    for (const e of entries)
+      if (!existsSync(join(runDir, `${e.id}.row.json`)))
+        rows.set(e.id, rowOf(e, join(runDir, e.id), 0));
   } else {
     console.log(`Making ${entries.length} games into ${runDir}`);
     const waiting = [...entries];
