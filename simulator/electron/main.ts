@@ -12,7 +12,7 @@
  * Built by `pnpm simulator` (scripts/run.ts) and started with FORGE_ROOT set to the repo root.
  */
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, normalize, resolve, sep } from "node:path";
 import {
   BrowserWindow,
@@ -51,9 +51,11 @@ import {
   routeGameRequest,
 } from "@forge/shell/host";
 import { buildBundle } from "@forge/game-lib/build";
+import { checkPackage } from "@forge/game-lib";
 import { createServer } from "vite";
 import { findGameFolders, readGameFolder } from "../../scripts/game-folder.ts";
 import { createFakeDevice } from "../src/device.ts";
+import { shotsWindowSnapshotter } from "../../device/electron/shots-window.ts";
 
 const root = resolve(process.env.FORGE_ROOT ?? process.cwd());
 const dist = join(root, "simulator", "dist");
@@ -135,7 +137,11 @@ async function main(): Promise<void> {
     }),
   );
   const fake = fakeAi();
+  // the look check's hidden picture window, set up once the game sessions are (below)
+  const shots: { take?: ReturnType<typeof shotsWindowSnapshotter> } = {};
   const shell = await createShell({
+    snapshot: (bundle, list, gentle) =>
+      shots.take ? shots.take(bundle, list, gentle) : Promise.resolve(null),
     platform,
     retro: retro.catalog,
     builtinGames: await readBuiltinGames(),
@@ -293,17 +299,17 @@ async function main(): Promise<void> {
     return new Response(r.body, { status: r.status, headers: r.headers });
   };
 
-  const openGame = (playId: string): boolean => {
-    const kind = plays.kindFor(playId);
-    if (kind === undefined) return false;
-    closeGame();
+  /** The sandboxed session a play's game page runs in: its own files only, no network. */
+  const gameSession = (playId: string) => {
     const ses = session.fromPartition(`forge-game-${playId}`);
     ses.setPermissionRequestHandler((_wc, permission, cb) => cb(gamePermissionAllowed(permission)));
     ses.setPermissionCheckHandler((_wc, permission) => gamePermissionAllowed(permission));
     ses.webRequest.onBeforeRequest({ urls: GAME_BLOCKED_URLS }, (_d, cb) => cb({ cancel: true }));
     ses.protocol.handle(GAME_SCHEME, async (req) => {
       const url = new URL(req.url);
-      if (url.host !== "game") return new Response("Forbidden", { status: 403 });
+      const kind = plays.kindFor(playId);
+      if (url.host !== "game" || kind === undefined)
+        return new Response("Forbidden", { status: 403 });
       const route = routeGameRequest(url.pathname);
       const withCsp = (res: Response): Response => {
         const csp = gameCsp(route, kind);
@@ -348,6 +354,36 @@ async function main(): Promise<void> {
         return new Response("Not found", { status: 404 });
       }
     });
+    return ses;
+  };
+  shots.take = shotsWindowSnapshotter({
+    plays,
+    gameSession,
+    pageUrl: `${GAME_SCHEME}://game/`,
+    preload: join(dist, "game-shots-preload.cjs"),
+  });
+  // Dev check of the picture window: FORGE_TRY_SHOTS="<bundle.json>|level,level" photographs a
+  // made game at startup into .forge/shots-try/ (not a feature; the look check calls it itself)
+  if (process.env.FORGE_TRY_SHOTS) {
+    const [file, levels] = process.env.FORGE_TRY_SHOTS.split("|");
+    void (async () => {
+      const checked = await checkPackage(JSON.parse(await readFile(resolve(file!), "utf8")));
+      if (!checked.ok) return console.warn("[shots] that bundle doesn't check");
+      const list = (levels ?? "").split(",").map((level, i) => ({ level, at: i ? 0.5 : 0.3 }));
+      const t0 = Date.now();
+      const pictures = await shots.take!(checked.bundle, list, false);
+      const out = join(root, ".forge", "shots-try");
+      await mkdir(out, { recursive: true });
+      for (const [i, png] of (pictures ?? []).entries())
+        await writeFile(join(out, `shot-${i + 1}.png`), Buffer.from(png, "base64"));
+      console.log(`[shots] ${pictures ? pictures.length : "no"} pictures in ${Date.now() - t0} ms`);
+    })();
+  }
+
+  const openGame = (playId: string): boolean => {
+    if (plays.kindFor(playId) === undefined) return false;
+    closeGame();
+    const ses = gameSession(playId);
 
     // The bot's test hook: adult mode, unpackaged, non-release only (the shell's own mode).
     const testPreload = join(dist, "game-test-preload.cjs");

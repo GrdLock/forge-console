@@ -9,6 +9,7 @@
  *   launcher-preload.cjs   the launcher's bridge to main
  *   game-preload.cjs       the narrow game API
  *   game-test-preload.cjs  the bot's test hook for a game page (left out by --release)
+ *   game-shots-preload.cjs the look check's hidden picture window
  *   games/                 the built-in game packages (checked bundles)
  *   launcher/              the launcher page (shell/ui)
  *   game/                  the game page: index.html and assets/ (adapter, game kit, Havok)
@@ -78,6 +79,7 @@ await build({
       entry: {
         "launcher-preload": join(device, "electron", "launcher-preload.ts"),
         "game-preload": join(device, "electron", "game-preload.ts"),
+        "game-shots-preload": join(device, "electron", "game-shots-preload.ts"),
         ...(release
           ? {}
           : { "game-test-preload": join(device, "electron", "game-test-preload.ts") }),

@@ -65,6 +65,7 @@ import {
   gamePermissionAllowed,
   routePackagedGameRequest,
 } from "@forge/shell/host";
+import { shotsWindowSnapshotter } from "./shots-window.ts";
 import { READY_FILE_ENV, markReady } from "../src/health.ts";
 import { createLinuxPlatform } from "../src/linux-platform.ts";
 import { contentType, insideDir } from "../src/paths.ts";
@@ -195,7 +196,14 @@ async function main(): Promise<void> {
           }),
     };
   }
-  const shell = await createShell({ ...shellOptions, builtinGames: readBuiltinGames() });
+  // the look check's hidden picture window, set up once the game sessions are (below)
+  const shots: { take?: ReturnType<typeof shotsWindowSnapshotter> } = {};
+  const shell = await createShell({
+    ...shellOptions,
+    builtinGames: readBuiltinGames(),
+    snapshot: (bundle, list, gentle) =>
+      shots.take ? shots.take(bundle, list, gentle) : Promise.resolve(null),
+  });
   void shell.resumeBuilds();
   const plays = createPlayRegistry();
 
@@ -280,17 +288,16 @@ async function main(): Promise<void> {
     if (!launcher.isDestroyed()) launcher.focus();
   };
 
-  const openGame = (playId: string): boolean => {
-    const kind = plays.kindFor(playId);
-    if (kind === undefined) return false;
-    closeGame();
+  /** The sandboxed session a play's game page runs in: its own files only, no network. */
+  const gameSession = (playId: string) => {
     const ses = session.fromPartition(`forge-game-${playId}`);
     ses.setPermissionRequestHandler((_wc, permission, cb) => cb(gamePermissionAllowed(permission)));
     ses.setPermissionCheckHandler((_wc, permission) => gamePermissionAllowed(permission));
     ses.webRequest.onBeforeRequest({ urls: GAME_BLOCKED_URLS }, (_d, cb) => cb({ cancel: true }));
     ses.protocol.handle(GAME_SCHEME, (req) => {
       const url = new URL(req.url);
-      if (url.host !== "game") return forbidden();
+      const kind = plays.kindFor(playId);
+      if (url.host !== "game" || kind === undefined) return forbidden();
       const route = routePackagedGameRequest(url.pathname);
       const serve = async (): Promise<Response> => {
         switch (route.kind) {
@@ -319,6 +326,19 @@ async function main(): Promise<void> {
         return res;
       });
     });
+    return ses;
+  };
+  shots.take = shotsWindowSnapshotter({
+    plays,
+    gameSession,
+    pageUrl: `${GAME_SCHEME}://game/`,
+    preload: join(appDir, "game-shots-preload.cjs"),
+  });
+
+  const openGame = (playId: string): boolean => {
+    if (plays.kindFor(playId) === undefined) return false;
+    closeGame();
+    const ses = gameSession(playId);
 
     // The bot's test hook: only when shell main allows it, and only if the build has the file.
     const testPreload = join(appDir, "game-test-preload.cjs");

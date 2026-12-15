@@ -7,6 +7,7 @@ export * from "./input-map.ts";
 export * from "./ipc.ts";
 export * from "./notices.ts";
 export * from "./plays.ts";
+export * from "./shots.ts";
 export * from "./stt.ts";
 export * from "./window-options.ts";
 export * from "./test-hook.ts";

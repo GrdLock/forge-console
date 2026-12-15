@@ -17,6 +17,11 @@ export interface PlayRegistry {
   has(playId: string): boolean;
   ids(): ReadonlySet<string>;
   forget(playId: string): void;
+  /**
+   * A package play for the look check's hidden window (`host/shots.ts`), kept apart from the
+   * player's: a new game.play doesn't end it, and only shell main makes one.
+   */
+  addSnapshot(bundle: unknown, gentle: boolean): string;
 }
 
 interface Entry {
@@ -31,6 +36,9 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 
 export function createPlayRegistry(): PlayRegistry {
   const plays = new Map<string, Entry>();
+  const snaps = new Map<string, Entry>();
+  let snapCount = 0;
+  const get = (playId: string) => plays.get(playId) ?? snaps.get(playId);
   return {
     observe(request, response) {
       if (!isRecord(request) || !isRecord(response) || response.ok !== true) return;
@@ -51,16 +59,22 @@ export function createPlayRegistry(): PlayRegistry {
         plays.delete(request.playId);
       }
     },
-    recipeFor: (playId) => plays.get(playId)?.recipe,
-    packageFor: (playId) => plays.get(playId)?.bundle,
-    kindFor: (playId) => plays.get(playId)?.kind,
-    savedFor: (playId) => plays.get(playId)?.saved ?? null,
+    recipeFor: (playId) => get(playId)?.recipe,
+    packageFor: (playId) => get(playId)?.bundle,
+    kindFor: (playId) => get(playId)?.kind,
+    savedFor: (playId) => get(playId)?.saved ?? null,
     // an unknown play gets the gentle setting: the stricter default
-    settingsFor: (playId) => ({ gentle: plays.get(playId)?.gentle ?? true }),
+    settingsFor: (playId) => ({ gentle: get(playId)?.gentle ?? true }),
     has: (playId) => plays.has(playId),
     ids: () => new Set(plays.keys()),
     forget: (playId) => {
       plays.delete(playId);
+      snaps.delete(playId);
+    },
+    addSnapshot(bundle, gentle) {
+      const id = `shots-${++snapCount}`;
+      snaps.set(id, { kind: "package", recipe: undefined, bundle, saved: null, gentle });
+      return id;
     },
   };
 }

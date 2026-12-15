@@ -126,11 +126,17 @@ describe("package builds", () => {
 
   it("asks the host for pictures, and says so when it has none", async () => {
     const f = await fakeMaker({ wantShots: true });
-    const t = await shellWith(f.maker, { snapshot: async () => ["AAAA", "BBBB"] });
+    const asked: unknown[][] = [];
+    const t = await shellWith(f.maker, {
+      snapshot: async (...args: unknown[]) => (asked.push(args), ["AAAA", "BBBB"]),
+    });
     const plan = await t.ok("make.design", { request: "a knight game" });
     await t.ok("make.start", { designId: plan.designId });
     await t.shell.buildsIdle();
     expect(f.calls).toContain("shots:2");
+    // the host gets the checked bundle, and an adult's game is not played gently
+    expect(asked[0]![0]).toMatchObject({ manifest: { id: f.bundle.manifest.id } });
+    expect(asked[0]![2]).toBe(false);
     const g = await fakeMaker({ wantShots: true });
     const t2 = await shellWith(g.maker);
     const plan2 = await t2.ok("make.design", { request: "a knight game" });

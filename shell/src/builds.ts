@@ -54,7 +54,11 @@ export interface BuildsDeps {
   /** Stores a finished package in the library of the mode; returns the game's id. */
   readonly keep: (mode: Mode, bundle: unknown, title: string) => Promise<string>;
   /** Pictures of a game for the look check, or null when this host can't take any. */
-  readonly snapshot?: (bundle: unknown, shots: readonly unknown[]) => Promise<string[] | null>;
+  readonly snapshot?: (
+    mode: Mode,
+    bundle: unknown,
+    shots: readonly unknown[],
+  ) => Promise<string[] | null>;
   readonly record?: (mode: Mode, text: string, ok: boolean, gameId?: string) => Promise<void>;
   /** Waits between polls (tests pass a fast one). */
   readonly wait?: () => Promise<void>;
@@ -240,7 +244,9 @@ export function createBuilds(deps: BuildsDeps): Builds {
       if (poll.checkpoint) b.checkpoint = poll.checkpoint;
       if (poll.needShots) {
         const pictures = deps.snapshot
-          ? await deps.snapshot(poll.needShots.bundle, poll.needShots.shots).catch(() => null)
+          ? await deps
+              .snapshot(b.mode, poll.needShots.bundle, poll.needShots.shots)
+              .catch(() => null)
           : null;
         await maker.shots(b.mode, b.job, poll.needShots.ticket, pictures);
       }

@@ -24,7 +24,7 @@ import {
   loadModelLibrary,
 } from "@forge/adapter-babylon";
 import { createEngine, createScene, havokWasmUrl } from "@forge/adapter-babylon/browser";
-import { type Bundle, KEYBOARD_KEYS, isHintButton } from "@forge/game-lib";
+import { type Bundle, KEYBOARD_KEYS, NO_BUTTONS, isHintButton } from "@forge/game-lib";
 
 interface GameApi {
   ready(): void;
@@ -36,6 +36,15 @@ const api = (window as unknown as { forgeGame: GameApi }).forgeGame;
 /** Present only when shell main chose the test preload (adult mode, unpackaged, non-release). */
 const testHook =
   (window as unknown as { forgeGameTest?: { enabled?: boolean } }).forgeGameTest?.enabled === true;
+/** Present only in the look check's hidden window: where to take pictures of a made game. */
+const shotsApi = (
+  window as unknown as {
+    forgeGameShots?: {
+      places(): Promise<{ level: string; at: number }[] | undefined>;
+      capture(): Promise<boolean>;
+    };
+  }
+).forgeGameShots;
 const LIBRARY = "/library";
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
 const stage = document.querySelector<HTMLElement>("#stage")!;
@@ -103,7 +112,8 @@ async function runPackage(bundle: Bundle): Promise<void> {
     worker,
     saved,
     gentle,
-    testBridge: testHook,
+    // the bot's interface: for the test preload, and for the pictures' own pilot
+    testBridge: testHook || shotsApi !== undefined,
     api: {
       ready: () => api.ready(),
       save: (data) => api.save(data),
@@ -116,6 +126,7 @@ async function runPackage(bundle: Bundle): Promise<void> {
       },
     },
   });
+  if (shotsApi) await takePictures(page.host);
   if (testHook) {
     Object.assign(window, {
       __forge: {
@@ -126,6 +137,35 @@ async function runPackage(bundle: Bundle): Promise<void> {
       },
     });
   }
+}
+
+/** 7 s at 60 Hz: the opening hint lasts 5 s and a boss takes a moment to come on. */
+const MIN_FRAMES = 60 * 7;
+
+/**
+ * The look check's pictures: the game's own pilot (in the worker, as the bot plays) to each place,
+ * then main captures the window. With the host paused nothing else moves the game meanwhile.
+ */
+async function takePictures(host: {
+  pause(): void;
+  resume(): void;
+  test(call: string, args?: unknown[]): Promise<unknown>;
+}): Promise<void> {
+  const places = (await shotsApi!.places()) ?? [];
+  for (const { level, at } of places) {
+    host.pause();
+    await host.test("start", [level, { seed: 1, assist: true }]);
+    for (let n = 0; n < 60 * 300; n++) {
+      const st = (await host.test("status")) as { progress: number; outcome: string };
+      if (st.outcome !== "playing" || (st.progress > at && n >= MIN_FRAMES)) break;
+      const pad = ((await host.test("pilot")) as unknown) ?? NO_BUTTONS;
+      await host.test("step", [pad]);
+    }
+    host.resume();
+    await new Promise((r) => setTimeout(r, 600)); // a few drawn frames
+    if (!(await shotsApi!.capture())) break;
+  }
+  api.exit("quit");
 }
 
 async function runRecipe(): Promise<void> {

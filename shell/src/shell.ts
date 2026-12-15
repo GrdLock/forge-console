@@ -9,13 +9,13 @@ import type { RemoteMaker } from "@forge/ai-service/remote";
 import { BUILD_BATTERY_PERCENT, type Builds, createBuilds } from "./builds.ts";
 import type { RomCatalog, RomEntry } from "@forge/emulator";
 import { cleanSaveData } from "@forge/game-kit";
-import { cleanPackageSave } from "@forge/game-lib";
+import { type Bundle, checkPackage, cleanPackageSave } from "@forge/game-lib";
 import type { KeyValueStore, Platform } from "@forge/platform";
 import { MAX_KID_MINUTES } from "./adult-data.ts";
 import { ShellError, isRecord } from "./errors.ts";
 import { createLocalGuard, guardStoresOf } from "./guard/local.ts";
 import type { AiAccess, Guard } from "./guard/types.ts";
-import { type Game, createLibrary, isGameId } from "./library.ts";
+import { type Game, carriesPictures, createLibrary, isGameId } from "./library.ts";
 import { isValidPin } from "./pin.ts";
 import {
   APPROVAL_KINDS,
@@ -76,7 +76,15 @@ export interface ShellOptions {
   }) => RemoteMaker;
   readonly maker?: RemoteMaker;
   /** Pictures of a made game for the look check (a hidden window); without it there are none. */
-  readonly snapshot?: (bundle: unknown, shots: readonly unknown[]) => Promise<string[] | null>;
+  /**
+   * Pictures of a made game for the look check (a hidden game window in shell main), given the
+   * checked bundle, or null when this host can't take any. Kid mode's are played gently.
+   */
+  readonly snapshot?: (
+    bundle: Bundle,
+    shots: readonly unknown[],
+    gentle: boolean,
+  ) => Promise<string[] | null>;
   /** Waits between build polls (tests). */
   readonly buildWait?: () => Promise<void>;
   /** PBKDF2 rounds for the PIN, for the default guard. Tests use a small number. */
@@ -335,7 +343,16 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     stores: { adult: adultStore, kid: kidStore },
     now: () => clock.now(),
     keep: async (m, bundle) => (await library.createPackage(m, bundle)).id,
-    ...(options.snapshot ? { snapshot: options.snapshot } : {}),
+    ...(options.snapshot
+      ? {
+          snapshot: async (m: Mode, raw: unknown, shots: readonly unknown[]) => {
+            // the window plays only what the library would take from this mode
+            const checked = await checkPackage(raw);
+            if (!checked.ok || (m === "kid" && carriesPictures(checked.bundle))) return null;
+            return options.snapshot!(checked.bundle, shots, m === "kid");
+          },
+        }
+      : {}),
     ...(options.buildWait ? { wait: options.buildWait } : {}),
     pausedBy: () => {
       const b = platform.battery?.();
