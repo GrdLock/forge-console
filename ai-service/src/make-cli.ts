@@ -24,7 +24,13 @@ import { pathToFileURL } from "node:url";
 import { createMaker } from "./make/maker.ts";
 import { DEFAULT_PROFILE } from "./make/profiles.ts";
 import type { BuildCheckpoint, BuildResult } from "./make/pipeline.ts";
-import { PROVIDER_IDS, type ProviderChoice, isProviderId } from "./providers/index.ts";
+import {
+  PROVIDER_IDS,
+  type ProviderChoice,
+  createRunner,
+  isProviderId,
+} from "./providers/index.ts";
+import { startTrace, traced } from "./trace.ts";
 import { AiError, type Cost, normalizeMode } from "./types.ts";
 
 const ROOT = resolve(import.meta.dirname, "../..");
@@ -141,8 +147,15 @@ async function main(): Promise<void> {
           playwrightSnapshotter(): Snapshotter;
         }
       ).playwrightSnapshotter();
+  const started = Date.now();
+  // what every task did, tool call by tool call
+  const traceDir = outOfRun ?? CHECKPOINTS_DIR;
+  mkdirSync(traceDir, { recursive: true });
+  const traceFile = join(traceDir, "trace.log");
+  startTrace(traceFile);
   const maker = createMaker({
     main,
+    createRunner: (c, keys) => traced(createRunner(c, keys), traceFile, started),
     ...(snapshotter ? { snapshotter } : {}),
     ...(fallback ? { fallback } : {}),
     keys: envKeys(),
@@ -150,7 +163,6 @@ async function main(): Promise<void> {
   });
   // the clock a player feels: from the request to the first level they can play, without the time
   // they spend answering questions
-  const started = Date.now();
   let asking = 0;
   const minutes = (ms: number) =>
     `${Math.floor(ms / 60000)}:${String(Math.round(ms / 1000) % 60).padStart(2, "0")}`;
