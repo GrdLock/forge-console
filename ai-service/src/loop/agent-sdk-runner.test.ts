@@ -114,6 +114,25 @@ describe("Agent SDK runner (Claude subscription)", () => {
     expect(res).toMatchObject({ end: "over-budget", detail: "spent the $1 budget" });
   });
 
+  it("the SDK throwing after a max-turns result is the step's budget, with its cost kept", async () => {
+    const sdk = fakeSdk(async () => []);
+    const query = (() =>
+      (async function* () {
+        yield result("error_max_turns");
+        throw new Error(
+          "Claude Code returned an error result: Reached maximum number of turns (6)",
+        );
+      })()) as never;
+    const res = await agentSdkRunner({ query, createServer: sdk.createServer }).run({
+      system: { stable: "S", extra: "K" },
+      prompt: "x",
+      tools: buildTools(newToolState(), "kid"),
+      budget: BUDGET,
+    });
+    expect(res).toMatchObject({ end: "over-budget", detail: "used all 6 turns" });
+    expect(res.cost.usd).toBe(0.12);
+  });
+
   it("a failing SDK (not signed in) is provider-down", async () => {
     const sdk = fakeSdk(async () => {
       throw new Error("Not logged in");

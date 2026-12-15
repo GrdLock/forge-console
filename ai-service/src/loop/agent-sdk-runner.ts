@@ -65,6 +65,7 @@ export function agentSdkRunner(options: AgentSdkOptions = {}): Runner {
       let seen: Seen = { cost: NO_COST, ids: new Set() };
       let end: RunResult["end"] = "stopped";
       let detail: string | undefined;
+      let gotResult = false;
       try {
         const messages = run({
           prompt: req.images?.length ? withImages(req.prompt, req.images) : req.prompt,
@@ -97,6 +98,7 @@ export function agentSdkRunner(options: AgentSdkOptions = {}): Runner {
             continue;
           }
           if (message.type !== "result") continue;
+          gotResult = true;
           // modelUsage covers every call the cost does; `usage` is the main loop's last turn.
           const all = Object.values(message.modelUsage ?? {});
           const sum = (pick: (u: (typeof all)[number]) => number): number =>
@@ -125,6 +127,14 @@ export function agentSdkRunner(options: AgentSdkOptions = {}): Runner {
         if (abort.signal.aborted && !done) {
           end = "over-budget";
           detail = `ran for ${req.budget.maxSeconds} seconds`;
+        } else if (
+          !done &&
+          (gotResult || /maximum number of turns|max(imum)? budget/i.test(String(e)))
+        ) {
+          // the SDK throws after a result that ended the run on a limit: the step's budget, not
+          // the provider (the fallback wouldn't do better, and the cost so far is kept)
+          end = "over-budget";
+          detail ??= `stopped at a limit: ${scrubSecrets(e instanceof Error ? e.message : String(e)).slice(0, 200)}`;
         } else if (!done) {
           // Not signed in, Claude Code missing, or the service is down: try the fallback.
           throw new ProviderDownError(
