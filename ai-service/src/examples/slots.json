@@ -1,0 +1,131 @@
+{
+ "platformer": {
+  "ui.coins": [
+   "{0}"
+  ],
+  "ui.lanterns": [
+   "{0}",
+   "{1}"
+  ],
+  "ui.lanterns-total": [
+   "{0}"
+  ],
+  "ui.needs-lanterns": [
+   "{0}"
+  ],
+  "ui.new-lanterns": [
+   "{0}"
+  ],
+  "ui.price": [
+   "{0}"
+  ],
+  "ui.timer": [
+   "{0}"
+  ]
+ },
+ "racing": {
+  "ui.best": [
+   "{0:time}"
+  ],
+  "ui.class": [
+   "{0}"
+  ],
+  "ui.coins": [
+   "{0}"
+  ],
+  "ui.count": [
+   "{0}"
+  ],
+  "ui.lap": [
+   "{0}",
+   "{1}"
+  ],
+  "ui.place": [
+   "{0}",
+   "{1}"
+  ],
+  "ui.points": [
+   "{0}"
+  ],
+  "ui.price": [
+   "{0}"
+  ],
+  "ui.result.row": [
+   "{0}",
+   "{1}"
+  ],
+  "ui.reward": [
+   "{0}"
+  ],
+  "ui.time": [
+   "{0:time}"
+  ],
+  "ui.unlocked": [
+   "{0}"
+  ]
+ },
+ "adventure": {
+  "ui.corners": [
+   "{0}",
+   "{1}"
+  ],
+  "ui.count": [
+   "{0}"
+  ],
+  "ui.end-stats": [
+   "{0}",
+   "{1}"
+  ],
+  "ui.petals": [
+   "{0}"
+  ],
+  "ui.price": [
+   "{0}"
+  ]
+ },
+ "shooter": {
+  "ui.best-score": [
+   "{0}"
+  ],
+  "ui.mult": [
+   "{0}"
+  ],
+  "ui.number": [
+   "{0}"
+  ],
+  "ui.power": [
+   "{0}"
+  ],
+  "ui.stage-n": [
+   "{0}"
+  ],
+  "ui.unlock-rank": [
+   "{0}"
+  ]
+ },
+ "horror": {
+  "ui.battery": [
+   "{0}"
+  ],
+  "ui.card.night": [
+   "{0}"
+  ],
+  "ui.dawn.stats": [
+   "{0}",
+   "{1}",
+   "{2}"
+  ],
+  "ui.digit": [
+   "{0}"
+  ],
+  "ui.menu.continue": [
+   "{0}"
+  ],
+  "ui.menu.night": [
+   "{0}"
+  ],
+  "ui.power": [
+   "{0}"
+  ]
+ }
+}

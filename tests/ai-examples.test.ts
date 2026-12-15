@@ -4,8 +4,10 @@ import { describe, expect, it } from "vitest";
 import {
   EXCERPTS_FILE,
   FINGERPRINTS_FILE,
+  SLOTS_FILE,
   excerptsJson,
   fingerprintsJson,
+  slotsJson,
 } from "../scripts/write-ai-examples.ts";
 
 describe("the variety check's reference fingerprints", () => {
@@ -20,6 +22,10 @@ describe("the variety check's reference fingerprints", () => {
     expect(text).toBe(await excerptsJson());
     const all = Object.values(JSON.parse(text) as Record<string, { json: string }[]>).flat();
     for (const e of all) expect(e.json.length).toBeLessThanOrEqual(2000);
+  }, 120000);
+
+  it("and the runtime text's value slots", async () => {
+    expect(readFileSync(SLOTS_FILE, "utf8").replace(/\r\n/g, "\n")).toBe(await slotsJson());
   }, 120000);
 
   it("stay small", () => {

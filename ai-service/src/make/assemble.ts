@@ -11,6 +11,7 @@ import { screenTexts } from "../safety/filter.ts";
 import type { Design } from "./design.ts";
 import { type Draft, cloneDraft, draftFolder } from "./draft.ts";
 import type { FamilyAdapter } from "./families/types.ts";
+import SLOTS from "../examples/slots.json" with { type: "json" };
 
 export interface AssembleResult {
   readonly bundle?: Bundle;
@@ -91,12 +92,31 @@ export function packageTexts(bundle: Bundle): { path: string; text: string }[] {
   return out;
 }
 
+/**
+ * Runtime text that lost its value slots: the runtime passes values to these keys (a lap time, a
+ * score), and a string without the slot shows the label with no value.
+ */
+export function slotProblems(text: Readonly<Record<string, string>>, family: string): string[] {
+  const wanted = (SLOTS as Record<string, Record<string, string[]>>)[family] ?? {};
+  const out: string[] = [];
+  for (const [key, slots] of Object.entries(wanted)) {
+    const t = text[key];
+    if (t === undefined) continue;
+    // the first value is the one that matters (a total after it may be left out: "P{0}")
+    const first = slots[0]!;
+    if (!t.includes(first))
+      out.push(`text.json "${key}" needs ${first} where the game puts its value (now "${t}")`);
+  }
+  return out;
+}
+
 /** Text keys and looks the family's runtime needs that the draft lacks. */
 export function missingFor(draft: Draft, family: FamilyAdapter): string[] {
   const out: string[] = [];
   const keys = new Set(Object.keys(draft.text));
   const lostKeys = family.requiredText(draft).filter((k) => !keys.has(k));
   if (lostKeys.length) out.push(`text.json lacks keys the game shows: ${lostKeys.join(", ")}`);
+  out.push(...slotProblems(draft.text, family.family));
   const looks = new Set<string>();
   for (const f of Object.values(draft.files))
     if (f.schema === "looks" && typeof f.value === "object" && f.value !== null)

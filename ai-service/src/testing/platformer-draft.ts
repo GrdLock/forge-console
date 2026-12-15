@@ -1,4 +1,5 @@
 /** A small, complete platformer draft for tests: what a model's foundation and levels write. */
+import SLOTS from "../examples/slots.json" with { type: "json" };
 import type { Draft } from "../make/draft.ts";
 import { newDraft } from "../make/draft.ts";
 import { PLATFORMER_LOOKS, PLATFORMER_TEXT } from "../make/families/platformer.ts";
@@ -45,7 +46,13 @@ export function foundationDraft(mode: Mode = "adult"): Draft {
   draft.text = {
     "game.title": "Tower Knight",
     "game.description": "A knight climbs a crumbling tower.",
-    ...Object.fromEntries(PLATFORMER_TEXT.map((k) => [k, k.slice(3).replace(/-/g, " ")])),
+    // words, with the value slot the runtime fills where it has one
+    ...Object.fromEntries(
+      PLATFORMER_TEXT.map((k) => {
+        const slot = (SLOTS.platformer as Record<string, string[] | undefined>)[k]?.[0];
+        return [k, `${k.slice(3).replace(/-/g, " ")}${slot ? ` ${slot}` : ""}`];
+      }),
+    ),
   };
   draft.text["ui.lanterns"] = "Lanterns {0} of {1}";
   draft.files["data/looks.json"] = {

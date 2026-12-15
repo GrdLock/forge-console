@@ -46,8 +46,28 @@ export async function excerptsJson(): Promise<string> {
   return `${JSON.stringify(byFamily, null, 1)}\n`;
 }
 
+export const SLOTS_FILE = resolve(import.meta.dirname, "../ai-service/src/examples/slots.json");
+
+/**
+ * The value slots of the runtime's own text, by family: each `ui.` key a reference game writes
+ * with `{0}`, `{0:time}`… A made game must keep them, or its HUD shows "Time" with no time.
+ */
+export async function slotsJson(): Promise<string> {
+  const byFamily: Record<string, Record<string, string[]>> = {};
+  for (const b of await bundles()) {
+    const family = (byFamily[b.manifest.family] ??= {});
+    for (const [key, text] of Object.entries(b.text).sort(([x], [y]) => x.localeCompare(y))) {
+      if (!key.startsWith("ui.") || family[key]) continue;
+      const slots = [...new Set(text.match(/\{\d+(?::[a-z]+)?\}/g) ?? [])].sort();
+      if (slots.length) family[key] = slots;
+    }
+  }
+  return `${JSON.stringify(byFamily, null, 1)}\n`;
+}
+
 if (import.meta.main) {
   writeFileSync(FINGERPRINTS_FILE, await fingerprintsJson());
   writeFileSync(EXCERPTS_FILE, await excerptsJson());
-  console.log(`wrote ${FINGERPRINTS_FILE} and ${EXCERPTS_FILE}`);
+  writeFileSync(SLOTS_FILE, await slotsJson());
+  console.log(`wrote ${FINGERPRINTS_FILE}, ${EXCERPTS_FILE} and ${SLOTS_FILE}`);
 }

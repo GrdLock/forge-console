@@ -86,3 +86,13 @@ describe("assembling a platformer", () => {
     expect(kidProblems(scary).join(" ")).toMatch(/gentle/);
   });
 });
+
+describe("the runtime text's value slots", () => {
+  it("a label that lost its value is a problem; a left-out total is not", async () => {
+    const { slotProblems } = await import("./assemble.ts");
+    expect(slotProblems({ "ui.time": "Time", "ui.place": "P{0}" }, "racing")).toEqual([
+      'text.json "ui.time" needs {0:time} where the game puts its value (now "Time")',
+    ]);
+    expect(slotProblems({ "ui.time": "Time {0:time}" }, "racing")).toEqual([]);
+  });
+});
