@@ -15,6 +15,8 @@ export interface RunRequest {
   readonly signal?: AbortSignal;
   /** How hard the model thinks (providers that have no such setting ignore it). */
   readonly effort?: "low" | "medium" | "high";
+  /** `false`: start writing at once, with no thinking first (where the provider can turn it off). */
+  readonly think?: boolean;
 }
 
 export type RunEnd =

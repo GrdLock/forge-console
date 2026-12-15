@@ -78,8 +78,8 @@ export interface Ctx {
   readonly count: number;
   /** The level's data (`data/levels/<id>.json`), or an empty object. */
   readonly data: Readonly<Record<string, unknown>>;
-  /** Another data file of the package, by path. */
-  file(path: string): unknown;
+  /** Another data file of the package by its name: `g.file("cards")` is `data/cards.json`. */
+  file(name: string): unknown;
   /** Seconds and steps since the level started. */
   readonly time: number;
   readonly tick: number;
@@ -420,7 +420,11 @@ export function createCustomRuntime(ctx: RuntimeContext): GameInstance {
     get data() {
       return levelData(levels[index]!);
     },
-    file: (path: string) => (typeof path === "string" ? ctx.data[path] : undefined),
+    file: (name: string) => {
+      const found = ctx.data[name] ?? ctx.data["data/" + String(name) + ".json"];
+      if (found === undefined) throw new Error('there is no data file "' + String(name) + '"');
+      return found;
+    },
     get time() {
       return state?.$time ?? 0;
     },

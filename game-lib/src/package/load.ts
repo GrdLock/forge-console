@@ -29,7 +29,8 @@ const EXEMPT_DATA_KEYS = new Set(["rows"]);
 /** Every string in a value that isn't allowed to be there (not an id, key or colour). */
 export function stringsThatCouldBeText(value: unknown, key = ""): string[] {
   if (typeof value === "string") {
-    return DATA_STRING.test(value) || EXEMPT_DATA_KEYS.has(key) ? [] : [value];
+    // "" is "none" in a game's own tables, and shows nothing
+    return value === "" || DATA_STRING.test(value) || EXEMPT_DATA_KEYS.has(key) ? [] : [value];
   }
   if (Array.isArray(value)) return value.flatMap((v) => stringsThatCouldBeText(v, key));
   if (isRecord(value)) {

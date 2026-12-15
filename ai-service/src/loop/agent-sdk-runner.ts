@@ -88,6 +88,7 @@ export function agentSdkRunner(options: AgentSdkOptions = {}): Runner {
             env: subscriptionEnv(),
             ...(options.model ? { model: options.model } : {}),
             ...(req.effort ? { effort: req.effort } : {}),
+            ...(req.think === false ? { thinking: { type: "disabled" as const } } : {}),
           },
         });
         for await (const message of messages) {

@@ -29,6 +29,8 @@ export interface Profile {
   /** Model per step for the Claude routes (subscription aliases, or API ids by the same names). */
   readonly models: Readonly<Record<Step, "opus" | "sonnet" | "haiku">>;
   readonly efforts?: Partial<Readonly<Record<Step, Effort>>>;
+  /** Steps that write at once instead of thinking first. Their tools check the work anyway. */
+  readonly noThinking?: readonly Step[];
   /** Level tasks run side by side (a family whose levels link to each other runs one at a time). */
   readonly parallel: number;
   /** The model used after a failed attempt. */
@@ -82,6 +84,7 @@ export const PROFILES: Readonly<Record<ProfileId, Profile>> = {
       level: "low",
       look: "low",
     },
+    noThinking: ["core"],
     parallel: 3,
     stronger: "opus",
     fixRounds: 1,

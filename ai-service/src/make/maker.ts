@@ -115,6 +115,7 @@ export function createMaker(config: MakerConfig): Maker {
       async runTask(step: Step, stronger: boolean, request: RunRequest) {
         const alias = stronger ? profile.stronger : profile.models[step];
         const effort = stronger ? undefined : profile.efforts?.[step];
+        const quiet = !stronger && profile.noThinking?.includes(step);
         const choices = [config.main, ...(config.fallback ? [config.fallback] : [])];
         const reasons: string[] = [];
         let spent = NO_COST;
@@ -122,7 +123,11 @@ export function createMaker(config: MakerConfig): Maker {
           try {
             const model = modelFor(choice, alias, config.model);
             const runner = make(model ? { id: choice.id, model } : { id: choice.id }, config.keys);
-            const run = await runner.run(effort ? { ...request, effort } : request);
+            const run = await runner.run({
+              ...request,
+              ...(effort ? { effort } : {}),
+              ...(quiet ? { think: false } : {}),
+            });
             spent = addCost(spent, run.cost);
             last = runner.label;
             return { run, provider: runner.label };
