@@ -16,6 +16,8 @@ export type Step =
   /** The rules and the first level (session 14b), side by side with `art`. */
   | "core"
   | "art"
+  /** The AI's own drawings of the hero and the cast (session 15). */
+  | "paint"
   | "level"
   | "fix"
   | "look";
@@ -55,6 +57,7 @@ const budgets = (scale: number): Record<Step, Budget> => ({
   foundation: { maxUsd: 8 * scale, maxSeconds: 1500 * scale, maxTurns: Math.round(60 * scale) },
   core: { maxUsd: 8 * scale, maxSeconds: 1200 * scale, maxTurns: Math.round(50 * scale) },
   art: { maxUsd: 5 * scale, maxSeconds: 700 * scale, maxTurns: Math.round(24 * scale) },
+  paint: { maxUsd: 1.5 * scale, maxSeconds: 320 * scale, maxTurns: 10 },
   // 900 s an attempt and two attempts: a level that never works costs at most half an hour
   level: { maxUsd: 6 * scale, maxSeconds: 900 * scale, maxTurns: Math.round(70 * scale) },
   fix: { maxUsd: 4 * scale, maxSeconds: 900 * scale, maxTurns: Math.round(40 * scale) },
@@ -71,6 +74,7 @@ export const PROFILES: Readonly<Record<ProfileId, Profile>> = {
       foundation: "sonnet",
       core: "sonnet",
       art: "sonnet",
+      paint: "opus",
       level: "sonnet",
       fix: "sonnet",
       look: "sonnet",
@@ -81,6 +85,7 @@ export const PROFILES: Readonly<Record<ProfileId, Profile>> = {
       design: "low",
       core: "low",
       art: "low",
+      paint: "medium",
       level: "low",
       look: "low",
     },
@@ -105,6 +110,7 @@ export const PROFILES: Readonly<Record<ProfileId, Profile>> = {
       foundation: "opus",
       core: "opus",
       art: "opus",
+      paint: "opus",
       level: "sonnet",
       fix: "opus",
       look: "opus",
@@ -129,6 +135,7 @@ export const PROFILES: Readonly<Record<ProfileId, Profile>> = {
       foundation: "opus",
       core: "opus",
       art: "opus",
+      paint: "opus",
       level: "opus",
       fix: "opus",
       look: "opus",

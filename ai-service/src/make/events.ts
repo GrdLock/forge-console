@@ -14,6 +14,9 @@ export type MakeEvent = { readonly at: number; readonly cost: Cost } & (
   | { readonly kind: "level"; readonly n: number; readonly of: number; readonly name: string }
   | { readonly kind: "level-ready"; readonly n: number; readonly of: number }
   | { readonly kind: "level-dropped"; readonly n: number; readonly of: number }
+  /** An artist starts on, or has finished, one of the game's characters (its screened name). */
+  | { readonly kind: "painting"; readonly name: string }
+  | { readonly kind: "painted"; readonly name: string }
   | { readonly kind: "first-level-playable" }
   /**
    * The levels made so far can be played (session 14b): how many, and whether a kid may play

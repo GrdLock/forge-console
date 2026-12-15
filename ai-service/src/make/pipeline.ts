@@ -8,7 +8,7 @@
  * art are then made side by side, and the player can play that first level while the others are
  * made, several at once. Each time the game gains a level it is handed out as a preview.
  */
-import type { Bundle } from "@forge/game-lib";
+import type { Bundle, Look, LooksFile } from "@forge/game-lib";
 import type { RunRequest, RunResult } from "../loop/runner.ts";
 import { blockingFindings, type LevelReport } from "../playtest/core.ts";
 import type { Playtester } from "../playtest/runner.ts";
@@ -46,8 +46,17 @@ import {
 import { familySkeleton } from "./families/skeleton.ts";
 import { joinDrafts } from "./join.ts";
 import { levelFiles, levelIdOf } from "./families/types.ts";
-import type { Look, StampArt } from "./artcheck/index.ts";
-import { type Artist, type Dressed, studioFor } from "./studio.ts";
+import type { AskJudge, StampArt } from "./artcheck/index.ts";
+import {
+  PAINTERS_AT_ONCE,
+  PAINTER_PLAN,
+  type Subject,
+  drawSubject,
+  drawWithViews,
+  groundOf,
+  subjectsOf,
+} from "./painters.ts";
+import { type Artist, type Drawing, type Dressed, lookMark, studioFor } from "./studio.ts";
 import { type Profile, type Step } from "./profiles.ts";
 import REFERENCE_PRINTS from "../examples/fingerprints.json" with { type: "json" };
 import { type Fingerprint, fingerprint, varietyFindings, hash } from "./variety.ts";
@@ -117,6 +126,8 @@ export interface BuildCheckpoint {
    */
   readonly firstLook?: { readonly verdict: Verdict; readonly art: string };
   readonly draft: Draft | null;
+  /** The artists' drawing code, by look (session 15). The pictures are painted from it again. */
+  readonly drawings?: Readonly<Record<string, Drawing>>;
   /** Design levels that were dropped (their indexes). */
   readonly dropped: readonly number[];
   readonly fixRound: number;
@@ -502,10 +513,11 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     mode,
     profile: profile.id,
     ...(options.request ? { request: options.request } : {}),
+    drawings: () => cp.drawings ?? {},
     ...(deps.vision !== false && options.onChecked
       ? {
           onChecked: options.onChecked,
-          look: async (r: Parameters<Look>[0]) => {
+          look: async (r: Parameters<AskJudge>[0]) => {
             const { record: done } = await task(deps, "art check", "look", false, {
               system: { stable: r.system, extra: "" },
               prompt: r.prompt,
@@ -555,6 +567,88 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
   };
   const cancelledNow = () => stop.aborted;
 
+  /**
+   * The AI's own drawings of what carries the game, beside the levels. Each joins the game when
+   * it is done; none can fail the build or hold up a level.
+   */
+  let artists: Promise<void> = Promise.resolve();
+  let sent = false;
+  /** Set once the game is being finished: no drawing joins it after that. */
+  let closed = false;
+  const enough = new AbortController();
+  const sendArtists = (draft: Draft): void => {
+    if (sent || !studio.open || deps.vision === false) return;
+    sent = true;
+    const looks = (Object.values(draft.files).find((f) => f.schema === "looks")?.value ??
+      {}) as LooksFile;
+    const plan = PAINTER_PLAN[profile.id];
+    const left = subjectsOf(design, looks, plan.drawings);
+    const have = (id: string) => {
+      const d = cp.drawings?.[id];
+      return d?.of === lookMark(looks[id]!) ? d.source : undefined;
+    };
+    let made = 0;
+    const over = () => closed || enough.signal.aborted || cancelledNow() || overTime();
+    const draw = async (s: Subject, like?: string): Promise<string | undefined> => {
+      if (over()) return undefined;
+      const source = await drawOne(s, looks[s.id]!, plan.redraws, like).catch(() => undefined);
+      if (!source || closed || cancelledNow()) return undefined;
+      made++;
+      save({ drawings: { ...cp.drawings, [s.id]: { source, of: lookMark(looks[s.id]!) } } });
+      if (!like) emit({ kind: "painted", name: s.name });
+      if (cp.draft) studio.begin(cp.draft);
+      return source;
+    };
+    const worker = async (): Promise<void> => {
+      for (let s = left.shift(); s; s = left.shift()) await drawWithViews(s, have, draw);
+    };
+    artists = Promise.all(Array.from({ length: PAINTERS_AT_ONCE }, worker)).then(() => {
+      // one more version of the game so far, with all the drawings in
+      if (made && cp.stage === "levels" && mode === "adult")
+        return preview().catch(() => undefined);
+      return undefined;
+    });
+  };
+  const drawOne = async (
+    s: Subject,
+    look: Look,
+    redraws: number,
+    like?: string,
+  ): Promise<string | undefined> => {
+    emit({ kind: "painting", name: s.name });
+    return drawSubject(s, look, {
+      studio,
+      design,
+      redraws,
+      ground: groundOf(
+        Object.values(cp.draft?.files ?? {}).map((f) => f.value),
+        studio.sheet,
+      ),
+      kid: mode !== "adult",
+      ...(like ? { like } : {}),
+      run: async (request) => {
+        const { record: done } = await task(deps, `painting ${s.id}`, "paint", false, {
+          ...request,
+          budget: profile.budgets.paint,
+          signal: AbortSignal.any([stop, enough.signal]),
+        });
+        record(done);
+      },
+    });
+  };
+  /** Waits a while for the artists, then stops those still at work. */
+  const finishArtists = async (): Promise<void> => {
+    const within = (ms: number) =>
+      new Promise<void>((r) => {
+        const timer = setTimeout(r, ms);
+        void artists.finally(() => (clearTimeout(timer), r()));
+      });
+    await within(PAINTERS_WAIT_MS[profile.id]);
+    enough.abort();
+    await within(5000);
+    closed = true;
+  };
+
   /** Draws what is still a stand-in, beside other work; what it doesn't get to stays on the list. */
   const drawOn = async (name: string, base: Draft): Promise<Draft> => {
     const left = artLeft(base);
@@ -562,6 +656,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     if (left.length)
       await runIn(name, "art", false, ctx, artPrompt(design, family, left), artTools(ctx));
     studio.begin(ctx.draft);
+    sendArtists(ctx.draft);
     return ctx.draft;
   };
 
@@ -687,6 +782,8 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
   if (cp.stage === "levels") {
     const codeRequests: { index: number; level: string; change: string }[] = [];
     const tried = new Map<number, string>();
+    // a resumed build still owes the drawings it hadn't finished
+    sendArtists(cp.draft!);
 
     const makeLevel = async (i: number): Promise<void> => {
       emit({ kind: "level", n: i + 1, of: total, name: design.levels[i]!.name });
@@ -797,6 +894,11 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
       cp.dropped.length,
     );
     let lookProblems: string[] = [];
+    if (checked.problems.length === 0 && checked.bundle) {
+      sendArtists(cp.draft!);
+      await finishArtists();
+      cancelled();
+    }
     if (checked.problems.length === 0 && checked.bundle)
       dressed =
         plain || (mode !== "adult" && !lookable)
@@ -928,6 +1030,13 @@ const PREVIEW_WAIT_MS = 6_000;
 const FINAL_WAIT_MS = 120_000;
 
 /** A hash of everything that decides how a game looks. */
+/** How long a finished game waits for drawings that are still being made. */
+const PAINTERS_WAIT_MS: Readonly<Record<Profile["id"], number>> = {
+  quick: 150_000,
+  standard: 480_000,
+  deep: 900_000,
+};
+
 const artPrint = (draft: Draft): string =>
   hash(
     JSON.stringify(

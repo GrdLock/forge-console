@@ -110,7 +110,7 @@ export const PAINT_LIMITS = {
   /** Shapes, strokes and dabs in one drawing. */
   marks: 6000,
   hairs: 9000,
-  parts: 12,
+  parts: 16,
   /** Pixels touched, all marks together. */
   work: 150_000_000,
   side: 2048,

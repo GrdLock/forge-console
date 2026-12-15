@@ -12,7 +12,7 @@ import { LEVEL_ROWS, foundationDraft, levelFile } from "../testing/platformer-dr
 import { assemble } from "./assemble.ts";
 import { draftFolder } from "./draft.ts";
 import { familyOf } from "./pipeline.ts";
-import { ART_CHECK, type ArtStamp, type Look } from "./artcheck/index.ts";
+import { ART_CHECK, type ArtStamp, type AskJudge } from "./artcheck/index.ts";
 import { studioFor } from "./studio.ts";
 
 const here: PainterPool = {
@@ -110,7 +110,7 @@ describe("painting a build", () => {
     } as const;
     const artist = { painter: here, store: pictureStore() };
     const answer =
-      (bad: (n: number) => boolean): Look =>
+      (bad: (n: number) => boolean): AskJudge =>
       async (q) => {
         const asked = q.prompt.slice(q.prompt.lastIndexOf(":")).match(/\d+/g)!.map(Number);
         const pictures = asked.map((n) => ({

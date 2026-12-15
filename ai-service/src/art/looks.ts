@@ -55,11 +55,19 @@ export interface LookPainting {
   readonly open: boolean;
 }
 
-const PAD = 2;
+/** Room round a repainted look. */
+export const PAD = 2;
 /** Where a look's origin (feet, bottom middle) is in its drawing, in units. */
 export const originOf = (look: Look): readonly [number, number] => {
   const b = bounds(look);
   return [-b.x0 * UNITS + PAD, -b.y0 * UNITS + PAD];
+};
+
+/** Room round an AI's own drawing, whose ears or tail may reach further than the plain look. */
+export const PAINTER_PAD = 6;
+export const painterOrigin = (look: Look): readonly [number, number] => {
+  const b = bounds(look);
+  return [-b.x0 * UNITS + PAINTER_PAD, -b.y0 * UNITS + PAINTER_PAD];
 };
 
 export function paintLookParts(look: Look, o: LookPaintOptions): LookPainting {

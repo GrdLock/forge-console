@@ -24,7 +24,7 @@ export interface ArtStamp {
 export type StampArt = (stamp: ArtStamp) => Promise<void>;
 
 /** Runs the judge once. Throws, or calls no tool, when there is no answer. */
-export type Look = (request: {
+export type AskJudge = (request: {
   readonly system: string;
   readonly prompt: string;
   readonly images: readonly string[];
@@ -43,7 +43,7 @@ const TRIES = 2;
 
 export async function checkArt(
   pictures: readonly (readonly [string, Painted])[],
-  look: Look,
+  look: AskJudge,
 ): Promise<Checked> {
   const passed = new Map<string, Painted>();
   const failed = new Map<string, string>();
@@ -80,7 +80,7 @@ export async function checkArt(
 export const NOT_LOOKED = "nobody could look at it";
 
 /** A whole answer for a sheet, or none at all. */
-async function judge(s: CheckSheet, look: Look): Promise<ReadonlyMap<number, ItemVerdict>> {
+async function judge(s: CheckSheet, look: AskJudge): Promise<ReadonlyMap<number, ItemVerdict>> {
   const numbers = [...s.items.keys()];
   const image = Buffer.from(encodePng(s.picture, (d) => new Uint8Array(deflateSync(d)))).toString(
     "base64",

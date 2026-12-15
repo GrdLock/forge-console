@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { deflateSync } from "node:zlib";
+import { paintOne } from "../art/core.ts";
+import type { PainterPool } from "../art/runner.ts";
+import { pictureStore } from "../art/store.ts";
 import { inProcessPlaytester } from "../playtest/in-process.ts";
 import { testDesign } from "../testing/design.ts";
 import { LEVEL_ROWS, foundationDraft, levelFile } from "../testing/platformer-draft.ts";
@@ -117,6 +121,67 @@ describe("building a game package", () => {
     );
     expect(JSON.stringify(result.bundle.data["data/tiles.json"])).toContain("#4a4a52");
     expect(result.report.warnings.filter((w) => /stand-in/.test(w))).toEqual([]);
+  }, 120000);
+
+  it("has artists draw the cast beside the levels, and keeps their code for a resume", async () => {
+    const here: PainterPool = {
+      paint: async (jobs) =>
+        jobs.map((j) =>
+          paintOne(
+            j,
+            (source) => new Function("art", `${source}; paint(art);`) as never,
+            (b) => new Uint8Array(deflateSync(b)),
+          ),
+        ),
+    };
+    const paint: TaskScript = (prompt) => {
+      const parts = [...prompt.matchAll(/^- (p\d+):/gm)].map(
+        ([, p]) =>
+          `art.part("${p}", { pivot: [5, 5], z: 1 }, () => { art.shape(art.ellipse(art.width / 2, art.height / 2, 8, 8), { color: "#aa6633" }); });`,
+      );
+      const code = `function paint(art) { ${parts.join(" ")} }`;
+      return [
+        ["paint", { code }],
+        ["paint", { code }],
+        ["finish", {}],
+      ];
+    };
+    const build = async (checkpoint?: BuildCheckpoint) => {
+      const deps = {
+        ...scriptedDeps(
+          {
+            art: artScript,
+            foundation: foundationScript(),
+            level: levelScript(),
+            fix: fixScript,
+            paint,
+          },
+          inProcessPlaytester(),
+        ),
+        artist: { painter: here, store: pictureStore() },
+      };
+      const events: MakeEvent[] = [];
+      const checkpoints: BuildCheckpoint[] = [];
+      const result = await buildGame(deps, {
+        design: testDesign(),
+        mode: "adult",
+        profile,
+        ...(checkpoint ? { checkpoint } : {}),
+        onEvent: (e) => events.push(e),
+        onCheckpoint: (c) => checkpoints.push(structuredClone(c)),
+      });
+      return { deps, events, checkpoints, result };
+    };
+    const first = await build();
+    const drawn = first.deps.runs.filter((r) => r.step === "paint").length;
+    expect(drawn).toBeGreaterThan(0);
+    expect(first.events.filter((e) => e.kind === "painted")).toHaveLength(drawn);
+    expect(Object.keys(first.checkpoints.at(-1)!.drawings!)).toHaveLength(drawn);
+    expect(Object.keys(first.result.bundle.assets).length).toBeGreaterThan(0);
+
+    const again = await build({ ...first.checkpoints.at(-1)!, stage: "checks" });
+    expect(again.deps.runs.filter((r) => r.step === "paint")).toHaveLength(0);
+    expect(again.result.bundle.assets).toEqual(first.result.bundle.assets);
   }, 120000);
 
   it("resumes from a checkpoint without redoing what was done", async () => {

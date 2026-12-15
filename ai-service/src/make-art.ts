@@ -1,7 +1,9 @@
 /**
  * Repaints a finished made game in its own style (session 15): the same game, new pictures.
  *
- *   pnpm make:art <game.forge.json> [--medium ink] [--out dir] [--full]
+ *   pnpm make:art <game.forge.json> [--medium ink] [--out dir] [--full] [--artists 4] [--model opus]
+ *
+ * With `--artists N` an AI draws the N most important things itself (Claude sign-in).
  *
  * Writes `<id>.forge.json` into the out folder (default `.forge/repainted/`); the old game stays.
  */
@@ -9,12 +11,16 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { MEDIA, type Medium } from "@forge/art-kit";
-import type { Bundle } from "@forge/game-lib";
+import type { Bundle, LooksFile } from "@forge/game-lib";
 import { type GameFolder, buildBundle } from "@forge/game-lib/build";
 import { FULL_ART, QUICK_ART, planPictures } from "./art/dress.ts";
 import { painterPool } from "./art/runner.ts";
 import { pictureStore } from "./art/store.ts";
-import { sheetOf, wordsOf } from "./art/style.ts";
+import { type StyleSheet, sheetOf, wordsOf } from "./art/style.ts";
+import { agentSdkRunner } from "./loop/agent-sdk-runner.ts";
+import { type Subject, drawSubject, drawWithViews, groundOf, subjectsOf } from "./make/painters.ts";
+import { familyOf } from "./make/pipeline.ts";
+import { lookMark, studioFor } from "./make/studio.ts";
 import type { Design } from "./make/design.ts";
 
 const { values, positionals } = parseArgs({
@@ -23,6 +29,9 @@ const { values, positionals } = parseArgs({
     out: { type: "string", default: ".forge/repainted" },
     medium: { type: "string" },
     full: { type: "boolean", default: false },
+    artists: { type: "string", default: "0" },
+    redraws: { type: "string", default: "1" },
+    model: { type: "string", default: "opus" },
   },
 });
 if (!positionals.length) throw new Error("say which game: pnpm make:art <game.forge.json>");
@@ -32,6 +41,72 @@ const out = resolve(values.out);
 mkdirSync(out, { recursive: true });
 const store = pictureStore(resolve(".forge/art-cache"));
 const pool = painterPool();
+
+/** The AI's own drawings, kept beside the result so a second run doesn't pay for them again. */
+async function drawings(
+  design: Design,
+  sheet: StyleSheet,
+  folder: GameFolder,
+  most: number,
+): Promise<Map<string, string>> {
+  const got = new Map<string, string>();
+  const path = Object.entries(folder.manifest.data as Record<string, { schema: string }>).find(
+    ([, d]) => d.schema === "looks",
+  )?.[0];
+  if (!most || !path) return got;
+  const looks = folder.data[path] as LooksFile;
+  const studio = studioFor(
+    { painter: pool, store },
+    {
+      design,
+      family: familyOf(design),
+      mode: "adult",
+      profile: "quick",
+      medium: sheet.medium,
+    },
+  );
+  const keep = join(out, folder.manifest.id as string, "drawings");
+  mkdirSync(keep, { recursive: true });
+  await Promise.all(
+    subjectsOf(design, looks, most).map((subject) => {
+      const draw = async (s: Subject, like?: string): Promise<string | undefined> => {
+        const look = looks[s.id]!;
+        const file = join(keep, `${s.id}-${sheet.medium}-${lookMark(look)}.js`);
+        if (existsSync(file)) {
+          got.set(s.id, readFileSync(file, "utf8"));
+          return got.get(s.id);
+        }
+        const t0 = Date.now();
+        let usd = 0;
+        const source = await drawSubject(s, look, {
+          studio,
+          design,
+          redraws: Number(values.redraws),
+          ground: groundOf(Object.values(folder.data), sheet),
+          kid: false,
+          ...(like ? { like } : {}),
+          run: async (request) => {
+            const r = await agentSdkRunner({ model: values.model }).run({
+              ...request,
+              effort: "medium",
+              budget: { maxUsd: 2, maxSeconds: 480, maxTurns: 12 },
+            });
+            usd = r.cost.usd;
+          },
+        });
+        console.log(
+          `  ${s.id}: ${source ? "drawn" : "kept plain"}, ${Math.round((Date.now() - t0) / 1000)} s, $${usd.toFixed(2)}`,
+        );
+        if (!source) return undefined;
+        writeFileSync(file, source);
+        got.set(s.id, source);
+        return source;
+      };
+      return drawWithViews(subject, (id) => got.get(id), draw);
+    }),
+  );
+  return got;
+}
 
 for (const name of positionals) {
   const file = resolve(process.env.INIT_CWD ?? ".", name);
@@ -54,7 +129,9 @@ for (const name of positionals) {
     sources: bundle.sources,
     assets: bundle.assets,
   } as GameFolder;
+  const painters = await drawings(design, sheet, folder, Number(values.artists));
   const plan = planPictures(folder, {
+    painters,
     sheet,
     family,
     limits: values.full ? FULL_ART : QUICK_ART,

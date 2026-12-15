@@ -7,14 +7,26 @@
  * Nothing here can fail a build: a picture that isn't ready, or won't come, leaves the look it
  * stands for as it was.
  */
-import type { Bundle } from "@forge/game-lib";
+import type { Bundle, Look, LooksFile } from "@forge/game-lib";
 import { buildBundle } from "@forge/game-lib/build";
-import { type DressPlan, FULL_ART, QUICK_ART, planPictures } from "../art/dress.ts";
+import { createHash } from "node:crypto";
+import { checkPainter } from "../art/check.ts";
+import {
+  type DressPlan,
+  FULL_ART,
+  QUICK_ART,
+  keyed,
+  lookScale,
+  painterJob,
+  planPictures,
+  seedFor,
+  vectorJob,
+} from "../art/dress.ts";
 import type { Painted } from "../art/core.ts";
 import type { PainterPool } from "../art/runner.ts";
 import type { PictureStore } from "../art/store.ts";
-import { sheetOf, wordsOf } from "../art/style.ts";
-import { ART_CHECK, type Look, NOT_LOOKED, type StampArt, checkArt } from "./artcheck/index.ts";
+import { type StyleSheet, sheetOf, wordsOf } from "../art/style.ts";
+import { ART_CHECK, type AskJudge, NOT_LOOKED, type StampArt, checkArt } from "./artcheck/index.ts";
 import { withOrderFiles } from "./assemble.ts";
 import { type Design, dimensionOf } from "./design.ts";
 import { type Draft, draftFolder } from "./draft.ts";
@@ -36,7 +48,25 @@ export interface Studio {
    * when there is nothing to put on it (then the bare bundle is the game).
    */
   dress(draft: Draft, waitMs: number): Promise<Dressed | undefined>;
+  readonly sheet: StyleSheet;
+  /** Whether this game is painted at all. */
+  readonly open: boolean;
+  /** A look as code alone paints it, for an artist to better. */
+  plainLook(look: Look, id: string, what: string): Promise<Painted | undefined>;
+  /** One look painted from an artist's code, as the game would have it. */
+  paintLook(look: Look, id: string, source: string): Promise<Painted>;
+  /** Kid mode: why the art check stops that picture, or undefined. */
+  fault(look: Look, id: string, source: string): Promise<string | undefined>;
 }
+
+/** An artist's drawing code for a look, and the look it was drawn for. */
+export interface Drawing {
+  readonly source: string;
+  readonly of: string;
+}
+/** Marks the look a drawing belongs to: once its parts change, the drawing no longer fits. */
+export const lookMark = (look: Look): string =>
+  createHash("sha256").update(JSON.stringify(look)).digest("hex").slice(0, 16);
 export interface Dressed {
   readonly bundle: Bundle;
   readonly warnings: readonly string[];
@@ -53,18 +83,30 @@ export function studioFor(
     readonly mode: Mode;
     readonly profile: ProfileId;
     readonly request?: string;
+    /** Another medium than the design's own (`make:art --medium`). */
+    readonly medium?: StyleSheet["medium"];
+    /** The drawings the artists have made so far, by look. */
+    readonly drawings?: () => Readonly<Record<string, Drawing>>;
     /** Kid mode: the judge for the art check, and who keeps its stamps. Without both, no pictures. */
-    readonly look?: Look;
+    readonly look?: AskJudge;
     readonly onChecked?: StampArt;
   },
 ): Studio {
   // a kid's game carries only pictures that were checked one by one (session 15, section 7)
   const kid = o.mode !== "adult";
   if (!artist || (kid && !(o.look && o.onChecked)) || dimensionOf(o.design) === "3d")
-    return { begin: () => undefined, dress: () => Promise.resolve(undefined) };
+    return {
+      begin: () => undefined,
+      dress: () => Promise.resolve(undefined),
+      open: false,
+      sheet: sheetOf(o.design, o.request),
+      plainLook: () => Promise.resolve(undefined),
+      paintLook: () => Promise.reject(new Error("nothing is painted here")),
+      fault: () => Promise.resolve(NOT_LOOKED),
+    };
   const { painter, store } = artist;
   const { design, family } = o;
-  const sheet = sheetOf(design, o.request);
+  const sheet = { ...sheetOf(design, o.request), ...(o.medium ? { medium: o.medium } : {}) };
   const words = wordsOf(design);
   const doing = new Map<string, Promise<void>>();
   const failed = new Map<string, string>();
@@ -74,8 +116,23 @@ export function studioFor(
   const checking = new Map<string, Promise<void>>();
 
   const folderOf = (draft: Draft) => draftFolder(withOrderFiles(draft, design, family));
+  /** Drawings that still fit their look and whose picture is not known to be bad. */
+  const drawingsFor = (draft: Draft): ReadonlyMap<string, string> => {
+    const out = new Map<string, string>();
+    const looks = (Object.values(draft.files).find((f) => f.schema === "looks")?.value ??
+      {}) as LooksFile;
+    for (const [id, d] of Object.entries(o.drawings?.() ?? {})) {
+      const look = looks[id];
+      // a checkpoint comes from outside, so its code is checked again
+      if (!look || d.of !== lookMark(look) || checkPainter(d.source).length) continue;
+      const { key } = ownJob(look, id, d.source);
+      if (!failed.has(key) && !stopped.has(key)) out.set(id, d.source);
+    }
+    return out;
+  };
   const planFor = (draft: Draft): DressPlan =>
     planPictures(folderOf(draft), {
+      painters: drawingsFor(draft),
       sheet,
       family: family.family,
       limits: o.profile === "quick" ? QUICK_ART : FULL_ART,
@@ -134,18 +191,64 @@ export function studioFor(
     return Promise.all(plan.jobs.map((j) => doing.get(j.key)));
   };
 
+  const ownJob = (look: Look, id: string, source: string) =>
+    keyed(painterJob(look, source, lookScale(look, sheet), seedFor(sheet, id), sheet));
+  const one = async (look: Look, id: string, source: string): Promise<[string, Painted]> => {
+    const { key, job } = ownJob(look, id, source);
+    const had = store.get(key);
+    if (had) return [key, had];
+    const [p] = await painter.paint([job]);
+    if (p && !p.error) store.set(key, p);
+    return [key, p ?? { id: key, w: 0, h: 0, parts: [], error: "it wasn't painted" }];
+  };
+  /** Plans, paints, and plans again while a drawing turned out bad: the plain look takes over. */
+  const painted = async (draft: Draft): Promise<void> => {
+    for (let i = 0; i < 3; i++) {
+      const before = drawingsFor(draft).size;
+      await paint(planFor(draft));
+      if (drawingsFor(draft).size === before) return;
+    }
+  };
+
   return {
+    sheet,
+    open: true,
+    async plainLook(look, id, what) {
+      const px = lookScale(look, sheet);
+      const { key, job } = keyed(vectorJob(look, what, px, seedFor(sheet, id), sheet));
+      const had = store.get(key);
+      if (had) return had;
+      const [p] = await painter.paint([job]).catch(() => []);
+      if (!p || p.error) return undefined;
+      store.set(key, p);
+      return p;
+    },
+    async paintLook(look, id, source) {
+      return (await one(look, id, source))[1];
+    },
+    async fault(look, id, source) {
+      if (!kid) return undefined;
+      const [key, p] = await one(look, id, source);
+      const c = await checkArt([[key, p]], o.look!);
+      const good = c.passed.get(key);
+      if (good) {
+        passed.set(key, good);
+        return undefined;
+      }
+      const why = c.failed.get(key) ?? NOT_LOOKED;
+      if (why !== NOT_LOOKED) stopped.set(key, why);
+      return why;
+    },
     begin(draft) {
       try {
-        void paint(planFor(draft));
+        void painted(draft).catch(() => undefined);
       } catch {
         // a half-made draft may not be drawable yet; the next one is
       }
     },
     async dress(draft, waitMs) {
       try {
-        const plan = planFor(draft);
-        const all = paint(plan);
+        const all = painted(draft);
         let timer: ReturnType<typeof setTimeout> | undefined;
         await Promise.race([
           all,
@@ -154,6 +257,7 @@ export function studioFor(
           }),
         ]);
         clearTimeout(timer);
+        const plan = planFor(draft);
         const on = plan.dress(folderOf(draft), (k) => (kid ? passed.get(k) : store.get(k)));
         if (on.used === 0) return undefined;
         const built = await buildBundle(on.folder);

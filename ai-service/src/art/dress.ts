@@ -20,11 +20,11 @@ import type { GameFolder } from "@forge/game-lib/build";
 import { BACK_W, PAINTED_LAYERS, type BackLayer } from "./backdrop.ts";
 import type { Job, Painted } from "./core.ts";
 import { TEXTURE_TILES, type GroundJob, type SceneryJob } from "./ground.ts";
-import { UNITS, bounds, materialOf, originOf } from "./looks.ts";
+import { PAINTER_PAD, UNITS, bounds, materialOf, originOf, painterOrigin } from "./looks.ts";
 import { type StyleSheet, backdropSettings, settingsOf } from "./style.ts";
 
 /** Changes whenever the kit's output does, so old pictures are not mistaken for new ones. */
-export const ART_VERSION = 1;
+export const ART_VERSION = 2;
 
 export interface ArtLimits {
   readonly bytes: number;
@@ -60,6 +60,8 @@ export interface PlanOptions {
   readonly limits: ArtLimits;
   /** What each look, theme and background is, in words (the design's sheet and cast). */
   readonly words: ReadonlyMap<string, string>;
+  /** An AI's own drawing code for some looks, by id, already checked. */
+  readonly painters?: ReadonlyMap<string, string>;
   /** Looks to make first (the hero, then the cast). */
   readonly first?: readonly string[];
 }
@@ -72,6 +74,14 @@ const keyOf = (job: Job): string =>
     .update(`${ART_VERSION}:${JSON.stringify(job)}`)
     .digest("hex")
     .slice(0, 20);
+
+/** A job under the hash of everything that decides its picture. */
+export const keyed = (job: Job): { readonly key: string; readonly job: Job } => {
+  const key = keyOf({ ...job, id: "" });
+  return { key, job: { ...job, id: key } };
+};
+export const seedFor = (sheet: StyleSheet, id: string): number =>
+  (sheet.seed + (seedOf(id) % 9973)) % 100000;
 
 type View = "side" | "top" | "aerial" | "flat";
 const viewOf = (folder: GameFolder, family: string): View => {
@@ -189,15 +199,15 @@ export function planPictures(folder: GameFolder, o: PlanOptions): DressPlan {
   const jobs = new Map<string, ArtJob>();
   const pixelArt = sheet.medium === "pixel";
   const add = (use: string, job: Job): string => {
-    const key = keyOf({ ...job, id: "" });
-    if (!jobs.has(key)) jobs.set(key, { key, use, job: { ...job, id: key } });
-    return key;
+    const k = keyed(job);
+    if (!jobs.has(k.key)) jobs.set(k.key, { ...k, use });
+    return k.key;
   };
-  const seed = (id: string) => (sheet.seed + (seedOf(id) % 9973)) % 100000;
+  const seed = (id: string) => seedFor(sheet, id);
   const view = viewOf(folder, o.family);
 
   // looks
-  const looks = new Map<string, { key: string; look: Look; scale: number }>();
+  const looks = new Map<string, { key: string; look: Look; scale: number; own: boolean }>();
   const lookFile = (filesOf(folder, "looks")[0]?.[1] ?? {}) as LooksFile;
   const order = [
     ...(o.first ?? []).filter((id) => id in lookFile),
@@ -210,7 +220,13 @@ export function planPictures(folder: GameFolder, o: PlanOptions): DressPlan {
     const b = bounds(look);
     const tall = Math.max(b.x1 - b.x0, b.y1 - b.y0);
     if (!(tall > 0.05) || tall > 40) continue;
-    const px = pixelArt ? 40 : Math.max(24, Math.min(tall < 3 ? 88 : 64, 480 / tall));
+    const px = lookScale(look, sheet);
+    const source = o.painters?.get(id);
+    if (source !== undefined) {
+      const key = add(`looks/${id}`, painterJob(look, source, px, seed(id), sheet));
+      looks.set(id, { key, look, scale: px, own: true });
+      continue;
+    }
     const what = words.get(`looks/${id}`) ?? id.replace(/[-_.]/g, " ");
     const key = add(`looks/${id}`, {
       kind: "look",
@@ -222,7 +238,7 @@ export function planPictures(folder: GameFolder, o: PlanOptions): DressPlan {
       seed: seed(id),
       style: settingsOf(sheet, px * Math.max(0.5, Math.min(1, 0.3 + tall * 0.3))),
     });
-    looks.set(id, { key, look, scale: px });
+    looks.set(id, { key, look, scale: px, own: false });
   }
 
   // tiles
@@ -367,9 +383,9 @@ export function planPictures(folder: GameFolder, o: PlanOptions): DressPlan {
       const lookPath = filesOf(folder, "looks")[0]?.[0];
       if (lookPath) {
         const next: LooksFile = { ...(folder.data[lookPath] as LooksFile) };
-        for (const [id, { key, look, scale }] of looks) {
+        for (const [id, { key, look, scale, own }] of looks) {
           const p = ready.get(key);
-          if (p) next[id] = dressLook(look, p, key, scale, images, asset, pixelArt);
+          if (p) next[id] = dressLook(look, p, key, scale, images, asset, sheet, own);
         }
         data[lookPath] = next;
       }
@@ -473,6 +489,62 @@ const steady = (l: BackLayer): BackLayer => ({
   ...(l.seed !== undefined ? { seed: l.seed } : {}),
 });
 
+/** Pixels a tile for a look's picture. */
+export function lookScale(look: Look, sheet: StyleSheet): number {
+  if (sheet.medium === "pixel") return 40;
+  const b = bounds(look);
+  const tall = Math.max(b.x1 - b.x0, b.y1 - b.y0);
+  return Math.max(24, Math.min(tall < 3 ? 88 : 64, 480 / tall));
+}
+
+/** A living cartoon eye looks wrong on a lifelike face, so in these media the artist paints it. */
+export const paintsEyes = (medium: StyleSheet["medium"]): boolean =>
+  ["realistic", "gritty", "oil", "ink", "pencil"].includes(medium);
+
+/** The job that repaints a look's own shapes. */
+export function vectorJob(
+  look: Look,
+  what: string,
+  px: number,
+  seed: number,
+  sheet: StyleSheet,
+): Job {
+  const b = bounds(look);
+  const tall = Math.max(b.x1 - b.x0, b.y1 - b.y0);
+  return {
+    kind: "look",
+    id: "",
+    look,
+    material: materialOf(what),
+    scale: px / UNITS,
+    seed,
+    style: settingsOf(sheet, px * Math.max(0.5, Math.min(1, 0.3 + tall * 0.3))),
+  };
+}
+
+/** The job for an AI's own drawing of a look, the same wherever it is asked for. */
+export function painterJob(
+  look: Look,
+  source: string,
+  px: number,
+  seed: number,
+  sheet: StyleSheet,
+): Job {
+  const b = bounds(look);
+  const tall = Math.max(b.x1 - b.x0, b.y1 - b.y0);
+  return {
+    kind: "paint",
+    id: "",
+    source,
+    width: (b.x1 - b.x0) * UNITS + PAINTER_PAD * 2,
+    height: (b.y1 - b.y0) * UNITS + PAINTER_PAD * 2,
+    scale: px / UNITS,
+    seed,
+    parts: true,
+    style: settingsOf(sheet, px * Math.max(0.5, Math.min(1, 0.3 + tall * 0.3))),
+  };
+}
+
 /** The look with each part's shapes replaced by its picture; live eyes stay on top. */
 function dressLook(
   look: Look,
@@ -481,9 +553,13 @@ function dressLook(
   scale: number,
   images: ImagesFile,
   asset: (key: string) => string,
-  pixelArt: boolean,
+  sheet: StyleSheet,
+  /** The AI drew it: it has more room round it, and in some media its own eyes. */
+  own: boolean,
 ): Look {
-  const [ox, oy] = originOf(look);
+  const pixelArt = sheet.medium === "pixel";
+  const [ox, oy] = own ? painterOrigin(look) : originOf(look);
+  const live = !(own && paintsEyes(sheet.medium));
   return {
     ...look,
     parts: look.parts.map((part, i) => {
@@ -512,7 +588,7 @@ function dressLook(
               ...(q.tint ? { tint: true } : {}),
             };
           }),
-          ...part.shapes.filter((s) => s.t === "eye"),
+          ...part.shapes.filter((s) => live && s.t === "eye"),
         ],
       };
     }),

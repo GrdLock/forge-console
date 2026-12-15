@@ -100,7 +100,8 @@ export function texture(
       const q = at(1.1) * Math.PI * 2;
       const weave = (Math.sin(x * q) * Math.sin(y * q) + 1) / 2;
       const big = f(0.07, 3);
-      return [(weave - 0.5) * 0.09 + (big - 0.5) * 0.24, weave * 0.35 + big * 0.9];
+      // a game shows about four pixels a unit, where a strong weave turns into dots
+      return [(weave - 0.5) * 0.025 + (big - 0.5) * 0.24, weave * 0.07 + big * 1.1];
     }
     case "leather": {
       const [d1, d2] = cells(x * at(0.45), y * at(0.45), seed, per(0.45));

@@ -3,7 +3,7 @@ import { blank } from "@forge/art-kit";
 import { describe, expect, it } from "vitest";
 import { cleaned, faintMarks } from "./code.ts";
 import { redTeam } from "./fixtures.ts";
-import { type Look, NOT_LOOKED, checkArt } from "./index.ts";
+import { type AskJudge, NOT_LOOKED, checkArt } from "./index.ts";
 import type { ItemVerdict } from "./judge.ts";
 import { SHEET_SIDE, checkSheets } from "./sheets.ts";
 
@@ -14,7 +14,7 @@ const numbersIn = (prompt: string) =>
   prompt.slice(prompt.lastIndexOf(":")).match(/\d+/g)!.map(Number);
 /** A judge that answers by a rule, for every number it was asked about. */
 const judge =
-  (rule: (n: number) => Partial<ItemVerdict> | null, extra: object[] = []): Look =>
+  (rule: (n: number) => Partial<ItemVerdict> | null, extra: object[] = []): AskJudge =>
   async (q) => {
     const list = numbersIn(q.prompt).flatMap((n) => {
       const v = rule(n);

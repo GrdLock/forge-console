@@ -137,6 +137,10 @@ export function stageOf(e: Record<string, unknown>): string | undefined {
       return `Level ${String(e.n)} of ${String(e.of)} works`;
     case "level-dropped":
       return `Level ${String(e.n)} didn't work out and was left out`;
+    case "painting":
+      return `Painting ${String(e.name)}`;
+    case "painted":
+      return `${String(e.name)} is painted`;
     case "checking":
       return "Checking the whole game";
     case "looking":
