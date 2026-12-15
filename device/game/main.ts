@@ -143,6 +143,8 @@ async function runPackage(bundle: Bundle): Promise<void> {
 
 /** 7 s at 60 Hz: the opening hint lasts 5 s and a boss takes a moment to come on. */
 const MIN_FRAMES = 60 * 7;
+/** At most 3 s more, while text is still typing out. */
+const SETTLE_FRAMES = 60 * 3;
 
 /**
  * The look check's pictures: the game's own pilot (in the worker, as the bot plays) to each place,
@@ -162,6 +164,12 @@ async function takePictures(host: {
       if (st.outcome !== "playing" || (st.progress > at && n >= MIN_FRAMES)) break;
       const pad = ((await host.test("pilot")) as unknown) ?? NO_BUTTONS;
       await host.test("step", [pad]);
+    }
+    // a line of dialogue types out letter by letter: let it finish (talk holds the world still),
+    // or the picture shows its first letter alone
+    for (let n = 0; n < SETTLE_FRAMES; n++) {
+      if (!JSON.stringify((await host.test("scene")) ?? "").includes('"chars":')) break;
+      await host.test("step", [NO_BUTTONS]);
     }
     host.resume();
     await new Promise((r) => setTimeout(r, 600)); // a few drawn frames

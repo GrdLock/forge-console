@@ -23,6 +23,8 @@ type Forge = {
 
 /** 7 s at 60 Hz: the opening hint lasts 5 s and a boss takes a moment to come on. */
 const MIN_FRAMES = 60 * 7;
+/** At most 3 s more, while text is still typing out. */
+const SETTLE_FRAMES = 60 * 3;
 
 /** The game's worker in Node, without the sandbox: the pads that take the pilot to `at`. */
 export function planPads(bundle: Bundle, level: string, at: number): PadState[] {
@@ -75,6 +77,16 @@ export function planPads(bundle: Bundle, level: string, at: number): PadState[] 
     const pad = (call("pilot") as PadState | undefined) ?? NO_BUTTONS;
     pads.push(pad);
     call("step", [pad]);
+  }
+  // a line of dialogue types out letter by letter: let it finish (talk holds the world still),
+  // or the picture shows its first letter alone
+  for (
+    let n = 0;
+    n < SETTLE_FRAMES && JSON.stringify(call("scene") ?? "").includes('"chars":');
+    n++
+  ) {
+    pads.push(NO_BUTTONS);
+    call("step", [NO_BUTTONS]);
   }
   return pads;
 }
