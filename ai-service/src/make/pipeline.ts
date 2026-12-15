@@ -457,6 +457,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
   const total = design.levels.length;
 
   /** The look check on some pictures of a bundle: a verdict, or why there is none. */
+  let noPictures = "";
   const judge = async (
     bundle: Bundle,
     levels: readonly string[],
@@ -464,7 +465,15 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     facts: Readonly<Record<string, unknown>>,
   ): Promise<{ verdict: Verdict | null; pictures: string[] }> => {
     const shots = shotsFor(levels, count);
-    const taken = await deps.snapshotter!.shoot(bundle, shots).catch(() => []);
+    // a busy machine can miss the page's own deadline: one more try before giving up on pictures
+    const shoot = () => deps.snapshotter!.shoot(bundle, shots);
+    const taken = await shoot()
+      .catch(() => (cancelled(), shoot()))
+      .catch((e: unknown) => {
+        cancelled();
+        noPictures = ` (${(e instanceof Error ? e.message : String(e)).split("\n")[0]!.slice(0, 120)})`;
+        return [];
+      });
     if (taken.length === 0) return { verdict: null, pictures: [] };
     cancelled();
     const state: { verdict?: Verdict } = {};
@@ -765,7 +774,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
       pictures = seen.pictures;
       verdict = seen.verdict;
       if (pictures.length === 0)
-        lookWarnings = ["no pictures could be taken, so the look was not checked"];
+        lookWarnings = [`no pictures could be taken, so the look was not checked${noPictures}`];
       if (verdict) {
         const found = verdictFindings(verdict, mode, own);
         lookProblems = found.problems;

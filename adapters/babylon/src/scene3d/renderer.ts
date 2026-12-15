@@ -298,7 +298,7 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
     sky = new Sky(scene, env, { far, sun: sunAt(env, level.look?.time) });
     weather = new Weather(scene, settings.weather ? env.weather : "none");
     rig.setLevel(sky.sun, env);
-    if (isRoofed(level.blocks, level.ground)) rig.setRoofed(env, sky.ambient);
+    if (isRoofed(level.blocks, level.ground, sky.night)) rig.setRoofed(env, sky.ambient);
     world = new WorldBuilder(scene, materials, cache, models, env, level, rig);
     governor?.restart();
     overlay.setRoads(level.roads);

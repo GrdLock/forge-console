@@ -8,10 +8,27 @@
  * `{ ok: false, error }`), then the process exits.
  */
 import "ses";
+import { Worker } from "node:worker_threads";
 import * as lib from "@forge/game-lib/api";
 import { RUNTIMES } from "@forge/game-lib/host";
 import { type PlaytestRequest, playtestGame } from "./core.ts";
 import { instanceMaker } from "./instance.ts";
+
+/**
+ * Stops this process once it has worked for `ms`: its own processor time, so a busy or paused
+ * machine never counts against a game. A thread of its own, since a game stuck in a loop never
+ * lets the main one look at the time.
+ */
+const LIMIT = `
+const { workerData } = require("node:worker_threads");
+setInterval(() => {
+  const { user, system } = process.cpuUsage();
+  if ((user + system) / 1000 > workerData) process.kill(process.pid, "SIGKILL");
+}, 250);
+`;
+const limitWork = (ms: number): void => {
+  new Worker(LIMIT, { eval: true, workerData: ms }).unref();
+};
 
 lockdown({ errorTaming: "unsafe", consoleTaming: "safe", overrideTaming: "severe" });
 
@@ -24,7 +41,8 @@ const send = (message: unknown): Promise<void> =>
 process.once("message", (raw: unknown) => {
   void (async () => {
     try {
-      const request = raw as PlaytestRequest;
+      const { cpuMs, ...request } = raw as PlaytestRequest & { cpuMs?: number };
+      if (cpuMs) limitWork(cpuMs);
       const make = instanceMaker(
         request.bundle,
         {

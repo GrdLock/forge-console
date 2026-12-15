@@ -38,6 +38,16 @@ describe("the playtest child (SES)", () => {
     expect(report.error).toBeDefined();
   }, 60000);
 
+  it("a game stuck in a loop is stopped by its own work, long before the clock's limit", async () => {
+    const bundle = await bundleWith(
+      'import { definePlatformer } from "forge:lib";\nlet n = 1;\nwhile (n > 0) n = n === 1 ? 2 : 1;\nexport default definePlatformer({ player: "knight" });\n',
+    );
+    const began = Date.now();
+    const report = await childPlaytester({ timeoutMs: () => 6000 }).run({ bundle });
+    expect(report.error).toMatch(/longer than 6 s/);
+    expect(Date.now() - began).toBeLessThan(22000);
+  }, 60000);
+
   it("a child that never answers is stopped at the time limit", async () => {
     const silent = (): PlaytestChild => {
       const e = new EventEmitter();

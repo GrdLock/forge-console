@@ -319,11 +319,28 @@ function playOneGeneral(
     );
 
   // 3. speed
+  const slowMax = o.slowMax ?? 50;
+  const slowP95 = o.slowP95 ?? 2;
+  const slow = () => percentile(times, 0.95) > slowP95 || times.some((ms) => ms > slowMax);
+  // a pause of the machine lands on any step, the game's own slow step on the same one every
+  // time: play it again and keep each step's best before blaming the game
+  try {
+    for (let again = 0; o.now && again < 2 && slow(); again++) {
+      t.start(level, { seed, assist: { invulnerable: true } });
+      for (let i = 0; i < inputs.length; i++) {
+        const before = o.now();
+        t.step(padFromBits(inputs[i]!));
+        t.scene();
+        const ms = o.now() - before;
+        if (i >= 10 && ms < (times[i - 10] ?? 0)) times[i - 10] = ms;
+      }
+    }
+  } catch (e) {
+    add("crash", message(e), true);
+  }
   const p95 = percentile(times, 0.95);
-  const max = times.length ? Math.max(...times) : 0;
+  const max = times.reduce((a, b) => Math.max(a, b), 0);
   if (o.now) {
-    const slowMax = o.slowMax ?? 50;
-    const slowP95 = o.slowP95 ?? 2;
     if (max > slowMax) add("slow", `a step took ${max.toFixed(1)} ms (at most ${slowMax})`, true);
     if (p95 > slowP95)
       add(

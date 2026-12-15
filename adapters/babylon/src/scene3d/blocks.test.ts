@@ -22,6 +22,11 @@ describe("a general game's blocks and ground", () => {
     expect(isRoofed(undefined, ground)).toBe(false);
     expect(isRoofed([wall], ground)).toBe(false);
     expect(isRoofed([wall, { x: 0, y: 3.2, z: 0, w: 20, h: 0.4, d: 20 }], ground)).toBe(true);
+    // a maze of walls is as dark as a cellar, but only at night
+    const maze = [wall, { ...wall, z: 5 }, { ...wall, z: -5 }];
+    expect(isRoofed(maze, ground)).toBe(false);
+    expect(isRoofed(maze, ground, true)).toBe(true);
+    expect(isRoofed([wall], ground, true)).toBe(false);
     expect(isRoofed([wall, { x: 0, y: 3.2, z: 0, w: 5, h: 0.4, d: 5 }], ground)).toBe(false);
   });
 

@@ -192,6 +192,37 @@ describe("the general playtest", () => {
     expect(r.reports.every((l) => l.won)).toBe(true);
   });
 
+  it("blames a game for its own slow step, never for a pause of the machine", () => {
+    const slowFindings = (hitch: (clock: { ms: number }) => () => void, pauseAt = -1) => {
+      const clock = { ms: 0 };
+      let calls = 0;
+      const onStep = hitch(clock);
+      const base = walkSpec();
+      const r = playtestGeneral(
+        createCustomRuntime(
+          ctxFor(
+            walkSpec({
+              update: (s, g) => {
+                if (s.x >= 8 && s.x < 8.12) onStep();
+                base.update(s, g);
+              },
+            }),
+          ),
+        ),
+        {
+          faultsOf,
+          levels: ["one"],
+          now: () => (clock.ms += ++calls === pauseAt ? 400 : 0.01),
+          slowMax: 120,
+          slowP95: 4,
+        },
+      );
+      return r.reports[0]!.findings.filter((x) => x.kind === "slow");
+    };
+    expect(slowFindings(() => () => undefined, 60)).toEqual([]);
+    expect(slowFindings((clock) => () => void (clock.ms += 300))).toHaveLength(1);
+  });
+
   it("finds a game that ignores its buttons, one that never ends, one that draws a raw string and one that differs run to run", () => {
     const deaf = playtestGeneral(
       createCustomRuntime(ctxFor(walkSpec({ update: (s) => void (s.x += 0.05) }))),

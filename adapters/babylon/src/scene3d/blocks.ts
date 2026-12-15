@@ -41,11 +41,13 @@ const tintOf = (tint: string | undefined, surface: SurfaceKind | undefined): RGB
 
 /**
  * Whether a world is under a roof: blocks above head height cover at least half of its ground. The
- * sun can't reach in there, so the renderer lights it another way.
+ * sun can't reach in there, so the renderer lights it another way. A `dark` world counts as well
+ * when walls fill a good part of it: a maze under a night sky is as black as a cellar.
  */
 export function isRoofed(
   blocks: readonly SceneBlock[] | undefined,
   ground: SceneGround | undefined,
+  dark = false,
 ): boolean {
   if (!blocks?.length) return false;
   let x0 = Infinity;
@@ -53,15 +55,17 @@ export function isRoofed(
   let z0 = Infinity;
   let z1 = -Infinity;
   let over = 0;
+  let walls = 0;
   for (const b of blocks) {
     x0 = Math.min(x0, b.x - b.w / 2);
     x1 = Math.max(x1, b.x + b.w / 2);
     z0 = Math.min(z0, b.z - b.d / 2);
     z1 = Math.max(z1, b.z + b.d / 2);
     if (b.y - b.h / 2 >= 1.8) over += b.w * b.d;
+    else if (b.h >= 1.8) walls += b.w * b.d;
   }
   const area = ground ? ground.w * ground.d : (x1 - x0) * (z1 - z0);
-  return over >= area * 0.5;
+  return over >= area * 0.5 || (dark && walls >= area * 0.25);
 }
 
 export interface BlockChunk {

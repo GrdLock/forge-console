@@ -61,7 +61,7 @@ const GLOW_INTENSITY = 0.3;
 
 /** Under a roof: the least fill light, and the light that goes along with the camera. */
 const ROOFED_FILL = 0.42;
-const CARRIED_LIGHT = 1.6;
+const CARRIED_LIGHT = 2.4;
 const CARRIED_RANGE = 14;
 
 export class LookRig {
