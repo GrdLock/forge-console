@@ -3,8 +3,7 @@
  * data, so they cross with postMessage and are checked on arrival (scene/check.ts), which is
  * the line that must hold in kid mode (docs/plans/session-10.md, decision 5).
  */
-import type { LookState } from "../looks/schema.ts";
-import type { TextRole } from "../looks/style.ts";
+import type { LookState, TextRole } from "../looks/names.ts";
 import type { TextArg } from "../text/table.ts";
 
 /** A level's tiles and surroundings, sent once when a level (or the map, or a menu) starts. */
@@ -24,9 +23,11 @@ export interface LevelScene {
   readonly dark: boolean;
   /**
    * How the tiles are seen: from the side (the default; a platformer), from above (an adventure)
-   * or from high in the sky (a shooter's aerial view, with its own tile codes).
+   * or from high in the sky (a shooter's aerial view, with its own tile codes). `flat` (session
+   * 14b, general games) draws every tile code as a plain cell in its theme's colours, with none of
+   * the other views' habits: for boards, pitches and grids.
    */
-  readonly view?: "side" | "top" | "aerial";
+  readonly view?: "side" | "top" | "aerial" | "flat";
   /**
    * Looks laid on the level once (houses, trees, craters, road marks): the page bakes them into
    * the tiles' cache, so they cost nothing a frame. `over` ones are drawn above the sprites.
@@ -65,6 +66,43 @@ export interface SceneSprite {
   readonly flash?: number;
   /** Height above the ground in tiles (0 to 6): the page draws its shadow on the ground, offset by it. */
   readonly lift?: number;
+  /**
+   * Session 14b: drawn on the screen, not in the world (a hand of cards, a menu's icons): x and y
+   * are pixels at 1280x720, over the screen panels and under the HUD icons and text.
+   */
+  readonly screen?: boolean;
+}
+
+/**
+ * A filled rectangle (session 14b): a HUD backing, a board cell, a card face. `x`, `y` are its
+ * top-left corner, in screen pixels (1280x720) or world tiles. Screen panels sit under the HUD
+ * icons and text; world panels lie over the tiles, under the sprites.
+ */
+export interface ScenePanel {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly color: string;
+  readonly alpha?: number;
+  /** Corner rounding, in pixels (screen) or tiles (world). */
+  readonly radius?: number;
+  readonly border?: string;
+  readonly borderWidth?: number;
+  readonly space: "screen" | "world";
+}
+
+/** A meter (session 14b): health, power, time left. `value` 0 to 1 of the width is filled. */
+export interface SceneBar {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly value: number;
+  readonly color: string;
+  /** The empty part's colour (none: a dark see-through grey). */
+  readonly back?: string;
+  readonly space: "screen" | "world";
 }
 
 /** Many small things of one look (bullets, shots, sparks): positions as a flat `[x, y, x, y, …]` list in world tiles. */
@@ -161,6 +199,16 @@ export interface FrameScene {
   readonly hud: readonly HudIcon[];
   readonly effects: readonly SceneEffect[];
   readonly sounds: readonly string[];
+  /** Session 14b: filled rectangles and meters. */
+  readonly panels?: readonly ScenePanel[];
+  readonly bars?: readonly SceneBar[];
+  /**
+   * Session 14b: where the game's song clock is (seconds since the music started), so the page
+   * keeps the song in step with the game (a rhythm game). Absent: the music plays freely.
+   */
+  readonly musicTime?: number;
+  /** Session 14b: change the music now (a name, or null for silence); absent leaves it as it is. */
+  readonly music?: string | null;
   readonly overlay: {
     readonly fade: number;
     readonly dim: number;
@@ -205,4 +253,7 @@ export const SCENE_CAPS = {
   levelSide: 400,
   /** Looks laid on a level once. */
   decals: 4000,
+  /** Session 14b. */
+  panels: 96,
+  bars: 32,
 } as const;

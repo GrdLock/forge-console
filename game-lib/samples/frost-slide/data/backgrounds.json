@@ -1,0 +1,28 @@
+{
+  "night-sky": {
+    "sky": ["#0b1a33", "#28507a"],
+    "layers": [
+      {
+        "kind": "stars",
+        "color": "#ffffff",
+        "factor": 0,
+        "alpha": 0.8,
+        "seed": 4
+      },
+      {
+        "kind": "far-hills",
+        "color": "#3b6390",
+        "factor": 0.05,
+        "y": 0.9,
+        "seed": 3
+      },
+      {
+        "kind": "snow",
+        "color": "#ffffff",
+        "factor": 0.2,
+        "speed": 0.6,
+        "alpha": 0.6
+      }
+    ]
+  }
+}

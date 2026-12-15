@@ -26,9 +26,8 @@ export const FONT_NAMES = [
 ] as const;
 export type FontName = (typeof FONT_NAMES)[number];
 
-/** What a text is for: a runtime sets it, the style says how each looks. */
-export const TEXT_ROLES = ["body", "title", "heading", "menu", "hud", "story", "small"] as const;
-export type TextRole = (typeof TEXT_ROLES)[number];
+import { TEXT_ROLES } from "./names.ts";
+export { TEXT_ROLES, type TextRole } from "./names.ts";
 
 const textStyle = z
   .object({

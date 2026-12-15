@@ -24,6 +24,7 @@ import { BulletLayer } from "./bullets.ts";
 import { Effects } from "./effects.ts";
 import { LookView, TILE_PX, buildLook, type LookTemplate } from "./looks.ts";
 import { TileLayer } from "./tiles.ts";
+import { FlatTileLayer } from "./flat.ts";
 import { fontsOf, loadFonts } from "./fonts.ts";
 import { type ImageBank, loadImages } from "./images.ts";
 import { textStyle } from "./text-style.ts";
@@ -87,6 +88,8 @@ interface Live {
   ground?: LookView;
   /** A white silhouette over the sprite for a hit flash. */
   flash?: LookView;
+  /** Drawn in screen space (session 14b). */
+  screen?: boolean;
 }
 
 /** A look with every shape in one colour and no eyes: a shadow or a flash. */
@@ -169,7 +172,8 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
   const hudIcons = new Container();
   const textLayer = new Container();
   const shade = new Graphics();
-  let tiles: TileLayer | TopTileLayer | AerialTileLayer | null = null;
+  let tiles: TileLayer | TopTileLayer | AerialTileLayer | FlatTileLayer | null = null;
+  let flatView = false;
   let aerial = false;
   const glow = new Graphics();
   let topView = false;
@@ -228,9 +232,14 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
     shown.scale.set(pixelSize);
     app.stage.addChild(shown, hudLayer, shade);
   } else app.stage.addChild(...scenery, hudLayer, shade);
-  hudLayer.addChild(hudIcons, textLayer);
+  // session 14b: screen panels and bars, then screen sprites, under the HUD icons and text;
+  // world panels lie over the tiles, under the sprites
+  const screenPanels = new Graphics();
+  const screenSprites = new Container();
+  const worldPanels = new Graphics();
+  hudLayer.addChild(screenPanels, screenSprites, hudIcons, textLayer);
   const decals = new DecalLayer();
-  world.addChild(decals.ground, spriteLayer, decals.over, effects.root, worldText);
+  world.addChild(decals.ground, worldPanels, spriteLayer, decals.over, effects.root, worldText);
   spriteLayer.addChild(groundShadows, lowHolder, bullets.root);
   lowHolder.addChild(aerialSky.low);
 
@@ -288,8 +297,10 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
     const theme = themes[scene.theme] ?? Object.values(themes)[0];
     topView = scene.view === "top";
     aerial = scene.view === "aerial";
-    backdrop.root.visible = !topView && !aerial;
-    backdrop.front.visible = !topView && !aerial;
+    flatView = scene.view === "flat";
+    const plainFlat = flatView && !backgrounds[scene.background];
+    backdrop.root.visible = !topView && !aerial && !plainFlat;
+    backdrop.front.visible = !topView && !aerial && !plainFlat;
     topBackdrop.root.visible = topView;
     aerialSky.under.visible = aerialSky.high.visible = aerial;
     lowHolder.visible = groundShadows.visible = aerial;
@@ -303,6 +314,10 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
       world.addChildAt(tiles.solid, 0);
       world.addChildAt(tiles.water, 1);
       app.renderer.background.color = backgrounds[scene.background]?.sky[1] ?? "#0e0b18";
+    } else if (flatView) {
+      tiles = new FlatTileLayer(scene.width, scene.height, scene.tiles, theme?.styles ?? {});
+      world.addChildAt(tiles.solid, 0);
+      world.addChild(tiles.water);
     } else if (topView) {
       tiles = new TopTileLayer(scene.width, scene.height, scene.tiles, theme?.styles ?? {});
       // water's shimmer sits under the sprites in a top view: swimming is wading
@@ -322,8 +337,9 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
     // decals lie on the tiles, under the sprites; `over` decals sit just above the sprites
     world.addChildAt(decals.ground, world.getChildIndex(spriteLayer));
     decals.set(scene.decals, templateFor);
-    if (!topView && !aerial) app.renderer.background.color = 0x7fd0ff;
-    if (!aerial) backdrop.set(backgrounds[scene.background]);
+    if (plainFlat) app.renderer.background.color = theme?.styles["0"]?.fill ?? "#14161f";
+    else if (!topView && !aerial) app.renderer.background.color = 0x7fd0ff;
+    if (!aerial && !plainFlat) backdrop.set(backgrounds[scene.background]);
     audio.music(scene.music);
     darkLevel = scene.dark;
     levelHeight = scene.height;
@@ -503,8 +519,8 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
       if (!l || l.look !== s.look || l.tint !== (s.tint ?? "")) {
         l?.view.destroy();
         const view = new LookView(tpl);
-        spriteLayer.addChild(view.root);
-        l = { view, look: s.look, tint: s.tint ?? "", seen: frameNo };
+        (s.screen ? screenSprites : spriteLayer).addChild(view.root);
+        l = { view, look: s.look, tint: s.tint ?? "", seen: frameNo, screen: s.screen === true };
         if (tpl.look.shadow) {
           const w = tpl.look.size[0] * TILE_PX;
           const sh = new Graphics()
@@ -517,7 +533,12 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
       }
       l.seen = frameNo;
       const r = l.view.root;
-      r.position.set(s.x * TILE_PX, s.y * TILE_PX);
+      if ((s.screen === true) !== (l.screen === true)) {
+        (s.screen ? screenSprites : spriteLayer).addChild(r);
+        l.screen = s.screen === true;
+      }
+      if (s.screen) r.position.set(s.x, s.y);
+      else r.position.set(s.x * TILE_PX, s.y * TILE_PX);
       r.rotation = s.rot ?? 0;
       r.scale.set((s.sx ?? 1) * (s.flip ? -1 : 1), s.sy ?? 1);
       r.alpha = s.alpha ?? 1;
@@ -673,6 +694,7 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
       frame.camera.x + WIDTH / TILE_PX / zoom,
       frame.camera.y + HEIGHT / TILE_PX / zoom,
     );
+    drawPanels(frame);
     drawSprites(frame.sprites);
     bullets.draw(frame.bullets);
     stats.bullets = bullets.drawn;
@@ -686,6 +708,45 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
     drawOverlay(frame.overlay);
     if (pixelTexture) app.renderer.render({ container: pixelRoot, target: pixelTexture });
     for (const s of frame.sounds) audio.play(s);
+    if (frame.music !== undefined) audio.music(frame.music);
+    if (frame.musicTime !== undefined) audio.sync?.(frame.musicTime);
+  }
+
+  // ---- panels and bars (session 14b) ---------------------------------------------------------
+  function drawPanels(frame: RenderFrame): void {
+    screenPanels.clear();
+    worldPanels.clear();
+    for (const p of frame.panels ?? []) {
+      const world = p.space === "world";
+      const g = world ? worldPanels : screenPanels;
+      const k = world ? TILE_PX : 1;
+      const x = p.x * k;
+      const y = p.y * k;
+      const w = p.w * k;
+      const h = p.h * k;
+      const r = (p.radius ?? 0) * k;
+      if (r > 0) g.roundRect(x, y, w, h, r);
+      else g.rect(x, y, w, h);
+      g.fill({ color: p.color, alpha: p.alpha ?? 1 });
+      if (p.border && (p.borderWidth ?? 2) > 0) {
+        if (r > 0) g.roundRect(x, y, w, h, r);
+        else g.rect(x, y, w, h);
+        g.stroke({ color: p.border, width: p.borderWidth ?? 2, alpha: p.alpha ?? 1 });
+      }
+    }
+    for (const b of frame.bars ?? []) {
+      const world = b.space === "world";
+      const g = world ? worldPanels : screenPanels;
+      const k = world ? TILE_PX : 1;
+      const x = b.x * k;
+      const y = b.y * k;
+      const w = b.w * k;
+      const h = b.h * k;
+      const r = Math.min(h / 2, 6);
+      g.roundRect(x, y, w, h, r).fill({ color: b.back ?? "#000000", alpha: b.back ? 1 : 0.45 });
+      const fw = Math.max(0, Math.min(1, b.value)) * w;
+      if (fw > 0.5) g.roundRect(x, y, fw, h, Math.min(r, fw / 2)).fill({ color: b.color });
+    }
   }
 
   return {

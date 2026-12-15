@@ -4,8 +4,8 @@
  * only these (plus the shared overlay parts: text by key, HUD icons, sounds), and a 2D game may
  * not send them.
  */
-import type { SceneText, HudIcon, ResolvedText } from "./protocol.ts";
-import type { LevelLook, SurfaceKind } from "../world3d/look.ts";
+import type { SceneText, HudIcon, ResolvedText, ScenePanel, SceneBar } from "./protocol.ts";
+import type { LevelLook, SurfaceKind } from "../world3d/surfaces.ts";
 
 /** Metres between road samples in a level scene. */
 export const ROAD_STEP = 2;
@@ -213,6 +213,29 @@ export interface LevelScene3D {
   readonly look?: LevelLook;
   /** A building to walk through (the horror family); a level with one has no roads. */
   readonly interior?: InteriorScene;
+  /** Boxes a general game builds its world from (session 14b): centre, size, surface, colour. */
+  readonly blocks?: readonly SceneBlock[];
+  /** A flat ground under a general game's world, centred on the origin (session 14b). */
+  readonly ground?: SceneGround;
+}
+
+export interface SceneBlock {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly w: number;
+  readonly h: number;
+  readonly d: number;
+  readonly surface?: SurfaceKind;
+  readonly tint?: string;
+  readonly glow?: boolean;
+}
+
+export interface SceneGround {
+  readonly w: number;
+  readonly d: number;
+  readonly surface?: SurfaceKind;
+  readonly tint?: string;
 }
 
 export const OBJECT_STATES = [
@@ -315,6 +338,12 @@ export interface FrameScene3D {
   readonly overlay: { readonly fade: number; readonly dim: number };
   /** Draw the minimap (the race), or not (menus). */
   readonly minimap: boolean;
+  /** Session 14b: filled rectangles and meters over the picture (screen space only in 3D). */
+  readonly panels?: readonly ScenePanel[];
+  readonly bars?: readonly SceneBar[];
+  /** Session 14b: change the music now, and the song clock (see the 2D frame). */
+  readonly music?: string | null;
+  readonly musicTime?: number;
   /** Interior frames (session 13c): what is lit, open and heard, and how the picture looks. */
   readonly room?: RoomFrame;
 }
@@ -411,6 +440,8 @@ export const SCENE3D_CAPS = {
   roadSamples: 6000,
   sceneryInstances: 30000,
   parts: 400,
+  /** General games' boxes (session 14b). */
+  blocks: 2000,
   /** Far enough to hold any track and its surroundings. */
   world: 5000,
 } as const;

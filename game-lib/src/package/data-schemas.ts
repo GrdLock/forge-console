@@ -47,6 +47,7 @@ import {
 } from "../platformer/data.ts";
 
 import * as shooter from "../shooter/data.ts";
+import { customDataSchema, customLevelSchema } from "../general/schemas.ts";
 
 export const DATA_SCHEMAS: Record<string, ZodType> = {
   looks: looksFileSchema,
@@ -92,4 +93,6 @@ export const DATA_SCHEMAS: Record<string, ZodType> = {
   "horror.threats": horrorThreatsSchema,
   "horror.tuning": horrorTuningSchema,
   "horror.story": horrorStorySchema,
+  "custom.data": customDataSchema,
+  "custom.level": customLevelSchema,
 };

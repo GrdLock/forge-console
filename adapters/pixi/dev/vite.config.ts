@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import { buildBundle } from "@forge/game-lib/build";
-import { findGameFolders, readGameFolder } from "../../../scripts/game-folder.ts";
+import { findPlayableFolders, readGameFolder } from "../../../scripts/game-folder.ts";
 
 const root = resolve(import.meta.dirname, "../../..");
 
@@ -35,7 +35,7 @@ function gamePackages(): Plugin {
         res.setHeader("content-type", "application/json");
         res.setHeader("cache-control", "no-store");
         try {
-          const folders = findGameFolders(resolve(root, "games"));
+          const folders = findPlayableFolders(root);
           if (url.pathname === "/api/games") {
             res.end(JSON.stringify(folders.map((f) => f.replace(/^.*[\\/]/, ""))));
             return;

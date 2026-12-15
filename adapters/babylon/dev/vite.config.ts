@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import { buildBundle } from "@forge/game-lib/build";
-import { findGameFolders, readGameFolder } from "../../../scripts/game-folder.ts";
+import { findPlayableFolders, readGameFolder } from "../../../scripts/game-folder.ts";
 
 const root = resolve(import.meta.dirname, "../../..");
 const folderId = (f: string): string => f.replace(/^.*[\\/]/, "");
@@ -15,8 +15,7 @@ function gameNames(): Plugin {
     configureServer(server) {
       server.middlewares.use("/api/games2d", (_req, res) => {
         res.setHeader("content-type", "application/json");
-        const games = resolve(root, "games");
-        const ids = findGameFolders(games)
+        const ids = findPlayableFolders(root)
           .filter((f) => readGameFolder(f).manifest.dimension !== "3d")
           .map(folderId);
         res.end(JSON.stringify(ids));
@@ -45,7 +44,7 @@ function games3d(): Plugin {
         res.setHeader("content-type", "application/json");
         res.setHeader("cache-control", "no-store");
         try {
-          const folders = findGameFolders(resolve(root, "games")).filter(
+          const folders = findPlayableFolders(root).filter(
             (f) => readGameFolder(f).manifest.dimension === "3d",
           );
           if (url.pathname === "/api/games3d") {

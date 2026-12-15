@@ -5,7 +5,7 @@
  * from `src/api.ts` by `node scripts/write-lib-declarations.ts` (a test keeps it current).
  */
 import ts from "typescript";
-import { FORGE_LIB_DECLARATIONS } from "./lib-declarations.ts";
+import { FORGE_LIB_DECLARATIONS, FORGE_LIB_FILES } from "./lib-declarations.ts";
 
 /**
  * Turns the source of `api.ts` into the declarations a game sees: the public signatures, with
@@ -44,7 +44,9 @@ export interface TypeProblem {
   readonly message: string;
 }
 
-const LIB_FILE = "/forge-lib.d.ts";
+/** The library's declarations live in a folder of their own, `api.d.ts` at its root. */
+const LIB_ROOT = "/__forge-lib/";
+const LIB_FILE = `${LIB_ROOT}api.d.ts`;
 const ES_LIB = "lib.es2022.d.ts";
 
 /** The folder of TypeScript's own `lib.*.d.ts` files (next to the compiler), if it can be read. */
@@ -70,6 +72,7 @@ export function typecheckModules(sources: Readonly<Record<string, string>>): Typ
   const files = new Map<string, string>();
   for (const [path, text] of Object.entries(sources)) files.set(`/${path}`, text);
   files.set(LIB_FILE, FORGE_LIB_DECLARATIONS);
+  for (const [path, text] of Object.entries(FORGE_LIB_FILES)) files.set(`${LIB_ROOT}${path}`, text);
   const options: ts.CompilerOptions = {
     target: ts.ScriptTarget.ES2022,
     module: ts.ModuleKind.ESNext,
@@ -120,17 +123,23 @@ export function typecheckModules(sources: Readonly<Record<string, string>>): Typ
             else if (p !== "." && p !== "") parts.push(p);
           }
           const target = `/${parts.join("/")}`;
-          if (files.has(target))
+          if (containing.startsWith(LIB_ROOT)) {
+            const dts = target.replace(/\.ts$/, ".d.ts");
+            if (dts.startsWith(LIB_ROOT) && files.has(dts))
+              return { resolvedModule: { resolvedFileName: dts, extension: ts.Extension.Dts } };
+            return { resolvedModule: undefined };
+          }
+          if (files.has(target) && !target.startsWith(LIB_ROOT))
             return { resolvedModule: { resolvedFileName: target, extension: ts.Extension.Ts } };
         }
         return { resolvedModule: undefined };
       }),
   };
-  const roots = [...files.keys()].filter((f) => f !== LIB_FILE);
+  const roots = [...files.keys()].filter((f) => !f.startsWith(LIB_ROOT));
   const program = ts.createProgram(roots, options, host);
   const problems: TypeProblem[] = [];
   for (const d of ts.getPreEmitDiagnostics(program)) {
-    if (!d.file || !files.has(d.file.fileName) || d.file.fileName === LIB_FILE) continue;
+    if (!d.file || !files.has(d.file.fileName) || d.file.fileName.startsWith(LIB_ROOT)) continue;
     const { line } = d.file.getLineAndCharacterOfPosition(d.start ?? 0);
     problems.push({
       file: d.file.fileName.slice(1),

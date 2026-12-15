@@ -1,0 +1,23 @@
+{
+  "ice": {
+    "styles": {
+      "1": {
+        "fill": "#4f6d8f",
+        "edge": "#2c4560",
+        "top": "#eef6fc",
+        "accent": "#6d8bab"
+      },
+      "2": {
+        "fill": "#9fd3f0",
+        "edge": "#79b7dd",
+        "accent": "#c9ecff"
+      },
+      "3": {
+        "fill": "#f4f8fc",
+        "edge": "#c4d6e6",
+        "top": "#ffffff",
+        "accent": "#e1ecf5"
+      }
+    }
+  }
+}

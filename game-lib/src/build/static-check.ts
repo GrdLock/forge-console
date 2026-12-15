@@ -34,6 +34,8 @@ const BANNED = new Set<string>(BANNED_NAMES);
 
 /** A short id: lowercase letters, digits, dot, dash, underscore, colon. */
 export const SHORT_ID = /^[a-z0-9._:-]{1,40}$/;
+/** A colour (session 14b): general games draw panels and bars, and six hex digits carry no words. */
+export const COLOUR_LITERAL = /^#[0-9a-fA-F]{6}$/;
 
 export interface Finding {
   readonly file: string;
@@ -171,11 +173,15 @@ export function staticCheck(
           if (BANNED.has(value)) {
             add(node, "banned", `the string "${value}" is not allowed`);
           } else if (!isCompiledPreamble(node, value, options.mode)) {
-            if (!SHORT_ID.test(value) && !options.textKeys.has(value)) {
+            if (
+              !SHORT_ID.test(value) &&
+              !COLOUR_LITERAL.test(value) &&
+              !options.textKeys.has(value)
+            ) {
               add(
                 node,
                 "string",
-                `the string "${value.slice(0, 24)}" is not a text key or a short id (lowercase letters, digits and . - _ : up to 40)`,
+                `the string "${value.slice(0, 24)}" is not a text key, a short id (lowercase letters, digits and . - _ : up to 40) or a #rrggbb colour`,
               );
             }
           }

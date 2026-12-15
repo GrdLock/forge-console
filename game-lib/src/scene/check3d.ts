@@ -7,11 +7,12 @@
  */
 import { isFiniteNumber } from "../core/math.ts";
 import { EDGES, SURFACES } from "../world3d/schema.ts";
-import { type LevelLook, SURFACE_KINDS } from "../world3d/look.ts";
+import { type LevelLook, SURFACE_KINDS, type SurfaceKind } from "../world3d/look.ts";
 import {
   type SceneVocabulary,
   type Checked,
   checkCommonParts,
+  checkPanels,
   cappedList,
   isHex,
   isRecord,
@@ -37,6 +38,8 @@ import {
   type Marker,
   type Object3D,
   type RoadScene,
+  type SceneBlock,
+  type SceneGround,
   type SceneEffect3D,
   type ScenePart,
   type SceneryBatch,
@@ -428,6 +431,53 @@ export function checkLevelScene3d(raw: unknown, vocab: SceneVocabulary): Checked
     if (roads.length) return { scene: null, faults: [...faults, "an interior has no roads"] };
     interior = checked;
   }
+  const blocks: SceneBlock[] = [];
+  for (const b of cappedList<unknown>("blocks", raw.blocks, fault, SCENE3D_CAPS.blocks)) {
+    if (
+      !isRecord(b) ||
+      !num(b.x, -W, W) ||
+      !num(b.y, -W, W) ||
+      !num(b.z, -W, W) ||
+      !num(b.w, 0.01, 1000) ||
+      !num(b.h, 0.01, 1000) ||
+      !num(b.d, 0.01, 1000) ||
+      !opt(b.surface, (s) => (SURFACE_KINDS as readonly unknown[]).includes(s)) ||
+      !opt(b.tint, isHex) ||
+      !opt(b.glow, (g) => typeof g === "boolean")
+    ) {
+      fault("bad block");
+      continue;
+    }
+    blocks.push({
+      x: b.x as number,
+      y: b.y as number,
+      z: b.z as number,
+      w: b.w as number,
+      h: b.h as number,
+      d: b.d as number,
+      ...(b.surface !== undefined ? { surface: b.surface as SurfaceKind } : {}),
+      ...(b.tint !== undefined ? { tint: b.tint as string } : {}),
+      ...(b.glow === true ? { glow: true } : {}),
+    });
+  }
+  let ground: SceneGround | undefined;
+  if (raw.ground !== undefined) {
+    const gr = raw.ground;
+    if (
+      isRecord(gr) &&
+      num(gr.w, 1, 4000) &&
+      num(gr.d, 1, 4000) &&
+      opt(gr.surface, (s) => (SURFACE_KINDS as readonly unknown[]).includes(s)) &&
+      opt(gr.tint, isHex)
+    )
+      ground = {
+        w: gr.w as number,
+        d: gr.d as number,
+        ...(gr.surface !== undefined ? { surface: gr.surface as SurfaceKind } : {}),
+        ...(gr.tint !== undefined ? { tint: gr.tint as string } : {}),
+      };
+    else fault("bad ground");
+  }
   return {
     scene: {
       type: "level3d",
@@ -438,6 +488,8 @@ export function checkLevelScene3d(raw: unknown, vocab: SceneVocabulary): Checked
       music: raw.music as string | null,
       ...(look ? { look } : {}),
       ...(interior ? { interior } : {}),
+      ...(blocks.length ? { blocks } : {}),
+      ...(ground ? { ground } : {}),
     },
     faults,
   };
@@ -542,6 +594,18 @@ export function checkFrameScene3d(raw: unknown, vocab: SceneVocabulary): Checked
 
   const common = checkCommonParts(raw, vocab, fault);
   const room = checkRoom(raw.room, vocab, fault);
+  const panelsAndBars = checkPanels(raw, fault);
+  // a 3D frame has no world plane for panels: only screen ones are kept
+  const panels = panelsAndBars.panels.filter((p) => p.space === "screen");
+  const bars = panelsAndBars.bars.filter((b) => b.space === "screen");
+  if (panels.length < panelsAndBars.panels.length || bars.length < panelsAndBars.bars.length)
+    fault("a world panel or bar in a 3d frame");
+  const music = raw.music;
+  const musicOk =
+    music === undefined || music === null || (typeof music === "string" && vocab.music.has(music));
+  if (!musicOk) fault("unknown music");
+  const musicTime = raw.musicTime;
+  if (musicTime !== undefined && !num(musicTime, 0, 3600)) fault("bad music time");
   return {
     scene: {
       type: "frame3d",
@@ -557,6 +621,10 @@ export function checkFrameScene3d(raw: unknown, vocab: SceneVocabulary): Checked
       overlay: { fade: common.overlay.fade, dim: common.overlay.dim },
       minimap: raw.minimap === true,
       ...(room ? { room } : {}),
+      ...(panels.length ? { panels } : {}),
+      ...(bars.length ? { bars } : {}),
+      ...(music !== undefined && musicOk ? { music: music as string | null } : {}),
+      ...(num(musicTime, 0, 3600) ? { musicTime: musicTime as number } : {}),
     },
     faults,
   };

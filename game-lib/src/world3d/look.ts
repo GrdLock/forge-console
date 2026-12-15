@@ -6,40 +6,8 @@
  */
 import { z } from "zod";
 
-/** The surfaces the renderer can paint. The adapter paints each once, and every game shares it. */
-export const SURFACE_KINDS = [
-  "asphalt",
-  "dirt",
-  "grass",
-  "sand",
-  "snow",
-  "rock",
-  "wood",
-  "brick",
-  "metal",
-  "painted",
-  "fabric",
-  "water",
-  // session 13d: non-toy surfaces (appended, so the old kinds keep their ids)
-  "concrete",
-  "plaster",
-  "tiles",
-  "rust",
-  "cobble",
-  "gravel",
-  "bark",
-  "mud",
-  "leather",
-  "glass",
-  // session 13c: interiors (appended, so the old kinds keep their ids)
-  "parquet",
-  "wallpaper",
-  "marble",
-  "carpet",
-  "panelling",
-  "ceiling",
-] as const;
-export type SurfaceKind = (typeof SURFACE_KINDS)[number];
+import { type LevelLook, SURFACE_KINDS, type SurfaceKind } from "./surfaces.ts";
+export { SURFACE_KINDS, type SurfaceKind } from "./surfaces.ts";
 
 export const surfaceKindSchema = z.enum(SURFACE_KINDS);
 /** A model's part may also name no surface at all (a plain smooth colour). */
@@ -99,7 +67,10 @@ export type WorldLook = z.infer<typeof worldLookSchema>;
 export const levelLookSchema = z
   .object({ time: unit.optional(), ground: surfaceKindSchema.optional() })
   .strict();
-export type LevelLook = z.infer<typeof levelLookSchema>;
+export type { LevelLook } from "./surfaces.ts";
+// the schema and the plain type agree
+const _levelLookAgrees: z.ZodType<LevelLook> = levelLookSchema;
+void _levelLookAgrees;
 
 type RGB = readonly [number, number, number];
 

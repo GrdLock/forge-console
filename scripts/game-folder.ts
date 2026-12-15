@@ -48,3 +48,11 @@ export function findGameFolders(root: string): string[] {
   }
   return out;
 }
+
+/** Game folders the dev pages play: the built-in games and the general route's samples (session 14b). */
+export function findPlayableFolders(repoRoot: string): string[] {
+  return [
+    ...findGameFolders(join(repoRoot, "games")),
+    ...findGameFolders(join(repoRoot, "game-lib", "samples")),
+  ];
+}

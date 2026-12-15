@@ -18,6 +18,8 @@ export interface GameAudio {
   music(name: string | null): void;
   mute(muted: boolean): void;
   stop(): void;
+  /** Keeps the playing song at this many seconds in (session 14b, a rhythm game's clock). */
+  sync?(seconds: number): void;
 }
 
 export function createAudio(source: AudioSource): GameAudio {

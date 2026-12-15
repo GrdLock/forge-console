@@ -1,0 +1,52 @@
+{
+  "format": "game/1",
+  "id": "frost-slide",
+  "title": "Frost Slide",
+  "description": "Slide a hungry penguin across the ice, eat every fish and dive into the fishing hole.",
+  "dimension": "2d",
+  "family": "custom",
+  "library": "1.4",
+  "entry": "src/main.ts",
+  "modules": [
+    {
+      "path": "src/main.ts"
+    }
+  ],
+  "data": {
+    "data/looks.json": {
+      "schema": "looks"
+    },
+    "data/tiles.json": {
+      "schema": "tiles"
+    },
+    "data/backgrounds.json": {
+      "schema": "backgrounds"
+    },
+    "data/levels/first-ice.json": {
+      "schema": "custom.level"
+    },
+    "data/levels/fish-row.json": {
+      "schema": "custom.level"
+    },
+    "data/levels/crate-stop.json": {
+      "schema": "custom.level"
+    },
+    "data/levels/snowdrifts.json": {
+      "schema": "custom.level"
+    },
+    "data/levels/the-long-way.json": {
+      "schema": "custom.level"
+    },
+    "data/levels/frozen-yard.json": {
+      "schema": "custom.level"
+    }
+  },
+  "assets": {},
+  "save": {
+    "maxBytes": 4096
+  },
+  "content": {
+    "scary": 0,
+    "violence": 0
+  }
+}

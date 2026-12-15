@@ -101,3 +101,43 @@ export function defineHorror(options: HorrorOptions = {}): HorrorDefinition {
   };
   return Object.freeze(def);
 }
+
+// ---- the general route (session 14b): a game of its own on the building blocks --------------
+export { defineGame, GOALS } from "./general/runtime.ts";
+export type {
+  Goal,
+  Status,
+  PadView,
+  Ctx,
+  World2D,
+  World3D,
+  Block3D,
+  SearchPilot,
+  PilotSpec,
+  GameSpec,
+  CustomDefinition,
+} from "./general/runtime.ts";
+export type {
+  Draw2D,
+  Draw3D,
+  SpriteOptions,
+  TextOptions,
+  PanelOptions,
+  BarOptions,
+  ObjectOptions,
+} from "./general/draw.ts";
+export {
+  plain,
+  clock,
+  board,
+  body2d,
+  move,
+  brain,
+  turns,
+  waves,
+  beat,
+  score,
+  menu,
+  camera,
+} from "./general/index.ts";
+export type * from "./general/index.ts";

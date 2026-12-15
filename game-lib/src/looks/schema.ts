@@ -64,19 +64,8 @@ export const shapeSchema = z.discriminatedUnion("t", [
 ]);
 export type Shape = z.infer<typeof shapeSchema>;
 
-export const STATES = [
-  "idle",
-  "run",
-  "jump",
-  "fall",
-  "hurt",
-  "hit",
-  "attack",
-  "special",
-  "sleep",
-  "happy",
-] as const;
-export type LookState = (typeof STATES)[number];
+import { STATES } from "./names.ts";
+export { STATES, type LookState } from "./names.ts";
 
 /** A sine wiggle: `amp * sin(freq * t)`. Rotation in radians, offsets in tiles, scale as a factor. */
 const wiggle = z

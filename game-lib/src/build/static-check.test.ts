@@ -75,6 +75,13 @@ describe("the static code check (safety layer 5)", () => {
     expect(rules(`const o = { "Not Ok": 1 };`)).toContain("string");
   });
 
+  it("22b. allows a #rrggbb colour and nothing longer or shorter", () => {
+    expect(src(`const c = "#ffd75e";`)).toEqual([]);
+    expect(rules(`const c = "#ffd75";`)).toContain("string");
+    expect(rules(`const c = "#ffd75e0";`)).toContain("string");
+    expect(rules(`const c = "#fun stuff";`)).toContain("string");
+  });
+
   it("23. refuses regular expression literals", () => {
     expect(rules("const r = /Hello/;")).toContain("regex");
   });

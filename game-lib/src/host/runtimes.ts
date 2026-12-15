@@ -5,6 +5,7 @@ import { createHorrorRuntime } from "../horror/runtime.ts";
 import { createPlatformerRuntime } from "../platformer/runtime.ts";
 import { createRacingRuntime } from "../racing/runtime.ts";
 import { createShooterRuntime } from "../shooter/runtime.ts";
+import { createCustomRuntime } from "../general/runtime.ts";
 
 export const RUNTIMES: Record<string, RuntimeFactory> = {
   platformer: createPlatformerRuntime,
@@ -12,4 +13,5 @@ export const RUNTIMES: Record<string, RuntimeFactory> = {
   adventure: createAdventureRuntime,
   shooter: createShooterRuntime,
   horror: createHorrorRuntime,
+  custom: createCustomRuntime,
 };

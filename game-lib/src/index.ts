@@ -48,3 +48,12 @@ export * as shooter from "./shooter/index.ts";
 export { createHorrorRuntime } from "./horror/runtime.ts";
 export type { HorrorDefinition, HorrorSave } from "./horror/runtime.ts";
 export * as horror from "./horror/index.ts";
+export * from "./general/bot.ts";
+export {
+  createCustomRuntime,
+  cleanGeneralSave,
+  type GeneralUnderTest,
+  type GeneralSave,
+} from "./general/runtime.ts";
+export { SCREEN_TEXT } from "./general/screens.ts";
+export { customDataSchema, customLevelSchema } from "./general/schemas.ts";

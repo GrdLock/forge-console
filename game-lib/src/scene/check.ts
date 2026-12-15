@@ -18,6 +18,8 @@ import {
   type BulletGroup,
   type Decal,
   type SceneEffect,
+  type ScenePanel,
+  type SceneBar,
   type SceneSprite,
   type SceneText,
   TEXT_ANCHORS,
@@ -74,14 +76,23 @@ export function checkLevelScene(raw: unknown, vocab: SceneVocabulary): Checked<L
   ) {
     return { scene: null, faults: ["bad tiles"] };
   }
-  if (typeof theme !== "string" || !vocab.themes.has(theme)) faults.push("unknown theme");
-  if (typeof background !== "string" || !vocab.backgrounds.has(background)) {
+  // a flat view (session 14b) may have no tile theme or background: "" is a plain colour
+  const none = (v: unknown) => view === "flat" && v === "";
+  if (typeof theme !== "string" || !(vocab.themes.has(theme) || none(theme)))
+    faults.push("unknown theme");
+  if (typeof background !== "string" || !(vocab.backgrounds.has(background) || none(background))) {
     faults.push("unknown background");
   }
   if (music !== null && !(typeof music === "string" && vocab.music.has(music))) {
     faults.push("unknown music");
   }
-  if (view !== undefined && view !== "side" && view !== "top" && view !== "aerial")
+  if (
+    view !== undefined &&
+    view !== "side" &&
+    view !== "top" &&
+    view !== "aerial" &&
+    view !== "flat"
+  )
     faults.push("unknown view");
   // a top view has its own, smaller set of tile codes
   if (view === "top" && !(tiles as number[]).every((t) => t <= TOP_TILE_MAX))
@@ -129,7 +140,9 @@ export function checkLevelScene(raw: unknown, vocab: SceneVocabulary): Checked<L
   return {
     scene: {
       type: "level",
-      ...(view === "top" || view === "aerial" ? { view: view as "top" | "aerial" } : {}),
+      ...(view === "top" || view === "aerial" || view === "flat"
+        ? { view: view as "top" | "aerial" | "flat" }
+        : {}),
       width: w,
       height: h,
       tiles: tiles as number[],
@@ -245,6 +258,79 @@ export function checkCommonParts(
   return { texts, hud, sounds, overlay };
 }
 
+/** Filled rectangles and meters (session 14b), shared by 2D and 3D frames. */
+export function checkPanels(
+  raw: Record<string, unknown>,
+  fault: (why: string) => void,
+): { panels: ScenePanel[]; bars: SceneBar[] } {
+  const panels = cappedList<unknown>("panels", raw.panels, fault, SCENE_CAPS.panels).flatMap(
+    (p): ScenePanel[] => {
+      const ok =
+        isRecord(p) &&
+        num(p.x, -2000, 3000) &&
+        num(p.y, -2000, 3000) &&
+        num(p.w, 0, 3000) &&
+        num(p.h, 0, 3000) &&
+        isHex(p.color) &&
+        opt(p.alpha, (v) => num(v, 0, 1)) &&
+        opt(p.radius, (v) => num(v, 0, 200)) &&
+        opt(p.border, isHex) &&
+        opt(p.borderWidth, (v) => num(v, 0, 20)) &&
+        (p.space === "screen" || p.space === "world");
+      if (!ok) {
+        fault("bad panel");
+        return [];
+      }
+      return [
+        {
+          x: p.x as number,
+          y: p.y as number,
+          w: p.w as number,
+          h: p.h as number,
+          color: p.color as string,
+          space: p.space as "screen" | "world",
+          ...(p.alpha !== undefined ? { alpha: p.alpha as number } : {}),
+          ...(p.radius !== undefined ? { radius: p.radius as number } : {}),
+          ...(p.border !== undefined ? { border: p.border as string } : {}),
+          ...(p.borderWidth !== undefined ? { borderWidth: p.borderWidth as number } : {}),
+        },
+      ];
+    },
+  );
+
+  const bars = cappedList<unknown>("bars", raw.bars, fault, SCENE_CAPS.bars).flatMap(
+    (b): SceneBar[] => {
+      const ok =
+        isRecord(b) &&
+        num(b.x, -2000, 3000) &&
+        num(b.y, -2000, 3000) &&
+        num(b.w, 0, 3000) &&
+        num(b.h, 0, 3000) &&
+        num(b.value, 0, 1) &&
+        isHex(b.color) &&
+        opt(b.back, isHex) &&
+        (b.space === "screen" || b.space === "world");
+      if (!ok) {
+        fault("bad bar");
+        return [];
+      }
+      return [
+        {
+          x: b.x as number,
+          y: b.y as number,
+          w: b.w as number,
+          h: b.h as number,
+          value: b.value as number,
+          color: b.color as string,
+          space: b.space as "screen" | "world",
+          ...(b.back !== undefined ? { back: b.back as string } : {}),
+        },
+      ];
+    },
+  );
+  return { panels, bars };
+}
+
 export function checkFrameScene(raw: unknown, vocab: SceneVocabulary): Checked<FrameScene> {
   if (!isRecord(raw) || raw.type !== "frame") return { scene: null, faults: ["not a frame scene"] };
   const faults: string[] = [];
@@ -278,10 +364,19 @@ export function checkFrameScene(raw: unknown, vocab: SceneVocabulary): Checked<F
       opt(s.tint, isHex) &&
       opt(s.t, (v) => num(v, 0, 1e6)) &&
       opt(s.flash, (v) => num(v, 0, 1)) &&
-      opt(s.lift, (v) => num(v, 0, 6));
+      opt(s.lift, (v) => num(v, 0, 6)) &&
+      opt(s.screen, (v) => typeof v === "boolean");
     if (!ok) fault("sprite with an unknown look or bad values");
     return ok;
   });
+
+  const { panels, bars } = checkPanels(raw, fault);
+  const musicTime = raw.musicTime;
+  if (musicTime !== undefined && !num(musicTime, 0, 3600)) fault("bad music time");
+  const music = raw.music;
+  const musicOk =
+    music === undefined || music === null || (typeof music === "string" && vocab.music.has(music));
+  if (!musicOk) fault("unknown music");
 
   // bullets: a few groups of one look each, positions inside the world and under the cap in all
   let bulletBudget = SCENE_CAPS.bullets;
@@ -361,6 +456,10 @@ export function checkFrameScene(raw: unknown, vocab: SceneVocabulary): Checked<F
       hud: common.hud,
       effects,
       sounds: common.sounds,
+      ...(panels.length ? { panels } : {}),
+      ...(bars.length ? { bars } : {}),
+      ...(num(musicTime, 0, 3600) ? { musicTime: musicTime as number } : {}),
+      ...(music !== undefined && musicOk ? { music: music as string | null } : {}),
       overlay: common.overlay,
     },
     faults,
