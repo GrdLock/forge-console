@@ -13,6 +13,12 @@ export const STATES = [
   "special",
   "sleep",
   "happy",
+  // poses for figures that fight, play or work up close (session 14b)
+  "kick",
+  "block",
+  "crouch",
+  "throw",
+  "down",
 ] as const;
 export type LookState = (typeof STATES)[number];
 

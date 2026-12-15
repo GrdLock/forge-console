@@ -490,13 +490,22 @@ export function coreTools(ctx: BuildContext, path: string): ToolDef[] {
         const r = await checkAndPlay(ctx, [id], false);
         if (!r.ok) return err(`Not accepted.\n${r.text}`);
         // a level over in seconds comes back once: the code may be fine, but it is no game yet
-        const short = r.reports.flatMap((x) => x.findings).find((x) => x.kind === "short");
-        if (short && ctx.submits <= 1) return err(`Not accepted yet: ${short.detail}.\n${r.text}`);
+        const short = tooShort(ctx, r.reports);
+        if (short) return err(`Not accepted yet: ${short}.\n${r.text}`);
         ctx.accepted = true;
         return { content: `Accepted.\n${r.text}\nYou are done; reply with "done".`, done: true };
       },
     },
   ];
+}
+
+/**
+ * Why a level the bot clears in seconds comes back, the first time only: some kinds of level are
+ * quick for a perfect player, and a level must never be lost over it.
+ */
+function tooShort(ctx: BuildContext, reports: readonly LevelReport[]): string | null {
+  if ((ctx.submits ?? 0) > 1) return null;
+  return reports.flatMap((r) => r.findings).find((f) => f.kind === "short")?.detail ?? null;
 }
 
 /** Runs the whole package's checks and the playtest of `levels`; plain text for the model. */
@@ -564,6 +573,8 @@ export function levelTools(ctx: BuildContext, path: string): ToolDef[] {
           return err(
             `Not accepted.${strict && !ctx.flatBlocks ? " A flat level is refused for now: make it longer, taller and richer as the findings say." : ""}\n${r.text}`,
           );
+        const short = tooShort(ctx, r.reports);
+        if (short) return err(`Not accepted yet: ${short}.\n${r.text}`);
         ctx.accepted = true;
         return { content: `Accepted.\n${r.text}\nYou are done; reply with "done".`, done: true };
       },

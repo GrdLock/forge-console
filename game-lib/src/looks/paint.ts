@@ -175,6 +175,10 @@ export function posePart(part: Part, state: LookState, t: number) {
     if (w.hold) rot += w.hold;
     if (w.x) ox = w.x[0] * Math.sin(w.x[1] * t);
     if (w.y) oy = w.y[0] * Math.sin(w.y[1] * t);
+    if (w.at) {
+      ox += w.at[0];
+      oy += w.at[1];
+    }
     if (w.sx) sx += w.sx[0] * Math.sin(w.sx[1] * t);
     if (w.sy) sy += w.sy[0] * Math.sin(w.sy[1] * t);
   }

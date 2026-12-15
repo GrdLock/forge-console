@@ -77,6 +77,8 @@ const wiggle = z
     sy: z.tuple([z.number().min(-1).max(1), z.number().min(0).max(40)]).optional(),
     /** A fixed extra rotation held in this state. */
     hold: z.number().min(-3.2).max(3.2).optional(),
+    /** A fixed move held in this state, in tiles (a crouch lowers the body, a kick leans it back). */
+    at: z.tuple([z.number().min(-5).max(5), z.number().min(-5).max(5)]).optional(),
   })
   .strict();
 export type Wiggle = z.infer<typeof wiggle>;
