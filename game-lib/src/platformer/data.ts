@@ -107,6 +107,20 @@ export const BACKGROUND_KINDS = [
   "sea-far",
   /** One of the package's images (`image`), repeated sideways (and up, in an aerial level). */
   "image",
+  /** Indoors (session 14): a back wall of blocks or panels filling the screen from `y` up. */
+  "wall",
+  /** Indoors and industrial: steel trusses across the screen at height `y`, with uprights. */
+  "girders",
+  /** Industrial: runs of pipe with joints and valves, across and down. */
+  "pipes",
+  /** Industrial: a skyline of tanks, chimneys and machine housings standing on `y`. */
+  "machines",
+  /** Castles, temples and halls: columns with arches between them. */
+  "pillars",
+  /** Underground: stalactites hanging from the top and a rocky ridge on `y`. */
+  "cave",
+  /** Towns: a skyline of buildings with lit windows. */
+  "city",
 ] as const;
 
 /** Where an aerial level's layer sits: under the ground (seen through open sky), low over it, or high above the planes. */

@@ -134,7 +134,7 @@ export const platformer: FamilyAdapter = {
       path: "data/backgrounds.json",
       schema: "backgrounds",
       required: true,
-      what: "the backgrounds, including one named map for the world map",
+      what: "the backgrounds, including one named map for the world map. Pick layer kinds that fit where each place is: indoors and industry (wall, girders, pipes, machines), castles and temples (pillars), underground (cave), towns (city), and the outdoor kinds (hills, mountains, trees, clouds, waves) only for places that are outside. Mountains behind a factory floor read as the wrong setting",
     },
     { path: "data/style.json", schema: "style2d", required: true, what: "the drawing style" },
     { path: "data/tuning.json", schema: "platformer.tuning", required: false, what: "the feel" },
@@ -211,4 +211,15 @@ export const platformer: FamilyAdapter = {
     return `the bot (running about 9 tiles a second, never hesitating) takes ${b.seconds[0]} to ${b.seconds[1]} s; at least ${b.routes} route(s) (a high and a low way, or a side path that rejoins); ${b.checkpoints} checkpoint(s); the run climbs or drops at least ${b.vertical} rows; at least ${b.mechanics} different mechanics met; the signature used in 4 places. A level that falls short is called flat. So build it long (roughly ${Math.round(b.seconds[0] * 9 * 1.3)} tiles of path or more) and tall`;
   },
   facts: ["lanternsInLevel", "coins", "enemies", "bossHearts"],
+  levelAdvice(level) {
+    const climbs =
+      /\b(climb|tower|shaft|stack|chimney|ascent|ascend|up|summit|spire|well|lift|elevator|cliff)/i.test(
+        `${level.name} ${level.setPiece} ${level.notes}`,
+      );
+    if (climbs)
+      return "This level goes up: build it tall and narrow (about 60 to 110 wide and 80 to 120 high), the start at the bottom and the goal at the top, every platform in reach of a jump. Call get_example with system climb first and follow its shape.";
+    return level.challenge >= 3
+      ? "Use the height: a level at this challenge must climb or drop the rows above. If it has to go up a long way, get_example with system climb shows a climb."
+      : "";
+  },
 };

@@ -30,6 +30,12 @@ function lighten(hex: string, amount: number): string {
   return `#${[(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => mix(c).toString(16).padStart(2, "0")).join("")}`;
 }
 
+function darken(hex: string, amount: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c: number) => Math.round(c * (1 - amount));
+  return `#${[(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => mix(c).toString(16).padStart(2, "0")).join("")}`;
+}
+
 function drawLayer(g: Graphics, layer: Layer): void {
   const r = rand((layer.seed ?? 1) + 7);
   const base = (layer.y ?? 0.9) * H;
@@ -213,6 +219,167 @@ function drawLayer(g: Graphics, layer: Layer): void {
     case "foreground":
       drawForeground(g, layer, r);
       break;
+    case "wall":
+    case "girders":
+    case "pipes":
+    case "machines":
+    case "pillars":
+    case "cave":
+    case "city":
+      drawIndoor(g, layer, r, base);
+      break;
+    default:
+      break;
+  }
+}
+
+/**
+ * Indoor, industrial and town layers (session 14), so a foundry, a castle hall, a cave or a city
+ * doesn't have to stand in front of hills. Flat shapes in the layer's colour with a lighter edge,
+ * like the other layers; the game's palette does the rest.
+ */
+function drawIndoor(g: Graphics, layer: Layer, r: () => number, base: number): void {
+  const color = layer.color;
+  const alpha = layer.alpha ?? 1;
+  const edge = lighten(color, 0.18);
+  const dark = darken(color, 0.3);
+  switch (layer.kind) {
+    case "wall": {
+      // big blocks in offset rows, each with a lit top edge
+      g.rect(0, 0, PERIOD, base).fill({ color, alpha });
+      const bh = 60 + Math.round(r() * 40);
+      const bw = bh * 2;
+      for (let y = base - bh, row = 0; y > -bh; y -= bh, row++) {
+        for (let x = row % 2 ? -bw / 2 : 0; x < PERIOD; x += bw) {
+          g.rect(x + 2, y + 2, bw - 4, 3).fill({ color: edge, alpha: alpha * 0.6 });
+          g.rect(x, y, 2, bh).fill({ color: dark, alpha: alpha * 0.5 });
+        }
+        g.rect(0, y, PERIOD, 2).fill({ color: dark, alpha: alpha * 0.5 });
+      }
+      break;
+    }
+    case "girders": {
+      const h = 34;
+      const top = base - h;
+      g.rect(0, top, PERIOD, 6).fill({ color, alpha });
+      g.rect(0, base - 6, PERIOD, 6).fill({ color, alpha });
+      for (let x = 0; x < PERIOD; x += 48) {
+        g.poly([x, base - 6, x + 6, base - 6, x + 30, top + 6, x + 24, top + 6]).fill({
+          color,
+          alpha,
+        });
+      }
+      for (let x = 80 + r() * 100; x < PERIOD; x += 380 + r() * 260) {
+        g.rect(x, base, 22, H - base).fill({ color, alpha });
+        g.rect(x, top - 4, 22, 4).fill({ color: edge, alpha });
+      }
+      g.rect(0, top, PERIOD, 2).fill({ color: edge, alpha });
+      break;
+    }
+    case "pipes": {
+      for (let k = 0; k < 3; k++) {
+        const y = base - k * (46 + r() * 30);
+        const w = 14 + r() * 12;
+        g.rect(0, y - w / 2, PERIOD, w).fill({ color, alpha });
+        g.rect(0, y - w / 2, PERIOD, 3).fill({ color: edge, alpha });
+        for (let x = r() * 200; x < PERIOD; x += 160 + r() * 200)
+          g.rect(x, y - w / 2 - 4, 10, w + 8).fill({ color: dark, alpha });
+      }
+      for (let x = 120 + r() * 200; x < PERIOD; x += 420 + r() * 300) {
+        const w = 16 + r() * 10;
+        g.rect(x, 0, w, base).fill({ color, alpha });
+        g.rect(x, 0, 3, base).fill({ color: edge, alpha });
+        g.circle(x + w / 2, base - 120 - r() * 200, w).fill({ color: dark, alpha });
+      }
+      break;
+    }
+    case "machines": {
+      let x = -40;
+      while (x < PERIOD + 40) {
+        const kind = r();
+        const w = 90 + r() * 140;
+        const h = 90 + r() * 200;
+        if (kind < 0.35) {
+          // a tank: a round-topped cylinder
+          g.rect(x, base - h, w, h).fill({ color, alpha });
+          g.ellipse(x + w / 2, base - h, w / 2, 16).fill({ color, alpha });
+          g.rect(x + w * 0.15, base - h, 4, h).fill({ color: edge, alpha: alpha * 0.7 });
+        } else if (kind < 0.65) {
+          // a chimney on a low housing
+          g.rect(x, base - h * 0.4, w, h * 0.4).fill({ color, alpha });
+          g.rect(x + w * 0.6, base - h - 60, 26, h + 60).fill({ color, alpha });
+          g.rect(x + w * 0.6 - 4, base - h - 64, 34, 8).fill({ color: edge, alpha });
+        } else {
+          // a housing with a stepped roof and a row of vents
+          g.rect(x, base - h, w, h).fill({ color, alpha });
+          g.rect(x + w * 0.2, base - h - 30, w * 0.5, 30).fill({ color, alpha });
+          for (let v = x + 12; v < x + w - 16; v += 18)
+            g.rect(v, base - h + 20, 8, 22).fill({ color: dark, alpha });
+        }
+        x += w + 10 + r() * 50;
+      }
+      g.rect(0, base, PERIOD, H - base).fill({ color, alpha });
+      break;
+    }
+    case "pillars": {
+      const gap = 260 + r() * 120;
+      const top = Math.max(40, base - 420);
+      g.rect(0, top - 40, PERIOD, 40).fill({ color, alpha });
+      g.rect(0, top - 4, PERIOD, 4).fill({ color: edge, alpha });
+      for (let x = 30; x < PERIOD; x += gap) {
+        const w = 46;
+        g.rect(x, top, w, base - top).fill({ color, alpha });
+        g.rect(x - 8, base - 18, w + 16, 18).fill({ color, alpha });
+        g.rect(x - 8, top, w + 16, 16).fill({ color, alpha });
+        g.rect(x + 6, top + 16, 4, base - top - 34).fill({ color: edge, alpha: alpha * 0.6 });
+        // an arch to the next pillar
+        const ax = x + w;
+        const aw = gap - w;
+        g.moveTo(ax, top + 16);
+        for (let t = 0; t <= 1.0001; t += 0.1)
+          g.lineTo(ax + aw * t, top + 16 + (1 - Math.sin(t * Math.PI)) * 60);
+        g.lineTo(ax + aw, top)
+          .lineTo(ax, top)
+          .closePath()
+          .fill({ color, alpha });
+      }
+      g.rect(0, base, PERIOD, H - base).fill({ color, alpha });
+      break;
+    }
+    case "cave": {
+      // the roof: stalactites from the top
+      g.rect(0, 0, PERIOD, 40).fill({ color, alpha });
+      for (let x = 0; x < PERIOD; x += 30 + r() * 60) {
+        const w = 24 + r() * 50;
+        const h = 40 + r() * 150;
+        g.poly([x, 40, x + w / 2, 40 + h, x + w, 40]).fill({ color, alpha });
+      }
+      // the ridge: a broken rocky line with stalagmites
+      g.moveTo(0, H);
+      for (let x = 0; x <= PERIOD; x += 40) g.lineTo(x, base - 30 - r() * 50);
+      g.lineTo(PERIOD, H).closePath().fill({ color, alpha });
+      for (let x = r() * 100; x < PERIOD; x += 140 + r() * 200) {
+        const h = 40 + r() * 80;
+        g.poly([x, base - 30, x + 14, base - 30 - h, x + 28, base - 30]).fill({ color, alpha });
+      }
+      break;
+    }
+    case "city": {
+      let x = -20;
+      while (x < PERIOD + 20) {
+        const w = 70 + r() * 110;
+        const h = 120 + r() * 280;
+        g.rect(x, base - h, w, h).fill({ color, alpha });
+        if (r() < 0.3) g.rect(x + w / 2 - 3, base - h - 40, 6, 40).fill({ color, alpha });
+        for (let wy = base - h + 16; wy < base - 20; wy += 26)
+          for (let wx = x + 10; wx < x + w - 14; wx += 20)
+            if (r() < 0.35)
+              g.rect(wx, wy, 8, 12).fill({ color: lighten(color, 0.55), alpha: alpha * 0.7 });
+        x += w + 6 + r() * 20;
+      }
+      g.rect(0, base, PERIOD, H - base).fill({ color, alpha });
+      break;
+    }
     default:
       break;
   }
