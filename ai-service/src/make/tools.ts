@@ -15,7 +15,15 @@ import { screenText } from "../safety/filter.ts";
 import type { Mode, ToolDef } from "../types.ts";
 import { assemble, missingFor } from "./assemble.ts";
 import type { Design } from "./design.ts";
-import { ART_FILES, ART_KINDS, type ArtKind, addStandIn, artLeft, storeArt } from "./art.ts";
+import {
+  ART_FILES,
+  ART_KINDS,
+  type ArtKind,
+  addStandIn,
+  artLeft,
+  settleArt,
+  storeArt,
+} from "./art.ts";
 import { type Draft, ENTRY } from "./draft.ts";
 import type { FamilyAdapter } from "./families/types.ts";
 import { levelIdOf } from "./families/types.ts";
@@ -183,7 +191,9 @@ export function buildTools(ctx: BuildContext): ToolDef[] {
       if (!ctx.writable(p)) return err(`This task doesn't write ${p}.`);
       const problems = dataProblems(schema, json, ctx.mode, p);
       if (problems.length) return err(problems.join("\n"));
+      const before = ctx.draft.files[p]?.value;
       ctx.draft.files[p] = { schema, value: json };
+      settleArt(ctx.draft, p, before);
       return ok(`Stored ${p}.`);
     },
   };
@@ -203,6 +213,7 @@ export function buildTools(ctx: BuildContext): ToolDef[] {
       const problems = dataProblems(file.schema, patched.value, ctx.mode, p);
       if (problems.length) return err(problems.join("\n"));
       ctx.draft.files[p] = { schema: file.schema, value: patched.value };
+      settleArt(ctx.draft, p, file.value);
       return ok(`Patched ${p}.`);
     },
   };
@@ -357,7 +368,8 @@ export function buildTools(ctx: BuildContext): ToolDef[] {
     writeText,
     writeCode,
     patchCode,
-    ...(ctx.family.ownCode ? [needArt] : [missing]),
+    needArt,
+    ...(ctx.family.ownCode ? [] : [missing]),
     ...(examples.length ? [getExample] : []),
   ];
 }
@@ -392,9 +404,7 @@ function artProblem(kind: ArtKind, id: string, entry: unknown, mode: Mode): stri
 
 /** The art task's tools: entries of the sheet, stored one by one, so one mistake costs one entry. */
 export function artTools(ctx: BuildContext): ToolDef[] {
-  const kinds = ART_KINDS.filter((k) =>
-    ctx.family.foundation.some((f) => f.path === ART_FILES[k].path),
-  );
+  const kinds = ctx.family.art;
   const leftText = () => {
     const left = artLeft(ctx.draft);
     return left.length

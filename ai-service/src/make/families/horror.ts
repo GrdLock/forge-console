@@ -78,6 +78,7 @@ export const horrorFamily: FamilyAdapter = {
     "What the bot holds you to",
     "Models (`models.json`)",
   ],
+  art: ["models"],
   schemas: [
     "models",
     "environments",

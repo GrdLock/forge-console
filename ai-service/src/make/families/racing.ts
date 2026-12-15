@@ -115,6 +115,7 @@ export const racing: FamilyAdapter = {
     "Controls",
     "The bot for racers",
   ],
+  art: ["looks", "models"],
   schemas: [
     "looks",
     "models",

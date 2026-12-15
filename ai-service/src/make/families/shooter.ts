@@ -43,6 +43,7 @@ export const shooterFamily: FamilyAdapter = {
     "What the build and the bot hold you to",
     "Rules of the world and screens",
   ],
+  art: ["looks", "themes", "backgrounds"],
   schemas: [
     "looks",
     "tiles",

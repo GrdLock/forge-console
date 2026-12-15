@@ -19,6 +19,7 @@ export const adventureFamily: FamilyAdapter = {
   signatures: adv.SIGNATURES,
   guideTrees: ["Top-down adventures"],
   guideSections: ["`looks.json`", "`tiles.json`", "`backgrounds.json`"],
+  art: ["looks", "themes", "backgrounds"],
   schemas: [
     "looks",
     "images",

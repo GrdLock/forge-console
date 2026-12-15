@@ -4,6 +4,7 @@
  * design. The model never sees a reference game whole; this is its skeleton instead.
  */
 import type { Bundle } from "@forge/game-lib";
+import type { ArtKind } from "../art.ts";
 import type { Design } from "../design.ts";
 import type { Draft, DraftFile } from "../draft.ts";
 
@@ -48,6 +49,11 @@ export interface FamilyAdapter {
   extraData?(path: string): string | null;
   /** Fills a new draft with what code can write from the design (session 14b). */
   skeleton?(design: Design, draft: Draft): void;
+  /**
+   * What the art task draws while the rules are written (session 14b). A family whose rules and
+   * environments are one piece of work (a track names its world's scenery sets) leaves them out.
+   */
+  readonly art: readonly ArtKind[];
   /** A level task may say the code can't do what its level needs (general games). */
   readonly ownCode?: boolean;
   /** The fewest levels a game of this family may keep. */

@@ -18,6 +18,7 @@ import {
   artPrompt,
   codeFixPrompt,
   corePrompt,
+  isArtFile,
   designPrompt,
   fixPrompt,
   foundationPrompt,
@@ -42,6 +43,7 @@ import {
   availableFamilies,
   type FamilyAdapter,
 } from "./families/index.ts";
+import { familySkeleton } from "./families/skeleton.ts";
 import { joinDrafts } from "./join.ts";
 import { levelFiles, levelIdOf } from "./families/types.ts";
 import { type Profile, type Step } from "./profiles.ts";
@@ -303,7 +305,8 @@ export function firstDraft(design: Design, mode: Mode, family: FamilyAdapter): D
     content: design.content,
   });
   draft.text["game.title"] = design.title;
-  family.skeleton?.(design, draft);
+  if (family.skeleton) family.skeleton(design, draft);
+  else familySkeleton(family, design, draft);
   return draft;
 }
 
@@ -512,34 +515,80 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
   };
   const cancelledNow = () => stop.aborted;
 
-  // 1. the first slice: a game of its own has its rules and its art made side by side; a family
-  // game has its foundation laid first
-  if (cp.stage === "foundation" && own) {
+  /** Draws what is still a stand-in, beside other work; what it doesn't get to stays on the list. */
+  const drawOn = async (name: string, base: Draft): Promise<Draft> => {
+    const left = artLeft(base);
+    const ctx = context(cloneDraft(base), (p) => isArtFile(family, p));
+    if (left.length)
+      await runIn(name, "art", false, ctx, artPrompt(design, family, left), artTools(ctx));
+    return ctx.draft;
+  };
+
+  /** One try at a level on a draft; the caller joins it to the game when it was accepted. */
+  const tryLevel = async (i: number, base: Draft, attempt: number, failure?: string) => {
+    const level = design.levels[i]!;
+    const path = pathOf(i);
+    const previous = levelFiles(base, family.levelSchema).at(-1)?.[0] ?? null;
+    const nextLevel = design.levels[i + 1];
+    const links = family.levelLinks?.(previous, path, nextLevel ? pathOf(i + 1) : null);
+    const ctx = context(
+      cloneDraft(base),
+      (p) =>
+        p === path ||
+        (!own &&
+          ((family.linksPrevious === true && p === previous) ||
+            family.foundation.some((f) => f.path === p && f.schema !== "style2d"))),
+    );
+    await runIn(
+      `level ${i + 1}`,
+      "level",
+      attempt > 0,
+      ctx,
+      own
+        ? ownLevelPrompt(design, level, i, path, ctx.draft, family, failure)
+        : levelPrompt(design, level, i, path, ctx.draft, family, links),
+      [
+        ...buildTools(ctx).filter(
+          (t) => !["write_code", "patch_code"].includes(t.name) && (!own || t.name !== "need_art"),
+        ),
+        ...levelTools(ctx, path),
+      ],
+    );
+    return ctx;
+  };
+
+  // 1. the first slice: the rules, then the first level on them, beside the art
+  if (cp.stage === "foundation") {
     emit({ kind: "foundation" });
     const base = cp.draft ? cloneDraft(cp.draft) : firstDraft(design, mode, family);
-    const artPaths = new Set(family.foundation.map((f) => f.path));
     const path = pathOf(0);
-    emit({ kind: "level", n: 1, of: total, name: design.levels[0]!.name });
 
-    const core = async (): Promise<Draft> => {
+    /** The rules, tried twice: the second try carries on from what the first one left. */
+    const rules = async (): Promise<Draft> => {
       let draft = cloneDraft(base);
       let failure: string | undefined;
       for (const stronger of [false, true]) {
         const ctx = context(
           draft,
           (p) =>
-            p === path ||
-            p.startsWith("src/") ||
-            (!artPaths.has(p) && family.extraData?.(p) === "custom.data"),
+            !isArtFile(family, p) &&
+            (own
+              ? p === path || p.startsWith("src/") || family.extraData?.(p) === "custom.data"
+              : family.foundation.some((f) => f.path === p) || p === ENTRY),
         );
-        const run = await runIn(
-          "core",
-          "core",
-          stronger,
-          ctx,
-          corePrompt(design, family, path, failure),
-          [...buildTools(ctx), ...coreTools(ctx, path)],
-        );
+        const run = own
+          ? await runIn("core", "core", stronger, ctx, corePrompt(design, family, path, failure), [
+              ...buildTools(ctx),
+              ...coreTools(ctx, path),
+            ])
+          : await runIn(
+              "foundation",
+              "foundation",
+              stronger,
+              ctx,
+              foundationPrompt(design, family, ctx.draft),
+              [...buildTools(ctx), ...foundationTools(ctx)],
+            );
         if (ctx.accepted) return ctx.draft;
         if (ctx.blocked && mode === "kid" && stronger)
           throw new AiError(
@@ -547,57 +596,50 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
             `The game's text was stopped by the safety filter: ${ctx.blocked.join(", ")}`,
             cp.cost,
           );
-        if (stronger) failedRun(run, cp.cost, "The game's first level did not come together");
-        draft = ctx.draft; // the second try carries on from what is there
+        if (stronger)
+          failedRun(
+            run,
+            cp.cost,
+            own
+              ? "The game's first level did not come together"
+              : "The game's foundation did not come together",
+          );
+        draft = ctx.draft;
         failure = ctx.lastFailure?.slice(0, 2000) ?? "it was not finished";
       }
       return draft;
     };
-    const art = async (): Promise<Draft> => {
-      const ctx = context(cloneDraft(base), (p) => artPaths.has(p));
-      await runIn(
-        "art",
-        "art",
-        false,
-        ctx,
-        artPrompt(design, family, artLeft(ctx.draft)),
-        artTools(ctx),
-      );
-      return ctx.draft; // what is not drawn yet stays on the list
-    };
-    const [rules, drawn] = (await together([core, art])) as [Draft, Draft];
-    save({ stage: "levels", draft: joinDrafts(base, [drawn, rules]), level: 1, built: [0] });
-    emit({ kind: "level-ready", n: 1, of: total });
-    await preview();
-  } else if (cp.stage === "foundation") {
-    emit({ kind: "foundation" });
-    let done: Draft | null = null;
-    for (const stronger of [false, true]) {
-      const ctx = context(
-        cp.draft ? cloneDraft(cp.draft) : firstDraft(design, mode, family),
-        (p) => family.foundation.some((f) => f.path === p) || p === ENTRY,
-      );
-      const run = await runIn(
-        "foundation",
-        "foundation",
-        stronger,
-        ctx,
-        foundationPrompt(design, family),
-        [...buildTools(ctx), ...foundationTools(ctx)],
-      );
-      if (ctx.accepted) {
-        done = ctx.draft;
-        break;
+    /** The rules and level 1 (a game of its own writes both at once). */
+    const playable = async (): Promise<{ draft: Draft; first: boolean }> => {
+      if (own) {
+        emit({ kind: "level", n: 1, of: total, name: design.levels[0]!.name });
+        return { draft: await rules(), first: true };
       }
-      if (ctx.blocked && mode === "kid" && stronger)
-        throw new AiError(
-          "blocked",
-          `The game's text was stopped by the safety filter: ${ctx.blocked.join(", ")}`,
-          cp.cost,
-        );
-      if (stronger) failedRun(run, cp.cost, "The game's foundation did not come together");
-    }
-    save({ stage: "levels", draft: done, level: 0, built: [] });
+      const draft = await rules();
+      emit({ kind: "level", n: 1, of: total, name: design.levels[0]!.name });
+      for (const attempt of [0, 1]) {
+        const ctx = await tryLevel(0, draft, attempt);
+        if (ctx.accepted) return { draft: ctx.draft, first: true };
+      }
+      return { draft, first: false };
+    };
+    const [made, drawn] = (await together<unknown>([playable, () => drawOn("art", base)])) as [
+      Awaited<ReturnType<typeof playable>>,
+      Draft,
+    ];
+    save({
+      stage: "levels",
+      draft: joinDrafts(base, [drawn, made.draft]),
+      level: 1,
+      built: made.first ? [0] : [],
+      dropped: made.first ? [] : [0],
+    });
+    emit(
+      made.first
+        ? { kind: "level-ready", n: 1, of: total }
+        : { kind: "level-dropped", n: 1, of: total },
+    );
+    if (made.first) await preview();
   }
 
   // 2. the other levels, several at once where they don't depend on each other
@@ -606,37 +648,10 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     const tried = new Map<number, string>();
 
     const makeLevel = async (i: number): Promise<void> => {
-      const level = design.levels[i]!;
-      const path = pathOf(i);
-      emit({ kind: "level", n: i + 1, of: total, name: level.name });
+      emit({ kind: "level", n: i + 1, of: total, name: design.levels[i]!.name });
       for (let attempt = 0; attempt < 2; attempt++) {
         const base = cp.draft!;
-        const previous = levelFiles(base, family.levelSchema).at(-1)?.[0] ?? null;
-        const nextLevel = design.levels[i + 1];
-        const links = family.levelLinks?.(previous, path, nextLevel ? pathOf(i + 1) : null);
-        const ctx = context(
-          cloneDraft(base),
-          (p) =>
-            p === path ||
-            (!own &&
-              ((family.linksPrevious === true && p === previous) ||
-                family.foundation.some((f) => f.path === p && f.schema !== "style2d"))),
-        );
-        await runIn(
-          `level ${i + 1}`,
-          "level",
-          attempt > 0,
-          ctx,
-          own
-            ? ownLevelPrompt(design, level, i, path, ctx.draft, family, tried.get(i))
-            : levelPrompt(design, level, i, path, ctx.draft, family, links),
-          [
-            ...buildTools(ctx).filter(
-              (t) => !own || !["write_code", "patch_code", "need_art"].includes(t.name),
-            ),
-            ...levelTools(ctx, path),
-          ],
-        );
+        const ctx = await tryLevel(i, base, attempt, tried.get(i));
         if (ctx.accepted) {
           // other levels may have been finished meanwhile: join this one to the game as it is now
           save({
@@ -649,7 +664,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
           return;
         }
         if (ctx.needsCode && !codeRequests.some((r) => r.index === i)) {
-          codeRequests.push({ index: i, level: levelIdOf(path), change: ctx.needsCode });
+          codeRequests.push({ index: i, level: levelIdOf(pathOf(i)), change: ctx.needsCode });
           return;
         }
         tried.set(i, ctx.lastFailure?.slice(0, 1500) ?? "it was not finished");
@@ -661,11 +676,9 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     /** Stand-ins left over from the slice, or asked for by the rules task. */
     const drawRest = async (): Promise<void> => {
       const base = cp.draft!;
-      const left = artLeft(base);
-      if (!left.length) return;
-      const ctx = context(cloneDraft(base), (p) => family.foundation.some((f) => f.path === p));
-      await runIn("art (rest)", "art", false, ctx, artPrompt(design, family, left), artTools(ctx));
-      save({ draft: joinDrafts(base, [cp.draft!, ctx.draft]) });
+      if (!artLeft(base).length) return;
+      const drawn = await drawOn("art (rest)", base);
+      save({ draft: joinDrafts(base, [cp.draft!, drawn]) });
     };
 
     const runLevels = async (wanted: readonly number[], extra: (() => Promise<void>)[] = []) => {
@@ -692,7 +705,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
 
     const left = () =>
       range(0, total).filter((i) => !built().includes(i) && !cp.dropped.includes(i));
-    await runLevels(left(), own ? [drawRest] : []);
+    await runLevels(left(), [drawRest]);
 
     if (codeRequests.length) {
       // the code is changed once, with every request together, and those levels are tried again

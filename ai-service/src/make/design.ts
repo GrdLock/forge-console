@@ -289,8 +289,23 @@ export function designProblems(
 /** What a game of its own must say before anyone can build it (and a family game must not). */
 function customProblems(design: Design, levelIds: ReadonlySet<string>): string[] {
   const c = design.custom;
-  if (design.family !== "custom")
-    return c ? ['"custom" is only for a game of its own (family custom); leave it out'] : [];
+  if (design.family !== "custom") {
+    const sheet = design.sheet;
+    const places =
+      dimensionOf(design) === "2d"
+        ? (sheet?.themes.length ?? 0) > 0 && (sheet?.backgrounds.length ?? 0) > 0
+        : (sheet?.environments.length ?? 0) > 0;
+    const out = places
+      ? []
+      : [
+          dimensionOf(design) === "2d"
+            ? 'give the "sheet" a theme and a background for each place in the game'
+            : 'give the "sheet" an environment for each place in the game',
+        ];
+    return c
+      ? [...out, '"custom" is only for a game of its own (family custom); leave it out']
+      : out;
+  }
   if (!c)
     return [
       'a game of its own needs "custom": dimension, camera, goal, controls, rules, mechanics, pilot and facts',

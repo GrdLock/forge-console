@@ -101,7 +101,7 @@ export function standIn(item: ArtItem, palette: readonly string[], n: number): u
     case "themes":
       return {
         styles: Object.fromEntries(
-          [1, 2, 3, 4, 5, 6].map((code) => {
+          Array.from({ length: 24 }, (_, i) => i + 1).map((code) => {
             const c = code === 1 ? shade(dark, 0.15) : (middle[(code + n) % middle.length] ?? own);
             return [String(code), { fill: c, edge: shade(c, -0.35), top: shade(c, 0.25) }];
           }),
@@ -173,6 +173,22 @@ export function storeArt(draft: Draft, kind: ArtKind, entries: Record<string, un
   draft.files[path] = { schema, value: { ...file, ...entries } };
   const art = { ...draft.art };
   for (const id of Object.keys(entries)) delete art[artKey(kind, id)];
+  draft.art = art;
+}
+
+/**
+ * Takes the entries of an art file that a task wrote itself (not through `write_art`) off the
+ * list: they are no longer the stand-ins of `before`.
+ */
+export function settleArt(draft: Draft, path: string, before: unknown): void {
+  const file = draft.files[path];
+  const kind = file && kindOfSchema(file.schema);
+  if (!kind || !draft.art) return;
+  const was = (before ?? {}) as Record<string, unknown>;
+  const now = (file.value ?? {}) as Record<string, unknown>;
+  const art = { ...draft.art };
+  for (const id of Object.keys(now))
+    if (JSON.stringify(now[id]) !== JSON.stringify(was[id])) delete art[artKey(kind, id)];
   draft.art = art;
 }
 

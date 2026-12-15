@@ -21,6 +21,15 @@ export function testDesign(over: Partial<Design> = {}): Design {
       lettering: { title: "pixel", body: "pixel" },
       look2d: { outline: 0, highlight: false, eye: "none", fx: "cartoon", pixel: 3 },
     },
+    sheet: {
+      looks: [],
+      themes: [{ id: "stone", what: "grey stone blocks" }],
+      backgrounds: [{ id: "dusk", what: "the valley at dusk" }],
+      models: [],
+      environments: [],
+      sounds: [],
+      songs: [],
+    },
     levels: [
       {
         id: "gate",

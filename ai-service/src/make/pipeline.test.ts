@@ -18,7 +18,15 @@ const profile = {
   parallel: 1,
 };
 
-/** The foundation task, written as the fixture's files. */
+const ART = ["data/looks.json", "data/tiles.json", "data/backgrounds.json"];
+
+/** The art task, which draws what the fixture's foundation has. */
+const artScript: TaskScript = () => [
+  ...ART.map((path): Call => ["write_data", { path, json: foundationDraft().files[path]!.value }]),
+  ["submit_art", {}],
+];
+
+/** The foundation task: the fixture's words (its code and style are written by the skeleton). */
 function foundationScript(
   mode: "adult" | "kid" = "adult",
   text?: Record<string, string>,
@@ -27,8 +35,7 @@ function foundationScript(
     const d = foundationDraft(mode);
     const calls: Call[] = [["write_text", { entries: { ...d.text, ...text } }]];
     for (const [path, f] of Object.entries(d.files))
-      calls.push(["write_data", { path, json: f.value }]);
-    calls.push(["write_code", { path: "src/main.ts", source: d.sources["src/main.ts"] }]);
+      if (!ART.includes(path)) calls.push(["write_data", { path, json: f.value }]);
     calls.push(["submit_foundation", {}]);
     return calls;
   };
@@ -58,7 +65,7 @@ const fixScript: TaskScript = () => [["submit_fix", {}]];
 describe("building a game package", () => {
   it("builds foundation, then each level, then checks, with events and checkpoints", async () => {
     const deps = scriptedDeps(
-      { foundation: foundationScript(), level: levelScript(), fix: fixScript },
+      { art: artScript, foundation: foundationScript(), level: levelScript(), fix: fixScript },
       inProcessPlaytester(),
     );
     const events: MakeEvent[] = [];
@@ -98,12 +105,23 @@ describe("building a game package", () => {
       "ready",
     ]);
     expect(checkpoints.at(-1)?.stage).toBe("done");
-    expect(deps.runs.map((r) => r.step)).toEqual(["foundation", "level", "level", "level"]);
+    expect(deps.runs.map((r) => r.step).filter((x) => x !== "art")).toEqual([
+      "foundation",
+      "level",
+      "level",
+      "level",
+    ]);
+    expect(deps.runs.filter((r) => r.step === "art")).toHaveLength(1);
+    expect(result.bundle.sources["src/main.ts"]).toContain(
+      'definePlatformer({ player: "knight" })',
+    );
+    expect(JSON.stringify(result.bundle.data["data/tiles.json"])).toContain("#4a4a52");
+    expect(result.report.warnings.filter((w) => /stand-in/.test(w))).toEqual([]);
   }, 120000);
 
   it("resumes from a checkpoint without redoing what was done", async () => {
     const first = scriptedDeps(
-      { foundation: foundationScript(), level: levelScript(), fix: fixScript },
+      { art: artScript, foundation: foundationScript(), level: levelScript(), fix: fixScript },
       inProcessPlaytester(),
     );
     const checkpoints: BuildCheckpoint[] = [];
@@ -138,6 +156,7 @@ describe("building a game package", () => {
     });
     const deps = scriptedDeps(
       {
+        art: artScript,
         foundation: foundationScript(),
         level: levelScript((id) => id === "02-stairs"),
         fix: fixScript,
@@ -161,6 +180,7 @@ describe("building a game package", () => {
   it("fails when too few levels work", async () => {
     const deps = scriptedDeps(
       {
+        art: artScript,
         foundation: foundationScript(),
         level: levelScript((id) => id !== "01-gate"),
         fix: fixScript,
@@ -175,6 +195,7 @@ describe("building a game package", () => {
   it("refuses a flat level on its early submits, then takes it with a warning", async () => {
     const deps = scriptedDeps(
       {
+        art: artScript,
         foundation: foundationScript(),
         level: (prompt) => [...levelScript()(prompt, false), ["submit_level", {}]],
         fix: fixScript,
@@ -195,7 +216,12 @@ describe("building a game package", () => {
   }, 120000);
 
   it("a near copy of an earlier game goes to the fix rounds, and fails the build if it stays", async () => {
-    const scripts = { foundation: foundationScript(), level: levelScript(), fix: fixScript };
+    const scripts = {
+      art: artScript,
+      foundation: foundationScript(),
+      level: levelScript(),
+      fix: fixScript,
+    };
     const first = await buildGame(scriptedDeps(scripts, inProcessPlaytester()), {
       design: testDesign(),
       mode: "adult",
@@ -232,6 +258,7 @@ describe("building a game package", () => {
       const deps = {
         ...scriptedDeps(
           {
+            art: artScript,
             foundation: foundationScript(mode),
             level: levelScript(),
             fix: fixScript,
@@ -268,6 +295,7 @@ describe("building a game package", () => {
       const deps = {
         ...scriptedDeps(
           {
+            art: artScript,
             foundation: foundationScript(),
             level: levelScript(),
             fix: fixScript,
@@ -312,7 +340,7 @@ describe("building a game package", () => {
     it("pictures that can't be taken skip the look check with a warning", async () => {
       const deps = {
         ...scriptedDeps(
-          { foundation: foundationScript(), level: levelScript(), fix: fixScript },
+          { art: artScript, foundation: foundationScript(), level: levelScript(), fix: fixScript },
           inProcessPlaytester(),
         ),
         snapshotter: { shoot: () => Promise.reject(new Error("no window")) },
@@ -328,7 +356,7 @@ describe("building a game package", () => {
 
     it("with no snapshotter there is no look check, and the report says so", async () => {
       const deps = scriptedDeps(
-        { foundation: foundationScript(), level: levelScript(), fix: fixScript },
+        { art: artScript, foundation: foundationScript(), level: levelScript(), fix: fixScript },
         inProcessPlaytester(),
       );
       const result = await buildGame(deps, { design: testDesign(), mode: "adult", profile });
@@ -338,7 +366,10 @@ describe("building a game package", () => {
   });
 
   it("stops when cancelled", async () => {
-    const deps = scriptedDeps({ foundation: foundationScript() }, inProcessPlaytester());
+    const deps = scriptedDeps(
+      { art: artScript, foundation: foundationScript() },
+      inProcessPlaytester(),
+    );
     const abort = new AbortController();
     abort.abort();
     await expect(
@@ -349,6 +380,7 @@ describe("building a game package", () => {
   it("kid mode: words the strict filter stops never reach the game, and the build fails", async () => {
     const deps = scriptedDeps(
       {
+        art: artScript,
         foundation: foundationScript("kid", { "ui.start": "Load the rifle" }),
         level: levelScript(),
       },

@@ -6,6 +6,7 @@
  */
 import { SCREEN_TEXT } from "@forge/game-lib";
 import { addSheet } from "../art.ts";
+import { styleFile } from "./skeleton.ts";
 import type { Design } from "../design.ts";
 import { type Draft, ENTRY } from "../draft.ts";
 import { type FamilyAdapter, levelFiles, levelIdOf } from "./types.ts";
@@ -30,35 +31,6 @@ export function controlKeys(design: Design): { button: string; key: string; does
     }
     return { button: c.button, key, does: c.does };
   });
-}
-
-/** `style.json` from the design's style. */
-export function styleFile(design: Design): Record<string, unknown> {
-  const look = design.style.look2d;
-  return {
-    ...(look
-      ? {
-          tiles: {
-            outline: look.outline,
-            highlight: look.highlight,
-            ...(look.pixel ? { rounding: 0 } : {}),
-          },
-          eye: look.eye,
-          fx: look.fx,
-          ...(look.pixel ? { pixel: { size: look.pixel } } : {}),
-        }
-      : {}),
-    text: {
-      title: { font: design.style.lettering.title },
-      heading: { font: design.style.lettering.title },
-      ...Object.fromEntries(
-        ["body", "menu", "hud", "story", "small"].map((r) => [
-          r,
-          { font: design.style.lettering.body },
-        ]),
-      ),
-    },
-  };
 }
 
 function skeleton(design: Design, draft: Draft): void {
@@ -122,6 +94,10 @@ function adapter(dimension: "2d" | "3d"): FamilyAdapter {
     extraData: (path) =>
       /^data\/[a-z0-9][a-z0-9-]{0,39}\.json$/.test(path) ? "custom.data" : null,
     skeleton,
+    art:
+      dimension === "2d"
+        ? ["looks", "themes", "backgrounds", "sounds", "songs"]
+        : ["looks", "models", "environments", "sounds", "songs"],
     ownCode: true,
     levelSchema: "custom.level",
     levelPath,

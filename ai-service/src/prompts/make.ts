@@ -98,7 +98,7 @@ export function designInstructions(): string {
     `## Built-in music\n${BUILTIN_MUSIC.join(", ")}\n\n## Built-in sounds\n${BUILTIN_SOUNDS.join(", ")}`,
     `## Designing a game
 
-Design the whole game before anything is built: a premise, a world, a small original cast, an art style with a palette of five to eight colours and its lettering, and an arc of levels. Each level has a challenge (1 for little kids to 5 hardest), one signature idea it is built around (used four times: safe, then with danger, then mixed with another idea, then a final test), a set piece (a chase, a climb, a timed race, a ride, a boss...) and a twist: what is new in it. The curve rises; each level adds something rather than repeating the last; the last level is a finale. Add one secret. Pick music from the built-in list. Say in "expect" what the request implies the game has, in the family's fact names where you know them (leave it empty if unsure).
+Design the whole game before anything is built: a premise, a world, a small original cast, an art style with a palette of five to eight colours and its lettering, and an arc of levels. Each level has a challenge (1 for little kids to 5 hardest), one signature idea it is built around (used four times: safe, then with danger, then mixed with another idea, then a final test), a set piece (a chase, a climb, a timed race, a ride, a boss...) and a twist: what is new in it. The curve rises; each level adds something rather than repeating the last; the last level is a finale. Add one secret. Pick music from the built-in list. Give the "sheet" for a family game too: its places (2D: a theme and a background for each different place; 3D: an environment for each) and a look (2D) or model (3D) for each foe, boss, person, vehicle and special thing of its own, with w, h (and d) that fit; leave sounds and songs empty, and leave out what the family draws itself (hearts, coins, signs, panels). The hero is the first of the cast, and its id is its look. Say in "expect" what the request implies the game has, in the family's fact names where you know them (leave it empty if unsure).
 
 propose_design takes the design as one object of exactly this shape (JSON Schema; no other keys, and every text within its maxLength):
 
@@ -219,21 +219,30 @@ export function foundationSummary(draft: Draft, family: FamilyAdapter): string {
 
 const designJson = (design: Design) => JSON.stringify(design);
 
-export function foundationPrompt(design: Design, family: FamilyAdapter): string {
+/** Files the art task writes while the rules are written. */
+export const isArtFile = (family: FamilyAdapter, path: string): boolean =>
+  path === "data/images.json" || family.art.some((k) => ART_FILES[k].path === path);
+
+export function foundationPrompt(design: Design, family: FamilyAdapter, draft: Draft): string {
   const files = family.foundation
+    .filter((f) => !isArtFile(family, f.path) && f.schema !== "style2d")
     .map((f) => `- ${f.path} (${f.schema})${f.required ? "" : " (optional)"}: ${f.what}`)
     .join("\n");
-  const hero = design.cast[0]?.id ?? "hero";
+  const ids = family.art.map((k) => {
+    const file = ART_FILES[k];
+    return `${k}: ${[...idsOf(draft, file.schema)].join(", ") || "(none yet)"}`;
+  });
   return `The game's design:\n${designJson(design)}
 
-Build the foundation: everything except the levels (each level gets its own task after this; the world map or order of levels is written for you).
+Build the game's rules: everything except the levels and the art (each level gets its own task after this; the world map or order of levels is written for you). Another task is drawing these right now, and plain stand-ins are in place, so name them freely:
+${ids.join("\n")}
+If the rules need one that isn't there (a foe's look, a vehicle's model, a boss), add it with need_art, saying what it looks like. src/main.ts and style.json are written.
 
 Files:
 ${files}
-- text.json: game.title and game.description first, the text keys the game shows itself (call missing to see them) and every name you will need
-- src/main.ts: export default ${family.define}({ ${[family.heroOption ? `${family.heroOption}: "${hero}"` : "", family.defineOptions ?? ""].filter(Boolean).join(", ")} }) and nothing else
+- text.json: the text keys the game shows itself (call missing to see them) and every name you will need
 
-Follow the design's style: its palette, lettering (style.json text roles) and look choices. Draw every look the game needs (the missing tool lists the ones its runtime draws) in that style. Call missing until nothing is missing, then submit_foundation.`;
+Write them all in as few turns as you can, side by side, then call missing until nothing is missing, then submit_foundation.`;
 }
 
 export function levelPrompt(
@@ -353,11 +362,11 @@ ${byKind
 
 ${
   family.dimension === "2d"
-    ? `Draw each look at the size given (its box is x from -w/2 to w/2 and y from -h to 0), filling that box, with enough shapes (6 to 20 for a character or a main piece, fewer for small things) to be clearly what it is, in the named style: light and dark sides, a readable outline shape, details. Characters have animated parts (legs, arms) for the states they use. Things of one set (gems, cards, units) must differ in both colour and shape. Looks must stand out from the backgrounds and themes behind them.${pixel ? " Pixel art: build looks from small square rects on an even grid, or draw them as pixels images in images.json (write_data) and show them with an image shape." : ""} Give the background depth with several layers that fit the place, calm behind the play area.`
+    ? `Draw each look at the size given, or where none is given the size the guide says or that fits (its box is x from -w/2 to w/2 and y from -h to 0), filling that box, with enough shapes (6 to 20 for a character or a main piece, fewer for small things) to be clearly what it is, in the named style: light and dark sides, a readable outline shape, details. Characters have animated parts (legs, arms) for the states they use. Things of one set (gems, cards, units) must differ in both colour and shape. Looks must stand out from the backgrounds and themes behind them.${pixel ? " Pixel art: build looks from small square rects on an even grid, or draw them as pixels images in images.json (write_data) and show them with an image shape." : ""} Give the background depth with several layers that fit the place, calm behind the play area.`
     : `Build each model from enough parts (6 to 24 for a main thing) to be clearly what it is, at the size given, standing on y 0 with its front toward +z (a ball or something that turns about itself is centred on y 0), in the named style and with fitting surfaces; use smooth for round things. Moving creatures have parts with roles (bob, sway, wiggle). Light each environment so the play area reads well: a bright enough ambient, fog that starts beyond where the player must see.`
 } Sounds are short and clear and not harsh (volume 0.2 to 0.6). A song is 8 to 24 bars (several patterns), with a bass, a tune and drums where they fit, in the mood of the game.
 
-When everything in the sheet is done, submit_art.`;
+Do it in as few turns as you can: all of a kind in one write_art call, several kinds side by side. When everything is done, submit_art.`;
 }
 
 /** The whole code, for a task that writes data for it. */

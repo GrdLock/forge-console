@@ -111,6 +111,7 @@ export const platformer: FamilyAdapter = {
     "Text keys the platformer needs",
     "Looks the platformer draws itself",
   ],
+  art: ["looks", "themes", "backgrounds"],
   schemas: [
     "looks",
     "images",
