@@ -1,0 +1,8 @@
+{
+  "goal": "versus",
+  "skill": 1,
+  "depth": 2,
+  "background": "evening",
+  "rows": ["m..w..s", ".......", "w.....w", ".......", "w.....w", ".......", "s..w..m"],
+  "stars": [220, 290, 370]
+}

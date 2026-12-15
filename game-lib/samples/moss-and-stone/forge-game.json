@@ -1,0 +1,52 @@
+{
+  "format": "game/1",
+  "id": "moss-and-stone",
+  "title": "Moss and Stone",
+  "description": "Grow and leap across a garden to win it from a stony rival.",
+  "dimension": "2d",
+  "family": "custom",
+  "library": "1.4",
+  "entry": "src/main.ts",
+  "modules": [
+    {
+      "path": "src/rules.ts"
+    },
+    {
+      "path": "src/main.ts"
+    }
+  ],
+  "data": {
+    "data/looks.json": {
+      "schema": "looks"
+    },
+    "data/tiles.json": {
+      "schema": "tiles"
+    },
+    "data/backgrounds.json": {
+      "schema": "backgrounds"
+    },
+    "data/levels/seedling.json": {
+      "schema": "custom.level"
+    },
+    "data/levels/stepping-stones.json": {
+      "schema": "custom.level"
+    },
+    "data/levels/the-pond.json": {
+      "schema": "custom.level"
+    },
+    "data/levels/old-wall.json": {
+      "schema": "custom.level"
+    },
+    "data/levels/the-gardener.json": {
+      "schema": "custom.level"
+    }
+  },
+  "assets": {},
+  "save": {
+    "maxBytes": 4096
+  },
+  "content": {
+    "scary": 0,
+    "violence": 0
+  }
+}

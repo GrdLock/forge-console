@@ -82,21 +82,21 @@ export class FlatTileLayer {
         if (!s) continue;
         const px = x * K;
         const py = y * K;
-        // cells of the same colour join into one area: only its outer corners are round and only
+        // cells of the same colour join into one area: only corners facing empty space are round and only
         // its outside has a strong edge, with a faint grid inside
         const same = (dx: number, dy: number) =>
           this.styles[String(this.at(x + dx, y + dy))]?.fill === s.fill;
+        const filled = (dx: number, dy: number) =>
+          this.styles[String(this.at(x + dx, y + dy))] !== undefined;
         const up = same(0, -1);
-        const down = same(0, 1);
         const left = same(-1, 0);
-        const right = same(1, 0);
         g.roundRect(px, py, K, K, r).fill({ color: s.fill });
         const square = (ox: number, oy: number) =>
           g.rect(px + ox, py + oy, r, r).fill({ color: s.fill });
-        if (up || left) square(0, 0);
-        if (up || right) square(K - r, 0);
-        if (down || left) square(0, K - r);
-        if (down || right) square(K - r, K - r);
+        if (filled(0, -1) || filled(-1, 0)) square(0, 0);
+        if (filled(0, -1) || filled(1, 0)) square(K - r, 0);
+        if (filled(0, 1) || filled(-1, 0)) square(0, K - r);
+        if (filled(0, 1) || filled(1, 0)) square(K - r, K - r);
         if (s.top && !up) g.rect(px + 2, py + 2, K - 4, 6).fill({ color: s.top, alpha: 0.85 });
         if (s.accent)
           g.circle(px + K / 2, py + K / 2, K * 0.09).fill({ color: s.accent, alpha: 0.5 });
@@ -105,10 +105,13 @@ export class FlatTileLayer {
             .moveTo(px + x0, py + y0)
             .lineTo(px + x1, py + y1)
             .stroke({ color: s.edge, width: inner ? 1 : 3, alpha: inner ? 0.45 : 1 });
-        line(up || left ? 0 : r, 0, up || right ? K : K - r, 0, up);
-        line(0, up || left ? 0 : r, 0, down || left ? K : K - r, left);
-        if (!down) line(left ? 0 : r, K, right ? K : K - r, K, false);
-        if (!right) line(K, up ? 0 : r, K, down ? K : K - r, false);
+        // edges shared by two cells are drawn once, by the lower or the right one
+        const open = (a: boolean, b: boolean) => (a || b ? 0 : r);
+        const [n, e, so, w] = [filled(0, -1), filled(1, 0), filled(0, 1), filled(-1, 0)];
+        line(open(n, w), 0, K - open(n, e), 0, up);
+        line(0, open(n, w), 0, K - open(so, w), left);
+        if (!so) line(open(so, w), K, K - open(so, e), K, false);
+        if (!e) line(K, open(n, e), K, K - open(so, e), false);
       }
     }
   }

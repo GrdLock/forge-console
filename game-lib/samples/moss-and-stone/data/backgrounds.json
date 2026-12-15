@@ -1,0 +1,86 @@
+{
+  "morning": {
+    "sky": ["#9fcfd8", "#e9efd2"],
+    "layers": [
+      {
+        "kind": "clouds",
+        "color": "#ffffff",
+        "factor": 0,
+        "y": 0.2,
+        "speed": 0.3,
+        "alpha": 0.5,
+        "seed": 2
+      },
+      {
+        "kind": "far-hills",
+        "color": "#9fc2a0",
+        "factor": 0,
+        "y": 0.75,
+        "seed": 4
+      },
+      {
+        "kind": "trees",
+        "color": "#5c8a66",
+        "factor": 0,
+        "y": 1,
+        "seed": 6
+      }
+    ]
+  },
+  "noon": {
+    "sky": ["#6db3d6", "#d6ecd8"],
+    "layers": [
+      {
+        "kind": "clouds",
+        "color": "#ffffff",
+        "factor": 0,
+        "y": 0.2,
+        "speed": 0.3,
+        "alpha": 0.5,
+        "seed": 2
+      },
+      {
+        "kind": "far-hills",
+        "color": "#83b596",
+        "factor": 0,
+        "y": 0.75,
+        "seed": 4
+      },
+      {
+        "kind": "trees",
+        "color": "#437a5b",
+        "factor": 0,
+        "y": 1,
+        "seed": 6
+      }
+    ]
+  },
+  "evening": {
+    "sky": ["#5a4b78", "#e79a78"],
+    "layers": [
+      {
+        "kind": "clouds",
+        "color": "#ffffff",
+        "factor": 0,
+        "y": 0.2,
+        "speed": 0.3,
+        "alpha": 0.5,
+        "seed": 2
+      },
+      {
+        "kind": "far-hills",
+        "color": "#7d5f7f",
+        "factor": 0,
+        "y": 0.75,
+        "seed": 4
+      },
+      {
+        "kind": "trees",
+        "color": "#3f3a5a",
+        "factor": 0,
+        "y": 1,
+        "seed": 6
+      }
+    ]
+  }
+}
