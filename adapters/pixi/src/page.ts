@@ -2,7 +2,7 @@
  * Runs a game package on a page: the worker, the library's page host, the Pixi renderer and the
  * pad. Used by the device's game page and by the 2D dev page, so both play a game the same way.
  */
-import type { Bundle } from "@forge/game-lib";
+import type { Bundle, InputKind } from "@forge/game-lib";
 import { type GameApi, type GameHost, createGameHost } from "@forge/game-lib/host";
 import { createPadReader } from "./input.ts";
 import { type PixiRenderer, createPixiRenderer } from "./renderer.ts";
@@ -26,6 +26,8 @@ export interface PackagePageOptions {
   readonly gentle?: boolean;
   /** Open the bot's test interface. Only a page whose host allowed the test hook passes true. */
   readonly testBridge?: boolean;
+  /** The input hints name before anything is pressed (the device page: "device"). */
+  readonly inputKind?: InputKind;
   /** Called when the host says the game has stopped (a worker failure, say). */
   readonly onStopped?: (message: string) => void;
   /** Dev log lines: why a game stopped, how long a level took to build. Never shown to a player. */
@@ -58,7 +60,7 @@ export async function runPackagePage(options: PackagePageOptions): Promise<Packa
     },
   });
   for (const p of renderer.problems) options.debug?.(p);
-  const pads = createPadReader();
+  const pads = createPadReader(window, options.inputKind);
   pads.onGesture(() => renderer.audio.unlock());
 
   const info = { fps: 0, stepMs: { mean: 0, max: 0 }, faults: 0 };

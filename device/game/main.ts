@@ -114,6 +114,8 @@ async function runPackage(bundle: Bundle): Promise<void> {
     gentle,
     // the bot's interface: for the test preload, and for the pictures' own pilot
     testBridge: testHook || shotsApi !== undefined,
+    // hints name the device's buttons from the start, not a PC keyboard's keys
+    inputKind: "device",
     api: {
       ready: () => api.ready(),
       save: (data) => api.save(data),

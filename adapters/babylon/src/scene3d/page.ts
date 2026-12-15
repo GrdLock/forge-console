@@ -3,7 +3,7 @@
  * renderer and the pad. Used by the device's game page and by the dev page, so both play a game
  * the same way. The 3D twin of the 2D adapter's `runPackagePage`.
  */
-import type { Bundle } from "@forge/game-lib";
+import type { Bundle, InputKind } from "@forge/game-lib";
 import { type GameApi, type GameHost, createGameHost } from "@forge/game-lib/host";
 import { Engine } from "@babylonjs/core/Engines/engine.js";
 import { createPadReader } from "../input/pad-reader.ts";
@@ -28,6 +28,8 @@ export interface PackagePage3dOptions {
   readonly gentle?: boolean;
   /** Open the bot's test interface. Only a page whose host allowed the test hook passes true. */
   readonly testBridge?: boolean;
+  /** The input hints name before anything is pressed (the device page: "device"). */
+  readonly inputKind?: InputKind;
   /** Called when the host says the game has stopped (a worker failure, say). */
   readonly onStopped?: (message: string) => void;
   /** Dev log lines: why a game stopped, how long a level took to build. Never shown to a player. */
@@ -112,7 +114,7 @@ export async function runPackagePage3d(options: PackagePage3dOptions): Promise<P
     ...(options.autoTier ? { autoTier: true } : {}),
     onTier: (t, why) => options.debug?.(`look tier now ${t} (${why})`),
   });
-  const pads = createPadReader();
+  const pads = createPadReader(window, options.inputKind);
   pads.onGesture(() => audio.unlock());
 
   const info = { fps: 0, stepMs: { mean: 0, max: 0 }, faults: 0 };

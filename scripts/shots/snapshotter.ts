@@ -114,6 +114,18 @@ export function playwrightSnapshotter(options: { port?: number } = {}): Snapshot
             },
             [shot.level, pads] as const,
           );
+          await page.evaluate(() => {
+            const g = globalThis as never as {
+              dispatchEvent(e: unknown): void;
+              KeyboardEvent: new (type: string, init: { code: string }) => unknown;
+              document: { querySelectorAll(s: string): { style: { display: string } }[] };
+            };
+            // hints as the handheld shows them: a synthetic press (an unused key) says "device"
+            g.dispatchEvent(new g.KeyboardEvent("keydown", { code: "F24" }));
+            g.dispatchEvent(new g.KeyboardEvent("keyup", { code: "F24" }));
+            // and none of the dev page's own lines (fps, faults)
+            for (const el of g.document.querySelectorAll("#debug, .debug")) el.style.display = "none";
+          });
           await page.waitForTimeout(300);
           await page.evaluate(() =>
             (globalThis as never as { __forge: Forge }).__forge.renderer?.textures?.flush(),

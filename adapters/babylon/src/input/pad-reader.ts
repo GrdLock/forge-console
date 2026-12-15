@@ -18,13 +18,17 @@ export interface PadReader {
 
 const GAME_KEYS = new Set(BUTTONS.flatMap((b) => KEYBOARD_KEYS[b]));
 
-export function createPadReader(target: Window = window): PadReader {
+/**
+ * `start` is the input hints name before anything is pressed: "device" on the handheld (whose
+ * buttons arrive as synthetic presses), "keyboard" on a PC page.
+ */
+export function createPadReader(target: Window = window, start: InputKind = "keyboard"): PadReader {
   const keys = new Set<string>();
   // A key pressed and released between two frames (a quick tap, or a synthetic press that goes
   // down and up in one go) is still a press: it is held for the next read.
   const tapped = new Set<string>();
   const gestures: (() => void)[] = [];
-  let kind: InputKind = "keyboard";
+  let kind: InputKind = start;
   let padWas = "";
   const gesture = () => gestures.forEach((fn) => fn());
   target.addEventListener("keydown", (e) => {
