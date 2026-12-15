@@ -27,8 +27,13 @@ function serveSockets(): void {
     return answer.data;
   };
   const status = () => ({ online: readNetwork("/sys").connected });
+  // what the art check passed goes straight to the guard, never by way of a session
+  const stampArt = async (stamp: unknown): Promise<void> => {
+    const answer = (await guard.send({ type: "art.stamp", stamp })) as { ok?: unknown };
+    if (answer?.ok !== true) throw new Error("the guard refused");
+  };
   for (const mode of MODES)
-    serveChannel(serverOnFd(fds[mode]), serveAi(fixedResolver(mode, access), { status }));
+    serveChannel(serverOnFd(fds[mode]), serveAi(fixedResolver(mode, access), { status, stampArt }));
   log("ready");
 }
 

@@ -46,6 +46,7 @@ import {
 import { familySkeleton } from "./families/skeleton.ts";
 import { joinDrafts } from "./join.ts";
 import { levelFiles, levelIdOf } from "./families/types.ts";
+import type { Look, StampArt } from "./artcheck/index.ts";
 import { type Artist, type Dressed, studioFor } from "./studio.ts";
 import { type Profile, type Step } from "./profiles.ts";
 import REFERENCE_PRINTS from "../examples/fingerprints.json" with { type: "json" };
@@ -177,6 +178,8 @@ export interface BuildOptions {
   readonly onEvent?: (event: MakeEvent) => void;
   readonly onCheckpoint?: (checkpoint: BuildCheckpoint) => void;
   readonly onPreview?: (preview: Preview) => void;
+  /** Kid mode: keeps word of the picture files the art check passed. Without it there are none. */
+  readonly onChecked?: StampArt;
   readonly signal?: AbortSignal;
   /** Fingerprints of the other games made on this console (the reference games are always in). */
   readonly others?: readonly Fingerprint[];
@@ -499,6 +502,22 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     mode,
     profile: profile.id,
     ...(options.request ? { request: options.request } : {}),
+    ...(deps.vision !== false && options.onChecked
+      ? {
+          onChecked: options.onChecked,
+          look: async (r: Parameters<Look>[0]) => {
+            const { record: done } = await task(deps, "art check", "look", false, {
+              system: { stable: r.system, extra: "" },
+              prompt: r.prompt,
+              images: r.images,
+              tools: r.tools,
+              budget: profile.budgets.look,
+              signal: stop,
+            });
+            record(done);
+          },
+        }
+      : {}),
   });
 
   /**
@@ -523,7 +542,8 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
       }
       const look = cp.firstLook?.art === art ? cp.firstLook.verdict : null;
       const ok = mode === "adult" || kidMayPreview(look);
-      const dressed = await studio.dress(draft, PREVIEW_WAIT_MS);
+      // a kid's first play is the plain game: pictures join once they were checked
+      const dressed = mode === "adult" ? await studio.dress(draft, PREVIEW_WAIT_MS) : undefined;
       options.onPreview?.({ bundle: dressed?.bundle ?? ready.bundle, levels, of: total, look });
       if (ok && !handedOut) {
         handedOut = true;
@@ -761,6 +781,8 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
   let lookWarnings: string[] = [];
   let pictures: string[] = [];
   let dressed: Dressed | undefined;
+  /** Set when a kid's game looked wrong with its pictures on: it goes on without them. */
+  let plain = false;
   for (;;) {
     cancelled();
     emit({ kind: "checking", what: "package" });
@@ -776,7 +798,10 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     );
     let lookProblems: string[] = [];
     if (checked.problems.length === 0 && checked.bundle)
-      dressed = await studio.dress(cp.draft!, FINAL_WAIT_MS);
+      dressed =
+        plain || (mode !== "adult" && !lookable)
+          ? undefined
+          : await studio.dress(cp.draft!, FINAL_WAIT_MS);
     if (checked.problems.length === 0 && checked.bundle && lookable) {
       emit({ kind: "looking" });
       const levels = levelFiles(cp.draft!, family.levelSchema).map(([p]) => levelIdOf(p));
@@ -790,6 +815,11 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
       verdict = seen.verdict;
       if (pictures.length === 0)
         lookWarnings = [`no pictures could be taken, so the look was not checked${noPictures}`];
+      // pictures that pass one by one can still add up to something else
+      if (mode === "kid" && dressed && !(verdict && kidMayPreview(verdict))) {
+        plain = true;
+        continue;
+      }
       if (verdict) {
         const found = verdictFindings(verdict, mode, own);
         lookProblems = found.problems;

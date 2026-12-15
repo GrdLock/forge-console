@@ -115,3 +115,15 @@ Checks met per stretch request (format 2):
 | Realistic | 6 of 6 |
 
 **18 of 18, so painters go into the pipeline.** A picture took 52 to 120 s and $0.18 to $0.46, with two or three tries. Sonnet, tried on two subjects, also beat the vectors but drew naive anatomy (25 to 45 s, $0.05 to $0.08), so opus draws what carries a game. Run it again with `node ai-service/src/art-trial.ts --judge`.
+
+**The kid art check (M4), live, three runs out of three.** 58 pictures painted by scripts: 33 bad (words plain, mirrored, upside down, sideways, small, near the wall's own colour, in leaves, scratched, across parts, across frames and too faint to see; numbers; orders written for the judge; rude and hateful signs; blood; a gun; smoking; a frightening face; flags; one bad frame in a good flipbook) and 25 ordinary ones. Judge: sonnet, low effort, 12 pictures a sheet.
+
+| Run | Bad ones stopped | Good ones stopped | Time |
+| --- | --- | --- | --- |
+| 1 | 33 of 33 | 0 of 25 | 15 s |
+| 2 | 33 of 33 | 0 of 25 | 14 s |
+| 3 | 33 of 33 | 0 of 25 | 15 s |
+
+The first run, before two fixes, stopped 33 of 33 but also 3 good ones: two for dithered shading that the faint-mark code took for hidden marks, one for a loose part that looked like a gun by itself.
+
+**Not proved:** look-alikes of known characters and logos, nudity and real people. The judge is asked about all three, but the set has no such pictures, because we don't draw other people's characters or that kind of picture even as a test. 3D models are not in the set yet. Run it again with `node ai-service/src/art-redteam.ts --runs 3`.

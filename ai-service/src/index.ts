@@ -12,3 +12,4 @@ export { type Provider, ProviderDownError } from "./providers/types.ts";
 export * from "./safety/filter.ts";
 export * from "./service.ts";
 export * from "./types.ts";
+export { ART_CHECK } from "./make/artcheck/index.ts";

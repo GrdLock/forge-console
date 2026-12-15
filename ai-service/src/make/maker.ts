@@ -28,6 +28,7 @@ import type { Fingerprint } from "./variety.ts";
 import type { Snapshotter } from "./look.ts";
 import { painterPool } from "../art/runner.ts";
 import { pictureStore } from "../art/store.ts";
+import type { StampArt } from "./artcheck/index.ts";
 import type { Artist } from "./studio.ts";
 import { CLAUDE_IDS, type Profile, type Step, profileFor } from "./profiles.ts";
 
@@ -96,6 +97,8 @@ export interface Maker {
       readonly request?: string;
       /** Pictures for this build's look check (a job asks the shell for them). */
       readonly snapshotter?: Snapshotter;
+      /** Keeps word of the files the art check passed in a kid's game. */
+      readonly onChecked?: StampArt;
       /** Called with the game so far each time more of it can be played. */
       readonly onPreview?: (preview: Preview) => void;
     },
@@ -206,6 +209,7 @@ export function createMaker(config: MakerConfig): Maker {
         ...(options.others ? { others: options.others } : {}),
         ...(options.request ? { request: options.request } : {}),
         ...(options.onPreview ? { onPreview: options.onPreview } : {}),
+        ...(options.onChecked ? { onChecked: options.onChecked } : {}),
       });
     },
   };

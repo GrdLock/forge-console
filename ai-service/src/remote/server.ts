@@ -16,6 +16,7 @@ import { type AiService, type AiServiceConfig, createAiService } from "../servic
 import { AiError, type Mode, normalizeMode } from "../types.ts";
 import type { AiResponse, AiStatus } from "./protocol.ts";
 import { designSchema } from "../make/design.ts";
+import type { StampArt } from "../make/artcheck/index.ts";
 import { type Jobs, createJobs } from "../make/jobs.ts";
 import { type Maker, type MakerConfig, createMaker } from "../make/maker.ts";
 import type { BuildCheckpoint } from "../make/pipeline.ts";
@@ -111,6 +112,8 @@ export interface ServeOptions {
   readonly status?: () => AiStatus;
   /** The builds this server runs (one set per server). */
   readonly jobs?: Jobs;
+  /** Tells the guard which picture files the art check passed, where this process can reach it. */
+  readonly stampArt?: StampArt;
 }
 
 const MAKE_OPS = new Set([
@@ -200,14 +203,14 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
         // a checkpoint is the shell's copy of this mode's own build; one from another mode is
         // refused by the pipeline, and its package is checked again in full before it is ready
         if (cp !== undefined && (!isRecord(cp) || cp.v !== 1 || cp.mode !== mode)) return null;
-        const id = jobs.start(maker, mode, {
+        const job = {
           design: design.data,
           ...(text(message.request) ? { request: message.request } : {}),
           ...(profile ? { profile } : {}),
           ...(cp ? { checkpoint: cp as unknown as BuildCheckpoint } : {}),
           others: fingerprintsOf(message.others),
-        });
-        return { id };
+        };
+        return { id: jobs.start(maker, mode, job, options.stampArt) };
       }
       case "make.poll":
         if (!isId(message.id) || typeof message.after !== "number") return null;

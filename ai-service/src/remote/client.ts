@@ -129,6 +129,11 @@ export interface JobPollData {
     readonly bundle: unknown;
     readonly shots: readonly unknown[];
   };
+  /**
+   * Files the art check passed in this build, for the guard, where the shell holds the guard
+   * itself (a PC). In the OS image the service tells the guard and this isn't here.
+   */
+  readonly stamps?: readonly { readonly checkVersion: number; readonly assets: string[] }[];
   /** The game so far (session 14b): how many of its levels it holds, and what the look check said. */
   readonly preview?: {
     readonly bundle: unknown;

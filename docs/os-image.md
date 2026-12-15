@@ -173,6 +173,6 @@ CI does not build images. `tests/os.test.ts` checks what must stay true without 
 
 ## Before AI-written code runs on the device
 
-**Required, and not done yet.** Two child processes of the AI service run code the AI wrote: the playtest child and, from session 15, the painter child (pictures and models). On a PC each runs under SES with nothing of the host in reach, with no keys in its environment, and with limits on time and memory. On the device both must also run **inside bubblewrap**: no network, the system read-only, nothing of `/data`, one process, as RetroArch does. Until that is wired up and proved by `pnpm os:test <target> wall`, games must not be made on a real console.
+**Required, and not done yet.** Two child processes of the AI service run code the AI wrote: the playtest child and, from session 15, the painter child (pictures and models). On a PC each runs under SES with nothing of the host in reach, with no keys in its environment, and with limits on time and memory. On the device both must also run **inside bubblewrap**: no network, the system read-only, nothing of `/data`, one process, as RetroArch does. Until that is wired up and proved by `pnpm os:test <target> wall`, games must not be made on a real console. The packaged app (`device/scripts/build.ts`) doesn't bundle the two child entry files yet either, so that has to come first.
 
 Both children are started by one function, `startSandbox` in `ai-service/src/sandbox/launch.ts`, so it is one change. A child talks to the service over its parent's IPC channel only.

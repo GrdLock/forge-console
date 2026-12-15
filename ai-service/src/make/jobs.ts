@@ -8,6 +8,7 @@
 import { createHash } from "node:crypto";
 import type { Bundle } from "@forge/game-lib";
 import { AiError, type Cost, type Mode, NO_COST } from "../types.ts";
+import type { ArtStamp, StampArt } from "./artcheck/index.ts";
 import type { Design } from "./design.ts";
 import type { MakeEvent } from "./events.ts";
 import type { Shot, Snapshotter } from "./look.ts";
@@ -41,6 +42,8 @@ export interface JobPoll {
   };
   /** The game so far, when there is a newer one since the last poll (the shell stores it). */
   readonly preview?: Preview;
+  /** Files the art check passed, when nobody here could tell the guard. Every poll repeats them. */
+  readonly stamps?: readonly ArtStamp[];
   readonly result?: BuildResult;
   readonly error?: { readonly kind: string; readonly message: string; readonly cost: Cost };
 }
@@ -66,6 +69,8 @@ interface Job {
   result?: BuildResult;
   error?: { kind: string; message: string; cost: Cost };
   readonly abort: AbortController;
+  /** Files the art check passed that the shell has to hand to the guard. */
+  readonly stamps: ArtStamp[];
   /** Pictures a poll has named, by hash. */
   readonly pieces: Map<string, string>;
   finishedAt?: number;
@@ -93,7 +98,8 @@ function light(j: Job, bundle: Bundle): LightBundle {
 }
 
 export interface Jobs {
-  start(maker: Maker, mode: Mode, start: JobStart): string;
+  /** `stamp` tells the guard what the art check passed; left out, the polls carry it. */
+  start(maker: Maker, mode: Mode, start: JobStart, stamp?: StampArt): string;
   poll(id: string, mode: Mode, after: number): JobPoll;
   /** Part of a picture a poll named, from a place in it. */
   piece(id: string, mode: Mode, hash: string, from: number): { data: string };
@@ -122,7 +128,7 @@ export function createJobs(options: { now?: () => number; newId?: () => string }
   };
 
   return {
-    start(maker, mode, start) {
+    start(maker, mode, start, stamp) {
       sweep();
       const id = newId();
       const job: Job = {
@@ -133,6 +139,7 @@ export function createJobs(options: { now?: () => number; newId?: () => string }
         checkpointSent: true,
         abort: new AbortController(),
         pieces: new Map(),
+        stamps: [],
       };
       jobs.set(id, job);
       const snapshotter: Snapshotter = {
@@ -160,6 +167,7 @@ export function createJobs(options: { now?: () => number; newId?: () => string }
           signal: job.abort.signal,
           snapshotter,
           onEvent: (e) => job.events.push(e),
+          onChecked: stamp ?? (async (s) => void job.stamps.push(s)),
           onPreview: (p) => {
             job.preview = p;
           },
@@ -209,6 +217,7 @@ export function createJobs(options: { now?: () => number; newId?: () => string }
             }
           : {}),
         ...(j.preview ? { preview: { ...j.preview, bundle: light(j, j.preview.bundle) } } : {}),
+        ...(j.stamps.length ? { stamps: j.stamps } : {}),
         ...(j.result ? { result: { ...j.result, bundle: light(j, j.result.bundle) } } : {}),
         ...(j.error ? { error: j.error } : {}),
       };

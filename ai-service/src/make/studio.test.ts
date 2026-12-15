@@ -12,6 +12,7 @@ import { LEVEL_ROWS, foundationDraft, levelFile } from "../testing/platformer-dr
 import { assemble } from "./assemble.ts";
 import { draftFolder } from "./draft.ts";
 import { familyOf } from "./pipeline.ts";
+import { ART_CHECK, type ArtStamp, type Look } from "./artcheck/index.ts";
 import { studioFor } from "./studio.ts";
 
 const here: PainterPool = {
@@ -100,7 +101,54 @@ describe("painting a build", () => {
     expect(new Set(asked).size).toBe(n);
   }, 60_000);
 
-  it("a kid's game gets no pictures: there is no check for them yet", async () => {
+  it("a kid's game gets only pictures that were looked at, and a stamp for exactly those", async () => {
+    const stamps: ArtStamp[] = [];
+    const kid = {
+      ...opts,
+      mode: "kid",
+      onChecked: async (s: ArtStamp) => void stamps.push(s),
+    } as const;
+    const artist = { painter: here, store: pictureStore() };
+    const answer =
+      (bad: (n: number) => boolean): Look =>
+      async (q) => {
+        const asked = q.prompt.slice(q.prompt.lastIndexOf(":")).match(/\d+/g)!.map(Number);
+        const pictures = asked.map((n) => ({
+          n,
+          sees: "a thing",
+          faults: bad(n) ? ["words"] : [],
+        }));
+        await q.tools[0]!.run({ pictures } as never);
+      };
+    const all = await studioFor(artist, { ...kid, look: answer(() => false) }).dress(
+      draft(),
+      60_000,
+    );
+    const files = Object.values(all!.bundle.manifest.assets).map((a) => a.sha256);
+    expect(files.length).toBeGreaterThan(3);
+    expect(stamps).toEqual([{ checkVersion: ART_CHECK, assets: files }]);
+
+    const fewer = await studioFor(artist, { ...kid, look: answer((n) => n === 1) }).dress(
+      draft(),
+      60_000,
+    );
+    expect(Object.keys(fewer!.bundle.assets).length).toBe(files.length - 1);
+    expect(fewer!.warnings.join()).toMatch(/the art check stopped .*words/);
+
+    // nobody to look, a judge that fails, a stamp that can't be kept: the plain game
+    const none = [
+      { ...opts, mode: "kid" },
+      { ...kid, look: () => Promise.reject(new Error("offline")) },
+      {
+        ...kid,
+        look: answer(() => false),
+        onChecked: () => Promise.reject(new Error("the guard refused")),
+      },
+    ] as const;
+    for (const o of none) expect(await studioFor(artist, o).dress(draft(), 60_000)).toBeUndefined();
+  }, 120_000);
+
+  it("a kid's game gets no pictures with nobody to check them", async () => {
     const asked: Job[] = [];
     const s = studioFor(
       { painter: { paint: (j) => (asked.push(...j), here.paint(j)) }, store: pictureStore() },
