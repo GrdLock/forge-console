@@ -118,12 +118,14 @@ const MAKE_OPS = new Set([
   "make.design",
   "make.start",
   "make.poll",
+  "make.piece",
   "make.cancel",
   "make.shots",
   "make.jobs",
 ]);
 const shortText = (v: unknown, max: number): v is string =>
   typeof v === "string" && v.length <= max;
+const isHash = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{64}$/.test(v);
 const isId = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9-]{1,60}$/.test(v);
 
 function answersOf(v: unknown): { question: string; answer: string }[] | null {
@@ -210,6 +212,10 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
       case "make.poll":
         if (!isId(message.id) || typeof message.after !== "number") return null;
         return jobs.poll(message.id, mode, Math.floor(message.after));
+      case "make.piece":
+        if (!isId(message.id) || !isHash(message.hash) || typeof message.from !== "number")
+          return null;
+        return jobs.piece(message.id, mode, message.hash, message.from);
       case "make.cancel":
         if (!isId(message.id)) return null;
         jobs.cancel(message.id, mode);

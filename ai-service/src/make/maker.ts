@@ -26,6 +26,9 @@ import {
 import type { MakeEvent } from "./events.ts";
 import type { Fingerprint } from "./variety.ts";
 import type { Snapshotter } from "./look.ts";
+import { painterPool } from "../art/runner.ts";
+import { pictureStore } from "../art/store.ts";
+import type { Artist } from "./studio.ts";
 import { CLAUDE_IDS, type Profile, type Step, profileFor } from "./profiles.ts";
 
 export interface MakerConfig {
@@ -37,6 +40,8 @@ export interface MakerConfig {
   readonly playtester?: Playtester;
   /** Pictures for the look check (Playwright on a PC, a hidden window on the device). */
   readonly snapshotter?: Snapshotter;
+  /** Paints the pictures; `false` keeps the vector looks (`--no-art`). */
+  readonly artist?: Artist | false;
   /** For tests: build runners some other way. */
   readonly createRunner?: (choice: ProviderChoice, keys: KeySource) => Runner;
 }
@@ -100,6 +105,10 @@ export interface Maker {
 export function createMaker(config: MakerConfig): Maker {
   const make = config.createRunner ?? createRunner;
   const playtester = config.playtester ?? childPlaytester();
+  const artist =
+    config.artist === false
+      ? undefined
+      : (config.artist ?? { painter: painterPool(), store: pictureStore() });
 
   const depsFor = (
     profile: Profile,
@@ -108,6 +117,7 @@ export function createMaker(config: MakerConfig): Maker {
     let last = "";
     return {
       playtester,
+      ...(artist ? { artist } : {}),
       ...(snapshotter ? { snapshotter } : {}),
       // a local model sees no pictures unless it was set up as a vision model
       vision: config.main.id !== "ollama",

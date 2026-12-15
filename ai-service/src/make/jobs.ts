@@ -5,6 +5,7 @@
  * started it and only that mode can see it. Pictures for the look check are asked of the shell
  * the same way: the poll says what to shoot, and the shell answers with `shots`.
  */
+import { createHash } from "node:crypto";
 import type { Bundle } from "@forge/game-lib";
 import { AiError, type Cost, type Mode, NO_COST } from "../types.ts";
 import type { Design } from "./design.ts";
@@ -65,6 +66,8 @@ interface Job {
   result?: BuildResult;
   error?: { kind: string; message: string; cost: Cost };
   readonly abort: AbortController;
+  /** Pictures a poll has named, by hash. */
+  readonly pieces: Map<string, string>;
   finishedAt?: number;
 }
 
@@ -72,9 +75,28 @@ interface Job {
 const KEEP_MS = 30 * 60 * 1000;
 const SHOTS_TIMEOUT_MS = 5 * 60 * 1000;
 
+/** The longest part of a picture in one answer, in characters. */
+export const PIECE_CHARS = 1024 * 1024;
+
+/** A bundle as it is sent: its pictures stay here, named by hash, to be asked for in pieces. */
+export type LightBundle = Bundle & {
+  readonly pieces: Readonly<Record<string, { readonly hash: string; readonly size: number }>>;
+};
+function light(j: Job, bundle: Bundle): LightBundle {
+  const pieces: Record<string, { hash: string; size: number }> = {};
+  for (const [id, data] of Object.entries(bundle.assets)) {
+    const hash = createHash("sha256").update(data).digest("hex");
+    j.pieces.set(hash, data);
+    pieces[id] = { hash, size: data.length };
+  }
+  return { ...bundle, assets: {}, pieces };
+}
+
 export interface Jobs {
   start(maker: Maker, mode: Mode, start: JobStart): string;
   poll(id: string, mode: Mode, after: number): JobPoll;
+  /** Part of a picture a poll named, from a place in it. */
+  piece(id: string, mode: Mode, hash: string, from: number): { data: string };
   cancel(id: string, mode: Mode): void;
   shots(id: string, mode: Mode, ticket: number, pictures: readonly string[] | null): void;
   /** Jobs of a mode (ids and states). */
@@ -110,6 +132,7 @@ export function createJobs(options: { now?: () => number; newId?: () => string }
         events: [],
         checkpointSent: true,
         abort: new AbortController(),
+        pieces: new Map(),
       };
       jobs.set(id, job);
       const snapshotter: Snapshotter = {
@@ -180,18 +203,25 @@ export function createJobs(options: { now?: () => number; newId?: () => string }
           ? {
               needShots: {
                 ticket: j.shotsWanted.ticket,
-                bundle: j.shotsWanted.bundle,
+                bundle: light(j, j.shotsWanted.bundle),
                 shots: j.shotsWanted.shots,
               },
             }
           : {}),
-        ...(j.preview ? { preview: j.preview } : {}),
-        ...(j.result ? { result: j.result } : {}),
+        ...(j.preview ? { preview: { ...j.preview, bundle: light(j, j.preview.bundle) } } : {}),
+        ...(j.result ? { result: { ...j.result, bundle: light(j, j.result.bundle) } } : {}),
         ...(j.error ? { error: j.error } : {}),
       };
       j.checkpointSent = true;
       j.preview = undefined;
       return out;
+    },
+
+    piece(id, mode, hash, from) {
+      const all = own(id, mode).pieces.get(hash);
+      if (all === undefined || !Number.isInteger(from) || from < 0 || from >= all.length)
+        throw new AiError("invalid-after-retries", "No such picture.");
+      return { data: all.slice(from, from + PIECE_CHARS) };
     },
 
     cancel(id, mode) {

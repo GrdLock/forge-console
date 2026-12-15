@@ -69,10 +69,12 @@ function testCalls(bundle: Bundle): (name: string, args?: unknown[]) => unknown 
   return call;
 }
 
-/** The game's levels, as its own test interface lists them. */
+/** The game's own levels, from its test interface: not the whole game, nor a track's other classes. */
 export const levelsOf = (bundle: Bundle): string[] => {
   const list = testCalls(bundle)("levels") as readonly (string | { id: string })[];
-  return list.map((l) => (typeof l === "string" ? l : l.id));
+  return list
+    .map((l) => (typeof l === "string" ? l : l.id))
+    .filter((l) => l !== "game" && !l.includes("@"));
 };
 
 /** The pads that take the pilot to `at` of the way through a level. */
@@ -103,7 +105,15 @@ export function planPads(bundle: Bundle, level: string, at: number): PadState[] 
   return pads;
 }
 
-export function playwrightSnapshotter(options: { port?: number } = {}): Snapshotter {
+/** A 1280 x 720 picture of one plain colour is smaller than this: the scene isn't drawn yet. */
+const BLANK_BYTES = 12_000;
+
+export function playwrightSnapshotter(
+  options: {
+    port?: number;
+    /** 1280 x 720 pictures, for judging how a game is drawn. */ full?: boolean;
+  } = {},
+): Snapshotter {
   return {
     async shoot(bundle: Bundle, shots: readonly Shot[]): Promise<string[]> {
       if (shots.length === 0) return [];
@@ -132,8 +142,17 @@ export function playwrightSnapshotter(options: { port?: number } = {}): Snapshot
         const page = await (
           await browser.newContext({ viewport: { width: 1280, height: 720 } })
         ).newPage();
-        await page.goto(`${page2d.url}/?game=${id}&test=1&seed=1&tier=low`);
-        await page.waitForFunction(() => "__forge" in globalThis, null, { timeout: 90000 });
+        await page.goto(`${page2d.url}/?game=${id}&test=1&seed=1&tier=low`, { timeout: 90000 });
+        // the page is up once its game answers: its worker starts a little after the page does
+        await page.waitForFunction(
+          () =>
+            (globalThis as never as { __forge?: Forge }).__forge?.test("levels").then(
+              () => true,
+              () => false,
+            ) ?? false,
+          null,
+          { timeout: 90000, polling: 500 },
+        );
         for (const shot of shots) {
           const pads = planPads(bundle, shot.level, shot.at);
           await page.evaluate(
@@ -165,7 +184,17 @@ export function playwrightSnapshotter(options: { port?: number } = {}): Snapshot
             (globalThis as never as { __forge: Forge }).__forge.renderer?.textures?.flush(),
           );
           await page.waitForTimeout(300);
-          const full = (await page.screenshot()).toString("base64");
+          let png = await page.screenshot();
+          // a busy machine can be seconds late with a big 3D level
+          for (let n = 0; n < 20 && png.length < BLANK_BYTES; n++) {
+            await page.waitForTimeout(1000);
+            png = await page.screenshot();
+          }
+          const full = png.toString("base64");
+          if (options.full) {
+            out.push(full);
+            continue;
+          }
           // half size for the judge: smaller and cheaper, and still readable
           out.push(
             await page.evaluate(async (png) => {

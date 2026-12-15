@@ -140,16 +140,83 @@ export interface JobPollData {
   readonly error?: { readonly kind: string; readonly message: string };
 }
 
+/**
+ * Puts a game's pictures back: they stay behind when it is sent, named by their hash, and are
+ * asked for piece by piece. One that is missing or isn't what its name says is an error, so half a
+ * game is never taken for a whole one. Pieces seen before are not asked for again.
+ */
+export async function gather(
+  bundle: unknown,
+  ask: (hash: string, from: number) => Promise<unknown>,
+  held: Map<string, string>,
+): Promise<unknown> {
+  if (!isRecord(bundle) || !isRecord(bundle.pieces)) return bundle;
+  const { pieces, ...rest } = bundle;
+  const assets: Record<string, string> = isRecord(rest.assets)
+    ? { ...(rest.assets as Record<string, string>) }
+    : {};
+  for (const [id, p] of Object.entries(pieces)) {
+    if (!isRecord(p) || typeof p.hash !== "string" || typeof p.size !== "number")
+      throw new AiError("invalid-after-retries", "The game came without its pictures.");
+    let data = held.get(p.hash);
+    if (data === undefined) {
+      data = "";
+      while (data.length < p.size) {
+        const part = await ask(p.hash, data.length);
+        if (!isRecord(part) || typeof part.data !== "string" || !part.data)
+          throw new AiError("invalid-after-retries", "A picture went missing on the way.");
+        data += part.data;
+      }
+      if (data.length !== p.size || (await sha256(data)) !== p.hash)
+        throw new AiError("invalid-after-retries", "A picture was damaged on the way.");
+      held.set(p.hash, data);
+    }
+    assets[id] = data;
+  }
+  return { ...rest, assets };
+}
+
+async function sha256(text: string): Promise<string> {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export function remoteMaker(send: AiSend, extra?: () => Record<string, unknown>): RemoteMaker {
   const call = (message: Record<string, unknown>, mode: unknown) =>
     ask(send, { ...extra?.(), mode, ...message });
+  /** Pictures of each build so far, by hash; let go when the build ends. */
+  const held = new Map<string, Map<string, string>>();
+  const poll = async (mode: unknown, id: string, after: number): Promise<JobPollData> => {
+    const p = (await call({ op: "make.poll", id, after }, mode)) as unknown as JobPollData;
+    const mine = held.get(id) ?? new Map<string, string>();
+    held.set(id, mine);
+    const whole = <T extends { readonly bundle: unknown }>(
+      v: T | undefined,
+    ): Promise<T> | undefined =>
+      v &&
+      gather(v.bundle, (hash, from) => call({ op: "make.piece", id, hash, from }, mode), mine).then(
+        (bundle) => ({ ...v, bundle }),
+      );
+    const [needShots, preview, result] = [
+      await whole(p.needShots),
+      await whole(p.preview),
+      await whole(p.result),
+    ];
+    if (p.state !== "running") held.delete(id);
+    return {
+      ...p,
+      ...(needShots ? { needShots } : {}),
+      ...(preview ? { preview } : {}),
+      ...(result ? { result } : {}),
+    };
+  };
   return {
     questions: (request, mode, profile) =>
       call({ op: "make.questions", request, ...(profile ? { profile } : {}) }, mode) as never,
     design: (request, mode, options = {}) =>
       call({ op: "make.design", request, ...options }, mode) as never,
     start: (mode, job) => call({ op: "make.start", ...job }, mode) as never,
-    poll: (mode, id, after) => call({ op: "make.poll", id, after }, mode) as never,
+    poll,
     cancel: async (mode, id) => void (await call({ op: "make.cancel", id }, mode)),
     shots: async (mode, id, ticket, pictures) =>
       void (await call({ op: "make.shots", id, ticket, pictures }, mode)),

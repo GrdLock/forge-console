@@ -19,7 +19,7 @@ export function readPicture(png: Uint8Array): Picture {
     at += 12 + n;
   }
   const raw = inflateSync(Buffer.concat(idat));
-  const bpp = indexed ? 1 : 4;
+  const bpp = indexed ? 1 : png[25] === 2 ? 3 : 4;
   const row = w * bpp;
   const px = new Uint8Array(row * h);
   for (let y = 0; y < h; y++) {
@@ -31,12 +31,29 @@ export function readPicture(png: Uint8Array): Picture {
       const q = a + b - c;
       const [pa, pb, pc] = [Math.abs(q - a), Math.abs(q - b), Math.abs(q - c)];
       const add =
-        f === 1 ? a : f === 2 ? b : f === 4 ? (pa <= pb && pa <= pc ? a : pb <= pc ? b : c) : 0;
+        f === 1
+          ? a
+          : f === 2
+            ? b
+            : f === 3
+              ? (a + b) >> 1
+              : f === 4
+                ? pa <= pb && pa <= pc
+                  ? a
+                  : pb <= pc
+                    ? b
+                    : c
+                : 0;
       px[y * row + i] = raw[y * (row + 1) + 1 + i]! + add;
     }
   }
-  if (!indexed) return { w, h, rgba: px };
+  if (bpp === 4) return { w, h, rgba: px };
   const rgba = new Uint8Array(w * h * 4);
+  if (bpp === 3) {
+    for (let i = 0; i < w * h; i++)
+      rgba.set([px[i * 3]!, px[i * 3 + 1]!, px[i * 3 + 2]!, 255], i * 4);
+    return { w, h, rgba };
+  }
   for (let i = 0; i < w * h; i++) {
     const k = px[i]!;
     rgba.set([plte[k * 3]!, plte[k * 3 + 1]!, plte[k * 3 + 2]!, trns[k] ?? 255], i * 4);

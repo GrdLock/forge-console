@@ -138,9 +138,9 @@ async function painter(id: string, medium: Medium, runner: Runner): Promise<Pict
           if (!p || p.error)
             return { content: `It failed: ${p?.error ?? "no picture"}`, isError: true };
           tries++;
-          picture = readPicture(p.parts[0]!.png);
+          picture = readPicture(p.png!);
           writeFileSync(join(OUT, `${id}-${medium}-try${tries}.js`), source);
-          writeFileSync(join(OUT, `${id}-${medium}-try${tries}.png`), p.parts[0]!.png);
+          writeFileSync(join(OUT, `${id}-${medium}-try${tries}.png`), p.png!);
           return {
             content: `Picture ${tries}. Left: full size. Right: about game size.`,
             images: [

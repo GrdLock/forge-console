@@ -2,10 +2,10 @@
 import { resolve } from "node:path";
 import { readPng } from "@forge/game-lib";
 import { type SandboxChild, startSandbox } from "../sandbox/launch.ts";
-import type { Painted, PaintJob } from "./core.ts";
+import type { Painted, Job } from "./core.ts";
 
 export interface PainterPool {
-  paint(jobs: readonly PaintJob[]): Promise<Painted[]>;
+  paint(jobs: readonly Job[]): Promise<Painted[]>;
 }
 export interface PainterPoolOptions {
   readonly start?: () => SandboxChild;
@@ -28,7 +28,7 @@ export function painterPool(options: PainterPoolOptions = {}): PainterPool {
     if (busy >= workers) await new Promise<void>((go) => waiting.push(go));
     busy++;
   };
-  const batch = async (jobs: readonly PaintJob[]): Promise<Painted[]> => {
+  const batch = async (jobs: readonly Job[]): Promise<Painted[]> => {
     await turn();
     try {
       return await runChild(start(), jobs, jobMs);
@@ -46,17 +46,19 @@ export function painterPool(options: PainterPoolOptions = {}): PainterPool {
       const done = (await Promise.all(groups.map(batch))).flat();
       return jobs.map(
         (j) =>
-          done.find((d) => d.id === j.id) ?? { id: j.id, parts: [], error: "it wasn't painted" },
+          done.find((d) => d.id === j.id) ?? {
+            id: j.id,
+            w: 0,
+            h: 0,
+            parts: [],
+            error: "it wasn't painted",
+          },
       );
     },
   };
 }
 
-function runChild(
-  child: SandboxChild,
-  jobs: readonly PaintJob[],
-  jobMs: number,
-): Promise<Painted[]> {
+function runChild(child: SandboxChild, jobs: readonly Job[], jobMs: number): Promise<Painted[]> {
   return new Promise((done) => {
     const out: Painted[] = [];
     let over = false;
@@ -67,7 +69,8 @@ function runChild(
       clearTimeout(timer);
       child.kill();
       for (const j of jobs)
-        if (!out.some((p) => p.id === j.id)) out.push({ id: j.id, parts: [], error: why });
+        if (!out.some((p) => p.id === j.id))
+          out.push({ id: j.id, w: 0, h: 0, parts: [], error: why });
       done(out);
     };
     const timer = setTimeout(() => finish("the painting took too long"), ms * CLOCK_ROOM);
@@ -82,13 +85,15 @@ function runChild(
   });
 }
 
-/** A result is taken only if every picture in it really is a PNG of the size it says. */
+/** A result is taken only if it really is a PNG of the size it says, with its parts inside it. */
 function sound(p: Painted): Painted {
-  if (p.error) return { id: p.id, parts: [], error: String(p.error).slice(0, 400) };
-  for (const part of p.parts) {
-    const info = readPng(part.png);
-    if (typeof info === "string" || info.width !== part.w || info.height !== part.h)
-      return { id: p.id, parts: [], error: "the picture is damaged" };
-  }
+  const bad = (error: string): Painted => ({ id: p.id, w: 0, h: 0, parts: [], error });
+  if (p.error) return bad(String(p.error).slice(0, 400));
+  const info = p.png ? readPng(p.png) : "missing";
+  if (typeof info === "string" || info.width !== p.w || info.height !== p.h || !p.parts.length)
+    return bad("the picture is damaged");
+  for (const { cell } of p.parts)
+    if (cell[0] + cell[2] > p.w || cell[1] + cell[3] > p.h || cell.some((v) => !(v >= 0)))
+      return bad("the picture is damaged");
   return p;
 }

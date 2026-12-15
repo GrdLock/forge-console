@@ -13,7 +13,8 @@
     "make": "node src/make-cli.ts",
     "make:suite": "node src/make-suite.ts",
     "make:route": "node src/route-suite.ts",
-    "make:recipe": "node src/cli.ts"
+    "make:recipe": "node src/cli.ts",
+    "make:art": "node src/make-art.ts"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.341",

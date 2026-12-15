@@ -51,8 +51,8 @@ interface Row {
 
 const tools = (await import(
   pathToFileURL(resolve(import.meta.dirname, "../../scripts/shots/snapshotter.ts")).href
-)) as { playwrightSnapshotter(): Snapshotter; levelsOf(b: Bundle): string[] };
-const snapshotter = tools.playwrightSnapshotter();
+)) as { playwrightSnapshotter(o: { full: boolean }): Snapshotter; levelsOf(b: Bundle): string[] };
+const snapshotter = tools.playwrightSnapshotter({ full: true });
 
 const idOf = (file: string) => {
   const up = dirname(resolve(file));
@@ -78,9 +78,7 @@ const TIMES: Record<string, string> = {
 async function load(file: string): Promise<Game> {
   const id = idOf(file);
   const bundle = JSON.parse(readFileSync(file, "utf8")) as Bundle;
-  const all = tools.levelsOf(bundle);
-  // a racing game lists each track in its other classes too
-  const levels = all.filter((l) => !l.includes("@")).slice(0, 12);
+  const levels = tools.levelsOf(bundle).slice(0, 12);
   const shots = shotsFor(levels, Number(values.shots));
   const names = shots.map((s, i) => join(OUT, `${id}-${i}.png`));
   if (values.again || !names.every((n) => existsSync(n))) {

@@ -49,19 +49,53 @@ export interface LookPainting {
   readonly origin: readonly [number, number];
   /** Parts by their place in the look (`p0`, `p1`…). */
   readonly parts: readonly string[];
+  /** The ones with the player's colour in them. */
+  readonly tinted: readonly string[];
+  /** It fills its whole box, to be laid side by side with more of itself. */
+  readonly open: boolean;
 }
+
+const PAD = 2;
+/** Where a look's origin (feet, bottom middle) is in its drawing, in units. */
+export const originOf = (look: Look): readonly [number, number] => {
+  const b = bounds(look);
+  return [-b.x0 * UNITS + PAD, -b.y0 * UNITS + PAD];
+};
 
 export function paintLookParts(look: Look, o: LookPaintOptions): LookPainting {
   const box = bounds(look);
-  const pad = 2;
-  const width = (box.x1 - box.x0) * UNITS + pad * 2;
-  const height = (box.y1 - box.y0) * UNITS + pad * 2;
-  const ox = -box.x0 * UNITS + pad;
-  const oy = -box.y0 * UNITS + pad;
-  const { art, finish } = createPainter({ width, height, scale: o.scale, seed: o.seed });
+  const width = (box.x1 - box.x0) * UNITS + PAD * 2;
+  const height = (box.y1 - box.y0) * UNITS + PAD * 2;
+  const [ox, oy] = originOf(look);
+  const { art, finish } = createPainter({
+    width,
+    height,
+    scale: o.scale,
+    seed: o.seed,
+    tint: "#c4c4c4",
+  });
   const X = (v: number) => v * UNITS + ox;
   const Y = (v: number) => v * UNITS + oy;
   const names: string[] = [];
+  const tinted: string[] = [];
+  // a look that fills its whole box is laid side by side with others: no line round its edge
+  const fills = (s: Shape) =>
+    s.t === "rect" &&
+    (s.r ?? 0) < 0.06 &&
+    s.w >= (box.x1 - box.x0) * 0.9 &&
+    s.h >= (box.y1 - box.y0) * 0.9;
+  // a small mark (a spot, a button) keeps its own colour: no line round it and little shade
+  const small = (s: Shape) => {
+    const [w, h] =
+      s.t === "circle"
+        ? [s.r * 2, s.r * 2]
+        : s.t === "ellipse"
+          ? [s.rx * 2, s.ry * 2]
+          : s.t === "rect"
+            ? [s.w, s.h]
+            : [9, 9];
+    return Math.min(w, h) < 0.16 * Math.min(box.x1 - box.x0, box.y1 - box.y0);
+  };
   const draw = (s: Shape): void => {
     const size = Math.min(width, height);
     switch (s.t) {
@@ -104,10 +138,11 @@ export function paintLookParts(look: Look, o: LookPaintOptions): LookPainting {
           art.shape(path, {
             color: s.fill,
             material: o.material,
-            form: hard ? "bevel" : "round",
+            ...(fills(s) || small(s) ? { line: false } : {}),
+            form: fills(s) ? "flat" : hard ? "bevel" : "round",
             bevel: Math.max(0.8, size * 0.02),
-            depth: 0.8,
-            lift: size * 0.012,
+            depth: small(s) ? 0.4 : 0.8,
+            lift: small(s) || fills(s) ? 0 : size * 0.012,
           });
         if (s.stroke && s.t === "poly" && !s.fill) {
           const pts = pairs(s.pts).map(([x, y]) => [X(x), Y(y)] as const);
@@ -123,12 +158,19 @@ export function paintLookParts(look: Look, o: LookPaintOptions): LookPainting {
     if (part.shapes.every((s) => s.t === "eye" && !o.eyes)) return;
     const name = `p${i}`;
     names.push(name);
+    if (JSON.stringify(part.shapes).includes('"$tint"')) tinted.push(name);
     const pivot = part.pivot ?? [0, 0];
     art.part(name, { pivot: [X(pivot[0]), Y(pivot[1])], z: (part.z ?? 0) * 20 + i }, () => {
       for (const s of part.shapes) draw(s);
     });
   });
-  return { painting: finish(), origin: [ox, oy], parts: names };
+  return {
+    painting: finish(),
+    origin: [ox, oy],
+    parts: names,
+    tinted,
+    open: look.parts.some((p) => p.shapes.some(fills)),
+  };
 }
 
 const pairs = (v: readonly number[]): [number, number][] => {

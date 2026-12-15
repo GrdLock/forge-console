@@ -21,6 +21,8 @@ import type { MakeEvent } from "./make/events.ts";
 import type { Fingerprint } from "./make/variety.ts";
 import type { Snapshotter } from "./make/look.ts";
 import { pathToFileURL } from "node:url";
+import { painterPool } from "./art/runner.ts";
+import { pictureStore } from "./art/store.ts";
 import { createMaker } from "./make/maker.ts";
 import { DEFAULT_PROFILE } from "./make/profiles.ts";
 import type { BuildCheckpoint, BuildResult } from "./make/pipeline.ts";
@@ -119,6 +121,8 @@ async function main(): Promise<void> {
       "no-questions": { type: "boolean", default: false },
       resume: { type: "string" },
       "no-look": { type: "boolean", default: false },
+      /** Keeps the vector looks (no painted pictures). */
+      "no-art": { type: "boolean", default: false },
       /** Where the package goes (default .forge/games); the suite gives each game its own. */
       out: { type: "string" },
       /** More folders of made games for the variety check, comma separated. */
@@ -157,6 +161,9 @@ async function main(): Promise<void> {
     main,
     createRunner: (c, keys) => traced(createRunner(c, keys), traceFile, started),
     ...(snapshotter ? { snapshotter } : {}),
+    artist: values["no-art"]
+      ? false
+      : { painter: painterPool(), store: pictureStore(join(ROOT, ".forge", "art-cache")) },
     ...(fallback ? { fallback } : {}),
     keys: envKeys(),
     ...(values.model ? { model: values.model } : {}),

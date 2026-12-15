@@ -8,13 +8,13 @@
 import "ses";
 import { deflateSync } from "node:zlib";
 import { limitWork, send } from "../sandbox/child.ts";
-import { paintOne, type PaintJob } from "./core.ts";
+import { paintOne, type Job } from "./core.ts";
 
 lockdown({ errorTaming: "unsafe", consoleTaming: "safe", overrideTaming: "severe" });
 
 process.once("message", (raw: unknown) => {
   void (async () => {
-    const { jobs, cpuMs } = raw as { jobs: PaintJob[]; cpuMs: number };
+    const { jobs, cpuMs } = raw as { jobs: Job[]; cpuMs: number };
     limitWork(cpuMs);
     for (const job of jobs) {
       const painted = paintOne(

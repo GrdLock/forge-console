@@ -27,7 +27,7 @@ describe("the painter child (SES)", () => {
     expect(checkPainter(source)).toEqual([]);
     const [p] = await painterPool().paint([{ ...job("lantern", ""), source }]);
     expect(p?.error).toBeUndefined();
-    expect(readPng(p!.parts[0]!.png)).toMatchObject({ width: p!.parts[0]!.w });
+    expect(readPng(p!.png!)).toMatchObject({ width: p!.w, height: p!.h });
   }, 60000);
 
   it("gives the code nothing but the kit: no process, files, network, clock or chance", async () => {
@@ -62,15 +62,15 @@ describe("the painter child (SES)", () => {
       return Object.assign(e, {
         kill: () => true,
         send: () => {
-          const part = { name: "main", z: 0, pivot: [0, 0], box: [0, 0, 1, 1], w: 4, h: 4 };
-          e.emit("message", { id: "a", parts: [{ ...part, png: new Uint8Array(90) }] });
+          const part = { name: "main", z: 0, pivot: [0, 0], box: [0, 0, 1, 1], cell: [0, 0, 4, 4] };
+          e.emit("message", { id: "a", w: 4, h: 4, png: new Uint8Array(90), parts: [part] });
           e.emit("message", { id: "not-asked-for", parts: [] });
           e.emit("message", { end: true });
         },
       }) as unknown as SandboxChild;
     };
     const out = await painterPool({ start: liar }).paint([job("a", DOT)]);
-    expect(out).toEqual([{ id: "a", parts: [], error: "the picture is damaged" }]);
+    expect(out).toEqual([{ id: "a", w: 0, h: 0, parts: [], error: "the picture is damaged" }]);
   });
 
   it("every child for AI-written code starts in one place, so one wrap covers both", () => {

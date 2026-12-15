@@ -46,6 +46,7 @@ import {
 import { familySkeleton } from "./families/skeleton.ts";
 import { joinDrafts } from "./join.ts";
 import { levelFiles, levelIdOf } from "./families/types.ts";
+import { type Artist, type Dressed, studioFor } from "./studio.ts";
 import { type Profile, type Step } from "./profiles.ts";
 import REFERENCE_PRINTS from "../examples/fingerprints.json" with { type: "json" };
 import { type Fingerprint, fingerprint, varietyFindings, hash } from "./variety.ts";
@@ -84,6 +85,8 @@ export interface MakeDeps {
   readonly snapshotter?: Snapshotter;
   /** Whether the provider for the look step can see pictures. */
   readonly vision?: boolean;
+  /** Paints the game's pictures; without it a game keeps its vector looks. */
+  readonly artist?: Artist;
 }
 
 export interface StepRecord {
@@ -490,6 +493,13 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     return { verdict: state.verdict ?? null, pictures: taken };
   };
   const canLook = deps.snapshotter !== undefined && deps.vision !== false;
+  const studio = studioFor(deps.artist, {
+    design,
+    family,
+    mode,
+    profile: profile.id,
+    ...(options.request ? { request: options.request } : {}),
+  });
 
   /**
    * Hands out the game so far. In kid mode the first level is looked at first, once; with no
@@ -513,7 +523,8 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
       }
       const look = cp.firstLook?.art === art ? cp.firstLook.verdict : null;
       const ok = mode === "adult" || kidMayPreview(look);
-      options.onPreview?.({ bundle: ready.bundle, levels, of: total, look });
+      const dressed = await studio.dress(draft, PREVIEW_WAIT_MS);
+      options.onPreview?.({ bundle: dressed?.bundle ?? ready.bundle, levels, of: total, look });
       if (ok && !handedOut) {
         handedOut = true;
         emit({ kind: "first-level-playable" });
@@ -530,6 +541,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     const ctx = context(cloneDraft(base), (p) => isArtFile(family, p));
     if (left.length)
       await runIn(name, "art", false, ctx, artPrompt(design, family, left), artTools(ctx));
+    studio.begin(ctx.draft);
     return ctx.draft;
   };
 
@@ -748,6 +760,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
   let verdict: Verdict | null = null;
   let lookWarnings: string[] = [];
   let pictures: string[] = [];
+  let dressed: Dressed | undefined;
   for (;;) {
     cancelled();
     emit({ kind: "checking", what: "package" });
@@ -762,11 +775,13 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
       cp.dropped.length,
     );
     let lookProblems: string[] = [];
+    if (checked.problems.length === 0 && checked.bundle)
+      dressed = await studio.dress(cp.draft!, FINAL_WAIT_MS);
     if (checked.problems.length === 0 && checked.bundle && lookable) {
       emit({ kind: "looking" });
       const levels = levelFiles(cp.draft!, family.levelSchema).map(([p]) => levelIdOf(p));
       const seen = await judge(
-        checked.bundle,
+        dressed?.bundle ?? checked.bundle,
         levels,
         profile.shots,
         checked.reports[0]?.facts ?? {},
@@ -801,14 +816,14 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
       save({ stage: "done" });
       emit({ kind: "ready" });
       return {
-        bundle: checked.bundle,
+        bundle: dressed?.bundle ?? checked.bundle,
         sources: { ...cp.draft!.sources },
         pictures,
         report: {
           design,
           levels: checked.reports,
           dropped: cp.dropped.map((i) => design.levels[i]!.id),
-          warnings: [...checked.warnings, ...lookWarnings],
+          warnings: [...checked.warnings, ...lookWarnings, ...(dressed?.warnings ?? [])],
           steps: cp.steps,
           cost: cp.cost,
           fingerprint: fingerprint(checked.bundle),
@@ -876,6 +891,11 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     );
   }
 }
+
+/** How long a game handed out waits for pictures still being painted: first play comes first. */
+const PREVIEW_WAIT_MS = 6_000;
+/** The finished game waits longer; what isn't painted by then stays as it was drawn. */
+const FINAL_WAIT_MS = 120_000;
 
 /** A hash of everything that decides how a game looks. */
 const artPrint = (draft: Draft): string =>

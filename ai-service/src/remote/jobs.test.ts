@@ -9,6 +9,8 @@ import { type AiResolver, fixedResolver, serveAi } from "./server.ts";
 import { createJobs } from "../make/jobs.ts";
 
 const ACCESS = { main: "claude", keys: { anthropic: "sk-test-0123456789abcdef" } };
+/** Two pictures: a small one, and one that takes several pieces. */
+const ASSETS = { small: "aGk=", big: "QUJD".repeat(700_000) };
 const notUsed = () => ({}) as never;
 
 /** A maker whose build waits on a gate, asks for pictures once, then finishes. */
@@ -40,7 +42,7 @@ function fakeMaker(opts: { fail?: boolean; wantShots?: boolean; previews?: numbe
       });
       for (let n = 1; n <= (opts.previews ?? 0); n++)
         o.onPreview?.({
-          bundle: { manifest: { id: "t" } } as never,
+          bundle: { manifest: { id: "t" }, assets: ASSETS } as never,
           levels: Array.from({ length: n }, (_, i) => `level-${String(i + 1)}`),
           of: 4,
           look: { ok: true, problems: [], unsuitable: ["a frightening face"] } as never,
@@ -52,13 +54,14 @@ function fakeMaker(opts: { fail?: boolean; wantShots?: boolean; previews?: numbe
         throw new AiError("over-budget", "The build was cancelled.");
       }
       if (opts.wantShots)
-        seen.pictures = await o.snapshotter!.shoot({ manifest: { id: "t" } } as never, [
-          { level: "a", at: 0.5 },
-        ]);
+        seen.pictures = await o.snapshotter!.shoot(
+          { manifest: { id: "t" }, assets: ASSETS } as never,
+          [{ level: "a", at: 0.5 }],
+        );
       if (opts.fail) throw new AiError("invalid-after-retries", "nope");
       o.onEvent?.({ kind: "ready", at: 2, cost: NO_COST });
       return {
-        bundle: { manifest: { id: "t" } },
+        bundle: { manifest: { id: "t" }, assets: ASSETS },
         sources: {},
         pictures: [],
         report: { cost: NO_COST },
@@ -241,6 +244,58 @@ describe("builds as jobs", () => {
     const failed = await ai2.poll("kid", job.id, 0);
     expect(failed.state).toBe("failed");
     expect(failed.error?.message).toBe("nope");
+  });
+
+  it("a game's pictures cross in pieces, whole again at the other end and each sent once", async () => {
+    const f = fakeMaker({ previews: 1, wantShots: true });
+    const sizes: number[] = [];
+    const asked: string[] = [];
+    let spoil = (r: unknown): unknown => r;
+    const plain = wire(
+      fixedResolver(
+        "kid",
+        async () => ACCESS,
+        notUsed,
+        () => f.maker,
+      ),
+    );
+    const ai = remoteMaker(async (m) => {
+      const r = m.op === "make.piece" ? spoil(await plain(m)) : await plain(m);
+      if (m.op === "make.piece") asked.push(`${String(m.hash)}:${String(m.from)}`);
+      sizes.push(JSON.stringify(r).length);
+      return r;
+    });
+    const { id } = await ai.start("kid", { design: testDesign() });
+    await tick();
+    const first = await ai.poll("kid", id, 0);
+    expect(first.preview?.bundle).toEqual({ manifest: { id: "t" }, assets: ASSETS });
+    f.gate.open!();
+    await tick();
+    const shots = await ai.poll("kid", id, 0);
+    expect(shots.needShots?.bundle).toEqual({ manifest: { id: "t" }, assets: ASSETS });
+    expect(new Set(asked).size).toBe(asked.length);
+    expect(Math.max(...sizes)).toBeLessThan(1_200_000);
+
+    // a picture nobody named, another mode's build, and a place past its end
+    const piece = (over: object) =>
+      plain({ op: "make.piece", id, hash: asked[0]!.slice(0, 64), from: 0, ...over });
+    expect(await piece({})).toMatchObject({ ok: true });
+    for (const over of [{ hash: "0".repeat(64) }, { hash: "../x" }, { from: -1 }, { from: 9e9 }])
+      expect(await piece(over), JSON.stringify(over)).toMatchObject({ ok: false });
+
+    const fresh = (change: (r: never) => unknown) => {
+      spoil = change as typeof spoil;
+      return remoteMaker(async (m) =>
+        m.op === "make.piece" ? spoil(await plain(m)) : plain(m),
+      ).poll("kid", id, 0);
+    };
+    await expect(
+      fresh((r: { result: { data: string } }) => ({
+        ok: true,
+        result: { data: "x".repeat(r.result.data.length) },
+      })),
+    ).rejects.toThrow(/damaged/);
+    await expect(fresh(() => ({ ok: true, result: { data: "" } }))).rejects.toThrow(/missing/);
   });
 
   it("refuses a design that doesn't fit the schema", async () => {
