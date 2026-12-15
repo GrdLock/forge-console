@@ -95,6 +95,8 @@ export function agentSdkRunner(options: AgentSdkOptions = {}): Runner {
           if (message.type === "assistant") {
             // counted as the run goes, so a run stopped by the time budget (no result message
             // comes then) still reports what it used; the result message replaces this
+            for (const b of message.message.content)
+              req.onPiece?.(b.type, JSON.stringify(b).length);
             seen = seenPlus(seen, message.message as AssistantLike);
             cost = seen.cost;
             continue;

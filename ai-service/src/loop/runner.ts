@@ -17,6 +17,8 @@ export interface RunRequest {
   readonly effort?: "low" | "medium" | "high";
   /** `false`: start writing at once, with no thinking first (where the provider can turn it off). */
   readonly think?: boolean;
+  /** Told of every piece of a reply as it arrives (thinking, text, a tool call), for a trace. */
+  readonly onPiece?: (kind: string, chars: number) => void;
 }
 
 export type RunEnd =

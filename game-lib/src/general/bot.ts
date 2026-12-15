@@ -181,7 +181,7 @@ function playOneGeneral(
     for (const p of t.drawProblems()) add("scene", p, true);
   };
   let goal: Goal = "win";
-  let facts: Record<string, number | string | boolean> = {};
+  let facts: Record<string, number | string | boolean>;
   const empty = (): GeneralLevelReport => ({
     level,
     goal,

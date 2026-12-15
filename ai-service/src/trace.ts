@@ -32,7 +32,13 @@ export function traced(runner: Runner, file: string, started: number): Runner {
           return out;
         },
       }));
-      const result = await runner.run({ ...request, tools });
+      const result = await runner.run({
+        ...request,
+        tools,
+        onPiece: (kind, chars) => {
+          if (kind !== "tool_use") write(`${tag} ${kind}, ${String(chars)} chars`);
+        },
+      });
       const why = result.detail ? ` (${result.detail})` : "";
       const { turns, outputTokens, usd } = result.cost;
       write(
