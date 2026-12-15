@@ -56,3 +56,9 @@ export function findPlayableFolders(repoRoot: string): string[] {
     ...findGameFolders(join(repoRoot, "game-lib", "samples")),
   ];
 }
+
+/** The folder of a built-in game or a sample, by id. */
+export function playableFolder(id: string, repoRoot = process.cwd()): string {
+  const game = join(repoRoot, "games", id);
+  return exists(game) ? game : join(repoRoot, "game-lib", "samples", id);
+}

@@ -7,10 +7,9 @@
  * port of its own (`FORGE_2D_PORT`, default 5186) and stops it after. Not part of `pnpm check`.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { chromium } from "playwright";
 import { open2dPage, open3dPage } from "./page-2d.ts";
-import { readGameFolder } from "./game-folder.ts";
+import { playableFolder, readGameFolder } from "./game-folder.ts";
 
 const args = process.argv.slice(2);
 const game = args[0] && !args[0].startsWith("--") ? args[0] : "lumi";
@@ -26,7 +25,7 @@ const xAt = args.indexOf("--x");
 const xArg = xAt >= 0 ? `&x=${encodeURIComponent(args[xAt + 1]!)}` : "";
 const slowAt = args.indexOf("--cpu");
 const SLOWDOWNS = slowAt >= 0 ? args[slowAt + 1]!.split(",").map(Number) : [1, 4];
-const manifest = readGameFolder(resolve("games", game)).manifest as {
+const manifest = readGameFolder(playableFolder(game)).manifest as {
   dimension: string;
   family?: string;
 };

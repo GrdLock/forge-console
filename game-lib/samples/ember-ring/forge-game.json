@@ -1,0 +1,43 @@
+{
+  "format": "game/1",
+  "id": "ember-ring",
+  "title": "Ember Ring",
+  "description": "Dodge falling embers in a ring of stone, gather glow-seeds and last until dawn.",
+  "dimension": "2d",
+  "family": "custom",
+  "library": "1.4",
+  "entry": "src/main.ts",
+  "modules": [
+    {
+      "path": "src/main.ts"
+    }
+  ],
+  "data": {
+    "data/looks.json": {
+      "schema": "looks"
+    },
+    "data/tiles.json": {
+      "schema": "tiles"
+    },
+    "data/levels/dusk.json": {
+      "schema": "custom.level"
+    },
+    "data/levels/midnight.json": {
+      "schema": "custom.level"
+    },
+    "data/levels/storm.json": {
+      "schema": "custom.level"
+    },
+    "data/levels/before-dawn.json": {
+      "schema": "custom.level"
+    }
+  },
+  "assets": {},
+  "save": {
+    "maxBytes": 4096
+  },
+  "content": {
+    "scary": 0,
+    "violence": 0
+  }
+}

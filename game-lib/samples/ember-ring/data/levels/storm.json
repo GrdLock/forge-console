@@ -1,0 +1,35 @@
+{
+  "goal": "survive",
+  "seconds": 45,
+  "slow": 4,
+  "fast": 5.8,
+  "theme": "storm",
+  "music": "sky-storm",
+  "stars": [900, 2000, 3200],
+  "waves": [
+    {
+      "at": 1.5,
+      "what": "ember",
+      "count": 8,
+      "gap": 2.4
+    },
+    {
+      "at": 8,
+      "what": "boulder",
+      "count": 4,
+      "gap": 8
+    },
+    {
+      "at": 15,
+      "what": "ember",
+      "count": 12,
+      "gap": 2.2
+    },
+    {
+      "at": 20,
+      "what": "seeker",
+      "count": 3,
+      "gap": 7
+    }
+  ]
+}

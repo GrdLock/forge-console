@@ -6,9 +6,8 @@
  * negative = behind) and how close the pack stayed; then per cup. A good-line pilot should neither
  * win every track by a mile nor lose every one: see tests/whizzwood-pace.test.ts for the bands.
  */
-import { resolve } from "node:path";
 import { buildBundle } from "@forge/game-lib/build";
-import { readGameFolder } from "./game-folder.ts";
+import { playableFolder, readGameFolder } from "./game-folder.ts";
 import { type PaceRun, mean, racePilot } from "./race-pace.ts";
 
 const args = process.argv.slice(2);
@@ -20,7 +19,7 @@ const game = args[0] && !args[0].startsWith("--") ? args[0] : "whizzwood";
 const classes = flag("classes", "breeze,zoom,blaze").split(",");
 const seeds = flag("seeds", "1,2,3,4").split(",").map(Number);
 
-const built = await buildBundle(readGameFolder(resolve("games", game)));
+const built = await buildBundle(readGameFolder(playableFolder(game)));
 if (!built.bundle) throw new Error(built.errors.join("\n"));
 const bundle = built.bundle;
 const cups = bundle.data["data/cups.json"] as {

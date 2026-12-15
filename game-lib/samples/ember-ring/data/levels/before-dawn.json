@@ -1,0 +1,29 @@
+{
+  "goal": "survive",
+  "seconds": 55,
+  "slow": 4.2,
+  "fast": 6.4,
+  "theme": "dawn",
+  "music": "sky-boss",
+  "stars": [800, 1800, 2800],
+  "waves": [
+    {
+      "at": 1.5,
+      "what": "ember",
+      "count": 22,
+      "gap": 2.2
+    },
+    {
+      "at": 7,
+      "what": "seeker",
+      "count": 6,
+      "gap": 7.5
+    },
+    {
+      "at": 12,
+      "what": "boulder",
+      "count": 5,
+      "gap": 8
+    }
+  ]
+}

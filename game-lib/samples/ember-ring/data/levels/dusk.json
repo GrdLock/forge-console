@@ -1,0 +1,23 @@
+{
+  "goal": "survive",
+  "seconds": 30,
+  "slow": 3,
+  "fast": 4.2,
+  "theme": "dusk",
+  "music": "sky-canyon",
+  "stars": [800, 1800, 3000],
+  "waves": [
+    {
+      "at": 2,
+      "what": "ember",
+      "count": 8,
+      "gap": 3.2
+    },
+    {
+      "at": 14,
+      "what": "boulder",
+      "count": 2,
+      "gap": 8
+    }
+  ]
+}

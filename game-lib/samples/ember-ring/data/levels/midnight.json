@@ -1,0 +1,29 @@
+{
+  "goal": "survive",
+  "seconds": 40,
+  "slow": 3.6,
+  "fast": 5,
+  "theme": "midnight",
+  "music": "sky-marsh",
+  "stars": [900, 2200, 3800],
+  "waves": [
+    {
+      "at": 1.5,
+      "what": "ember",
+      "count": 13,
+      "gap": 2.7
+    },
+    {
+      "at": 10,
+      "what": "seeker",
+      "count": 4,
+      "gap": 7
+    },
+    {
+      "at": 18,
+      "what": "boulder",
+      "count": 2,
+      "gap": 9
+    }
+  ]
+}

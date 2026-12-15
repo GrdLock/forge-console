@@ -6,14 +6,13 @@
  * change to an adapter (scripts/look-diff.ts).
  */
 import { mkdirSync } from "node:fs";
-import { resolve } from "node:path";
 import * as lib from "@forge/game-lib";
 import { buildBundle } from "@forge/game-lib/build";
 import { NO_BUTTONS, type PadState } from "@forge/game-lib";
 import { chromium } from "playwright";
 import { createWorkerCore } from "../game-lib/src/host/worker-core.ts";
 import { RUNTIMES } from "../game-lib/src/host/runtimes.ts";
-import { readGameFolder } from "./game-folder.ts";
+import { playableFolder, readGameFolder } from "./game-folder.ts";
 import { open2dPage, open3dPage } from "./page-2d.ts";
 
 const args = process.argv.slice(2);
@@ -33,7 +32,7 @@ const plain = args.filter(
     (tierIndex < 0 || i !== tierIndex + 1),
 );
 const game = plain[0] ?? "lumi";
-const manifest = readGameFolder(resolve("games", game)).manifest as {
+const manifest = readGameFolder(playableFolder(game)).manifest as {
   dimension: string;
   family?: string;
 };
@@ -54,7 +53,7 @@ type Forge = {
 async function planner(): Promise<{
   plan(level: string): { pads: PadState[]; at: number[] };
 }> {
-  const built = await buildBundle(readGameFolder(resolve("games", game)));
+  const built = await buildBundle(readGameFolder(playableFolder(game)));
   if (!built.bundle) throw new Error(built.errors.join("\n"));
   const bundle = built.bundle;
   let reply: unknown;
@@ -145,7 +144,7 @@ try {
       console.log("  [page]", m.text().slice(0, 400));
   });
   page.on("pageerror", (e) => console.log("  [pageerror]", e.message.slice(0, 400)));
-  await page.goto(`${page2d.url}/?game=${game}&test=1&seed=1${tier ? `&tier=${tier}` : ""}`);
+  await page.goto(`${page2d.url}/?game=${game}&test=1&mute=1&seed=1${tier ? `&tier=${tier}` : ""}`);
   await page.waitForFunction(() => "__forge" in globalThis, null, { timeout: 90000 });
   const levels = (await page.evaluate(() =>
     (globalThis as never as { __forge: Forge }).__forge.test("levels"),
