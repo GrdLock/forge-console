@@ -139,6 +139,13 @@ export function fingerprint(bundle: Bundle): Fingerprint {
             : [];
       const sig = level.signature ?? level.chapter?.signature;
       if (sig) signatures.push({ order: level.chapter?.order ?? index, sig });
+    } else if (schema === "horror.building") {
+      // a horror game's layout is its building: each floor's rows
+      const floors = (value as { floors?: { id: string; rows: string[] }[] }).floors ?? [];
+      for (const f of floors) levels[`floor-${f.id}`] = tileWindows(f.rows);
+    } else if (schema === "horror.night") {
+      const sig = (value as LevelLike).signature;
+      if (sig) signatures.push({ order: index, sig });
     } else if (ENTRY_SCHEMAS.has(schema) && value && typeof value === "object") {
       for (const entry of Object.values(value as Record<string, unknown>)) {
         const c = canonical(entry);

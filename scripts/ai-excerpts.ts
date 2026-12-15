@@ -215,6 +215,69 @@ export function excerptsOf(bundle: Bundle): Excerpt[] {
       );
     }
   }
+  if (bundle.manifest.family === "shooter") {
+    type St = Record<string, unknown> & { rows?: string[]; waves?: unknown[] };
+    const stages = levels("shooter.stage") as St[];
+    const mid = stages[Math.floor(stages.length / 2)];
+    if (mid) {
+      add(
+        "stage-fields",
+        "a stage's fields, without its rows, waves and terrain",
+        omit(mid, ["rows", "waves", "parts", "movers", "hazards", "forks", "setpieces"]),
+      );
+      add("waves", "a stage's first waves", (mid.waves ?? []).slice(0, 6));
+      const rows = mid.rows ?? [];
+      const from = Math.max(0, Math.floor(rows.length / 2) - 20);
+      add("stage-rows", "40 of a stage's rows from the middle (row 0 is the top)", {
+        rows: rows.slice(from, from + 40),
+        setpieces: mid.setpieces,
+      });
+    }
+    add("enemy", "an enemy", richest(fileOf(bundle, "shooter.enemies")[0]));
+    add("pattern", "a bullet pattern", richest(fileOf(bundle, "shooter.patterns")[0]));
+    add("boss", "a boss with its parts and phases", richest(fileOf(bundle, "shooter.bosses")[0]));
+    add("weapon", "a weapon", richest(fileOf(bundle, "shooter.weapons")[0]));
+  }
+  if (bundle.manifest.family === "horror") {
+    type Floor = { id: string; level: number; rows: string[]; zones: unknown[] };
+    const building = fileOf(bundle, "horror.building")[0] as
+      (Record<string, unknown> & { floors?: Floor[] }) | undefined;
+    const floor = building?.floors?.[0];
+    if (floor)
+      add("floor", "one floor of a building: its rows and a few of its rooms (zones)", {
+        ...floor,
+        zones: floor.zones.slice(0, 3),
+      });
+    if (building)
+      add(
+        "building-parts",
+        "a building's stairs, doors, fixtures, furniture and the lodge (a few of each)",
+        Object.fromEntries(
+          ["stairs", "doors", "fixtures", "furniture", "points", "lodge"].map((k) => {
+            const v = building[k];
+            return [k, Array.isArray(v) ? v.slice(0, 4) : v];
+          }),
+        ),
+      );
+    const nights = levels("horror.night") as Record<string, unknown>[];
+    const night = nights[Math.floor(nights.length / 2)];
+    if (night) {
+      add(
+        "night-fields",
+        "a night's fields, its tasks and threats",
+        omit(night, ["interact", "events", "puzzles", "scares", "lastHour"]),
+      );
+      add("night-interact", "a night's things to use and its puzzles", {
+        interact: night.interact,
+        puzzles: night.puzzles,
+      });
+      add("night-events", "a night's events and its Last Hour", {
+        events: night.events,
+        lastHour: night.lastHour,
+      });
+    }
+    add("threat", "a threat", richest(fileOf(bundle, "horror.threats")[0]));
+  }
   if (bundle.manifest.family === "racing") {
     const t = levels("racing.track")[Math.floor(levels("racing.track").length / 2)];
     if (t) add("track", "a track (points cut short)", t);

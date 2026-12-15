@@ -17,8 +17,8 @@ export const FINGERPRINTS_FILE = resolve(
   "../ai-service/src/examples/fingerprints.json",
 );
 
-/** Reference games compared with every made game. Sparkwing and Wexley join once 13c and 13d land. */
-export const REFERENCE_GAMES = ["lumi", "whizzwood", "tansy"] as const;
+/** Reference games compared with every made game, and the source of the examples. */
+export const REFERENCE_GAMES = ["lumi", "whizzwood", "tansy", "sparkwing", "wexley"] as const;
 
 export const EXCERPTS_FILE = resolve(
   import.meta.dirname,
