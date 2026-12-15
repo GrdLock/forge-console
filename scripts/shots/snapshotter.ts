@@ -26,8 +26,8 @@ const MIN_FRAMES = 60 * 7;
 /** At most 3 s more, while text is still typing out. */
 const SETTLE_FRAMES = 60 * 3;
 
-/** The game's worker in Node, without the sandbox: the pads that take the pilot to `at`. */
-export function planPads(bundle: Bundle, level: string, at: number): PadState[] {
+/** The game's worker in Node, without the sandbox, as a function to call its test interface. */
+function testCalls(bundle: Bundle): (name: string, args?: unknown[]) => unknown {
   let reply: unknown;
   const core = createWorkerCore({
     post: (m) => {
@@ -66,6 +66,18 @@ export function planPads(bundle: Bundle, level: string, at: number): PadState[] 
     if (reply instanceof Error) throw reply;
     return reply;
   };
+  return call;
+}
+
+/** The game's levels, as its own test interface lists them. */
+export const levelsOf = (bundle: Bundle): string[] => {
+  const list = testCalls(bundle)("levels") as readonly (string | { id: string })[];
+  return list.map((l) => (typeof l === "string" ? l : l.id));
+};
+
+/** The pads that take the pilot to `at` of the way through a level. */
+export function planPads(bundle: Bundle, level: string, at: number): PadState[] {
+  const call = testCalls(bundle);
   call("start", [level, { seed: 1, assist: true }]);
   const pads: PadState[] = [];
   for (let n = 0; n < 60 * 300; n++) {
