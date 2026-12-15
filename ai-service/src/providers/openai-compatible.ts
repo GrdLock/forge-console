@@ -51,13 +51,27 @@ function toParams(system: string, messages: readonly ChatMessage[]): Param[] {
             }
           : {}),
       });
-    else
+    else {
       for (const r of m.results)
         out.push({
           role: "tool",
           tool_call_id: r.id,
           content: r.isError ? `ERROR: ${r.content}` : r.content,
         });
+      // a tool's answer is text only here, so its pictures follow as a message
+      const images = m.results.flatMap((r) => r.images ?? []);
+      if (images.length)
+        out.push({
+          role: "user",
+          content: [
+            ...images.map((data) => ({
+              type: "image_url" as const,
+              image_url: { url: `data:image/png;base64,${data}` },
+            })),
+            { type: "text" as const, text: "The pictures the tool made." },
+          ],
+        });
+    }
   }
   return out;
 }

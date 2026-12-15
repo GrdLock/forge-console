@@ -189,14 +189,19 @@ export async function callTool(
   tools: readonly ToolDef[],
   name: string,
   args: unknown,
-): Promise<{ content: string; isError: boolean; done: boolean }> {
+): Promise<{ content: string; isError: boolean; done: boolean; images?: readonly string[] }> {
   const tool = tools.find((t) => t.name === name);
   if (!tool) return { content: `There is no tool called ${name}.`, isError: true, done: false };
   const parsed = parseArgs(tool, args);
   if (!parsed.ok) return { content: parsed.error, isError: true, done: false };
   try {
     const out = await tool.run(parsed.value);
-    return { content: out.content, isError: out.isError ?? false, done: out.done ?? false };
+    return {
+      content: out.content,
+      isError: out.isError ?? false,
+      done: out.done ?? false,
+      ...(out.images?.length ? { images: out.images } : {}),
+    };
   } catch (e) {
     return {
       content: `The tool failed: ${e instanceof Error ? e.message : String(e)}`,

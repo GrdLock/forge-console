@@ -17,6 +17,37 @@ async function boundaryErrors(filePath: string, code: string): Promise<string[]>
 }
 
 const cases: { file: string; code: string; allowed: boolean; why: string }[] = [
+  // The painting kit (session 15)
+  {
+    file: "art-kit/src/kit.ts",
+    code: 'import "@forge/game-lib";',
+    allowed: false,
+    why: "the painting kit stands alone",
+  },
+  {
+    file: "art-kit/src/kit.ts",
+    code: 'import "node:zlib";',
+    allowed: false,
+    why: "the painting kit runs anywhere, with no Node built-ins",
+  },
+  {
+    file: "ai-service/src/art/core.ts",
+    code: 'import "@forge/art-kit";',
+    allowed: true,
+    why: "the AI service paints",
+  },
+  {
+    file: "shell/src/library.ts",
+    code: 'import "@forge/art-kit";',
+    allowed: false,
+    why: "the shell only checks finished pictures",
+  },
+  {
+    file: "adapters/pixi/src/images.ts",
+    code: 'import "@forge/art-kit";',
+    allowed: false,
+    why: "an adapter draws files, it doesn't paint them",
+  },
   // Engine imports (CLAUDE.md rule 2)
   {
     file: "adapters/babylon/src/scene.ts",

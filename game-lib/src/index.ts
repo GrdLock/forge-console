@@ -1,4 +1,5 @@
 /** The Forge game library (docs/plans/session-10.md, docs/plans/session-11.md). */
+export { base64Bytes, readPng } from "./package/png.ts";
 export * from "./core/math.ts";
 export * from "./core/random.ts";
 export * from "./core/timers.ts";

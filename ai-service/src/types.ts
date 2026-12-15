@@ -10,6 +10,8 @@ export const normalizeMode = (mode: unknown): Mode => (mode === "adult" ? "adult
 /** What one tool call hands back to the model. */
 export interface ToolOutcome {
   readonly content: string;
+  /** Pictures for the model to look at, PNG as base64 (an artist seeing its own work). */
+  readonly images?: readonly string[];
   readonly isError?: boolean;
   /** The task is finished: the loop stops after this call. */
   readonly done?: boolean;

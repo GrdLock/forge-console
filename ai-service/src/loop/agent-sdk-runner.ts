@@ -52,7 +52,17 @@ export function agentSdkRunner(options: AgentSdkOptions = {}): Runner {
           const out = await callTool(req.tools, t.name, args);
           log.push(`${t.name}: ${out.isError ? "failed" : out.done ? "done" : "ok"}`);
           if (out.done) done = true;
-          return { content: [{ type: "text" as const, text: out.content }], isError: out.isError };
+          return {
+            content: [
+              { type: "text" as const, text: out.content },
+              ...(out.images ?? []).map((data) => ({
+                type: "image" as const,
+                data,
+                mimeType: "image/png",
+              })),
+            ],
+            isError: out.isError,
+          };
         }),
       );
       const abort = new AbortController();

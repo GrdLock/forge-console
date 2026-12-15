@@ -62,7 +62,8 @@ How a game renderer is locked down (built in sessions 3 and 5):
 | --- | --- | --- | --- | --- |
 | `game-kit/` | `@forge/game-kit` | Game renderer, bot, ai-service (validation) | Nothing from Forge; plain TypeScript only | Engines, Node built-ins, any other `@forge/*` |
 | `adapters/babylon/` | `@forge/adapter-babylon` | Game renderer | `@forge/game-kit` (recipes), `@forge/game-lib` (3D game packages, session 12: `src/scene3d/`), `@babylonjs/*` | Any other `@forge/*` |
-| `ai-service/` | `@forge/ai-service` | Node, in its own process (an Electron `utilityProcess` on a PC, a systemd service on the device) | `@forge/game-kit`, `@forge/game-lib` (builds, checks and playtests game packages, session 14), `@forge/platform` types, provider SDKs, Node | `@forge/shell`, adapters, `@forge/emulator`, engines |
+| `ai-service/` | `@forge/ai-service` | Node, in its own process (an Electron `utilityProcess` on a PC, a systemd service on the device) | `@forge/game-kit`, `@forge/game-lib` (builds, checks and playtests game packages, session 14), `@forge/art-kit` (paints them, session 15), `@forge/platform` types, provider SDKs, Node | `@forge/shell`, adapters, `@forge/emulator`, engines |
+| `art-kit/` (session 15) | `@forge/art-kit` | ai-service's sandboxed painter child, dev scripts | Nothing from Forge; plain TypeScript only (no canvas, no randomness of its own) | Engines, Node built-ins, the DOM, any other `@forge/*`. Only `ai-service` imports it |
 | `platform/` | `@forge/platform` | Everywhere (types and small helpers) | Nothing heavy | Engines, simulator |
 | `shell/` | `@forge/shell` | Electron main and launcher renderer | `@forge/platform`, `@forge/game-kit`, `@forge/game-lib` (package check and save rule), `@forge/ai-service` (types and client), `@forge/emulator` | Engines, `@forge/simulator` |
 | `simulator/` | `@forge/simulator` | Electron on a PC | `@forge/platform`, `@forge/shell` | Engines |

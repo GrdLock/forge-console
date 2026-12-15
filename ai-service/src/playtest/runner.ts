@@ -5,22 +5,15 @@
  * `fork` works because `ELECTRON_RUN_AS_NODE` is set; on the console the AI service's host wraps
  * it in bubblewrap with no network.
  */
-import { fork } from "node:child_process";
 import { resolve } from "node:path";
+import { type SandboxChild, startSandbox } from "../sandbox/launch.ts";
 import type { PlaytestReport, PlaytestRequest } from "./core.ts";
 
 export interface Playtester {
   run(request: PlaytestRequest): Promise<PlaytestReport>;
 }
 
-/** The part of a child process the runner needs (Node's `ChildProcess` fits). */
-export interface PlaytestChild {
-  send(message: unknown): unknown;
-  on(event: "message", listener: (message: unknown) => void): unknown;
-  on(event: "exit", listener: (code: number | null) => void): unknown;
-  on(event: "error", listener: (error: Error) => void): unknown;
-  kill(): unknown;
-}
+export type PlaytestChild = SandboxChild;
 
 export interface ChildPlaytesterOptions {
   /** Starts the child; the default forks `child.ts` with Node. */
@@ -41,15 +34,7 @@ export const CHILD_ENTRY = resolve(import.meta.dirname, "child.ts");
 
 export function childPlaytester(options: ChildPlaytesterOptions = {}): Playtester {
   const memory = options.maxMemoryMb ?? 1024;
-  const start =
-    options.start ??
-    (() =>
-      fork(CHILD_ENTRY, [], {
-        execArgv: [`--max-old-space-size=${memory}`],
-        env: { ...minimalEnv(), ELECTRON_RUN_AS_NODE: "1" },
-        stdio: ["ignore", "ignore", "pipe", "ipc"],
-        serialization: "advanced",
-      }));
+  const start = options.start ?? (() => startSandbox(CHILD_ENTRY, memory));
   const timeoutOf =
     options.timeoutMs ??
     // two bot runs a level (with and without the assist), each up to `maxSeconds` of game time;
@@ -89,15 +74,4 @@ export function childPlaytester(options: ChildPlaytesterOptions = {}): Playteste
       });
     },
   };
-}
-
-/** The child gets no keys: only what Node needs to run. */
-function minimalEnv(): Record<string, string> {
-  const keep = ["PATH", "SYSTEMROOT", "TEMP", "TMP", "HOME", "USERPROFILE", "NODE_OPTIONS"];
-  const env: Record<string, string> = {};
-  for (const k of keep) {
-    const v = process.env[k];
-    if (v !== undefined) env[k] = v;
-  }
-  return env;
 }

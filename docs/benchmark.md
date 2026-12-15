@@ -103,3 +103,15 @@ Checks met per stretch request (format 2):
 - **Routing suite** (`pnpm make:route`, 30 requests, design step only): clear family requests 10 of 10, measured off-family requests 10 of 10, borderline ones as we'd want 10 of 10. 15 to 126 s and $0.03 to $0.33 each.
 - **Fixed after looking at the pictures:** worlds under a roof and dark mazes were nearly black (they now get a light that goes along with the camera); a racing track could lie under the sea (water is now always below the lowest road); `{btn:A}` was shown as written. The last two were fixed after the beach game was made; its first level was pictured again and is right.
 - **Still weak:** rivals in the football are too easy (the bot wins by up to 14); the style judge finds "painterly" and "ink" too flat, since the art is vector shapes; animals seen from behind read as blobs; puzzle and maze levels often can't be lost (a warning); small floating text can overlap the HUD; a platformer level that can't be finished is slow to fix (the bot searches hard when stuck), which is why the frog took 28 minutes to finish and lost a level. The bot no longer plays a level it couldn't finish a second time, but that saving isn't measured yet.
+
+### Session 15: painted pictures (2026-12-15)
+
+**The bet (M1): can an AI that writes drawing code paint better than code that repaints its vector shapes?** Six subjects (fox, knight, snarling wolf, sea fort, crowned skull card, corner shop) in three media (ink, gouache, realistic), both sides drawn by opus. One side submitted a vector look, painted by the kit's medium pass. The other wrote a painter for `art-kit`, saw its own picture and painted again. A blind judge (opus) picked the better of each pair, in both orders; a win needs both. The bar was 12 of 18.
+
+| Medium | Painters win |
+| --- | --- |
+| Ink | 6 of 6 |
+| Gouache | 6 of 6 |
+| Realistic | 6 of 6 |
+
+**18 of 18, so painters go into the pipeline.** A picture took 52 to 120 s and $0.18 to $0.46, with two or three tries. Sonnet, tried on two subjects, also beat the vectors but drew naive anatomy (25 to 45 s, $0.05 to $0.08), so opus draws what carries a game. Run it again with `node ai-service/src/art-trial.ts --judge`.

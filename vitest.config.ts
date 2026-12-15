@@ -11,6 +11,7 @@ export default defineConfig({
       "games",
       "adapters/*",
       "ai-service",
+      "art-kit",
       "benchmark",
       "emulator",
       "platform",

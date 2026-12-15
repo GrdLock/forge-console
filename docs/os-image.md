@@ -170,3 +170,9 @@ CI does not build images. `tests/os.test.ts` checks what must stay true without 
 - **Getting game files onto the device** (microSD or Wi-Fi) has no screen yet; in a dev image they are copied to `/data/forge/roms/<console>/` by hand.
 - **Talk button and Claude sign-in** are not in the device app yet (they work in the simulator). API-key providers and the home PC work.
 - **Getting updates to the device** (download, a settings screen): later. Today a bundle is installed by hand.
+
+## Before AI-written code runs on the device
+
+**Required, and not done yet.** Two child processes of the AI service run code the AI wrote: the playtest child and, from session 15, the painter child (pictures and models). On a PC each runs under SES with nothing of the host in reach, with no keys in its environment, and with limits on time and memory. On the device both must also run **inside bubblewrap**: no network, the system read-only, nothing of `/data`, one process, as RetroArch does. Until that is wired up and proved by `pnpm os:test <target> wall`, games must not be made on a real console.
+
+Both children are started by one function, `startSandbox` in `ai-service/src/sandbox/launch.ts`, so it is one change. A child talks to the service over its parent's IPC channel only.

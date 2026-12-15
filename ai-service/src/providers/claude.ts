@@ -63,7 +63,15 @@ function toParams(messages: readonly ChatMessage[]): Beta[] {
           content: m.results.map((r) => ({
             type: "tool_result" as const,
             tool_use_id: r.id,
-            content: r.content,
+            content: r.images?.length
+              ? [
+                  { type: "text" as const, text: r.content },
+                  ...r.images.map((data) => ({
+                    type: "image" as const,
+                    source: { type: "base64" as const, media_type: "image/png" as const, data },
+                  })),
+                ]
+              : r.content,
             is_error: r.isError,
           })),
         };

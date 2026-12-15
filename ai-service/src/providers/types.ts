@@ -15,6 +15,8 @@ export interface ToolResult {
   readonly id: string;
   readonly content: string;
   readonly isError: boolean;
+  /** PNG pictures as base64, shown with the result. */
+  readonly images?: readonly string[];
 }
 
 export type ChatMessage =

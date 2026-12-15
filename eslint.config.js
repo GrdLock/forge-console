@@ -92,6 +92,11 @@ const ROOT_HELPER_BANNED = {
   message:
     "The root helper stays small: the guard, the platform's file storage and the emulator's ROM list. No Electron, AI service, game kit or adapters.",
 };
+const ART_KIT = {
+  group: ["@forge/art-kit", "@forge/art-kit/*"],
+  message:
+    "Only ai-service (and dev scripts) paint pictures: everything else gets finished, checked files.",
+};
 const SPIKES = {
   group: ["@forge/spike-*"],
   message: "Spikes are throwaway experiments: nothing imports them.",
@@ -136,10 +141,11 @@ const GAME_CODE_BANNED = {
 /** @type {{ dir: string | null, banned: { group?: string[], regex?: string, message: string }[] }[]} */
 const BASE_AREAS = [
   { dir: null, banned: [ENGINE, SIMULATOR, PROVIDER_SDKS] },
+  { dir: "art-kit", banned: [ENGINE, SIMULATOR, NODE_BUILTINS, ANY_FORGE, PROVIDER_SDKS] },
   { dir: "game-kit", banned: [ENGINE, SIMULATOR, NODE_BUILTINS, ANY_FORGE, PROVIDER_SDKS] },
   { dir: "ai-service", banned: [ENGINE, SIMULATOR, AI_SERVICE_BANNED] },
-  { dir: "shell", banned: [ENGINE, SIMULATOR, SHELL_BANNED, PROVIDER_SDKS] },
-  { dir: "emulator", banned: [ENGINE, SIMULATOR, EMULATOR_BANNED, PROVIDER_SDKS] },
+  { dir: "shell", banned: [ENGINE, SIMULATOR, SHELL_BANNED, ART_KIT, PROVIDER_SDKS] },
+  { dir: "emulator", banned: [ENGINE, SIMULATOR, EMULATOR_BANNED, ART_KIT, PROVIDER_SDKS] },
   { dir: "adapters", banned: [SIMULATOR, ADAPTER_BANNED, PROVIDER_SDKS] },
   {
     dir: "adapters/babylon",
@@ -151,8 +157,8 @@ const BASE_AREAS = [
   },
   { dir: "game-lib", banned: [ENGINE, SIMULATOR, NODE_BUILTINS, ANY_FORGE, PROVIDER_SDKS] },
   { dir: "games/*/src", banned: [GAME_CODE_BANNED] },
-  { dir: "simulator", banned: [ENGINE, PROVIDER_SDKS] },
-  { dir: "device", banned: [ENGINE, SIMULATOR, DEVICE_BANNED, PROVIDER_SDKS] },
+  { dir: "simulator", banned: [ENGINE, ART_KIT, PROVIDER_SDKS] },
+  { dir: "device", banned: [ENGINE, SIMULATOR, DEVICE_BANNED, ART_KIT, PROVIDER_SDKS] },
 ];
 
 // Spikes (docs/plans/session-10.md): engine-neutral, except one render/ folder per spike that

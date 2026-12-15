@@ -91,7 +91,12 @@ export function messagesRunner(provider: Provider, options: MessagesRunnerOption
           for (const call of response.toolCalls) {
             const out = await callTool(req.tools, call.name, call.input);
             log.push(`${call.name}: ${out.isError ? "failed" : out.done ? "done" : "ok"}`);
-            results.push({ id: call.id, content: out.content, isError: out.isError });
+            results.push({
+              id: call.id,
+              content: out.content,
+              isError: out.isError,
+              ...(out.images ? { images: out.images } : {}),
+            });
             if (out.done) done = true;
           }
           messages.push({ role: "tool", results });
