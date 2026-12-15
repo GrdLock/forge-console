@@ -35,6 +35,17 @@ describe("assembling a platformer", () => {
     expect(result.problems).toEqual([]);
   });
 
+  it("runs the family's whole-game check only once there is a level (the foundation has none)", async () => {
+    // a family whose check needs the order file, as the shooter's and the adventure's do
+    const strict = { ...platformer, familyProblems: () => ["no world"] };
+    expect((await assemble(foundationDraft(), testDesign(), strict)).problems).not.toContain(
+      "no world",
+    );
+    expect((await assemble(platformerDraft(1), testDesign(), strict)).problems).toContain(
+      "no world",
+    );
+  });
+
   it("names the text keys and looks the runtime needs", () => {
     const draft = foundationDraft();
     delete draft.text["ui.start"];

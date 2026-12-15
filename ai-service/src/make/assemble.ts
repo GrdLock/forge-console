@@ -71,7 +71,10 @@ export async function assemble(
     };
 
   const kid = draft.mode === "kid" ? kidProblems(bundle) : [];
-  const own = family.familyProblems(bundle);
+  // a family's whole-game check (the world, the stage list) needs a level: the foundation has none,
+  // and its order file is written from the levels
+  const hasLevel = Object.values(bundle.manifest.data).some((d) => d.schema === family.levelSchema);
+  const own = hasLevel ? family.familyProblems(bundle) : [];
   const missing = missingFor(full, family);
   const problems = [...kid, ...own, ...missing];
   return problems.length ? { problems } : { bundle, problems: [] };
