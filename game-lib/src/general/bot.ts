@@ -22,6 +22,7 @@ export const GENERAL_FINDINGS = [
   "unsafe-start",
   "cant-lose",
   "missing-fact",
+  "short",
   "curve",
 ] as const;
 export type GeneralFindingKind = (typeof GENERAL_FINDINGS)[number];
@@ -77,6 +78,9 @@ export interface GeneralPlaytestReport {
   readonly findings: readonly GeneralFinding[];
   readonly error?: string;
 }
+
+/** A level the bot wins faster than this is over before a player has got going. */
+const SHORT_SECONDS = 15;
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -177,6 +181,7 @@ function playOneGeneral(
     for (const p of t.drawProblems()) add("scene", p, true);
   };
   let goal: Goal = "win";
+  let facts: Record<string, number | string | boolean> = {};
   const empty = (): GeneralLevelReport => ({
     level,
     goal,
@@ -248,10 +253,25 @@ function playOneGeneral(
       }
     }
     drawProblems();
+    // what the game says about itself once it has been played, not as it starts
+    facts = t.facts();
+    for (const name of o.expectFacts ?? [])
+      if (!(name in facts))
+        add(
+          "missing-fact",
+          `the game does not report "${name}" (its facts: ${Object.keys(facts).join(", ")}; a fact's name is lower-case letters, digits, . - and _)`,
+          true,
+        );
   } catch (e) {
     add("crash", message(e), true);
     return { ...empty(), seconds };
   }
+  if (won && seconds < SHORT_SECONDS)
+    add(
+      "short",
+      `the bot finished it in ${seconds.toFixed(1)}s; a level should keep it busy for at least ${String(SHORT_SECONDS)}s, so ask for more (a higher target, more waves, a bigger board, a tougher rival)`,
+      false,
+    );
   if (!won && goal !== "score" && !findings.some((f) => f.kind === "softlock"))
     add(
       "unwinnable",
@@ -432,17 +452,6 @@ function playOneGeneral(
     drawProblems();
   } catch (e) {
     add("crash", `with random buttons: ${message(e)}`, true);
-  }
-
-  // 8. facts
-  let facts: Record<string, number | string | boolean> = {};
-  try {
-    t.start(level, { seed, assist: { invulnerable: true } });
-    facts = t.facts();
-    for (const name of o.expectFacts ?? [])
-      if (!(name in facts)) add("missing-fact", `the game does not report "${name}"`, true);
-  } catch (e) {
-    add("crash", message(e), true);
   }
 
   return {

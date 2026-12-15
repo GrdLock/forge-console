@@ -489,6 +489,9 @@ export function coreTools(ctx: BuildContext, path: string): ToolDef[] {
         ctx.submits = (ctx.submits ?? 0) + 1;
         const r = await checkAndPlay(ctx, [id], false);
         if (!r.ok) return err(`Not accepted.\n${r.text}`);
+        // a level over in seconds comes back once: the code may be fine, but it is no game yet
+        const short = r.reports.flatMap((x) => x.findings).find((x) => x.kind === "short");
+        if (short && ctx.submits <= 1) return err(`Not accepted yet: ${short.detail}.\n${r.text}`);
         ctx.accepted = true;
         return { content: `Accepted.\n${r.text}\nYou are done; reply with "done".`, done: true };
       },

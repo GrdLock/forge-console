@@ -96,7 +96,7 @@ export function coreCalls(source = guideExample()): Call[] {
         ),
       },
     ],
-    ["write_data", { path: "data/levels/01-orchard.json", json: { speed: 5, target: 60 } }],
+    ["write_data", { path: "data/levels/01-orchard.json", json: { speed: 5, target: 140 } }],
     ["try_game", {}],
     ["submit_core", {}],
   ];
@@ -144,7 +144,7 @@ export function artCalls(): Call[] {
 }
 
 /** A level task: the level its prompt asks for, as data. */
-export function levelCalls(prompt: string, json: object = { speed: 6, target: 80 }): Call[] {
+export function levelCalls(prompt: string, json: object = { speed: 6, target: 180 }): Call[] {
   const path = /Write it to (data\/levels\/[a-z0-9.-]+\.json)/.exec(prompt)![1]!;
   return [
     ["write_data", { path, json }],

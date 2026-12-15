@@ -36,6 +36,14 @@ const words = (max: number) =>
     .min(1)
     .max(Math.round(max * 1.6))
     .meta({ maxLength: max });
+/**
+ * A fact's name. The library passes only lower-case names out of a game, and models like to
+ * write rowsCleared, so that becomes rows-cleared here, before any code is written.
+ */
+const factName = z
+  .string()
+  .regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,31}$/)
+  .transform((n) => n.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase());
 const colour = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
 export const designLevelSchema = z
@@ -111,10 +119,7 @@ export const customDesignSchema = z
       .max(12),
     pilot: z.object({ kind: z.enum(["code", "search"]), how: words(240) }).strict(),
     /** Numbers the code reports, so a check can see the game has what was asked for. */
-    facts: z
-      .array(z.string().regex(/^[a-z][a-zA-Z0-9]{0,23}$/))
-      .min(1)
-      .max(6),
+    facts: z.array(factName).min(1).max(6),
   })
   .strict();
 export type CustomDesign = z.infer<typeof customDesignSchema>;
@@ -188,7 +193,7 @@ export const designSchema = z
       .array(
         z
           .object({
-            fact: z.string().regex(/^[a-z0-9._-]{1,40}$/),
+            fact: factName,
             op: z.enum([">=", "=="]),
             value: z.number().int().min(0).max(999),
           })
