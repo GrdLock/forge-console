@@ -44,6 +44,8 @@ import {
 } from "./camera3d.ts";
 import { type Race, type Racer, createRace } from "./race.ts";
 import { levelSceneFor } from "./scene-build.ts";
+import { footprint } from "./camera-clear.ts";
+import type { ModelsFile } from "../models/schema.ts";
 import { type Controls, DT, NO_CONTROLS, resolveTuning } from "./vehicle.ts";
 import { checkTrack } from "./track-check.ts";
 import { buildTrack } from "./track.ts";
@@ -134,6 +136,14 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
   let tuning: Tuning = {};
   let story: RacingStory = { sequences: {} };
   const envs: Record<string, Environment> = {};
+  let models: ModelsFile = {};
+  // a scattered model's sideways reach (a library model's is LIB_SIZE's): kept off the road
+  const reach = new Map<string, number>();
+  const reachOf = (model: string): number => {
+    let r = reach.get(model);
+    if (r === undefined) reach.set(model, (r = models[model] ? footprint(models[model]).r : 0));
+    return r;
+  };
   for (const [path, schema] of Object.entries(ctx.schemas)) {
     // the data was checked when the package was built; parsing again fills in the defaults
     const checked = DATA_SCHEMAS[schema]?.safeParse(ctx.data[path]);
@@ -148,6 +158,7 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
     else if (schema === "racing.tuning") tuning = data as Tuning;
     else if (schema === "racing.story") story = data as RacingStory;
     else if (schema === "environments") Object.assign(envs, data as Record<string, Environment>);
+    else if (schema === "models") models = { ...models, ...(data as ModelsFile) };
   }
   if (!cups) throw new Error("no cups");
   const cupsFile: CupsFile = cups;
@@ -316,7 +327,7 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
     finishedAt = -1;
     pilotAcc = 0;
     raceNoteAt = null;
-    pendingLevel = levelSceneFor(data, race.track, envs[data.environment], data.music);
+    pendingLevel = levelSceneFor(data, race.track, envs[data.environment], data.music, reachOf);
     fade = 0.5;
     if (bot) screen = "race";
     else {
@@ -1229,7 +1240,7 @@ export const createRacingRuntime: RuntimeFactory = (ctx: RuntimeContext): GameIn
     if (r.layoutChanged) {
       r.layoutChanged = false;
       const data = tracks.get(raceTrackId)!;
-      pendingLevel = levelSceneFor(data, r.track, envs[data.environment], data.music);
+      pendingLevel = levelSceneFor(data, r.track, envs[data.environment], data.music, reachOf);
       fade = Math.max(fade, 0.4);
     }
     chaseCamera(r, lookBack);

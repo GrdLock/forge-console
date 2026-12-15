@@ -121,12 +121,16 @@ export class Sky {
         // turn each cloud to face the middle: the puffs run along x, so rotate about y
         appendMesh(merged, piece);
       }
-      if (this.night)
+      if (this.night) {
+        // night clouds take the sky's own colour, a little lighter (a blue tint whatever the sky
+        // looked like a cartoon over a sodium-lit city)
+        const tint = mixRgb(horizon, [1, 1, 1], 0.22);
         for (let k = 0; k < merged.colors.length; k += 4) {
-          merged.colors[k] = merged.colors[k]! * 0.35;
-          merged.colors[k + 1] = merged.colors[k + 1]! * 0.4;
-          merged.colors[k + 2] = merged.colors[k + 2]! * 0.6;
+          merged.colors[k] = merged.colors[k]! * tint[0];
+          merged.colors[k + 1] = merged.colors[k + 1]! * tint[1];
+          merged.colors[k + 2] = merged.colors[k + 2]! * tint[2];
         }
+      }
       const m = makeMesh(scene, "cloud-cards", merged, cloudMat);
       m.parent = this.rig;
       m.alwaysSelectAsActiveMesh = true;

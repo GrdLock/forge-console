@@ -72,10 +72,16 @@ function clearOfChords(road: Road, s: number, x: number, z: number, r: number): 
   return true;
 }
 
+/**
+ * `reach` is how far a model stretches sideways from its origin at scale 1 (its footprint, from
+ * `camera-clear.ts`): scattered things are kept that far off the road, plus a gap, so a big shed
+ * placed by its middle never stands over the road with the chase camera inside it.
+ */
 export function sceneryFor(
   data: TrackData,
   track: Track,
   env: Environment | undefined,
+  reach: (model: string) => number = () => 0,
 ): SceneryBatch[] {
   const batches = new Map<string, number[]>();
   const push = (
@@ -131,14 +137,11 @@ export function sceneryFor(
             break;
           }
         }
-        push(
-          entry.model,
-          x,
-          near.y,
-          z,
-          rng.next() * 360,
-          entry.scale[0] + rng.next() * (entry.scale[1] - entry.scale[0]),
-        );
+        const yaw = rng.next() * 360;
+        const scale = entry.scale[0] + rng.next() * (entry.scale[1] - entry.scale[0]);
+        // the whole model off the road, not only its middle
+        if (near.d - f.width / 2 < reach(entry.model) * scale + 1.5) continue;
+        push(entry.model, x, near.y, z, yaw, scale);
         budget--;
       }
     }
@@ -151,6 +154,7 @@ export function levelSceneFor(
   track: Track,
   env: Environment | undefined,
   music: string | null,
+  reach?: (model: string) => number,
 ): LevelScene3D {
   const roads = track.roads.map((r, i) => roadScene(r, i > 0 && !track.branches[i - 1]!.open));
   const parts: ScenePart[] = [];
@@ -192,7 +196,7 @@ export function levelSceneFor(
     environment: data.environment,
     roads,
     parts,
-    scenery: sceneryFor(data, track, env),
+    scenery: sceneryFor(data, track, env, reach),
     music,
   };
 }
