@@ -37,7 +37,7 @@ const budgets = (scale: number): Record<Step, Budget> => ({
   design: { maxUsd: 2, maxSeconds: 420, maxTurns: 8 },
   foundation: { maxUsd: 8 * scale, maxSeconds: 1500 * scale, maxTurns: Math.round(60 * scale) },
   // 900 s an attempt and two attempts: a level that never works costs at most half an hour
-  level: { maxUsd: 6 * scale, maxSeconds: 900 * scale, maxTurns: Math.round(50 * scale) },
+  level: { maxUsd: 6 * scale, maxSeconds: 900 * scale, maxTurns: Math.round(70 * scale) },
   fix: { maxUsd: 4 * scale, maxSeconds: 900 * scale, maxTurns: Math.round(40 * scale) },
   look: { maxUsd: 1, maxSeconds: 300, maxTurns: 3 },
 });
