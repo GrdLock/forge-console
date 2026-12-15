@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildBlocks, buildGround } from "./blocks.ts";
+import { buildBlocks, buildGround, isRoofed } from "./blocks.ts";
 import { boundsOf, triangleCount } from "./mesh-data.ts";
 import { partGeometry } from "./primitives.ts";
 
@@ -14,6 +14,15 @@ describe("a general game's blocks and ground", () => {
     expect(boundsOf(chunks[0]!.lit)).toEqual([-2, 0, -3, 2, 2, 3]);
     expect(triangleCount(chunks[0]!.glow)).toBeGreaterThan(0);
     expect(new Set(chunks[0]!.lit.kinds).size).toBe(1);
+  });
+
+  it("knows a world under a roof from an open one", () => {
+    const ground = { w: 20, d: 20 };
+    const wall = { x: 0, y: 1.5, z: 0, w: 20, h: 3, d: 2 };
+    expect(isRoofed(undefined, ground)).toBe(false);
+    expect(isRoofed([wall], ground)).toBe(false);
+    expect(isRoofed([wall, { x: 0, y: 3.2, z: 0, w: 20, h: 0.4, d: 20 }], ground)).toBe(true);
+    expect(isRoofed([wall, { x: 0, y: 3.2, z: 0, w: 5, h: 0.4, d: 5 }], ground)).toBe(false);
   });
 
   it("slopes a ramp up to the side it names, with every face looking outward", () => {

@@ -12,6 +12,7 @@ import {
   GlowLayer,
   ImageProcessingConfiguration,
   type Mesh,
+  type HemisphericLight,
   PointLight,
   type Scene,
   ShadowGenerator,
@@ -58,11 +59,17 @@ export interface RigFocus {
 /** How strong the bloom of glowing parts is (times the look's `glow`). */
 const GLOW_INTENSITY = 0.3;
 
+/** Under a roof: the least fill light, and the light that goes along with the camera. */
+const ROOFED_FILL = 0.42;
+const CARRIED_LIGHT = 1.6;
+const CARRIED_RANGE = 14;
+
 export class LookRig {
   private shadows: ShadowGenerator | null = null;
   private sun: DirectionalLight | null = null;
   private lamps: Lamp[] = [];
   private indoor = false;
+  private carried: PointLight | null = null;
   private fixtures: readonly Fixture[] = [];
   private glow: GlowLayer | null = null;
   private lampClock = 0;
@@ -124,6 +131,23 @@ export class LookRig {
   setIndoor(env: Environment): void {
     this.indoor = true;
     this.buildLamps(this.indoorLights(env));
+  }
+
+  /**
+   * A general game's world under a roof (a maze, a cellar): no sun gets in, so the fill light is
+   * raised until walls can be read, and a soft light goes along with the camera.
+   */
+  setRoofed(env: Environment, fill: HemisphericLight): void {
+    const amb = hexRgb(env.ambient);
+    fill.intensity = Math.max(fill.intensity, ROOFED_FILL);
+    fill.groundColor.set(amb[0] * 0.75, amb[1] * 0.75, amb[2] * 0.75);
+    const light = new PointLight("carried", new Vector3(0, -1000, 0), this.scene);
+    light.diffuse.set(0.6 + amb[0] * 0.4, 0.46 + amb[1] * 0.4, 0.3 + amb[2] * 0.4);
+    light.specular.set(0, 0, 0);
+    light.range = CARRIED_RANGE;
+    light.intensity = CARRIED_LIGHT;
+    light.renderPriority = 2;
+    this.carried = light;
   }
 
   private indoorLights(env: Environment): number {
@@ -259,6 +283,8 @@ export class LookRig {
   update(focus: RigFocus, dt: number): void {
     this.updateShadowBox(focus);
     this.updateLamps(focus, dt);
+    const eye = this.scene.activeCamera?.globalPosition;
+    if (this.carried && eye) this.carried.position.set(eye.x, eye.y, eye.z);
     this.syncGlowList();
     this.updateGlowVisible(dt);
   }
@@ -370,6 +396,8 @@ export class LookRig {
   }
 
   private disposeLevel(): void {
+    this.carried?.dispose();
+    this.carried = null;
     this.shadows?.dispose();
     this.shadows = null;
     for (const l of this.lamps) l.light.dispose();

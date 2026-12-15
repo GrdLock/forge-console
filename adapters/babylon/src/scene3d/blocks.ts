@@ -39,6 +39,31 @@ const tintOf = (tint: string | undefined, surface: SurfaceKind | undefined): RGB
   return hex ? hexRgb(hex) : PLAIN;
 };
 
+/**
+ * Whether a world is under a roof: blocks above head height cover at least half of its ground. The
+ * sun can't reach in there, so the renderer lights it another way.
+ */
+export function isRoofed(
+  blocks: readonly SceneBlock[] | undefined,
+  ground: SceneGround | undefined,
+): boolean {
+  if (!blocks?.length) return false;
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let z0 = Infinity;
+  let z1 = -Infinity;
+  let over = 0;
+  for (const b of blocks) {
+    x0 = Math.min(x0, b.x - b.w / 2);
+    x1 = Math.max(x1, b.x + b.w / 2);
+    z0 = Math.min(z0, b.z - b.d / 2);
+    z1 = Math.max(z1, b.z + b.d / 2);
+    if (b.y - b.h / 2 >= 1.8) over += b.w * b.d;
+  }
+  const area = ground ? ground.w * ground.d : (x1 - x0) * (z1 - z0);
+  return over >= area * 0.5;
+}
+
 export interface BlockChunk {
   readonly lit: MeshData;
   readonly glow: MeshData;
