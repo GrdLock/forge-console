@@ -133,10 +133,10 @@ A hybrid: a strong cloud model writes and edits games; small on-device models ha
 
 1. **Describe.** Hold the talk button and say what you want. On-device speech-to-text turns it into text; raw voice never leaves the device.
 2. **Check the request.** An on-device filter screens it: strict in kid mode, light in adult mode.
-3. **Plan.** The model picks a template and writes a short plan in plain words: "A cat who jumps on clouds and collects fish. Want that?"
-4. **Build.** It writes the game recipe and any small scripts, and picks 3D models, music and sounds from the library (or generates models in the cloud).
-5. **Auto-test.** The device loads the game in the sandbox, runs a bot through it and checks for crashes, softlocks and unwinnable levels. Failures go back to the model without the player seeing them.
-6. **Play.** Target: under 30 seconds from request to playable.
+3. **Plan.** Up to three quick questions, then the model designs the game from the request (a family, a named art style and why, a world, a level arc) and says it in plain words: "A cat who jumps on clouds and collects fish. Want that?"
+4. **Build.** In the background (session 14): the foundation, then each level as its own short task, written as a game package on the Forge game library. The launcher shows the stage ("Building level 3 of 6: The Flooded Hall"); a build survives sleep and restarts, and pauses on a low battery.
+5. **Auto-test.** Every level is built, statically checked and played by the bot (crashes, softlocks, unwinnable, too flat for its challenge); then a look check takes pictures where the game's own pilot has got to and a vision call judges them against the request, the style and what each level promises. Problems go back to the model in fix rounds without the player seeing them.
+6. **Play.** A standard build takes tens of minutes, not seconds (measured in `docs/benchmark.md`); play something else meanwhile.
 7. **Refine.** "Make it harder", "add a dragon", or edit by hand. Each change is a small edit with unlimited undo.
 8. **Save and share.** Games save locally; in kid mode, sharing needs an adult's approval.
 
@@ -266,7 +266,7 @@ More detail: [claude-workflow.md](claude-workflow.md).
 
 ## Open decisions
 
-- **AI build profiles:** how Forge chooses models, art and Blender use for each game from the models a household has, the time they will wait and a monthly budget. See [game-quality-plan.md](game-quality-plan.md#open-decision-ai-build-profiles). To settle in session 14's plan.
+- **AI build profiles:** settled in session 14 as quick, standard and deep (see [decisions.md](decisions.md)); art generation and Blender join with session 15.
 
 Settled decisions are logged in [decisions.md](decisions.md).
 

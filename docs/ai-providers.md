@@ -63,11 +63,11 @@ Keys come through a `KeySource`: `.env` in development, the shell's encrypted ke
 ### Trying it
 
 ```
-pnpm make "Make a cat platformer" --provider claude-subscription --mode kid
-pnpm play
+pnpm make "A pixel-art platformer about a knight" --provider claude-subscription --mode kid
+pnpm make:suite
 ```
 
-`pnpm make` writes the recipe to `.forge/games/` and `pnpm play` lists it as "made: <title>".
+Since session 14 `pnpm make` makes a game package: it asks its questions, shows the plan, builds (foundation, a task per level, whole-game checks, the look check and fix rounds, a checkpoint after every step) and writes `.forge/games/<id>/` with `<id>.forge.json` and `make-report.json`. `--resume` picks a stopped build up, `--no-look` skips the pictures, `--out` and `--compare` put it elsewhere. `pnpm make:suite` makes the measured set side by side into `.forge/make-runs/<date>/` with `report.md` (results in `docs/benchmark.md`). The old recipe maker is `pnpm make:recipe`.
 
 Tested live so far: the Claude subscription (2026-12-10). "Make a cat platformer" gave a playable game in kid and in adult mode, passing every check first time, in about 30 s; it played in `pnpm play` with library models. The first runs reported about $2.30 a step (the SDK's list-price estimate, not a bill on a subscription) because Claude Code loaded the dev PC's own MCP connectors and skills into every request, about 270,000 extra tokens; with those off a whole plan and build is about $0.13 and mostly cache reads. The Claude API, OpenAI, xAI and Ollama adapters are covered by unit tests against canned responses only.
 
