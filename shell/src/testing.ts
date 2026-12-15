@@ -1,5 +1,7 @@
 /** Test and dev helpers: a shell on an in-memory platform with a fake AI service. */
 import type { AiService } from "@forge/ai-service";
+import type { JobPollData, RemoteMaker } from "@forge/ai-service/remote";
+import { tinyBundle } from "@forge/game-lib/testing";
 import type { RomCatalog, RomEntry } from "@forge/emulator";
 import { type Recipe, SAMPLES, validateRecipe } from "@forge/game-kit";
 import { type MemoryPlatform, memoryPlatform } from "@forge/platform";
@@ -67,6 +69,63 @@ export function fakeAi(opts: { failWith?: { kind: string; message: string } } = 
     },
   } as unknown as AiService;
   return { service, calls };
+}
+
+/**
+ * A canned package maker (`FORGE_FAKE_AI=1`, and tests): one question, a plan, and a build that
+ * goes through its stages one poll at a time and ends with a small game.
+ */
+export function fakeMaker(): RemoteMaker {
+  const stages = [
+    { kind: "foundation" },
+    { kind: "level", n: 1, of: 2, name: "The First Hop" },
+    { kind: "level-ready", n: 1, of: 2 },
+    { kind: "level", n: 2, of: 2, name: "The Big Leap" },
+    { kind: "level-ready", n: 2, of: 2 },
+    { kind: "checking", what: "package" },
+    { kind: "looking" },
+    { kind: "ready" },
+  ];
+  const jobs = new Map<string, { polls: number; cancelled: boolean }>();
+  let n = 0;
+  return {
+    questions: async () => ({
+      questions: [{ question: "How should it look?", options: ["Pixel art", "Painted"] }],
+    }),
+    design: async (request) => ({
+      design: { title: "Cloud Hopper", request },
+      plan: { title: "Cloud Hopper", summary: "A small hopper across the clouds.", style: "pixel" },
+    }),
+    async start() {
+      const id = `fake-${++n}`;
+      jobs.set(id, { polls: 0, cancelled: false });
+      return { id };
+    },
+    async poll(_mode, id, after): Promise<JobPollData> {
+      const j = jobs.get(id);
+      if (!j) throw new Error("No such build.");
+      if (j.cancelled) return { id, state: "cancelled", events: [], next: after };
+      j.polls++;
+      const upTo = Math.min(j.polls, stages.length);
+      const events = stages.slice(after, upTo);
+      const done = upTo === stages.length;
+      return {
+        id,
+        state: done ? "ready" : "running",
+        events,
+        next: upTo,
+        ...(done
+          ? { result: { bundle: await tinyBundle(), report: { look: { matchesRequest: "yes" } } } }
+          : {}),
+      };
+    },
+    async cancel(_mode, id) {
+      const j = jobs.get(id);
+      if (j) j.cancelled = true;
+    },
+    async shots() {},
+    jobs: async () => [],
+  };
 }
 
 /** An in-memory ROM catalog. Entries are made from "system/File Name.ext" ids. */

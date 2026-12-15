@@ -51,6 +51,7 @@ import {
   createRemoteGuard,
   createShell,
   fakeAi,
+  fakeMaker,
 } from "@forge/shell";
 import {
   GAME_BLOCKED_URLS,
@@ -166,7 +167,7 @@ async function main(): Promise<void> {
       guard,
       // Another user's process: it asks the helper for the keys itself, so none ever come here.
       ai: process.env.FORGE_FAKE_AI ? fake.service : remoteAi(channel.send),
-      maker: remoteMaker(channel.send),
+      maker: process.env.FORGE_FAKE_AI ? fakeMaker() : remoteMaker(channel.send),
       // The adult's games are in a folder the kid's user can't read. The helper hands over the
       // approved ones, one at a time, and nothing else of the adult's.
       ...(role === "kid"
@@ -186,7 +187,12 @@ async function main(): Promise<void> {
       createAi: process.env.FORGE_FAKE_AI
         ? () => fake.service
         : (config) => remoteAi(child.send, () => ({ access: accessDataOf(config) })),
-      createMaker: (config) => remoteMaker(child.send, () => ({ access: accessDataOf(config) })),
+      ...(process.env.FORGE_FAKE_AI
+        ? { maker: fakeMaker() }
+        : {
+            createMaker: (config: Parameters<typeof accessDataOf>[0]) =>
+              remoteMaker(child.send, () => ({ access: accessDataOf(config) })),
+          }),
     };
   }
   const shell = await createShell({ ...shellOptions, builtinGames: readBuiltinGames() });

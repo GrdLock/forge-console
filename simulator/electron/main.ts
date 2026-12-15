@@ -29,7 +29,13 @@ import { accessDataOf, aiProcess, remoteAi, remoteMaker } from "@forge/ai-servic
 import { type RunningRetro, createRetro } from "@forge/emulator";
 import { DEVICE_BUTTONS, type Platform, type StoreId } from "@forge/platform";
 import { fileSecret, fileStore, localDate } from "@forge/platform/node";
-import { type DeviceStatus, type SpeechOutcome, createShell, fakeAi } from "@forge/shell";
+import {
+  type DeviceStatus,
+  type SpeechOutcome,
+  createShell,
+  fakeAi,
+  fakeMaker,
+} from "@forge/shell";
 import {
   GAME_BLOCKED_URLS,
   gameCsp,
@@ -137,7 +143,12 @@ async function main(): Promise<void> {
       ? () => fake.service
       : (config) => remoteAi(ai.send, () => ({ access: accessDataOf(config) })),
     // game packages are built in the background by the same process (session 14)
-    createMaker: (config) => remoteMaker(ai.send, () => ({ access: accessDataOf(config) })),
+    ...(process.env.FORGE_FAKE_AI
+      ? { maker: fakeMaker() }
+      : {
+          createMaker: (config: Parameters<typeof accessDataOf>[0]) =>
+            remoteMaker(ai.send, () => ({ access: accessDataOf(config) })),
+        }),
   });
   void shell.resumeBuilds();
   const plays = createPlayRegistry();

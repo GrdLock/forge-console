@@ -17,7 +17,9 @@ import { createRomCatalog } from "@forge/emulator";
 import { type KeyValueStore, type Platform, type StoreId, memoryStore } from "@forge/platform";
 import { createServer } from "vite";
 import { createShell } from "../src/shell.ts";
-import { fakeAi } from "../src/testing.ts";
+import { accessDataOf, remoteMaker } from "@forge/ai-service/remote";
+import { serveAi, trustedResolver } from "@forge/ai-service/remote/server";
+import { fakeAi, fakeMaker } from "../src/testing.ts";
 
 const shellDir = resolve(import.meta.dirname, "..");
 const dataDir = process.env.FORGE_SHELL_DEV_DATA ?? join(shellDir, "..", ".forge", "shell-dev");
@@ -82,7 +84,18 @@ const shell = await createShell({
   platform,
   retro: createRomCatalog({ romsDir }),
   createAi: process.env.FORGE_REAL_AI ? createAiService : () => fake.service,
+  // game packages: the real AI service in this process (as it would answer over its socket), or
+  // the canned maker
+  ...(process.env.FORGE_REAL_AI
+    ? {
+        createMaker: (config: Parameters<typeof accessDataOf>[0]) => {
+          const server = serveAi(trustedResolver());
+          return remoteMaker(server, () => ({ access: accessDataOf(config) }));
+        },
+      }
+    : { maker: fakeMaker(), buildWait: () => new Promise<void>((r) => setTimeout(r, 1500)) }),
 });
+void shell.resumeBuilds();
 
 const server = await createServer({
   root: join(shellDir, "ui"),

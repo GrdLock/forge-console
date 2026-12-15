@@ -7,6 +7,7 @@ import {
   APPROVAL_KINDS,
   type AccountsView,
   type ApprovalKind,
+  type BuildView,
   type GameSummary,
   type KeyProvider,
   type RomSummary,
@@ -66,7 +67,7 @@ let context: {
   playId?: string | undefined;
   /** Why the game window closed, once it has. */
   ended?: string | undefined;
-  plan?: { planId: string; title: string; summary: string } | undefined;
+  making?: Making | undefined;
 } = {};
 let poller: number | undefined;
 
@@ -177,8 +178,26 @@ function build(): Promise<HTMLElement> | HTMLElement {
 const tile = (label: string, hint: string, to: Screen) =>
   h("button", { class: "tile", onclick: () => void go(to) }, label, h("small", {}, hint));
 
-function home(): HTMLElement {
+/** The home screen's short line for each build that is going or just finished. */
+function homeBuildRows(builds: BuildView[]): HTMLElement[] {
+  return builds
+    .filter((b) => b.state !== "cancelled")
+    .slice(0, 2)
+    .map((b) =>
+      h(
+        "button",
+        { class: "card", onclick: () => void go("make") },
+        h("div", { class: "grow" }, `${b.title}: ${b.error ?? b.stage}`),
+      ),
+    );
+}
+
+async function home(): Promise<HTMLElement> {
   const kid = state.mode === "kid";
+  const listed = await rpc("make.builds");
+  const builds = listed.ok ? listed.data.builds : [];
+  const buildBox = h("div", {}, ...homeBuildRows(builds));
+  if (builds.some((b) => b.state === "queued" || b.state === "running")) watchBuilds(buildBox);
   const tiles = [
     tile("Make a game", "Say or type what you want", "make"),
     tile("My games", "Play and change your games", "games"),
@@ -214,49 +233,137 @@ function home(): HTMLElement {
         { class: "card" },
         h("div", { class: "grow" }, "Set a PIN in Settings first, so only you can leave kid mode."),
       ),
+    buildBox,
     h("div", { class: "grid" }, ...tiles),
   );
 }
 
-function make(): HTMLElement {
+type Making = {
+  request: string;
+  questions?: { question: string; options: string[] }[];
+  answers: { question: string; answer: string }[];
+  plan?: { designId: string; title: string; summary: string; style: string };
+};
+
+/** One line per build: what it is doing, and what you can do about it. */
+function buildRows(builds: BuildView[]): HTMLElement[] {
+  const kid = state.mode === "kid";
+  return builds.map((b) =>
+    h(
+      "div",
+      { class: "card" },
+      h(
+        "div",
+        { class: "grow" },
+        h("strong", {}, b.title),
+        h("div", { class: "muted" }, b.error ?? b.stage),
+      ),
+      b.state === "ready" &&
+        b.gameId &&
+        h("button", { class: "primary", onclick: () => void playMade(b.gameId!) }, "Play"),
+      b.state === "needs-approval" &&
+        !kid &&
+        h(
+          "button",
+          {
+            class: "primary",
+            onclick: async () => (await ask("make.approve", { id: b.id })) && void render(),
+          },
+          "Let it in",
+        ),
+      (b.state === "queued" || b.state === "running") &&
+        h(
+          "button",
+          { onclick: async () => (await ask("make.cancel", { id: b.id })) && void render() },
+          "Stop",
+        ),
+      (b.state === "ready" || b.state === "failed" || b.state === "cancelled") &&
+        h(
+          "button",
+          { onclick: async () => (await ask("make.cancel", { id: b.id })) && void render() },
+          "Clear",
+        ),
+    ),
+  );
+}
+
+async function playMade(gameId: string): Promise<void> {
+  const list = await ask("games.list");
+  const g = list?.games.find((x) => x.id === gameId);
+  if (!g) return toast("That game isn't in your games.");
+  if (bridge) await startPlay(g);
+  else {
+    context.game = g;
+    await go("games");
+  }
+}
+
+/** Keeps the build lines fresh while something is building. */
+function watchBuilds(box: HTMLElement): void {
+  clearInterval(poller);
+  poller = window.setInterval(async () => {
+    if (screen !== "make" && screen !== "home") return;
+    const out = await rpc("make.builds");
+    if (!out.ok) return;
+    box.replaceChildren(
+      ...(screen === "home" ? homeBuildRows(out.data.builds) : buildRows(out.data.builds)),
+    );
+    if (!out.data.builds.some((b) => b.state === "queued" || b.state === "running")) {
+      clearInterval(poller);
+      poller = undefined;
+    }
+  }, 2000);
+}
+
+async function make(): Promise<HTMLElement> {
   const root = h("div");
-  const input = h("input", {
-    placeholder: "A cat who jumps on clouds and collects fish",
-    maxlength: "500",
-  });
+  const builds = (await ask("make.builds"))?.builds ?? [];
+  const box = h("div", {}, ...buildRows(builds));
+  if (builds.some((b) => b.state === "queued" || b.state === "running")) watchBuilds(box);
   const status = h("p", { class: "muted" });
-  const plan = context.plan;
+  const m = context.making;
+  const next = m?.questions?.[m.answers.length];
 
-  const askPlan = async () => {
-    const request = input.value.trim();
-    if (!request) return;
-    status.textContent = "Thinking up a plan…";
-    await planRequest(request);
-    status.textContent = "";
-  };
-  const buildIt = async () => {
-    status.textContent = "Building your game…";
-    await buildPlan(false);
-    status.textContent = "";
-  };
-
-  if (plan) {
+  if (m?.plan) {
+    const plan = m.plan;
     root.append(
       h("h2", {}, plan.title),
       h("p", {}, plan.summary),
+      h("p", { class: "muted" }, `Style: ${plan.style}`),
       h(
         "div",
         { class: "row" },
-        h("button", { class: "primary", onclick: () => void buildIt() }, "Build it"),
+        h("button", { class: "primary", onclick: () => void startBuild() }, "Build it"),
         h(
           "button",
-          { onclick: () => ((context.plan = undefined), void render()) },
+          { onclick: () => ((context.making = undefined), void render()) },
           "Try something else",
         ),
+      ),
+    );
+  } else if (m && next) {
+    root.append(
+      h("p", { class: "muted" }, m.request),
+      h("h2", {}, next.question),
+      h(
+        "div",
+        { class: "row" },
+        ...next.options.map((o) => h("button", { onclick: () => void answer(o) }, o)),
       ),
       status,
     );
   } else {
+    const input = h("input", {
+      placeholder: "A cat who jumps on clouds and collects fish",
+      maxlength: "500",
+    });
+    const askPlan = async () => {
+      const request = input.value.trim();
+      if (!request) return;
+      status.textContent = "Thinking about your game…";
+      await planRequest(request, true);
+      status.textContent = "";
+    };
     input.addEventListener("keydown", (e) => e.key === "Enter" && void askPlan());
     root.append(
       h("p", { class: "muted" }, "Describe the game you want."),
@@ -269,28 +376,50 @@ function make(): HTMLElement {
       status,
     );
   }
+  if (builds.length) root.append(h("h2", {}, "Building"), box);
   return root;
 }
 
-/** Ask the AI for a plan and show it. */
-async function planRequest(request: string): Promise<void> {
-  const p = await ask("make.plan", { request });
-  if (p) {
-    context.plan = p;
-    await go("make");
+/** Start making a game: its questions (unless by voice), then the plan. */
+async function planRequest(request: string, withQuestions: boolean): Promise<void> {
+  context.making = { request, answers: [] };
+  if (withQuestions) {
+    const q = await ask("make.questions", { request });
+    if (!q) return void (context.making = undefined);
+    context.making.questions = q.questions;
+    if (q.questions.length) return void (await go("make"));
   }
+  await designIt();
 }
 
-/** Build the plan on screen. By voice the new game starts playing straight away. */
-async function buildPlan(thenPlay: boolean): Promise<void> {
-  const plan = context.plan;
+async function answer(option: string): Promise<void> {
+  const m = context.making;
+  const q = m?.questions?.[m.answers.length];
+  if (!m || !q) return;
+  m.answers.push({ question: q.question, answer: option });
+  if (m.answers.length < (m.questions?.length ?? 0)) return void (await render());
+  toast("Thinking up a plan…", true);
+  await designIt();
+}
+
+async function designIt(): Promise<void> {
+  const m = context.making;
+  if (!m) return;
+  const plan = await ask("make.design", { request: m.request, answers: m.answers });
+  if (!plan) return void (context.making = undefined);
+  m.plan = plan;
+  await go("make");
+}
+
+/** Build the agreed plan in the background; the build line shows how it is getting on. */
+async function startBuild(): Promise<void> {
+  const plan = context.making?.plan;
   if (!plan) return;
-  const out = await ask("make.build", { planId: plan.planId });
+  const out = await ask("make.start", { designId: plan.designId });
   if (!out) return;
-  context.plan = undefined;
-  toast(`${out.game.title} is ready!`, true);
-  if (thenPlay && bridge) await startPlay(out.game);
-  else await go("games");
+  context.making = undefined;
+  toast(`Building ${out.build.title}. It takes a while: play something meanwhile.`, true);
+  await go("make");
 }
 
 async function refineGame(game: GameSummary, request: string, thenPlay: boolean): Promise<void> {
@@ -933,13 +1062,13 @@ async function onSpeech(text: string): Promise<void> {
   say(`“${text}”`);
   const busy = (msg: string) => say(msg, "live");
   const game = context.game;
-  if (screen === "make" && context.plan) {
+  if (screen === "make" && context.making?.plan) {
     if (isYes(text)) {
-      busy("Building your game…");
-      await buildPlan(true);
+      busy("Starting the build…");
+      await startBuild();
       return say("");
     }
-    context.plan = undefined;
+    context.making = undefined;
   }
   if (game?.canRefine && (screen === "refine" || screen === "play")) {
     busy("Changing your game…");
@@ -952,7 +1081,8 @@ async function onSpeech(text: string): Promise<void> {
   }
   if (!["home", "make", "games"].includes(screen)) return say("");
   busy("Thinking up a plan…");
-  await planRequest(text);
+  // by voice there are no questions to tap through: the plan comes straight away
+  await planRequest(text, false);
   say("");
 }
 
