@@ -189,7 +189,16 @@ const boundaryBlocks = AREAS.flatMap(({ dir, banned }) => [
 ]);
 
 export default defineConfig(
-  { ignores: ["**/node_modules/**", "**/dist/**", "**/coverage/**", "hardware/**", "os/**"] },
+  {
+    ignores: [
+      "**/node_modules/**",
+      ".forge/**",
+      "**/dist/**",
+      "**/coverage/**",
+      "hardware/**",
+      "os/**",
+    ],
+  },
   js.configs.recommended,
   tseslint.configs.recommended,
   {
