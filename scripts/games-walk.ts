@@ -106,7 +106,8 @@ async function open(tag: string): Promise<Page> {
     if (m.text().startsWith("game stopped:")) problems.push(`${tag}: ${m.text().slice(0, 600)}`);
   });
   await page.goto(
-    `${pageServer.url}/?game=${game}&test=1&seed=1${process.env.WALK_DEBUG ? "&debug=1" : ""}`,
+    // a horror night is walked to dawn by the game's pilot, unhurtable as in its own test
+    `${pageServer.url}/?game=${game}&test=1&seed=1${family === "horror" ? "&assist=1" : ""}${process.env.WALK_DEBUG ? "&debug=1" : ""}`,
   );
   await page.waitForFunction(() => "__forge" in globalThis, null, { timeout: 90000 });
   await page.bringToFront();
@@ -660,11 +661,30 @@ async function walkHorror(): Promise<void> {
     await page.evaluate(() =>
       (globalThis as never as { __forge: { pilot(on: boolean): void } }).__forge.pilot(true),
     );
+    // the pilot would press on through dawn by itself, so it hands back at the Last Hour, which
+    // the keeper (unhurtable) waits out in the lodge
     let screen = "night";
+    let piloted = true;
     for (let i = 0; i < 400 && screen !== "dawn"; i++) {
       await page.waitForTimeout(1000);
       const s = await state(page);
       screen = s.screen;
+      if (piloted) {
+        const phase = await page.evaluate(
+          async () =>
+            (
+              (await (globalThis as never as { __forge: Forge }).__forge.test("facts")) as {
+                phase?: string;
+              }
+            ).phase,
+        );
+        if (phase === "lasthour") {
+          await page.evaluate(() =>
+            (globalThis as never as { __forge: { pilot(on: boolean): void } }).__forge.pilot(false),
+          );
+          piloted = false;
+        }
+      }
       steps++;
       if (s.faults > 0) problems.push(`${t}: ${s.faults} scene faults during night 1`);
       if (!s.running) {
