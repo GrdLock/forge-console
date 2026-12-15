@@ -114,7 +114,7 @@ export function playwrightSnapshotter(options: { port?: number } = {}): Snapshot
           if (!/already in use/.test(String(e)) || port > first + 31 * 8) throw e;
         }
       }
-      const browser = await chromium.launch();
+      const browser = await chromium.launch({ args: ["--mute-audio"] });
       const out: string[] = [];
       try {
         const page = await (

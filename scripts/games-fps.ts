@@ -65,6 +65,7 @@ const URL = page2d.url;
 const browser = await chromium.launch({
   headless: false,
   args: [
+    "--mute-audio",
     "--disable-background-timer-throttling",
     "--disable-renderer-backgrounding",
     "--disable-backgrounding-occluded-windows",

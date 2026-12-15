@@ -74,7 +74,11 @@ let steps = 0;
 const pageServer = await (dimension === "3d" ? open3dPage() : open2dPage());
 const browser = await chromium.launch({
   headless: false,
-  args: ["--disable-background-timer-throttling", "--disable-renderer-backgrounding"],
+  args: [
+    "--mute-audio",
+    "--disable-background-timer-throttling",
+    "--disable-renderer-backgrounding",
+  ],
 });
 
 let seedSave: string | null = null;

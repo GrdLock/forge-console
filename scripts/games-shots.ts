@@ -135,7 +135,7 @@ const plans = await planner();
 // the manifest's dimension says which dev page draws the game
 const dimension = manifest.dimension;
 const page2d = await (dimension === "3d" ? open3dPage() : open2dPage());
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ["--mute-audio"] });
 mkdirSync(".forge/shots", { recursive: true });
 try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });

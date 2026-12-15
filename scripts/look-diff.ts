@@ -167,7 +167,7 @@ for (const level of probe.test.levels().slice(0, onlyLevels ? undefined : 3)) {
 
 console.log(`${game}: ${String(shots.length)} pictures`);
 const page2d = await (is3d ? open3dPage() : open2dPage());
-const browser = await chromium.launch({ args: ["--disable-gpu"] });
+const browser = await chromium.launch({ args: ["--disable-gpu", "--mute-audio"] });
 mkdirSync(dir, { recursive: true });
 let differ = 0;
 try {

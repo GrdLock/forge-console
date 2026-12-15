@@ -33,10 +33,14 @@ const exe = createRequire(join(sim, "package.json"))("electron") as string;
 // Electron is started as it is by `pnpm simulator`, and Playwright attaches over the debugging
 // port: every web contents (the launcher, the game view) shows up as a page.
 const PORT = 9333;
-const child = spawn(exe, [`--remote-debugging-port=${PORT}`, join(sim, "electron", "main.ts")], {
-  env: { ...process.env, FORGE_ROOT: root, FORGE_SIM_DATA: dataDir, FORGE_FAKE_AI: "1" },
-  stdio: "ignore",
-});
+const child = spawn(
+  exe,
+  ["--mute-audio", `--remote-debugging-port=${PORT}`, join(sim, "electron", "main.ts")],
+  {
+    env: { ...process.env, FORGE_ROOT: root, FORGE_SIM_DATA: dataDir, FORGE_FAKE_AI: "1" },
+    stdio: "ignore",
+  },
+);
 let browser: Browser | undefined;
 for (let i = 0; i < 60 && !browser; i++) {
   browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`).catch(() => undefined);

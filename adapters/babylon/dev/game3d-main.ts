@@ -11,6 +11,9 @@ import { tierOf } from "../src/scene3d/quality.ts";
 import { createTools3d, sleep } from "./tools3d.ts";
 
 const params = new URLSearchParams(location.search);
+// `&mute=1` plays silently: with no AudioContext the page's audio never starts
+if (params.get("mute") === "1")
+  Object.assign(globalThis, { AudioContext: undefined, webkitAudioContext: undefined });
 const stage = document.querySelector<HTMLElement>("#stage")!;
 const debug = document.querySelector<HTMLElement>("#debug")!;
 const menu = document.querySelector<HTMLElement>("#menu")!;
