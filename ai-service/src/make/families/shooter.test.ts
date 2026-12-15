@@ -57,6 +57,16 @@ describe("the shooter family", () => {
     expect(shooterFamily.familyProblems(sparkwing() as never)).toEqual([]);
   });
 
+  it("lets a foundation with no stages yet through (the world file comes with the stages)", () => {
+    const s = sparkwing();
+    for (const [p, d] of Object.entries(s.manifest.data))
+      if (d.schema === "shooter.stage" || d.schema === "shooter.world") {
+        delete s.manifest.data[p];
+        delete (s.data as Record<string, unknown>)[p];
+      }
+    expect(shooterFamily.familyProblems(s as never)).toEqual([]);
+  });
+
   it("finds what a broken one lacks", () => {
     const s = sparkwing();
     delete (s.data as Record<string, unknown>)["data/bosses.json"];

@@ -149,6 +149,9 @@ export const shooterFamily: FamilyAdapter = {
     };
   },
   familyProblems(bundle) {
+    // the foundation has no stages yet, so no world file either (code writes it from the stages):
+    // the stage check runs once there is a stage
+    if (!Object.values(bundle.manifest.data).some((d) => d.schema === "shooter.stage")) return [];
     const craft = /\bcraft\s*:\s*"([a-z0-9._:-]+)"/.exec(bundle.code)?.[1];
     const schemas = Object.fromEntries(
       Object.entries(bundle.manifest.data).map(([p, d]) => [p, d.schema]),

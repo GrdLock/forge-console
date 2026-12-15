@@ -13,6 +13,7 @@
 import { spawn } from "node:child_process";
 import {
   createWriteStream,
+  rmSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -218,6 +219,7 @@ async function runOne(
 ): Promise<SuiteRow> {
   const dir = join(runDir, entry.id);
   mkdirSync(dir, { recursive: true });
+  rmSync(join(dir, "failed.json"), { force: true }); // a rerun's own result counts
   const log = createWriteStream(join(runDir, `${entry.id}.log`));
   const t0 = Date.now();
   await new Promise<void>((done) => {
@@ -254,6 +256,7 @@ async function runOne(
   });
   log.end();
   const row = rowOf(entry, dir, (Date.now() - t0) / 60000);
+  writeFileSync(join(runDir, `${entry.id}.row.json`), JSON.stringify(row));
   console.log(
     `${entry.id}: ${row.ok ? `made "${row.title}"` : row.error} ($${row.usd.toFixed(2)}, ${row.minutes.toFixed(0)} min)`,
   );
@@ -307,7 +310,14 @@ async function main(): Promise<void> {
       await Promise.race(running.values());
     }
   }
-  const ordered = entries.map((e) => rows.get(e.id)!).filter(Boolean);
+  // every game of the run in the report, the ones made in earlier calls (--only) too
+  const ordered = SUITE.map((e) => {
+    const saved = join(runDir, `${e.id}.row.json`);
+    return (
+      rows.get(e.id) ??
+      (existsSync(saved) ? (JSON.parse(readFileSync(saved, "utf8")) as SuiteRow) : undefined)
+    );
+  }).filter((r): r is SuiteRow => r !== undefined);
   writeFileSync(join(runDir, "report.json"), `${JSON.stringify(ordered, null, 2)}\n`);
   writeFileSync(join(runDir, "report.md"), reportMd(ordered, args));
   console.log(`\nReport: ${join(runDir, "report.md")}`);
