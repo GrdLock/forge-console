@@ -84,7 +84,10 @@ export function fromHsl(h: number, s: number, l: number): Rgb {
 }
 /** Lighter (t over 0) or darker, keeping the hue and a little more colour in the darks. */
 export function tone(c: string, t: number): string {
-  const [h, s, l] = toHsl(rgb(c));
+  const v = rgb(c);
+  const [h, full, l] = toHsl(v);
+  // a near-white stays quiet when it is darkened: it has hardly any colour of its own
+  const s = full * Math.min(1, (Math.max(...v) - Math.min(...v)) / 0.15);
   return hex(
     t >= 0
       ? fromHsl(h, s * (1 - t * 0.2), lerp(l, 1, t))

@@ -62,7 +62,7 @@ export const SURFACES: Readonly<Record<Material, Surface>> = {
   stone: s(0.05, 10, 0, 0, 1.5),
   brick: s(0.04, 10, 0, 0, 1.6),
   bark: s(0.03, 8, 0, 0, 1.8),
-  leaf: s(0.22, 24, 0.04, 0.55, 0.6),
+  leaf: s(0.05, 14, 0, 0.45, 1.3),
   water: s(0.9, 90, 0.6, 0.2, 0.9),
   glass: s(1, 120, 0.6, 0.1, 0.05),
   paper: s(0.01, 6, 0, 0.1, 0.35),
@@ -151,8 +151,11 @@ export function texture(
       ];
     }
     case "leaf": {
+      // clumps of small leaves, each catching the light its own way
       const n = f(0.14, 3);
-      return [(n - 0.5) * 0.4, n];
+      const [d1, d2] = cells(x * at(0.55), y * at(0.55), seed, per(0.55));
+      const blade = smooth(0, 0.3, d2 - d1);
+      return [(n - 0.5) * 0.4 + (blade - 0.65) * 0.22 + (0.4 - d1) * 0.2, n * 0.4 + blade * 0.5];
     }
     case "water": {
       const n = noise(x * at(0.09) + f(0.05, 2) * 2, y * at(0.34), seed);

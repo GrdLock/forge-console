@@ -148,8 +148,10 @@ export function realistic(c: Canvas, light: Light, o: RealOptions): Frame {
       let mb = 0;
       if (s.mirror > 0) {
         const ry = 2 * nz * ny;
-        const wob = (noise(ux * 0.2, uy * 0.2, o.seed + 3) - 0.5) * 0.25;
-        const t = smooth(-0.12, 0.1, -ry + wob);
+        const wob = (fbm(ux * 0.2, uy * 0.2, o.seed + 3, 3) - 0.5) * 0.25;
+        // a flat plate facing the eye has no horizon in it, only a soft sheen
+        const flat = smooth(0.4, 0.05, Math.abs(gy)) * 0.8;
+        const t = smooth(-0.12 - flat, 0.1 + flat, -ry + wob);
         const high = clamp(-ry);
         mr = 0.1 + t * (0.5 + high * 0.7);
         mg = 0.1 + t * (0.56 + high * 0.75);

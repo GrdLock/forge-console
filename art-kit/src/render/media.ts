@@ -37,6 +37,13 @@ export interface RenderOptions {
   readonly palette?: readonly string[];
   readonly pixel?: number;
   readonly paper?: string;
+  /**
+   * 0 to 1: scenery and ground hold back, so what matters stands out on them. Ink and pencil keep
+   * the thing's own light and dark and draw few strokes.
+   */
+  readonly calm?: number;
+  /** No line round the whole: it is laid side by side with more of itself. */
+  readonly open?: boolean;
 }
 
 /** 8-bit sRGB with straight alpha. */
@@ -141,7 +148,9 @@ const glowOn = (c: Canvas, i: number, v: Rgb, k = 1): Rgb => {
 };
 /** Warmer and lighter in the light, cooler and richer in the shade: how painters shift colour. */
 function shift(c: Rgb, light: number, strength: number, sun: Rgb, sky: Rgb): Rgb {
-  const [h, s, l] = toHsl(c);
+  const [h, full, l] = toHsl(c);
+  // a near-white has hardly any colour of its own, whatever its hue says: its shade stays quiet
+  const s = full * smooth(0, 0.3, Math.max(...c) - Math.min(...c));
   if (light >= 0) {
     const t = light * strength;
     const v = fromHsl(h, s * (1 - t * 0.12), l + (1 - l) * t * 0.62);
@@ -224,7 +233,7 @@ interface Lines {
   readonly inner: Float32Array;
 }
 /** Where lines go: the silhouette, and where one thing meets another. */
-function linesOf(c: Canvas): Lines {
+function linesOf(c: Canvas, open = false): Lines {
   const { w, h } = c;
   const outer = new Float32Array(w * h).fill(1e6);
   const inner = new Float32Array(w * h).fill(1e6);
@@ -239,7 +248,7 @@ function linesOf(c: Canvas): Lines {
         y < h - 1 ? i + w : -1,
       ];
       if (a >= 0.5) {
-        if (near.some((j) => j < 0 || c.a[j]! < 0.5)) outer[i] = clamp(a - 0.5, 0, 0.5);
+        if (!open && near.some((j) => j < 0 || c.a[j]! < 0.5)) outer[i] = clamp(a - 0.5, 0, 0.5);
         const id = c.id[i]!;
         if (near.some((j) => j >= 0 && c.a[j]! >= 0.5 && c.id[j]! < id)) inner[i] = 0.4;
       }
@@ -278,7 +287,8 @@ function inkwash(c: Canvas, light: Light, o: RenderOptions, L: number): Frame {
   const f = frame(c.w, c.h);
   const t = tones(c, light, 0.8);
   blur(t, c.w, c.h, 1);
-  const lines = linesOf(c);
+  const lines = linesOf(c, o.open);
+  const calm = o.calm ?? 0;
   const ink = rgb(o.ink ?? "#16131a");
   const paper = rgb(o.paper ?? "#f1e9d8");
   each(c, (i, x, y) => {
@@ -334,16 +344,22 @@ function inkwash(c: Canvas, light: Light, o: RenderOptions, L: number): Frame {
     const dry = noise(px * 0.9 + py * 0.15, py * 0.11, o.seed + 12);
     const spot = smooth(0.24, 0.13, v + (dry - 0.5) * 0.12) * smooth(0.75, 0.45, dark);
     const solid = smooth(0.2, 0.1, dark) * smooth(0.85, 0.6, v + (dry - 0.5) * 0.3);
-    black = Math.max(black, spot, solid, c.mark[i]! * smooth(0.55, 0.3, dark));
+    black = Math.max(black, spot, solid, c.mark[i]! * smooth(0.55, 0.3, dark)) * (1 - calm);
     const press = 0.55 + noise(px * 0.07, py * 0.07, o.seed + 15) * 0.9 + smooth(0.6, 0.2, v) * 0.7;
     const lift = smooth(
       0.12,
       0.28,
       noise(px * 0.11 + 40, py * 0.11, o.seed + 19) + smooth(0.75, 0.4, v) * 0.3,
     );
-    black = Math.max(black, pen(lines.outer[i]!, L * 1.15 * press));
+    black = Math.max(black, pen(lines.outer[i]!, L * 1.15 * press) * (1 - calm * 0.3));
     black = Math.max(black, pen(lines.inner[i]!, L * 0.7 * press) * lift);
     black = clamp(black) * (0.9 + grain * 0.1);
+    if (calm > 0) {
+      const own = 0.8 + v * 0.35 + (0.5 - wash) * 0.3;
+      r = lerp(r, clamp(alb[0] * own), calm);
+      g = lerp(g, clamp(alb[1] * own), calm);
+      b = lerp(b, clamp(alb[2] * own), calm);
+    }
     r = lerp(r, ink[0], black);
     g = lerp(g, ink[1], black);
     b = lerp(b, ink[2], black);
@@ -366,7 +382,7 @@ function watercolour(c: Canvas, light: Light, o: RenderOptions, L: number): Fram
     const q = clamp(Math.round(y + dy), 0, h - 1) * w + clamp(Math.round(x + dx), 0, w - 1);
     return c.a[q]! > 0.5 ? q : y * w + x;
   };
-  const lines = linesOf(c);
+  const lines = linesOf(c, o.open);
   const density = new Float32Array(w * h);
   each(c, (i, x, y) => {
     const q = at(x, y);
@@ -414,9 +430,10 @@ function watercolour(c: Canvas, light: Light, o: RenderOptions, L: number): Fram
 function pencil(c: Canvas, light: Light, o: RenderOptions, L: number): Frame {
   const f = frame(c.w, c.h);
   const t = tones(c, light, 0.8);
-  const lines = linesOf(c);
+  const lines = linesOf(c, o.open);
   const paper = rgb(o.paper ?? "#f6f1e6");
   const lead = rgb(o.ink ?? "#3a3540");
+  const calm = (o.calm ?? 0) * 0.8;
   each(c, (i, x, y) => {
     const px = x / L;
     const py = y / L;
@@ -460,9 +477,9 @@ function pencil(c: Canvas, light: Light, o: RenderOptions, L: number): Frame {
         c,
         i,
         [
-          lerp(lerp(paper[0], col[0], k), lead[0], ln * 0.85),
-          lerp(lerp(paper[1], col[1], k), lead[1], ln * 0.85),
-          lerp(lerp(paper[2], col[2], k), lead[2], ln * 0.85),
+          lerp(lerp(lerp(paper[0], col[0], k), alb[0], calm), lead[0], ln * 0.85),
+          lerp(lerp(lerp(paper[1], col[1], k), alb[1], calm), lead[1], ln * 0.85),
+          lerp(lerp(lerp(paper[2], col[2], k), alb[2], calm), lead[2], ln * 0.85),
         ],
         0.6,
       ),
@@ -476,7 +493,7 @@ function cel(c: Canvas, light: Light, o: RenderOptions, L: number): Frame {
   const f = frame(c.w, c.h);
   const t = tones(c, light, 0.15);
   blur(t, c.w, c.h, 2);
-  const lines = linesOf(c);
+  const lines = linesOf(c, o.open);
   const ink = rgb(o.ink ?? "#241a2e");
   each(c, (i) => {
     const v = clamp(t[i]! / Math.max(0.35, c.a[i]!));
@@ -506,7 +523,7 @@ function cel(c: Canvas, light: Light, o: RenderOptions, L: number): Frame {
 
 function papercut(c: Canvas, o: RenderOptions, L: number): Frame {
   const f = frame(c.w, c.h);
-  const lines = linesOf(c);
+  const lines = linesOf(c, o.open);
   each(c, (i, x, y) => {
     const alb = albedo(c, i, 0);
     const id = c.id[i]!;
@@ -538,7 +555,7 @@ function flat(c: Canvas, light: Light): Frame {
 function neon(c: Canvas, light: Light, o: RenderOptions, L: number): Frame {
   const f = frame(c.w, c.h);
   const t = tones(c, light, 0);
-  const lines = linesOf(c);
+  const lines = linesOf(c, o.open);
   each(c, (i) => {
     const alb = albedo(c, i, 0);
     const [hh, s] = toHsl(alb);
