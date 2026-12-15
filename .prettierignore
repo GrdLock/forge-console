@@ -7,3 +7,4 @@ game-lib/src/build/lib-declarations.ts
 ai-service/src/prompts/guide.generated.ts
 ai-service/src/examples/fingerprints.json
 ai-service/src/examples/excerpts.json
+ai-service/src/examples/slots.json

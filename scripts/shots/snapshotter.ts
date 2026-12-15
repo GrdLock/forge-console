@@ -124,7 +124,8 @@ export function playwrightSnapshotter(options: { port?: number } = {}): Snapshot
             g.dispatchEvent(new g.KeyboardEvent("keydown", { code: "F24" }));
             g.dispatchEvent(new g.KeyboardEvent("keyup", { code: "F24" }));
             // and none of the dev page's own lines (fps, faults)
-            for (const el of g.document.querySelectorAll("#debug, .debug")) el.style.display = "none";
+            for (const el of g.document.querySelectorAll("#debug, .debug"))
+              el.style.display = "none";
           });
           await page.waitForTimeout(300);
           await page.evaluate(() =>
