@@ -15,6 +15,8 @@ export interface FamilyAdapter {
   /** The `define…` call and the option that names the hero's look (or null). */
   readonly define: string;
   readonly heroOption: string | null;
+  /** More options for the `define…` call, written as they appear (`intro: "intro"`). */
+  readonly defineOptions?: string;
   /** The ideas a level may be built around (the design's `signature`). */
   readonly signatures: readonly string[];
   /** Guide sections (by heading prefix) the family's prompts carry, after the general ones. */

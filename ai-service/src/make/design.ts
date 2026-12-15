@@ -8,7 +8,7 @@ import { z } from "zod";
 import { PLAN_STYLES } from "../style.ts";
 import type { Mode } from "../types.ts";
 
-/** The families the AI can make. Horror waits for session 13c to land; see `familyAllowed`. */
+/** The families the AI can make; kid mode may not pick horror (see `familyAllowed`). */
 export const DESIGN_FAMILIES = ["platformer", "shooter", "adventure", "racing", "horror"] as const;
 export type DesignFamily = (typeof DESIGN_FAMILIES)[number];
 

@@ -136,7 +136,7 @@ Build the foundation: everything except the levels (each level gets its own task
 Files:
 ${files}
 - text.json: game.title and game.description first, the text keys the game shows itself (call missing to see them) and every name you will need
-- src/main.ts: export default ${family.define}({ ${family.heroOption ? `${family.heroOption}: "${hero}"` : ""} }) and nothing else
+- src/main.ts: export default ${family.define}({ ${[family.heroOption ? `${family.heroOption}: "${hero}"` : "", family.defineOptions ?? ""].filter(Boolean).join(", ")} }) and nothing else
 
 Follow the design's style: its palette, lettering (style.json text roles) and look choices. Draw every look the game needs (the missing tool lists the ones its runtime draws) in that style. Call missing until nothing is missing, then submit_foundation.`;
 }
