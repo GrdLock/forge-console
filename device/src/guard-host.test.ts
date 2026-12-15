@@ -141,6 +141,8 @@ describe("the root helper behind its sockets", () => {
       "pin.set",
       "mode.enterKid",
       "ai.access",
+      "art.stamp",
+      "art.allow",
     ]) {
       const answer = await t.raw("kid", { type, provider: "claude", key: "sk-kid", pin: "0000" });
       expect(answer, type).toEqual({ ok: false, code: "forbidden", message: "Not allowed." });

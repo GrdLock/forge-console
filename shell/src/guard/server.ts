@@ -17,6 +17,7 @@ import {
   type Role,
   isRole,
 } from "./protocol.ts";
+import type { ArtStamp } from "./art.ts";
 import type { Guard } from "./types.ts";
 
 /**
@@ -47,6 +48,9 @@ export const GUARD_ACCESS: Record<GuardRequestType, readonly Role[]> = {
   "accounts.setChoice": ["adult"],
   "accounts.setOllamaHost": ["adult"],
   "ai.access": ["ai"],
+  "art.stamp": ["ai"],
+  "art.allow": ["adult"],
+  "art.covers": ["adult", "kid"],
 };
 
 export interface GuardServerHooks {
@@ -198,6 +202,19 @@ export function createGuardServer(guard: Guard, hooks: GuardServerHooks): GuardS
       const game = await hooks.adultGames.get(`games/${id}`);
       if (game === undefined || from < 0 || from > game.length) return { game: null };
       return { game: game.slice(from, from + GAME_PIECE), size: game.length };
+    },
+
+    async "art.stamp"(_role, req) {
+      await guard.art.stamp(req.stamp as ArtStamp);
+      return {};
+    },
+    async "art.allow"(_role, req) {
+      if (typeof req.allowed !== "boolean") return invalid();
+      await guard.art.allow(str(req, "hash", 64), req.allowed);
+      return {};
+    },
+    async "art.covers"(_role, req) {
+      return { ok: await guard.art.covers(req.assets as string[]) };
     },
 
     "ai.access": () => guard.aiAccess(),

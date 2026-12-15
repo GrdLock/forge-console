@@ -17,6 +17,7 @@ import { ShellError } from "../errors.ts";
 import { createPinService } from "../pin.ts";
 import type { Mode } from "../protocol.ts";
 import { createTimeTracker } from "../time-limits.ts";
+import { createArtRecords } from "./art.ts";
 import type { Guard } from "./types.ts";
 
 /** Where the guard keeps its records. On a PC these are the adult, kid and system stores. */
@@ -103,6 +104,8 @@ export async function createLocalGuard(options: LocalGuardOptions): Promise<Guar
       tick: async () => tracker.tick(await limit()),
       pause: async () => tracker.pause(await limit()),
     },
+
+    art: createArtRecords(stores.policy, () => clock.now()),
 
     accounts: {
       view: async () => accounts.view(),

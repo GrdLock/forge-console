@@ -317,7 +317,7 @@ describe("playing a build early (session 14b)", () => {
     };
     const next = async () => {
       release();
-      await new Promise((r) => setTimeout(r, 30));
+      await new Promise((r) => setTimeout(r, 120));
     };
     return { maker, wait, next, bundle: f.bundle };
   }
@@ -352,7 +352,7 @@ describe("playing a build early (session 14b)", () => {
     }
     const plan = await t.ok("make.design", { request: "a small game" });
     const { build } = await t.ok("make.start", { designId: plan.designId });
-    await new Promise((r) => setTimeout(r, 30));
+    await new Promise((r) => setTimeout(r, 120));
     return { ...t, id: build.id as string };
   }
   const row = async (t: { ok: (type: string) => Promise<{ builds: unknown[] }> }) =>

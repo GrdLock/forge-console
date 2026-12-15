@@ -97,6 +97,16 @@ export async function createRemoteGuard(send: GuardSend): Promise<RemoteGuard> {
       tick: () => call("time.tick"),
       pause: () => call("time.pause"),
     },
+    art: {
+      // asked like anything else, and refused by the guard: a session isn't the AI service
+      async stamp(stamp) {
+        await call("art.stamp", { stamp });
+      },
+      async allow(hash, allowed) {
+        await call("art.allow", { hash, allowed });
+      },
+      covers: async (assets) => (await call("art.covers", { assets })).ok === true,
+    },
     accounts: {
       view: () => call("accounts.view"),
       async setKey(provider, key) {

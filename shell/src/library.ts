@@ -74,15 +74,24 @@ export interface Library {
 }
 
 /**
- * Picture and model files a game brings with it. A kid-made game may not carry any until the art
- * check (session 15) can look at them: words or anything else could hide in a picture, where the
- * text filter can't see them (session 13d). Adult-made and built-in games may; kid mode plays
- * those only once an adult approves them.
+ * The hashes of the picture and model files a game brings with it. Words or anything else could
+ * hide in one, where the text filter can't see them, so a kid-made game may carry only files the
+ * guard says were checked (session 15, `guard/art.ts`). Adult-made and built-in games may carry
+ * any; kid mode plays those only once an adult approves them.
  */
-export function carriesPictures(bundle: Bundle): boolean {
-  return Object.values(bundle.manifest.assets).some(
-    (a) => a.kind === "image" || a.kind === "model",
-  );
+export const pictureFiles = (bundle: Bundle): string[] =>
+  Object.values(bundle.manifest.assets)
+    .filter((a) => a.kind === "image" || a.kind === "model")
+    .map((a) => a.sha256);
+
+/** Whether files may be in a kid-made game: the guard's answer, and any doubt is no. */
+export type ArtCovers = (assets: readonly string[]) => Promise<boolean>;
+
+/** Whether a game made in kid mode may be as it is: no files of its own, or only checked ones. */
+export async function kidMayCarry(bundle: Bundle, covers: ArtCovers): Promise<boolean> {
+  const files = pictureFiles(bundle);
+  if (files.length === 0) return true;
+  return covers(files).catch(() => false);
 }
 
 export function createLibrary(
@@ -90,6 +99,8 @@ export function createLibrary(
   clock: Clock,
   /** The games that ship with the device, as raw bundles; each is checked before it is listed. */
   builtinBundles: readonly unknown[] = [],
+  /** Asks the guard about a kid-made game's files; left out, no such game may carry any. */
+  covers: ArtCovers = () => Promise.resolve(false),
 ): Library {
   const modes: Mode[] = ["adult", "kid"];
 
@@ -144,7 +155,7 @@ export function createLibrary(
       // Checked on every load, and `madeIn` is the store's, never the bundle's.
       const checked = await checkPackage(version.bundle);
       if (!checked.ok) return undefined;
-      if (s.madeIn === "kid" && carriesPictures(checked.bundle)) return undefined;
+      if (s.madeIn === "kid" && !(await kidMayCarry(checked.bundle, covers))) return undefined;
       const b = checked.bundle;
       return {
         ...base,
@@ -249,7 +260,7 @@ export function createLibrary(
     async createPackage(madeIn, bundle) {
       const checked = await checkPackage(bundle);
       if (!checked.ok) throw new ShellError("invalid", "That game package is not valid.");
-      if (madeIn === "kid" && carriesPictures(checked.bundle))
+      if (madeIn === "kid" && !(await kidMayCarry(checked.bundle, covers)))
         throw new ShellError("invalid", "Pictures in a kid-made game need the art check.");
       const title = checked.bundle.text[checked.bundle.manifest.title] ?? "Game";
       const id = `${slug(title) || "game"}-${crypto.randomUUID().slice(0, 8)}`;

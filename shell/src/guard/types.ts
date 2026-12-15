@@ -18,6 +18,8 @@ import type {
   TimeStatus,
 } from "../protocol.ts";
 
+import type { ArtStamp } from "./art.ts";
+
 export interface GuardState {
   readonly pinSet: boolean;
   /** Seconds until the PIN can be tried again (0 when not locked). */
@@ -67,6 +69,16 @@ export interface Guard {
     tick(): Promise<TimeStatus>;
     /** Stop counting after adding the time since the last tick. */
     pause(): Promise<TimeStatus>;
+  };
+
+  /** Which picture files a kid-made game may carry (see `art.ts`). */
+  readonly art: {
+    /** The art check passed these files. Only the AI service may say so. */
+    stamp(stamp: ArtStamp): Promise<void>;
+    /** An adult lets one file in (or no longer), having looked at it. */
+    allow(hash: string, allowed: boolean): Promise<void>;
+    /** Whether a kid-made game may carry exactly these files. */
+    covers(assets: readonly string[]): Promise<boolean>;
   };
 
   readonly accounts: {

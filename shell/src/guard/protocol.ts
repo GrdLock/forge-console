@@ -13,6 +13,7 @@ import type {
   Settings,
   TimeStatus,
 } from "../protocol.ts";
+import type { ArtStamp } from "./art.ts";
 import type { AiAccess, GuardState } from "./types.ts";
 
 /** The three callers the helper knows: the adult session, the kid session and the AI service. */
@@ -22,10 +23,10 @@ export const isRole = (v: unknown): v is Role => (ROLES as readonly unknown[]).i
 
 type Empty = Record<never, never>;
 
-/** Request type -> [request fields, response data]. */
 /** The longest piece of a stored game in one answer, in characters (a message may be 8 MB). */
 export const GAME_PIECE = 1024 * 1024;
 
+/** Request type -> [request fields, response data]. */
 export interface GuardProtocol {
   hello: [Empty, { role: Role }];
   state: [Empty, GuardState];
@@ -51,13 +52,19 @@ export interface GuardProtocol {
   /**
    * One approved adult game as stored, or null (not approved and not there look the same). A game
    * may be bigger than one message: it comes in pieces, each from a place in it, and `size` is
-   * the whole. `info` gives its small list entry instead,
-   * with the mark of the game it belongs to.
+   * the whole. `info` gives its small list entry instead, with
+   * the mark of the game it belongs to.
    */
   "game.approved": [
     { id: string; from?: number; info?: boolean },
     { game: string | null; size?: number; tag?: string },
   ];
+  /** Files the art check passed. Only the AI service's socket may leave a stamp. */
+  "art.stamp": [{ stamp: ArtStamp }, Empty];
+  /** One file an adult let in by hand. */
+  "art.allow": [{ hash: string; allowed: boolean }, Empty];
+  /** Whether a kid-made game may carry these files. */
+  "art.covers": [{ assets: readonly string[] }, { ok: boolean }];
   /** Providers and keys. Only the AI service's socket gets an answer. */
   "ai.access": [Empty, AiAccess];
 }

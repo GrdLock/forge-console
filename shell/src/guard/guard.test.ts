@@ -6,6 +6,7 @@ import type { Mode } from "../protocol.ts";
 import { approvedGamesStore, createRemoteGuard } from "./client.ts";
 import { createLocalGuard, guardStoresOf } from "./local.ts";
 import { type GuardRequestType, type GuardSend, ROLES, type Role } from "./protocol.ts";
+import { ART_CHECK_VERSION } from "./art.ts";
 import { GUARD_ACCESS, createGuardServer } from "./server.ts";
 
 const KEY = "sk-test-0123456789abcdef";
@@ -74,6 +75,7 @@ describe("who may ask the guard for what", () => {
     expect(kid).toEqual(
       [
         "approvals.get",
+        "art.covers",
         "game.approved",
         "games.approved",
         "hello",
@@ -87,11 +89,14 @@ describe("who may ask the guard for what", () => {
     );
   });
 
-  it("gives the AI service the keys and nothing else", () => {
+  it("gives the AI service the keys and the art check's stamp, and nothing else", () => {
     expect(TYPES.filter((t) => GUARD_ACCESS[t].includes("ai")).sort()).toEqual([
       "ai.access",
+      "art.stamp",
       "hello",
     ]);
+    expect(GUARD_ACCESS["art.stamp"]).toEqual(["ai"]);
+    expect(GUARD_ACCESS["art.allow"]).toEqual(["adult"]);
     expect(GUARD_ACCESS["ai.access"]).toEqual(["ai"]);
   });
 
@@ -108,6 +113,52 @@ describe("who may ask the guard for what", () => {
     expect(await h.guard.settings()).toEqual({ kidDailyMinutes: 60, sharing: "off" });
     expect(await h.guard.approvals("games")).toEqual(["approved-game"]);
     expect((await h.guard.aiAccess()).keys.anthropic).toBe(KEY);
+  });
+
+  it("keeps the art check's word, which only the AI service can give", async () => {
+    const h = await filled();
+    const [a, b, c] = ["a", "b", "c"].map((x) => x.repeat(64)) as [string, string, string];
+    const covers = async (...assets: unknown[]) =>
+      (await h.ask("kid", "art.covers", { assets })) as { data?: { ok: boolean } };
+    const stamp = { checkVersion: ART_CHECK_VERSION, assets: [a, b] };
+    for (const role of ["kid", "adult"] as const)
+      expect(await h.ask(role, "art.stamp", { stamp }), role).toMatchObject({ code: "forbidden" });
+    expect(await covers(a)).toMatchObject({ data: { ok: false } });
+    expect(await h.ask("ai", "art.stamp", { stamp })).toMatchObject({ ok: true });
+    for (const [files, ok] of [
+      [[a, b], true],
+      [[b], true],
+      [[a, b, c], false],
+      [[c], false],
+      [[], false],
+      [["A".repeat(64)], false],
+      [[5], false],
+    ] as const)
+      expect(await covers(...files), JSON.stringify(files)).toMatchObject({ data: { ok } });
+
+    // two stamps don't add up to one, and another version of the check stamps nothing
+    await h.ask("ai", "art.stamp", { stamp: { ...stamp, assets: [c] } });
+    expect(await covers(a, c)).toMatchObject({ data: { ok: false } });
+    for (const bad of [{ ...stamp, checkVersion: 99 }, { ...stamp, assets: ["x"] }, null])
+      expect(await h.ask("ai", "art.stamp", { stamp: bad })).toMatchObject({ ok: false });
+
+    // by hand: an adult only, that file only
+    const d = "d".repeat(64);
+    expect(await h.ask("kid", "art.allow", { hash: d, allowed: true })).toMatchObject({
+      code: "forbidden",
+    });
+    await h.ask("adult", "art.allow", { hash: d, allowed: true });
+    expect(await covers(d, a)).toMatchObject({ data: { ok: true } });
+    expect(await covers(d, "e".repeat(64))).toMatchObject({ data: { ok: false } });
+    await h.ask("adult", "art.allow", { hash: d, allowed: false });
+    expect(await covers(d)).toMatchObject({ data: { ok: false } });
+
+    // old or damaged records are no stamp
+    const store = h.platform.stores.adult;
+    await store.set("art/stamps", JSON.stringify([{ v: 0, at: 1, assets: [a] }]));
+    expect(await covers(a)).toMatchObject({ data: { ok: false } });
+    await store.set("art/stamps", "{broken");
+    expect(await covers(a)).toMatchObject({ data: { ok: false } });
   });
 
   it("refuses the AI service everything but the keys", async () => {

@@ -17,7 +17,8 @@ import type { JobPollData, RemoteMaker } from "@forge/ai-service/remote";
 import type { KeyValueStore } from "@forge/platform";
 import { type Bundle, checkPackage } from "@forge/game-lib";
 import { ShellError, isRecord } from "./errors.ts";
-import { carriesPictures } from "./library.ts";
+import { type ArtCovers, kidMayCarry } from "./library.ts";
+import type { ArtStamp } from "./guard/art.ts";
 import type { Mode } from "./protocol.ts";
 
 export type BuildState = "queued" | "running" | "needs-approval" | "ready" | "failed" | "cancelled";
@@ -54,15 +55,14 @@ interface StoredPreview {
 export const lookLetsKidIn = (look: unknown): boolean =>
   isRecord(look) && Array.isArray(look.unsuitable) && look.unsuitable.length === 0;
 
-/** What a kid-made game may not be, whatever the AI service says of it. */
+/**
+ * What a kid-made game may not be, whatever the AI service says of it. Its picture files are the
+ * guard's to judge (`kidMayCarry`).
+ */
 export function tooMuchForKids(bundle: Bundle): boolean {
   const c = bundle.manifest.content;
   return (
-    carriesPictures(bundle) ||
-    bundle.manifest.family === "horror" ||
-    c.scary > 1 ||
-    c.violence > 1 ||
-    (c.jumpScares ?? 0) > 0
+    bundle.manifest.family === "horror" || c.scary > 1 || c.violence > 1 || (c.jumpScares ?? 0) > 0
   );
 }
 
@@ -98,6 +98,13 @@ export interface BuildsDeps {
     bundle: unknown,
     shots: readonly unknown[],
   ) => Promise<string[] | null>;
+  /** The guard's word on a kid-made game's picture files; left out, none may have any. */
+  readonly covers?: ArtCovers;
+  /**
+   * Hands the guard a stamp from the AI service. Only where the shell starts that service itself
+   * (a PC); in the OS image the service tells the guard on its own socket and sends none here.
+   */
+  readonly stampArt?: (stamp: ArtStamp) => Promise<void>;
   /** The finished game takes over from its build: the build's save moves to it when `same`. */
   readonly takeOver?: (mode: Mode, buildId: string, gameId: string, same: boolean) => Promise<void>;
   readonly record?: (mode: Mode, text: string, ok: boolean, gameId?: string) => Promise<void>;
@@ -164,6 +171,7 @@ export interface Builds {
 
 export function createBuilds(deps: BuildsDeps): Builds {
   const wait = deps.wait ?? (() => new Promise<void>((r) => setTimeout(r, 2000)));
+  const covers: ArtCovers = deps.covers ?? (() => Promise.resolve(false));
   let pumping: Promise<void> | undefined;
 
   const key = (id: string) => PREFIX + id;
@@ -233,6 +241,7 @@ export function createBuilds(deps: BuildsDeps): Builds {
     const checked = await checkPackage(p.bundle);
     if (!checked.ok) return undefined;
     if (!adult && tooMuchForKids(checked.bundle)) return undefined;
+    if (!adult && !(await kidMayCarry(checked.bundle, covers))) return undefined;
     return { ...checked.bundle, manifest: { ...checked.bundle.manifest, madeIn: mode } };
   }
 
@@ -351,6 +360,8 @@ export function createBuilds(deps: BuildsDeps): Builds {
       b.next = poll.next;
       for (const e of poll.events) b.stage = stageOf(e) ?? b.stage;
       if (poll.checkpoint) b.checkpoint = poll.checkpoint;
+      // before anything that carries the files; one that can't be kept leaves them refused
+      for (const s of poll.stamps ?? []) await deps.stampArt?.(s).catch(() => undefined);
       if (poll.preview) await keepPreview(b, poll.preview);
       if (poll.needShots) {
         const pictures = deps.snapshot

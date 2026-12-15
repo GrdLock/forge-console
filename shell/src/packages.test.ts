@@ -1,7 +1,8 @@
 import { tinyBundle } from "@forge/game-lib/testing";
 import { describe, expect, it } from "vitest";
 import { KID_ALLOWED } from "./shell.ts";
-import { carriesPictures, createLibrary } from "./library.ts";
+import { createLibrary, pictureFiles } from "./library.ts";
+import { createLocalGuard, guardStoresOf } from "./guard/local.ts";
 import { data, testShell } from "./testing.ts";
 
 const minute = 60_000;
@@ -228,8 +229,8 @@ describe("pictures in kid-made games (session 13d)", () => {
   });
 
   it("knows a game that carries pictures", async () => {
-    expect(carriesPictures(await tinyBundle())).toBe(false);
-    expect(carriesPictures(await pictureBundle())).toBe(true);
+    expect(pictureFiles(await tinyBundle())).toEqual([]);
+    expect(pictureFiles(await pictureBundle())).toHaveLength(1);
   });
 
   it("never stores a kid-made game with pictures, but stores an adult-made one", async () => {
@@ -241,6 +242,34 @@ describe("pictures in kid-made games (session 13d)", () => {
       madeIn: "kid",
     });
     await expect(lib.createPackage("adult", pic)).resolves.toMatchObject({ madeIn: "adult" });
+  });
+
+  it("a kid-made game may carry only files the guard says were checked (session 15)", async () => {
+    const t = await setup();
+    const pic = await pictureBundle();
+    const files = pictureFiles(pic);
+    const guard = await createLocalGuard({
+      stores: guardStoresOf(t.platform),
+      clock: t.platform.clock,
+      secret: () => t.platform.secret(),
+    });
+    const lib = createLibrary(t.platform.stores, t.platform.clock, [], (a) => guard.art.covers(a));
+    // a bundle that says it was checked says nothing
+    await expect(
+      lib.createPackage("kid", { ...pic, stamp: { checkVersion: 1, assets: files } }),
+    ).rejects.toThrow();
+    await guard.art.stamp({ checkVersion: 1, assets: ["f".repeat(64)] });
+    await expect(lib.createPackage("kid", pic)).rejects.toThrow(/art check/);
+    await guard.art.stamp({ checkVersion: 1, assets: files });
+    const game = await lib.createPackage("kid", pic);
+    expect((await lib.get(game.id))?.kind).toBe("package");
+    // asked again every time: a stamp that is gone takes the game with it, and an error is a no
+    await t.platform.stores.adult.delete("art/stamps");
+    expect(await lib.get(game.id)).toBeUndefined();
+    const broken = createLibrary(t.platform.stores, t.platform.clock, [], () =>
+      Promise.reject(new Error("no guard")),
+    );
+    expect(await broken.get(game.id)).toBeUndefined();
   });
 
   it("leaves out a stored kid-made game with pictures; an adult one shows once approved", async () => {

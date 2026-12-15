@@ -15,7 +15,7 @@ import { MAX_KID_MINUTES } from "./adult-data.ts";
 import { ShellError, isRecord } from "./errors.ts";
 import { createLocalGuard, guardStoresOf } from "./guard/local.ts";
 import type { AiAccess, Guard } from "./guard/types.ts";
-import { type Game, type GameInfo, carriesPictures, createLibrary, isGameId } from "./library.ts";
+import { type Game, type GameInfo, createLibrary, isGameId, kidMayCarry } from "./library.ts";
 import { isValidPin } from "./pin.ts";
 import {
   APPROVAL_KINDS,
@@ -224,6 +224,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     { adult: adultStore, kid: kidStore },
     clock,
     options.builtinGames ?? [],
+    (files) => guard.art.covers(files),
   );
 
   const plans = new Map<string, { plan: Plan; mode: Mode }>();
@@ -370,11 +371,15 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
           snapshot: async (m: Mode, raw: unknown, shots: readonly unknown[]) => {
             // the window plays only what the library would take from this mode
             const checked = await checkPackage(raw);
-            if (!checked.ok || (m === "kid" && carriesPictures(checked.bundle))) return null;
+            if (!checked.ok) return null;
+            if (m !== "adult" && !(await kidMayCarry(checked.bundle, guard.art.covers)))
+              return null;
             return options.snapshot!(checked.bundle, shots, m === "kid");
           },
         }
       : {}),
+    covers: (files) => guard.art.covers(files),
+    stampArt: (stamp) => guard.art.stamp(stamp),
     async takeOver(m, buildId, id, same) {
       const store = m === "kid" ? kidStore : adultStore;
       const from = saveKey(buildSave(buildId));
