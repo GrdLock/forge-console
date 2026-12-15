@@ -58,7 +58,15 @@ export interface BuildsDeps {
   readonly record?: (mode: Mode, text: string, ok: boolean, gameId?: string) => Promise<void>;
   /** Waits between polls (tests pass a fast one). */
   readonly wait?: () => Promise<void>;
+  /**
+   * Why builds should hold off now (a low battery that isn't charging), or null. A held build
+   * stops its job and carries on from its last checkpoint once this says null again.
+   */
+  readonly pausedBy?: () => string | null;
 }
+
+/** A low battery pauses builds: below this percentage and not charging. */
+export const BUILD_BATTERY_PERCENT = 15;
 
 const PREFIX = "build:";
 const PRINTS = "make:prints";
@@ -174,9 +182,27 @@ export function createBuilds(deps: BuildsDeps): Builds {
     return true;
   }
 
+  /** Holds a build while the host says to (its job stopped, its checkpoint kept). */
+  async function hold(b: StoredBuild, maker: RemoteMaker): Promise<boolean> {
+    let reason = deps.pausedBy?.() ?? null;
+    if (!reason) return true;
+    if (b.job) await maker.cancel(b.mode, b.job).catch(() => undefined);
+    delete b.job;
+    const before = b.stage;
+    while (reason) {
+      b.stage = `Paused: ${reason}`;
+      if (!(await commit(b))) return false;
+      await wait();
+      reason = deps.pausedBy?.() ?? null;
+    }
+    b.stage = before.startsWith("Paused") ? "Carrying on" : before;
+    return commit(b);
+  }
+
   /** Runs one build until it ends or the shell stops polling it. */
   async function run(b: StoredBuild): Promise<void> {
     const maker = await deps.maker();
+    if (!(await hold(b, maker))) return;
     if (!b.job) {
       const { id } = await maker.start(b.mode, {
         design: b.design,
@@ -234,6 +260,7 @@ export function createBuilds(deps: BuildsDeps): Builds {
       }
       if (!(await commit(b))) continue; // the top of the loop cancels the job
       await wait();
+      if (deps.pausedBy?.()) return run(b); // held there, then started again from the checkpoint
     }
   }
 

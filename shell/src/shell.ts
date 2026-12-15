@@ -6,7 +6,7 @@
  */
 import type { AiService, KeySource, Plan, ProviderChoice } from "@forge/ai-service";
 import type { RemoteMaker } from "@forge/ai-service/remote";
-import { type Builds, createBuilds } from "./builds.ts";
+import { BUILD_BATTERY_PERCENT, type Builds, createBuilds } from "./builds.ts";
 import type { RomCatalog, RomEntry } from "@forge/emulator";
 import { cleanSaveData } from "@forge/game-kit";
 import { cleanPackageSave } from "@forge/game-lib";
@@ -337,6 +337,12 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     keep: async (m, bundle) => (await library.createPackage(m, bundle)).id,
     ...(options.snapshot ? { snapshot: options.snapshot } : {}),
     ...(options.buildWait ? { wait: options.buildWait } : {}),
+    pausedBy: () => {
+      const b = platform.battery?.();
+      return b && !b.charging && b.percent < BUILD_BATTERY_PERCENT
+        ? "the battery is low, plug in to carry on"
+        : null;
+    },
     record: (m, title, ok, id) =>
       record(m, { kind: "made", text: title, ok, ...(id ? { gameId: id } : {}) }),
   });

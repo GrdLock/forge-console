@@ -251,6 +251,36 @@ describe("package builds", () => {
     });
   });
 
+  it("a low battery that isn't charging pauses a build, which carries on from its checkpoint", async () => {
+    const f = await fakeMaker();
+    const battery = { percent: 80, charging: false };
+    const stages: string[] = [];
+    let waits = 0;
+    const base = memoryPlatform(new Uint8Array(32).fill(7));
+    const platform = { ...base, battery: () => battery };
+    const t = await shellWith(
+      f.maker,
+      {
+        buildWait: async () => {
+          waits++;
+          if (waits === 1) battery.percent = 10; // the battery runs low mid-build
+          if (waits === 4) battery.charging = true; // then it is plugged in
+          const [b] = (await t.ok("make.builds")).builds;
+          stages.push(b.stage);
+        },
+      },
+      platform,
+    );
+    const plan = await t.ok("make.design", { request: "a knight game" });
+    await t.ok("make.start", { designId: plan.designId });
+    await t.shell.buildsIdle();
+    expect(stages).toContain("Paused: the battery is low, plug in to carry on");
+    expect(f.calls).toEqual(
+      expect.arrayContaining(["start:adult:new", "cancel:job-1", "start:adult:resume"]),
+    );
+    expect((await t.ok("make.builds")).builds[0].state).toBe("ready");
+  });
+
   it("the stage line is plain words", () => {
     expect(stageOf({ kind: "level", n: 3, of: 6, name: "The Flooded Hall" })).toBe(
       "Building level 3 of 6: The Flooded Hall",
