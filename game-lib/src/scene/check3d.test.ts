@@ -206,3 +206,47 @@ describe("the 3D scene boundary (safety layer 4)", () => {
     expect(checkLevelScene3d({ type: "level" }, vocab).scene).toBeNull();
   });
 });
+
+describe("a general game's 3D world (session 14b)", () => {
+  const block = { x: 0, y: 1, z: 0, w: 2, h: 2, d: 2 };
+  it("passes blocks, ramps and a ground grid, and drops bad ones with a fault", () => {
+    const good = checkLevelScene3d(
+      level({
+        blocks: [{ ...block, surface: "wood", tint: "#aa8844", ramp: "east" }],
+        ground: {
+          w: 10,
+          d: 10,
+          cols: 2,
+          palette: [{ surface: "grass" }, {}],
+          cells: [0, 1, -1, 0],
+        },
+      }),
+      vocab,
+    );
+    expect(good.faults).toEqual([]);
+    expect(good.scene?.blocks?.[0]).toMatchObject({ ramp: "east", surface: "wood" });
+    expect(good.scene?.ground?.cells).toEqual([0, 1, -1, 0]);
+    for (const bad of [
+      { ...block, ramp: "up" },
+      { ...block, surface: "lava" },
+      { ...block, w: 0 },
+      { ...block, tint: "red" },
+      { ...block, x: Infinity },
+    ]) {
+      const r = checkLevelScene3d(level({ blocks: [bad, block] }), vocab);
+      expect(r.faults).toEqual(["bad block"]);
+      expect(r.scene?.blocks).toHaveLength(1);
+    }
+    const over = checkLevelScene3d(level({ blocks: new Array(2100).fill(block) }), vocab);
+    expect(over.scene?.blocks).toHaveLength(2000);
+    expect(over.faults.length).toBeGreaterThan(0);
+    for (const cells of [[0, 2, 0, 0], [0, 1, 0], ["hi"], new Array(7000).fill(0)]) {
+      const r = checkLevelScene3d(
+        level({ ground: { w: 10, d: 10, cols: 2, palette: [{}, {}], cells } }),
+        vocab,
+      );
+      expect(r.faults).toEqual(["bad ground cells"]);
+      expect(r.scene?.ground).toEqual({ w: 10, d: 10 });
+    }
+  });
+});

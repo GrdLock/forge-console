@@ -1,0 +1,26 @@
+{
+  "format": "game/1",
+  "id": "glass-run",
+  "title": "Glass Run",
+  "description": "Roll a glass marble along courses hung in the sky and ring the bell at the end.",
+  "dimension": "3d",
+  "family": "custom",
+  "library": "1.5",
+  "entry": "src/main.ts",
+  "modules": [{ "path": "src/main.ts" }],
+  "data": {
+    "data/models.json": { "schema": "models" },
+    "data/environments.json": { "schema": "environments" },
+    "data/sfx.json": { "schema": "sfx" },
+    "data/songs.json": { "schema": "songs" },
+    "data/levels/first-roll.json": { "schema": "custom.level" },
+    "data/levels/up-and-over.json": { "schema": "custom.level" },
+    "data/levels/mind-the-gap.json": { "schema": "custom.level" },
+    "data/levels/the-lifts.json": { "schema": "custom.level" },
+    "data/levels/ice-and-moss.json": { "schema": "custom.level" },
+    "data/levels/bell-tower.json": { "schema": "custom.level" }
+  },
+  "assets": {},
+  "save": { "maxBytes": 4096 },
+  "content": { "scary": 0, "violence": 0 }
+}

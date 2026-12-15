@@ -217,6 +217,7 @@ export function partGeometry(
   const m = emptyMesh();
   const color = partColor(part.c, tint, tint2);
   const size = part.size ?? [1, 1, 1];
+  const sides = (d: number): number => (part.smooth ? 24 : sidesFor(d));
   switch (part.s) {
     case "box":
     case "rbox":
@@ -231,13 +232,13 @@ export function partGeometry(
     case "sphere": {
       const [dx, dy, dz] = dims(size);
       if (dx <= 0 || dy <= 0 || dz <= 0) break;
-      const rings = 6;
+      const rings = part.smooth ? 14 : 6;
       const profile: [number, number][] = [];
       for (let k = 0; k <= rings; k++) {
         const phi = -Math.PI / 2 + (Math.PI * k) / rings;
         profile.push([Math.cos(phi) * (k === 0 || k === rings ? 0 : 1), Math.sin(phi) * 0.5 * dy]);
       }
-      revolve(m, profile, sidesFor(Math.max(dx, dz)), color, dx / 2, dz / 2);
+      revolve(m, profile, sides(Math.max(dx, dz)), color, dx / 2, dz / 2);
       break;
     }
     case "cylinder": {
@@ -252,7 +253,7 @@ export function partGeometry(
           [dTop / 2, h / 2],
           [0, h / 2],
         ],
-        sidesFor(Math.max(db, dTop)),
+        sides(Math.max(db, dTop)),
         color,
       );
       break;
@@ -268,7 +269,7 @@ export function partGeometry(
           [d / 2, -h / 2],
           [0, h / 2],
         ],
-        sidesFor(d),
+        sides(d),
         color,
       );
       break;
@@ -290,7 +291,7 @@ export function partGeometry(
         profile.push([Math.cos(phi) * r, half + Math.sin(phi) * r]);
       }
       profile[profile.length - 1] = [0, half + r];
-      revolve(m, profile, sidesFor(d), color);
+      revolve(m, profile, sides(d), color);
       break;
     }
     case "torus":
@@ -307,15 +308,49 @@ export function partGeometry(
       if (first[0] > 0) profile.unshift([0, first[1]]);
       if (last[0] > 0) profile.push([0, last[1]]);
       const widest = Math.max(...profile.map((p) => p[0])) * 2;
-      revolve(m, profile, sidesFor(widest), color);
+      revolve(m, profile, sides(widest), color);
       break;
     }
   }
+  if (part.smooth) smoothNormals(m);
   if (part.r) transformMesh(m, eulerMatrix(part.r[0], part.r[1], part.r[2]));
   // what it is made of: the part's own, else the model's, and nothing for a glowing part
   const kind = part.glow ? "none" : (part.surface ?? surface);
   if (kind !== "none") setAllKinds(m, kindId(kind));
   return m;
+}
+
+/**
+ * Shades a mesh smoothly: corners that meet share the mean of the facets round them, except
+ * across a sharp edge (over about 60 degrees), which stays an edge.
+ */
+export function smoothNormals(m: MeshData): void {
+  const at = new Map<string, number[]>();
+  for (let i = 0; i < m.positions.length / 3; i++) {
+    const key = [0, 1, 2].map((k) => Math.round(m.positions[i * 3 + k]! * 1e4)).join(",");
+    const list = at.get(key);
+    if (list) list.push(i);
+    else at.set(key, [i]);
+  }
+  const flat = [...m.normals];
+  for (const list of at.values())
+    for (const i of list) {
+      let [x, y, z] = [0, 0, 0];
+      for (const j of list) {
+        const dot =
+          flat[i * 3]! * flat[j * 3]! +
+          flat[i * 3 + 1]! * flat[j * 3 + 1]! +
+          flat[i * 3 + 2]! * flat[j * 3 + 2]!;
+        if (dot < 0.5) continue;
+        x += flat[j * 3]!;
+        y += flat[j * 3 + 1]!;
+        z += flat[j * 3 + 2]!;
+      }
+      const l = Math.hypot(x, y, z) || 1;
+      m.normals[i * 3] = x / l;
+      m.normals[i * 3 + 1] = y / l;
+      m.normals[i * 3 + 2] = z / l;
+    }
 }
 
 /** A part moved to its place in the model. */

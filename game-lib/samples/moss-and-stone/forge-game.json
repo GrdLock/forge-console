@@ -5,7 +5,7 @@
   "description": "Grow and leap across a garden to win it from a stony rival.",
   "dimension": "2d",
   "family": "custom",
-  "library": "1.4",
+  "library": "1.5",
   "entry": "src/main.ts",
   "modules": [
     {

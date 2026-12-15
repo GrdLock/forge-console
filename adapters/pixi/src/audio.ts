@@ -7,6 +7,8 @@
 export interface AudioSource {
   /** Where a built-in or package sound or track lives, or undefined if there is none. */
   url(kind: "sound" | "music", name: string): string | undefined;
+  /** The samples of a sound or song the package gives as data (session 14b), else undefined. */
+  samples?(kind: "sound" | "music", name: string): { data: Float32Array; rate: number } | undefined;
   /** 0..1 volume from the manifest. */
   volume(kind: "sound" | "music", name: string): number;
 }
@@ -34,6 +36,10 @@ export function createAudio(source: AudioSource): GameAudio {
   let musicSource: AudioBufferSourceNode | null = null;
   let musicGain: GainNode | null = null;
   let muted = false;
+  /** The song clock a rhythm game sends, and when the playing song's start was in audio time. */
+  let wantedTime: number | null = null;
+  let syncAgain = 0;
+  let startedAt = 0;
   const lastPlayed = new Map<string, number>();
 
   function context(): AudioContext | null {
@@ -51,8 +57,16 @@ export function createAudio(source: AudioSource): GameAudio {
     const key = `${kind}:${name}`;
     let p = buffers.get(key);
     if (!p) {
-      const url = source.url(kind, name);
       const c = context();
+      const made = c ? source.samples?.(kind, name) : undefined;
+      const url = made ? undefined : source.url(kind, name);
+      if (made && c) {
+        const buffer = c.createBuffer(1, made.data.length, made.rate);
+        buffer.copyToChannel(made.data as Float32Array<ArrayBuffer>, 0);
+        p = Promise.resolve(buffer);
+        buffers.set(key, p);
+        return p;
+      }
       p =
         url && c
           ? fetch(url)
@@ -65,7 +79,8 @@ export function createAudio(source: AudioSource): GameAudio {
     return p;
   }
 
-  function startMusic(): void {
+  /** Starts the wanted song, the old one fading over about `fade` seconds. */
+  function startMusic(fade = 0.2): void {
     const c = ctx;
     if (!c || !master || c.state !== "running") return;
     const name = wantedMusic;
@@ -73,7 +88,7 @@ export function createAudio(source: AudioSource): GameAudio {
       const old = musicSource;
       const oldGain = musicGain;
       musicSource = null;
-      oldGain?.gain.setTargetAtTime(0, c.currentTime, 0.2);
+      oldGain?.gain.setTargetAtTime(0, c.currentTime, fade);
       setTimeout(() => {
         try {
           old.stop();
@@ -90,9 +105,12 @@ export function createAudio(source: AudioSource): GameAudio {
       src.loop = true;
       const gain = ctx.createGain();
       gain.gain.value = 0;
-      gain.gain.setTargetAtTime(0.4 * source.volume("music", name), ctx.currentTime, 0.4);
+      gain.gain.setTargetAtTime(0.4 * source.volume("music", name), ctx.currentTime, fade * 2);
       src.connect(gain).connect(master);
-      src.start();
+      // a song kept to a game's clock starts where the clock is (and `sync` corrects it)
+      const at = wantedTime === null ? 0 : wantedTime % buffer.duration;
+      src.start(0, at);
+      startedAt = ctx.currentTime - at;
       musicSource = src;
       musicGain = gain;
     });
@@ -102,7 +120,7 @@ export function createAudio(source: AudioSource): GameAudio {
     unlock() {
       const c = context();
       if (!c) return;
-      if (c.state === "suspended") void c.resume().then(startMusic);
+      if (c.state === "suspended") void c.resume().then(() => startMusic());
     },
     play(name) {
       const c = ctx;
@@ -127,8 +145,21 @@ export function createAudio(source: AudioSource): GameAudio {
     music(name) {
       if (name === wantedMusic) return;
       wantedMusic = name;
+      wantedTime = null;
       if (name) void load("music", name);
       startMusic();
+    },
+    sync(seconds) {
+      wantedTime = seconds;
+      if (!ctx || !musicSource?.buffer || ctx.state !== "running") return;
+      const long = musicSource.buffer.duration;
+      let off = (ctx.currentTime - startedAt - seconds) % long;
+      if (off > long / 2) off -= long;
+      if (off < -long / 2) off += long;
+      // a couple of frames is not heard; more (a pause, a slow frame) is put right by a restart
+      if (Math.abs(off) < 0.05 || ctx.currentTime < syncAgain) return;
+      syncAgain = ctx.currentTime + 1;
+      startMusic(0.02);
     },
     mute(m) {
       muted = m;

@@ -34,6 +34,8 @@ export interface OverlayContext extends PaintContext {
   strokeText(text: string, x: number, y: number): void;
   strokeRect(x: number, y: number, w: number, h: number): void;
   measureText(text: string): { width: number };
+  roundRect(x: number, y: number, w: number, h: number, r: number): void;
+  clip(): void;
 }
 
 /** Pixels per look unit in the HUD: the 2D games' tile size. */
@@ -106,6 +108,7 @@ export class Overlay {
     if (content.room?.map) this.drawMap(content.room.map, seconds);
     if (content.room?.guide && !content.room.map && content.dim < 0.3)
       this.compass(content.room.guide);
+    this.panels(content);
     for (const icon of content.hud) this.icon(icon, seconds);
     if (content.minimap) this.drawMinimap(content);
     for (const t of content.texts) if (t.space !== "world") this.text(t);
@@ -116,6 +119,39 @@ export class Overlay {
       ctx.globalAlpha = 1;
     }
     return true;
+  }
+
+  /** A general game's panels and meters (session 14b), as the 2D page draws them. */
+  private panels(content: OverlayContent): void {
+    const { ctx } = this;
+    const round = (x: number, y: number, w: number, h: number, r: number): void => {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2)));
+    };
+    for (const p of content.panels ?? []) {
+      ctx.globalAlpha = p.alpha ?? 1;
+      ctx.fillStyle = p.color;
+      round(p.x, p.y, p.w, p.h, p.radius ?? 0);
+      ctx.fill();
+      if (p.border) {
+        ctx.strokeStyle = p.border;
+        ctx.lineWidth = p.borderWidth ?? 2;
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+    for (const b of content.bars ?? []) {
+      ctx.fillStyle = b.back ?? "rgba(0, 0, 0, 0.45)";
+      round(b.x, b.y, b.w, b.h, Math.min(b.h / 2, 6));
+      ctx.fill();
+      const w = b.w * Math.max(0, Math.min(1, b.value));
+      if (w < 1) continue;
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = b.color;
+      ctx.fillRect(b.x, b.y, w, b.h);
+      ctx.restore();
+    }
   }
 
   /**

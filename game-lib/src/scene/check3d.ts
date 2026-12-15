@@ -40,6 +40,8 @@ import {
   type RoadScene,
   type SceneBlock,
   type SceneGround,
+  type RampSide,
+  RAMP_SIDES,
   type SceneEffect3D,
   type ScenePart,
   type SceneryBatch,
@@ -443,7 +445,8 @@ export function checkLevelScene3d(raw: unknown, vocab: SceneVocabulary): Checked
       !num(b.d, 0.01, 1000) ||
       !opt(b.surface, (s) => (SURFACE_KINDS as readonly unknown[]).includes(s)) ||
       !opt(b.tint, isHex) ||
-      !opt(b.glow, (g) => typeof g === "boolean")
+      !opt(b.glow, (g) => typeof g === "boolean") ||
+      !opt(b.ramp, (r) => (RAMP_SIDES as readonly unknown[]).includes(r))
     ) {
       fault("bad block");
       continue;
@@ -458,6 +461,7 @@ export function checkLevelScene3d(raw: unknown, vocab: SceneVocabulary): Checked
       ...(b.surface !== undefined ? { surface: b.surface as SurfaceKind } : {}),
       ...(b.tint !== undefined ? { tint: b.tint as string } : {}),
       ...(b.glow === true ? { glow: true } : {}),
+      ...(b.ramp !== undefined ? { ramp: b.ramp as RampSide } : {}),
     });
   }
   let ground: SceneGround | undefined;
@@ -475,6 +479,7 @@ export function checkLevelScene3d(raw: unknown, vocab: SceneVocabulary): Checked
         d: gr.d as number,
         ...(gr.surface !== undefined ? { surface: gr.surface as SurfaceKind } : {}),
         ...(gr.tint !== undefined ? { tint: gr.tint as string } : {}),
+        ...(gr.cells !== undefined ? checkGrid(gr, fault) : {}),
       };
     else fault("bad ground");
   }
@@ -492,6 +497,43 @@ export function checkLevelScene3d(raw: unknown, vocab: SceneVocabulary): Checked
       ...(ground ? { ground } : {}),
     },
     faults,
+  };
+}
+
+/** A ground's grid of cells, or nothing (and a fault) when it is wrong: the plain slab is drawn. */
+function checkGrid(
+  gr: Record<string, unknown>,
+  fault: (why: string) => void,
+): Pick<SceneGround, "cols" | "palette" | "cells"> {
+  const { cols, palette, cells } = gr;
+  const good =
+    Array.isArray(palette) &&
+    palette.length >= 1 &&
+    palette.length <= 32 &&
+    palette.every(
+      (p) =>
+        isRecord(p) &&
+        opt(p.surface, (s) => (SURFACE_KINDS as readonly unknown[]).includes(s)) &&
+        opt(p.tint, isHex),
+    ) &&
+    Array.isArray(cells) &&
+    cells.length >= 1 &&
+    cells.length <= SCENE3D_CAPS.groundCells &&
+    Number.isInteger(cols) &&
+    (cols as number) >= 1 &&
+    cells.length % (cols as number) === 0 &&
+    cells.every((c) => Number.isInteger(c) && c >= -1 && c < palette.length);
+  if (!good) {
+    fault("bad ground cells");
+    return {};
+  }
+  return {
+    cols: cols as number,
+    palette: (palette as Record<string, unknown>[]).map((p) => ({
+      ...(p.surface !== undefined ? { surface: p.surface as SurfaceKind } : {}),
+      ...(p.tint !== undefined ? { tint: p.tint as string } : {}),
+    })),
+    cells: [...(cells as number[])],
   };
 }
 

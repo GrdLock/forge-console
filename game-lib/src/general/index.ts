@@ -8,6 +8,7 @@ import * as stateModule from "./state.ts";
 import * as clockModule from "./clock.ts";
 import * as boardModule from "./board.ts";
 import * as body2dModule from "./body2d.ts";
+import * as body3dModule from "./body3d.ts";
 import * as moveModule from "./move.ts";
 import * as brainModule from "./brain.ts";
 import * as turnsModule from "./turns.ts";
@@ -100,6 +101,22 @@ export const body2d = Object.freeze({
   friction: body2dModule.friction,
   query: body2dModule.query,
   nearest: body2dModule.nearest,
+});
+
+/** body3d.ts */
+export const body3d = Object.freeze({
+  walker: body3dModule.walker,
+  ball: body3dModule.ball,
+  topAt: body3dModule.topAt,
+  surfaceBelow: body3dModule.surfaceBelow,
+  moveWalker: body3dModule.moveWalker,
+  moveBall: body3dModule.moveBall,
+  raycast: body3dModule.raycast,
+  canSee: body3dModule.canSee,
+  touching3d: body3dModule.touching3d,
+  wallsFromRows: body3dModule.wallsFromRows,
+  cellCentre: body3dModule.cellCentre,
+  cellAt: body3dModule.cellAt,
 });
 
 /** move.ts */
@@ -197,6 +214,7 @@ export type { Plain, PlainObject } from "./state.ts";
 export type { TimerTable, Tween, Machine } from "./clock.ts";
 export type { Board, Fall, PieceShape } from "./board.ts";
 export type { Body, MoveOptions } from "./body2d.ts";
+export type { Body3D, Move3DOptions, RayHit, Solid, WallOptions } from "./body3d.ts";
 export type { Walker } from "./move.ts";
 export type { TurnGame, SearchResult } from "./brain.ts";
 export type { Cards, Turns, ActionQueue } from "./turns.ts";

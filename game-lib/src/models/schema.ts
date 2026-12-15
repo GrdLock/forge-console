@@ -47,6 +47,8 @@ export const modelPartSchema = z
     amp: z.number().min(0).max(3).optional(),
     /** Glows (not shaded by the sun). */
     glow: z.boolean().optional(),
+    /** Rounded: finer and shaded smoothly (a ball, a bottle, a bell) instead of in flat facets. */
+    smooth: z.boolean().optional(),
     /** What it is made of: the renderer paints a grain for it ("none" for a plain colour). */
     surface: partSurfaceSchema.optional(),
   })

@@ -4,6 +4,7 @@
  * renderer needs. Built when a level scene arrives and thrown away when the next one does.
  */
 import {
+  type AbstractMesh,
   type Mesh,
   type Scene,
   type StandardMaterial,
@@ -21,6 +22,9 @@ import type { LookRig } from "./lighting.ts";
 import { Scenery } from "./scenery.ts";
 import { snapScenery } from "./scatter.ts";
 import { type Terrain, buildTerrain } from "./terrain.ts";
+import { buildBlocks, buildGround } from "./blocks.ts";
+import type { ShadowSpot } from "./objects.ts";
+import type { ShadowPlace } from "./shadows.ts";
 import { basisQuat, hexRgb } from "./vec.ts";
 
 export interface WorldStats {
@@ -40,6 +44,10 @@ export class World {
   private readonly meshes: Mesh[] = [];
   private readonly extras: { dispose(): void }[] = [];
   private readonly parts: { inst: Instance; model: string }[] = [];
+  /** A general game's blocks and ground, in chunks (session 14b). */
+  private readonly blocks: { meshes: Mesh[]; cx: number; cz: number; radius: number }[] = [];
+  /** True when the level is built of blocks or a ground slab of its own. */
+  readonly general: boolean;
 
   constructor(
     private readonly scene: Scene,
@@ -62,8 +70,25 @@ export class World {
     const kinds = resolveKinds(env, level.look);
     setAllKinds(this.terrain.mesh, kindId(kinds.ground));
     // an interior (session 13c) has its own floors: no ground under them
-    if (!level.interior)
+    this.general = level.blocks !== undefined || level.ground !== undefined;
+    if (!level.interior && !this.general)
       rig?.receive(keep(makeLitMesh(scene, "ground", this.terrain.mesh, materials)));
+    if (level.ground)
+      rig?.receive(keep(makeLitMesh(scene, "slab", buildGround(level.ground), materials)));
+    for (const c of buildBlocks(level.blocks ?? [])) {
+      const meshes: Mesh[] = [];
+      if (!isEmpty(c.lit)) {
+        const m = keep(makeLitMesh(scene, "blocks", c.lit, materials));
+        rig?.receive(m);
+        meshes.push(m);
+      }
+      if (!isEmpty(c.glow)) {
+        const m = keep(makeMesh(scene, "blocks-glow", c.glow, materials.glow));
+        rig?.addGlow(m);
+        meshes.push(m);
+      }
+      this.blocks.push({ meshes, cx: c.cx, cz: c.cz, radius: c.radius });
+    }
     let vertices = this.terrain.mesh.positions.length / 3;
     let triangles = this.terrain.mesh.indices.length / 3;
 
@@ -133,7 +158,11 @@ export class World {
       return hit !== null && Math.abs(hit.lat) <= hit.half + 0.5 && Math.abs(hit.height) < 1.5;
     };
     this.scenery.build(
-      level.scenery.map((b) => ({ model: b.model, t: snapScenery(b.t, ground.heightAt, onRoad) })),
+      level.scenery.map((b) => ({
+        model: b.model,
+        // a game of its own puts things where it wants them, on blocks too
+        t: this.general ? b.t : snapScenery(b.t, ground.heightAt, onRoad),
+      })),
     );
     if (!level.interior) rig?.setFixtures(this.scenery.fixtures);
     this.stats = {
@@ -169,6 +198,58 @@ export class World {
   private disposeParts(): void {
     for (const p of this.parts) p.inst.dispose();
     this.parts.length = 0;
+  }
+
+  /** The soft shadow under an object in a general game's world: on the block below it, or none. */
+  shadowUnder(spot: ShadowSpot): ShadowPlace | null {
+    let top = -Infinity;
+    let n: readonly [number, number, number] = [0, 1, 0];
+    const g = this.level.ground;
+    if (g && Math.abs(spot.x) * 2 <= g.w && Math.abs(spot.z) * 2 <= g.d && spot.y > -0.5) top = 0;
+    for (const b of this.level.blocks ?? []) {
+      if (Math.abs(spot.x - b.x) * 2 > b.w || Math.abs(spot.z - b.z) * 2 > b.d) continue;
+      let y = b.y + b.h / 2;
+      let up: readonly [number, number, number] = [0, 1, 0];
+      if (b.ramp) {
+        const alongX = b.ramp === "east" || b.ramp === "west";
+        const sign = b.ramp === "east" || b.ramp === "north" ? 1 : -1;
+        const run = alongX ? b.w : b.d;
+        y = b.y + ((alongX ? spot.x - b.x : spot.z - b.z) * sign * b.h) / run;
+        const l = Math.hypot(b.h, run);
+        const back = (-b.h / l) * sign;
+        up = [alongX ? back : 0, run / l, alongX ? 0 : back];
+      }
+      if (y <= spot.y + 0.3 && y > top) {
+        top = y;
+        n = up;
+      }
+    }
+    const h = spot.y - top;
+    if (h > 12) return null;
+    return {
+      x: spot.x,
+      y: top + 0.05,
+      z: spot.z,
+      nx: n[0],
+      ny: n[1],
+      nz: n[2],
+      radius: spot.radius / (1 + Math.max(0, h) * 0.14),
+    };
+  }
+
+  /** Hides the blocks past `distance` of the camera. */
+  updateBlocks(x: number, z: number, distance: number): void {
+    for (const c of this.blocks) {
+      const on = Math.hypot(c.cx - x, c.cz - z) - c.radius <= distance;
+      for (const m of c.meshes) if (m.isEnabled() !== on) m.setEnabled(on);
+    }
+  }
+
+  /** Adds the lit blocks within `r` of a place: they cast the sun's shadow. */
+  blocksNear(x: number, z: number, r: number, out: AbstractMesh[]): void {
+    for (const c of this.blocks)
+      if (Math.hypot(c.cx - x, c.cz - z) - c.radius <= r)
+        for (const m of c.meshes) if (m.name === "blocks") out.push(m);
   }
 
   /** A library model finished loading: parts that were stand-ins are made properly. */

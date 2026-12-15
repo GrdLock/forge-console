@@ -1,0 +1,162 @@
+{
+  "cloud": {
+    "size": [5, 3, 3],
+    "surface": "none",
+    "parts": [
+      { "s": "sphere", "p": [0, 0, 0], "size": [6, 3, 4], "c": "#fbfdff", "smooth": true },
+      { "s": "sphere", "p": [3, -0.3, 0.6], "size": [5, 2.4, 3.6], "c": "#f3f7fc", "smooth": true },
+      {
+        "s": "sphere",
+        "p": [-3.2, -0.4, -0.3],
+        "size": [5, 2.2, 3.4],
+        "c": "#f3f7fc",
+        "smooth": true
+      },
+      { "s": "sphere", "p": [1, 0.9, 0.2], "size": [3.6, 2.4, 3], "c": "#ffffff", "smooth": true },
+      {
+        "s": "sphere",
+        "p": [-1.4, 0.7, -0.6],
+        "size": [3.2, 2, 2.8],
+        "c": "#ffffff",
+        "smooth": true
+      }
+    ]
+  },
+  "marble": {
+    "size": [0.5, 1, 0.5],
+    "shadow": 0.55,
+    "surface": "glass",
+    "parts": [
+      { "s": "sphere", "p": [0, 0, 0], "size": [1, 1, 1], "c": "#35b7e8", "smooth": true },
+      { "s": "torus", "p": [0, 0, 0], "size": [1, 0.07], "c": "#ffffff", "surface": "none" },
+      {
+        "s": "torus",
+        "p": [0, 0, 0],
+        "size": [1, 0.07],
+        "r": [90, 0, 0],
+        "c": "#ff6d8a",
+        "surface": "none"
+      },
+      {
+        "s": "sphere",
+        "p": [0, 0, 0.36],
+        "size": [0.36, 0.36, 0.34],
+        "c": "#ffd94f",
+        "surface": "none",
+        "smooth": true
+      },
+      {
+        "s": "sphere",
+        "p": [0, 0, -0.36],
+        "size": [0.36, 0.36, 0.34],
+        "c": "#ffd94f",
+        "surface": "none",
+        "smooth": true
+      }
+    ]
+  },
+  "gem": {
+    "size": [0.3, 0.7, 0.3],
+    "parts": [
+      { "s": "cone", "p": [0, 0.17, 0], "size": [0.52, 0.36], "c": "#8ef0ff", "glow": true },
+      {
+        "s": "cone",
+        "p": [0, -0.17, 0],
+        "size": [0.52, 0.36],
+        "r": [180, 0, 0],
+        "c": "#4fc3f0",
+        "glow": true
+      }
+    ]
+  },
+  "platform": {
+    "size": [2, 0.5, 2],
+    "shadow": 2,
+    "parts": [
+      { "s": "rbox", "p": [0, 0, 0], "size": [4, 0.5, 4], "c": "#e0a03a", "surface": "painted" },
+      { "s": "box", "p": [0, 0.255, 0], "size": [3, 0.02, 0.4], "c": "#fff2c0", "surface": "none" },
+      { "s": "box", "p": [0, 0.255, 0], "size": [0.4, 0.02, 3], "c": "#fff2c0", "surface": "none" },
+      { "s": "cone", "p": [0, -0.5, 0], "size": [1.4, 0.6], "r": [180, 0, 0], "c": "#7d4f32" }
+    ]
+  },
+  "log": {
+    "size": [2.5, 1.2, 0.6],
+    "shadow": 1.2,
+    "parts": [
+      {
+        "s": "cylinder",
+        "p": [0, 0, 0],
+        "size": [1.2, 5, 1.2],
+        "r": [0, 0, 90],
+        "c": "#9a6a42",
+        "surface": "bark"
+      },
+      {
+        "s": "cylinder",
+        "p": [2.5, 0, 0],
+        "size": [1.22, 0.14, 1.22],
+        "r": [0, 0, 90],
+        "c": "#e8483f",
+        "surface": "painted"
+      },
+      {
+        "s": "cylinder",
+        "p": [-2.5, 0, 0],
+        "size": [1.22, 0.14, 1.22],
+        "r": [0, 0, 90],
+        "c": "#e8483f",
+        "surface": "painted"
+      }
+    ]
+  },
+  "flag": {
+    "size": [0.5, 2, 0.3],
+    "parts": [
+      { "s": "cylinder", "p": [0, 1, 0], "size": [0.1, 2, 0.08], "c": "#e9e4d8" },
+      {
+        "s": "box",
+        "p": [-0.4, 1.7, 0],
+        "size": [0.8, 0.5, 0.06],
+        "c": "#8a93a8",
+        "surface": "fabric"
+      }
+    ]
+  },
+  "flag-lit": {
+    "size": [0.5, 2, 0.3],
+    "parts": [
+      { "s": "cylinder", "p": [0, 1, 0], "size": [0.1, 2, 0.08], "c": "#e9e4d8" },
+      {
+        "s": "box",
+        "p": [-0.4, 1.7, 0],
+        "size": [0.8, 0.5, 0.06],
+        "c": "#ff5f5a",
+        "surface": "fabric",
+        "role": "sway",
+        "amp": 0.2,
+        "rate": 4
+      },
+      { "s": "sphere", "p": [0, 2.08, 0], "size": [0.2, 0.2, 0.2], "c": "#ffe27a", "glow": true }
+    ]
+  },
+  "bell": {
+    "size": [1.6, 3.4, 0.6],
+    "parts": [
+      { "s": "cylinder", "p": [-1.5, 1.6, 0], "size": [0.26, 3.2, 0.2], "c": "#b5482f" },
+      { "s": "cylinder", "p": [1.5, 1.6, 0], "size": [0.26, 3.2, 0.2], "c": "#b5482f" },
+      { "s": "rbox", "p": [0, 3.25, 0], "size": [3.8, 0.3, 0.5], "c": "#d05a3a" },
+      {
+        "s": "lathe",
+        "p": [0, 1.75, 0],
+        "pts": [0.75, 0, 0.6, 0.25, 0.5, 0.8, 0.3, 1.1, 0, 1.2],
+        "c": "#ffcf4a",
+        "surface": "metal",
+        "smooth": true,
+        "role": "sway",
+        "amp": 0.12,
+        "rate": 2
+      },
+      { "s": "sphere", "p": [0, 1.7, 0], "size": [0.3, 0.3, 0.3], "c": "#8a5a1f" }
+    ]
+  }
+}

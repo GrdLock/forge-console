@@ -8,6 +8,8 @@
 export interface AudioSource {
   /** Where a built-in or package sound or track lives, or undefined if there is none. */
   url(kind: "sound" | "music", name: string): string | undefined;
+  /** The samples of a sound or song the package gives as data (session 14b), else undefined. */
+  samples?(kind: "sound" | "music", name: string): { data: Float32Array; rate: number } | undefined;
   /** 0..1 volume from the manifest. */
   volume(kind: "sound" | "music", name: string): number;
 }
@@ -22,6 +24,8 @@ export interface GameAudio3d {
   /** Hold the skid noise on or off. */
   skid(on: boolean): void;
   mute(muted: boolean): void;
+  /** Keeps the playing song at this many seconds in (session 14b, a rhythm game's clock). */
+  sync?(seconds: number): void;
   stop(): void;
   /**
    * Looping sounds placed in the world (session 13c): each by name, at a loudness and a pan from
@@ -44,6 +48,10 @@ export function createAudio3d(source: AudioSource): GameAudio3d {
   let musicSource: AudioBufferSourceNode | null = null;
   let musicGain: GainNode | null = null;
   let muted = false;
+  /** The song clock a rhythm game sends, and when the playing song's start was in audio time. */
+  let wantedTime: number | null = null;
+  let syncAgain = 0;
+  let startedAt = 0;
   const lastPlayed = new Map<string, number>();
   // the synthesised voices
   let hum: { gain: GainNode; oscs: OscillatorNode[]; filter: BiquadFilterNode } | null = null;
@@ -74,8 +82,16 @@ export function createAudio3d(source: AudioSource): GameAudio3d {
     const key = `${kind}:${name}`;
     let p = buffers.get(key);
     if (!p) {
-      const url = source.url(kind, name);
       const c = context();
+      const made = c ? source.samples?.(kind, name) : undefined;
+      const url = made ? undefined : source.url(kind, name);
+      if (made && c) {
+        const buffer = c.createBuffer(1, made.data.length, made.rate);
+        buffer.copyToChannel(made.data as Float32Array<ArrayBuffer>, 0);
+        p = Promise.resolve(buffer);
+        buffers.set(key, p);
+        return p;
+      }
       p =
         url && c
           ? fetch(url)
@@ -88,7 +104,8 @@ export function createAudio3d(source: AudioSource): GameAudio3d {
     return p;
   }
 
-  function startMusic(): void {
+  /** Starts the wanted song, the old one fading over about `fade` seconds. */
+  function startMusic(fade = 0.2): void {
     const c = ctx;
     if (!c || !master || c.state !== "running") return;
     const name = wantedMusic;
@@ -96,7 +113,7 @@ export function createAudio3d(source: AudioSource): GameAudio3d {
       const old = musicSource;
       const oldGain = musicGain;
       musicSource = null;
-      oldGain?.gain.setTargetAtTime(0, c.currentTime, 0.2);
+      oldGain?.gain.setTargetAtTime(0, c.currentTime, fade);
       setTimeout(() => {
         try {
           old.stop();
@@ -113,9 +130,12 @@ export function createAudio3d(source: AudioSource): GameAudio3d {
       src.loop = true;
       const gain = ctx.createGain();
       gain.gain.value = 0;
-      gain.gain.setTargetAtTime(0.4 * source.volume("music", name), ctx.currentTime, 0.4);
+      gain.gain.setTargetAtTime(0.4 * source.volume("music", name), ctx.currentTime, fade * 2);
       src.connect(gain).connect(master);
-      src.start();
+      // a song kept to a game's clock starts where the clock is (and `sync` corrects it)
+      const at = wantedTime === null ? 0 : wantedTime % buffer.duration;
+      src.start(0, at);
+      startedAt = ctx.currentTime - at;
       musicSource = src;
       musicGain = gain;
     });
@@ -206,6 +226,7 @@ export function createAudio3d(source: AudioSource): GameAudio3d {
     music(name) {
       if (name === wantedMusic) return;
       wantedMusic = name;
+      wantedTime = null;
       if (name) void load("music", name);
       startMusic();
     },
@@ -218,6 +239,18 @@ export function createAudio3d(source: AudioSource): GameAudio3d {
       if (on === wantedSkid) return;
       wantedSkid = on;
       applyVoices();
+    },
+    sync(seconds) {
+      wantedTime = seconds;
+      if (!ctx || !musicSource?.buffer || ctx.state !== "running") return;
+      const long = musicSource.buffer.duration;
+      let off = (ctx.currentTime - startedAt - seconds) % long;
+      if (off > long / 2) off -= long;
+      if (off < -long / 2) off += long;
+      // a couple of frames is not heard; more (a pause, a slow frame) is put right by a restart
+      if (Math.abs(off) < 0.05 || ctx.currentTime < syncAgain) return;
+      syncAgain = ctx.currentTime + 1;
+      startMusic(0.02);
     },
     mute(m) {
       muted = m;

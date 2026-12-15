@@ -31,7 +31,7 @@
     "games:walk": "node scripts/games-walk.ts",
     "games:fps": "node scripts/games-fps.ts",
     "games:pace": "node scripts/games-pace.ts",
-    "games:test": "vitest run tests/games.test.ts tests/whizzwood.test.ts tests/tansy.test.ts tests/sparkwing.test.ts --silent=false",
+    "games:test": "vitest run tests/games.test.ts tests/whizzwood.test.ts tests/tansy.test.ts tests/sparkwing.test.ts --silent=false tests/samples.test.ts",
     "games:shots": "node scripts/games-shots.ts",
     "sparkwing:paint": "node games/sparkwing/tools/paint/run.ts && node games/sparkwing/tools/make-data.ts",
     "os:setup": "node scripts/os.ts setup",

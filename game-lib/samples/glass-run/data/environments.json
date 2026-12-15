@@ -1,0 +1,35 @@
+{
+  "morning": {
+    "sky": ["#4fa6e8", "#ffe9cf"],
+    "sun": { "dir": [0.5, -1, 0.35], "color": "#fff0d0", "intensity": 1.15 },
+    "ambient": "#93a9c9",
+    "fog": { "color": "#f6e4d2", "near": 60, "far": 320 },
+    "ground": { "color": "#7fae6a" },
+    "weather": "none",
+    "clouds": 24,
+    "scatter": {},
+    "look": { "glow": 0.8, "vignette": 0.2 }
+  },
+  "noon": {
+    "sky": ["#2f86de", "#d8f1ff"],
+    "sun": { "dir": [0.5, -1, 0.35], "color": "#fffbe8", "intensity": 1.15 },
+    "ambient": "#9db6d8",
+    "fog": { "color": "#d5ecfa", "near": 60, "far": 320 },
+    "ground": { "color": "#7fae6a" },
+    "weather": "none",
+    "clouds": 24,
+    "scatter": {},
+    "look": { "glow": 0.8, "vignette": 0.15 }
+  },
+  "dusk": {
+    "sky": ["#3b3a86", "#ff9d6e"],
+    "sun": { "dir": [0.5, -1, 0.35], "color": "#ffc890", "intensity": 1.15 },
+    "ambient": "#8580b4",
+    "fog": { "color": "#e9977f", "near": 60, "far": 320 },
+    "ground": { "color": "#7fae6a" },
+    "weather": "none",
+    "clouds": 24,
+    "scatter": {},
+    "look": { "glow": 1.2, "vignette": 0.3 }
+  }
+}

@@ -17,7 +17,9 @@ export type {
   PartKind,
   RenderFrame3D,
   RoadScene,
+  SceneBlock,
   SceneEffect3D,
+  SceneGround,
   ScenePart,
   SceneryBatch,
 } from "../../../../game-lib/src/scene/protocol3d.ts";

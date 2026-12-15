@@ -4,7 +4,7 @@
  * the same way. The 3D twin of the 2D adapter's `runPackagePage`.
  */
 import type { Bundle, InputKind } from "@forge/game-lib";
-import { type GameApi, type GameHost, createGameHost } from "@forge/game-lib/host";
+import { type GameApi, type GameHost, createGameHost, synthesised } from "@forge/game-lib/host";
 import { Engine } from "@babylonjs/core/Engines/engine.js";
 import { createPadReader } from "../input/pad-reader.ts";
 import { type LibraryManifest } from "../library/manifest.ts";
@@ -100,6 +100,7 @@ export async function runPackagePage3d(options: PackagePage3dOptions): Promise<P
       const e = entry(kind, name);
       return e ? `${libraryUrl}/${e.file}` : undefined;
     },
+    samples: (kind, name) => synthesised(bundle, kind, name),
     volume: (kind, name) => entry(kind, name)?.volume ?? 1,
   });
   const renderer = createSceneRenderer3d({

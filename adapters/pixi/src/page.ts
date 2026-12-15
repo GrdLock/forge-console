@@ -3,7 +3,7 @@
  * pad. Used by the device's game page and by the 2D dev page, so both play a game the same way.
  */
 import type { Bundle, InputKind } from "@forge/game-lib";
-import { type GameApi, type GameHost, createGameHost } from "@forge/game-lib/host";
+import { type GameApi, type GameHost, createGameHost, synthesised } from "@forge/game-lib/host";
 import { createPadReader } from "./input.ts";
 import { type PixiRenderer, createPixiRenderer } from "./renderer.ts";
 
@@ -56,6 +56,7 @@ export async function runPackagePage(options: PackagePageOptions): Promise<Packa
         const e = entry(kind, name);
         return e ? `${libraryUrl}/${e.file}` : undefined;
       },
+      samples: (kind, name) => synthesised(bundle, kind, name),
       volume: (kind, name) => entry(kind, name)?.volume ?? 1,
     },
   });

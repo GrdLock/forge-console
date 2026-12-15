@@ -229,13 +229,31 @@ export interface SceneBlock {
   readonly surface?: SurfaceKind;
   readonly tint?: string;
   readonly glow?: boolean;
+  /** A wedge: its top rises from the bottom of the box to its full height on this side. */
+  readonly ramp?: RampSide;
 }
 
+export const RAMP_SIDES = ["east", "west", "north", "south"] as const;
+export type RampSide = (typeof RAMP_SIDES)[number];
+
+/** One kind of ground a grid of cells can use. */
+export interface GroundCell {
+  readonly surface?: SurfaceKind;
+  readonly tint?: string;
+}
+
+/**
+ * A slab whose top is at y 0. With `cols`, `palette` and `cells` it is a grid: `cells` are
+ * palette indexes row by row from the far (north) edge, -1 for a hole.
+ */
 export interface SceneGround {
   readonly w: number;
   readonly d: number;
   readonly surface?: SurfaceKind;
   readonly tint?: string;
+  readonly cols?: number;
+  readonly palette?: readonly GroundCell[];
+  readonly cells?: readonly number[];
 }
 
 export const OBJECT_STATES = [
@@ -442,6 +460,7 @@ export const SCENE3D_CAPS = {
   parts: 400,
   /** General games' boxes (session 14b). */
   blocks: 2000,
+  groundCells: 6400,
   /** Far enough to hold any track and its surroundings. */
   world: 5000,
 } as const;

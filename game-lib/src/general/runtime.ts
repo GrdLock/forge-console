@@ -99,6 +99,8 @@ export interface Ctx {
   stop(id: string): void;
   sound(name: string): void;
   music(name: string | null): void;
+  /** Keeps the music in step with the game's song clock: call it every step with the clock's seconds (rhythm games). */
+  songTime(seconds: number): void;
   /** 2D: `effect(name, x, y, color?)`; 3D: `effect(name, x, y, z, color?)`. */
   effect(name: string, x: number, y: number, zOrColor?: number | string, color?: string): void;
   /** Shakes the camera (0 to 5, fading). */
@@ -141,6 +143,8 @@ export interface Block3D {
   readonly surface?: string;
   readonly tint?: string;
   readonly glow?: boolean;
+  /** A wedge rising toward this side. */
+  readonly ramp?: "east" | "west" | "north" | "south";
 }
 
 /** What `world` returns for a 3D game. */
@@ -339,6 +343,7 @@ export function createCustomRuntime(ctx: RuntimeContext): GameInstance {
   let queuedSounds: string[] = [];
   let queuedEffects: [string, number, number, number | undefined, string | undefined][] = [];
   let wantMusic: string | null | undefined;
+  let wantSongTime: number | undefined;
   let problems: string[] = [];
   let lastScene: Scene | Scene3D | null = null;
   let tick = 0;
@@ -435,6 +440,9 @@ export function createCustomRuntime(ctx: RuntimeContext): GameInstance {
     },
     music: (name: string | null) => {
       if (!silent && (name === null || typeof name === "string")) wantMusic = name;
+    },
+    songTime: (seconds: number) => {
+      if (!silent && Number.isFinite(seconds)) wantSongTime = Math.max(0, Math.min(3600, seconds));
     },
     effect: (name: string, x: number, y: number, zOrColor?: number | string, color?: string) => {
       if (silent || queuedEffects.length >= 32) return;
@@ -658,6 +666,10 @@ export function createCustomRuntime(ctx: RuntimeContext): GameInstance {
     queuedEffects = [];
     overlay?.(b);
     const extra: Record<string, unknown> = {};
+    if (wantSongTime !== undefined) {
+      extra.musicTime = wantSongTime;
+      wantSongTime = undefined;
+    }
     if (wantMusic !== undefined) {
       extra.music = wantMusic;
       wantMusic = undefined;

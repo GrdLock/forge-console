@@ -21,6 +21,7 @@ import * as stateM from "./state.ts";
 import * as clockM from "./clock.ts";
 import * as boardM from "./board.ts";
 import * as body2dM from "./body2d.ts";
+import * as body3dM from "./body3d.ts";
 import * as moveM from "./move.ts";
 import * as brainM from "./brain.ts";
 import * as turnsM from "./turns.ts";
@@ -178,6 +179,7 @@ describe("forge:lib", () => {
       "clock",
       "board",
       "body2d",
+      "body3d",
       "move",
       "brain",
       "turns",
@@ -195,6 +197,7 @@ describe("forge:lib", () => {
       clock: clockM,
       board: boardM,
       body2d: body2dM,
+      body3d: body3dM,
       move: moveM,
       brain: brainM,
       turns: turnsM,

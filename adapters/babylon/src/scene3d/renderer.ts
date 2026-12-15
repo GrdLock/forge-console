@@ -338,6 +338,13 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
       fresh = latest !== null;
       return;
     }
+    if (world.general) {
+      // the game places its own camera, which may be close to a wall
+      camera.minZ = 0.08;
+      guard = null;
+      fresh = latest !== null;
+      return;
+    }
     camera.minZ = 0.25;
     guard = new CameraGuard({
       obstacles: obstaclesFor(level.scenery, models),
@@ -414,6 +421,8 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
     latest = frame;
     fresh = true;
     for (const s of frame.sounds) audio.play(s);
+    if (frame.music !== undefined) audio.music(frame.music);
+    if (frame.musicTime !== undefined) audio.sync?.(frame.musicTime);
     audio.engine(frame.engine.pitch, frame.engine.volume);
     effects.emit(frame.effects);
     if (frame.effects.some((e) => e.name === "skid")) skidUntil = performance.now() + 160;
@@ -524,6 +533,11 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
       );
       places.length = 0;
       for (const spot of objects.spots) {
+        if (w.general) {
+          const under = w.shadowUnder(spot);
+          if (under) places.push(under);
+          continue;
+        }
         const p = placeShadow(spot, w.index, w.terrain.heightAt, (road, sample) => {
           const r = w.level.roads[road]!;
           return [r.up[sample * 3]!, r.up[sample * 3 + 1]!, r.up[sample * 3 + 2]!];
@@ -540,6 +554,8 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
           minimap: latest.minimap,
           fade: latest.overlay.fade,
           dim: latest.overlay.dim,
+          ...(latest.panels ? { panels: latest.panels } : {}),
+          ...(latest.bars ? { bars: latest.bars } : {}),
           ...(latest.room ? { room: overlayRoom(latest) } : {}),
         },
         seconds,
@@ -554,6 +570,8 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
           minimap: latest.minimap,
           fade: latest.overlay.fade,
           dim: latest.overlay.dim,
+          ...(latest.panels ? { panels: latest.panels } : {}),
+          ...(latest.bars ? { bars: latest.bars } : {}),
           ...(latest.room ? { room: overlayRoom(latest) } : {}),
         },
         seconds,
@@ -566,6 +584,7 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
     weather?.update(seconds, cp.x, cp.y, cp.z);
     sky?.update(cp.x, cp.y, cp.z, seconds);
     w.scenery.update(cp.x, cp.y, cp.z, cullDistance);
+    w.updateBlocks(cp.x, cp.z, cullDistance);
     if (latest) {
       // the sun's shadow follows what the camera looks at (the player), and what casts it is
       // only what is near: the objects and the tall scenery
@@ -574,6 +593,7 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
         const list = rig.castList();
         const reach = settings.shadowRange * 1.35;
         objects.castersNear(c.tx, c.tz, reach, settings.shadowCasters, list);
+        w.blocksNear(c.tx, c.tz, reach, list);
         if (settings.shadowScenery) w.scenery.castersNear(c.tx, c.tz, reach, list);
         rig.commitCasters();
       }

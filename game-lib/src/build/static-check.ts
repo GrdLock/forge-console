@@ -173,7 +173,9 @@ export function staticCheck(
           if (BANNED.has(value)) {
             add(node, "banned", `the string "${value}" is not allowed`);
           } else if (!isCompiledPreamble(node, value, options.mode)) {
+            // an empty string says nothing ("no state yet"); a space or any word is still refused
             if (
+              value !== "" &&
               !SHORT_ID.test(value) &&
               !COLOUR_LITERAL.test(value) &&
               !options.textKeys.has(value)

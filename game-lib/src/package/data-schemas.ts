@@ -47,6 +47,7 @@ import {
 } from "../platformer/data.ts";
 
 import * as shooter from "../shooter/data.ts";
+import { sfxFileSchema, songsFileSchema } from "../audio/data.ts";
 import { customDataSchema, customLevelSchema } from "../general/schemas.ts";
 
 export const DATA_SCHEMAS: Record<string, ZodType> = {
@@ -93,6 +94,8 @@ export const DATA_SCHEMAS: Record<string, ZodType> = {
   "horror.threats": horrorThreatsSchema,
   "horror.tuning": horrorTuningSchema,
   "horror.story": horrorStorySchema,
+  sfx: sfxFileSchema,
+  songs: songsFileSchema,
   "custom.data": customDataSchema,
   "custom.level": customLevelSchema,
 };

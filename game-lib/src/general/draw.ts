@@ -123,6 +123,9 @@ export interface ObjectOptions {
   /** Only these parts of the model are drawn. */
   readonly parts?: readonly string[];
   readonly speed?: number;
+  /** Which way it faces and which way is up, instead of `yaw` and `pitch` (a rolling ball's `f` and `u`). */
+  readonly f?: readonly [number, number, number];
+  readonly u?: readonly [number, number, number];
 }
 
 export interface Draw3D extends DrawCommon {
@@ -368,8 +371,8 @@ export function builder3d(problems: string[]): Builder3D {
         x,
         y,
         z,
-        f,
-        u,
+        f: o.f ? [o.f[0], o.f[1], o.f[2]] : f,
+        u: o.u ? [o.u[0], o.u[1], o.u[2]] : u,
         ...(o.scale !== undefined ? { scale: o.scale } : {}),
         ...(o.tint ? { tint: o.tint } : {}),
         ...(o.state ? { state: o.state } : {}),

@@ -5,7 +5,7 @@
   "description": "Slide a hungry penguin across the ice, eat every fish and dive into the fishing hole.",
   "dimension": "2d",
   "family": "custom",
-  "library": "1.4",
+  "library": "1.5",
   "entry": "src/main.ts",
   "modules": [
     {

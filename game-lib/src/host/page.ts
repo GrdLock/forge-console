@@ -4,6 +4,8 @@
  * words filled in. Typed against small interfaces, never DOM types, so it runs in tests.
  */
 import { BUILTIN_MODELS, BUILTIN_MUSIC, BUILTIN_SOUNDS } from "../audio/library.ts";
+import type { Sfx, Song } from "../audio/data.ts";
+import { SYNTH_RATE, renderSfx, renderSong } from "../audio/synth.ts";
 import type { PadState } from "../core/input.ts";
 import type { Bundle } from "../package/schema.ts";
 import { PACKAGE_LIMITS } from "../package/limits.ts";
@@ -116,13 +118,30 @@ export function vocabularyFor(bundle: Bundle): SceneVocabulary {
   return {
     text: bundle.text,
     looks: keysOf("looks"),
-    sounds: new Set([...BUILTIN_SOUNDS, ...byKind("sound")]),
-    music: new Set([...BUILTIN_MUSIC, ...byKind("music")]),
+    sounds: new Set([...BUILTIN_SOUNDS, ...byKind("sound"), ...keysOf("sfx")]),
+    music: new Set([...BUILTIN_MUSIC, ...byKind("music"), ...keysOf("songs")]),
     themes: keysOf("tiles"),
     backgrounds: keysOf("backgrounds"),
     models: new Set([...BUILTIN_MODELS, ...keysOf("models")]),
     environments: keysOf("environments"),
   };
+}
+
+/**
+ * A package's synthesised sound or song by name (`sfx.json`, `songs.json`), as samples an
+ * adapter plays; undefined for a name that is a file. A package's own name wins over a built-in.
+ */
+export function synthesised(
+  bundle: Bundle,
+  kind: "sound" | "music",
+  name: string,
+): { data: Float32Array; rate: number } | undefined {
+  const schema = kind === "sound" ? "sfx" : "songs";
+  const entry = Object.entries(bundle.manifest.data).find(([, d]) => d.schema === schema);
+  const file = entry ? (bundle.data[entry[0]] as Record<string, unknown>) : undefined;
+  if (!file || !Object.hasOwn(file, name)) return undefined;
+  const data = kind === "sound" ? renderSfx(file[name] as Sfx) : renderSong(file[name] as Song);
+  return { data, rate: SYNTH_RATE };
 }
 
 export function createGameHost(options: GameHostOptions): GameHost {

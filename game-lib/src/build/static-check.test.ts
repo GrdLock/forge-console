@@ -82,6 +82,11 @@ describe("the static code check (safety layer 5)", () => {
     expect(rules(`const c = "#fun stuff";`)).toContain("string");
   });
 
+  it("22c. allows an empty string, and not a blank one", () => {
+    expect(src(`const c = "";`)).toEqual([]);
+    expect(rules(`const c = " ";`)).toContain("string");
+  });
+
   it("23. refuses regular expression literals", () => {
     expect(rules("const r = /Hello/;")).toContain("regex");
   });

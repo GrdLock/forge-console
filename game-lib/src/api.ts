@@ -131,6 +131,7 @@ export {
   clock,
   board,
   body2d,
+  body3d,
   move,
   brain,
   turns,

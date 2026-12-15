@@ -5,7 +5,7 @@
   "description": "Dodge falling embers in a ring of stone, gather glow-seeds and last until dawn.",
   "dimension": "2d",
   "family": "custom",
-  "library": "1.4",
+  "library": "1.5",
   "entry": "src/main.ts",
   "modules": [
     {

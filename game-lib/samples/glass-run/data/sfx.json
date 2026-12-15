@@ -1,0 +1,35 @@
+{
+  "hop": { "wave": "triangle", "from": 260, "to": 620, "seconds": 0.16 },
+  "clack": {
+    "wave": "sine",
+    "from": 900,
+    "to": 240,
+    "seconds": 0.09,
+    "noise": 0.25,
+    "volume": 0.5
+  },
+  "gem": { "wave": "triangle", "from": 880, "seconds": 0.28, "notes": [0, 4, 7, 12] },
+  "flag": {
+    "wave": "square",
+    "from": 440,
+    "seconds": 0.4,
+    "notes": [0, 7, 12],
+    "volume": 0.4,
+    "muffle": 0.5
+  },
+  "spring": {
+    "wave": "sine",
+    "from": 180,
+    "to": 900,
+    "seconds": 0.4,
+    "vibrato": { "depth": 2, "rate": 18 }
+  },
+  "drop": { "wave": "sine", "from": 700, "to": 90, "seconds": 0.8, "volume": 0.5 },
+  "bell": {
+    "wave": "sine",
+    "from": 1046,
+    "seconds": 1.8,
+    "noise": 0.02,
+    "vibrato": { "depth": 0.15, "rate": 7 }
+  }
+}

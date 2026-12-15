@@ -68,6 +68,27 @@ export interface OverlayContent {
   readonly minimap: boolean;
   readonly fade: number;
   readonly dim: number;
+  /** Flat panels and meters under the icons and text (session 14b). */
+  readonly panels?: readonly {
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
+    readonly color: string;
+    readonly alpha?: number;
+    readonly radius?: number;
+    readonly border?: string;
+    readonly borderWidth?: number;
+  }[];
+  readonly bars?: readonly {
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
+    readonly value: number;
+    readonly color: string;
+    readonly back?: string;
+  }[];
   /** An interior frame's picture (session 13c): the camera view's lines and static. */
   readonly room?: {
     readonly view: "eye" | "cctv";
@@ -105,6 +126,24 @@ export function overlayHash(c: OverlayContent, animate: number): number {
       for (const k of m.marks) h.num(k.x, 2).num(k.z, 2);
     }
   }
+  for (const p of c.panels ?? [])
+    h.str(p.color)
+      .str(p.border ?? "")
+      .num(p.x, 10)
+      .num(p.y, 10)
+      .num(p.w, 10)
+      .num(p.h, 10)
+      .num(p.alpha ?? 1, 100)
+      .num(p.radius ?? 0, 10)
+      .num(p.borderWidth ?? 0, 10);
+  for (const b of c.bars ?? [])
+    h.str(b.color)
+      .str(b.back ?? "")
+      .num(b.x, 10)
+      .num(b.y, 10)
+      .num(b.w, 10)
+      .num(b.h, 10)
+      .num(b.value, 400);
   h.str(c.minimap ? "m" : "-");
   for (const t of c.texts) {
     if (t.space === "world") continue;
