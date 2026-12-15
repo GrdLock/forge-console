@@ -751,6 +751,14 @@ describe("dialogue", () => {
     expect(g.keys()).toContain("d.secret-reply");
   });
 
+  it("the held tool's hint is not drawn under the talk panel", () => {
+    const g = player(TOWN, { vis: ["a"], items: ["lamp"], area: "a", entry: "start" });
+    expect(g.keys()).toContain("ui.tool-hint");
+    g.press("a");
+    expect(g.facts().screen).toBe("talk");
+    expect(g.keys()).not.toContain("ui.tool-hint");
+  });
+
   it("moving the cursor picks another choice, and a choice with no node ends the talk", () => {
     const g = player(TOWN);
     g.press("a");

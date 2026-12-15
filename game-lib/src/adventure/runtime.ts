@@ -803,7 +803,8 @@ export const createAdventureRuntime: RuntimeFactory = (ctx: RuntimeContext): Gam
       text(c, "ui.count", 1212, 134, 30, "r", [progress.petals]);
     }
     const tool = s.tool;
-    if (tool && cat.items[tool]) {
+    // not under the talk panel, where it would sit on the speaker's name
+    if (tool && cat.items[tool] && !talk) {
       box(c, 70, 670, 76, 76, "panel", 0.75);
       c.hud.push({ look: cat.items[tool]!.look, x: 70, y: 670, scale: 1.1 });
       hint(c, "ui.tool-hint", 120, 680, "l");
