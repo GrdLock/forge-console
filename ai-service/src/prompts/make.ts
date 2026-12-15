@@ -333,6 +333,8 @@ Write:
 3. ${path} (schema custom.level): level 1, "${first.name}", challenge ${first.challenge}. Put a comment at the top of the code saying what every field of a level's data means: the tasks that write the other levels read it.
 Then try_game, fix what it finds, and submit_core.
 
+Someone is waiting to play. Settle the state and the rules in a few lines of thought, then write the code straight into write_code: don't draft it in your head first, and don't read files or the guide you already have here. Send the words, the code and the level in one turn. The type check and the bot answer in seconds, so a slip costs less than checking everything beforehand.
+
 Make it a proper game of its kind, not a toy: all of its rules, smooth movement, feedback for every action, a HUD that says what matters, a full screen, and an opponent or a challenge worth playing against.${failure ? `\n\nAn earlier try at this stopped before it was done. What it wrote is still there (read_file src/main.ts); carry on from it. Its last problem:\n${failure}` : ""}`;
 }
 

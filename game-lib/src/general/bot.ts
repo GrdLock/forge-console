@@ -7,6 +7,7 @@
  */
 import { BUTTONS, type Button, NO_BUTTONS, type PadState } from "../core/input.ts";
 import type { GameInstance } from "../core/runtime.ts";
+import type { FrameScene } from "../scene/protocol.ts";
 import type { GeneralUnderTest, Goal } from "./runtime.ts";
 
 export const GENERAL_FINDINGS = [
@@ -111,6 +112,26 @@ const percentile = (values: number[], p: number): number => {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))]!;
 };
+
+/** The part of a 2D frame's sprites that solid screen panels hide, or null with none to see. */
+export function coveredPart(scene: unknown): number | null {
+  const frame = scene as Partial<FrameScene>;
+  const cam = frame.camera;
+  if (!cam || !Array.isArray(frame.sprites) || typeof cam.zoom !== "number") return null;
+  const solid = (frame.panels ?? []).filter((p) => p.space === "screen" && (p.alpha ?? 1) >= 0.9);
+  let seen = 0;
+  let hidden = 0;
+  for (const s of frame.sprites) {
+    if (s.screen) continue;
+    // the look's middle is about half a tile over its feet
+    const x = (s.x - cam.x) * 40 * cam.zoom;
+    const y = (s.y - 0.5 - cam.y) * 40 * cam.zoom;
+    if (x < 0 || x > 1280 || y < 0 || y > 720) continue;
+    seen++;
+    if (solid.some((p) => x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h)) hidden++;
+  }
+  return seen ? hidden / seen : null;
+}
 
 export function isGeneralUnderTest(t: unknown): t is GeneralUnderTest {
   return (
@@ -219,6 +240,8 @@ function playOneGeneral(
     let bestAt = 0;
     let lastHash = t.hash();
     let sameFor = 0;
+    let looked = 0;
+    let covered = 0;
     for (let i = 0; i < frames; i++) {
       const pad = t.pilot();
       inputs.push(bitsOf(pad));
@@ -226,7 +249,14 @@ function playOneGeneral(
       t.step(pad);
       const scene = t.scene();
       if (o.now && i >= 10) times.push(o.now() - before);
-      if (i % 30 === 0) sceneFaults(scene, false);
+      if (i % 30 === 0) {
+        sceneFaults(scene, false);
+        const part = coveredPart(scene);
+        if (part !== null) {
+          looked++;
+          if (part > 0.5) covered++;
+        }
+      }
       const st = t.status();
       seconds = (i + 1) / 60;
       score = t.score();
@@ -253,6 +283,12 @@ function playOneGeneral(
       }
     }
     drawProblems();
+    if (looked > 0 && covered > looked / 2)
+      add(
+        "scene",
+        "a panel covers most of the sprites, so the player can't see the game: draw the panel behind play before the first sprite",
+        true,
+      );
     // what the game says about itself once it has been played, not as it starts
     facts = t.facts();
     for (const name of o.expectFacts ?? [])

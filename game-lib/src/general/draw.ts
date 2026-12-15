@@ -245,6 +245,30 @@ export function builder2d(problems: string[]): Builder2D {
   const tileEdits: { x: number; y: number; code: number }[] = [];
   const lights: { x: number; y: number; r: number; flicker?: number }[] = [];
   let camera = { x: VIEW.tilesX / 2, y: VIEW.tilesY / 2, zoom: 1 };
+  /** How many panels were there when the first thing of the world was drawn (-1: none yet). */
+  let under = -1;
+  const worldStarts = () => {
+    if (under < 0) under = c.panels.length;
+  };
+  /**
+   * Panels drawn before the first sprite lie under the sprites (a well, a table, a pitch), as
+   * anyone who draws in order expects: they are put into the world at the place they were given.
+   */
+  const panels = (): ScenePanel[] =>
+    c.panels.map((p, i) => {
+      if (i >= under || p.space === "world") return p;
+      const k = VIEW.tilesX / 1280 / camera.zoom;
+      return {
+        ...p,
+        space: "world",
+        x: camera.x + (p.x - 640) * k,
+        y: camera.y + (p.y - 360) * k,
+        w: p.w * k,
+        h: p.h * k,
+        ...(p.radius !== undefined ? { radius: p.radius * k } : {}),
+        ...(p.border ? { borderWidth: (p.borderWidth ?? 2) / camera.zoom } : {}),
+      };
+    });
   const d: Draw2D = {
     ...c.api,
     camera(x, y, zoom = 1) {
@@ -253,6 +277,7 @@ export function builder2d(problems: string[]): Builder2D {
     sprite(look, x, y, o = {}) {
       if (c.quiet.on && o.screen) return;
       if (sprites.length >= SCENE_CAPS.sprites) return c.over("sprites");
+      if (!o.screen) worldStarts();
       const id = o.id !== undefined && ID.test(o.id) ? o.id : `s${sprites.length}`;
       const sx = (o.sx ?? 1) * (o.scale ?? 1);
       const sy = (o.sy ?? 1) * (o.scale ?? 1);
@@ -281,6 +306,7 @@ export function builder2d(problems: string[]): Builder2D {
       const keep = Math.min(n, SCENE_CAPS.bullets - bulletCount);
       if (keep < n) c.over("bullets");
       if (keep <= 0) return;
+      worldStarts();
       bulletCount += keep;
       bullets.push({
         look,
@@ -325,7 +351,7 @@ export function builder2d(problems: string[]): Builder2D {
         hud: c.hud,
         effects,
         sounds: c.sounds,
-        ...(c.panels.length ? { panels: c.panels } : {}),
+        ...(c.panels.length ? { panels: panels() } : {}),
         ...(c.bars.length ? { bars: c.bars } : {}),
         overlay: { ...c.overlay, ...(lights.length ? { lights } : {}) },
         ...extra,

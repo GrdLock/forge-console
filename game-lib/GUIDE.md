@@ -735,7 +735,7 @@ The screen is 32 x 18 tiles at zoom 1 (40 px a tile, 1280 x 720 px). Sprites and
 - `d.camera(x, y, zoom)` is the centre of the view. A board game fits its board: `zoom = Math.min(32 / (w + 2), 18 / (h + 3))`.
 - `d.sprite(look, x, y, { id, t, state, flip, rot, scale, tint, alpha, z, flash })`: x is the middle, **y is the feet** of the look. Give moving things a stable `id` and always pass `t: g.time` so they animate. States: idle run jump fall hurt hit attack special sleep happy.
 - `d.panel(x, y, w, h, color, { alpha, radius, border, borderWidth, world })`, `d.bar(x, y, w, h, value, color, { back, world })` (from the top-left corner), `d.text(key, x, y, { size, anchor, args, color, role, world, wrap })` (y is the middle of the line), `d.hud(look, x, y, scale)`, `d.bullets(look, [x, y, ...])` for many small things, `d.light` in a dark level, `d.dim`, `d.fade`.
-- Draw order: tiles, sprites by `z`, then panels, bars, text. So put a panel behind your HUD and menu text, and never put one over the place where play happens.
+- Draw order: tiles, then panels drawn before the first sprite (the well, the table, the ring: draw it first), sprites by `z`, then panels drawn after the sprites, bars, text. So a panel behind your HUD and menu text comes after the sprites, and never over the place where play happens.
 
 ### Drawing a 3D game
 
@@ -743,7 +743,7 @@ Metres, y up, +x right (east), +z away (north). Up on the pad is usually +z. `wo
 
 - Each frame: `d.camera(camera.chase(x, y, z, yaw, back, up, ahead, fov))`, `camera.firstPerson(...)`, `camera.orbit(...)` or `camera.topDown(...)`, then `d.object(model, x, y, z, { id, yaw, scale, tint, state, t, speed })` for what moves. `yaw` 0 faces +z. Effects take x, y, z. `g.float` in 3D takes screen pixels.
 - Use `body3d` for walls and floors: the list of blocks you draw is the list you collide with. For an endless runner, keep the player near z = 0 or send a fresh stretch with `g.rebuild()` every hundred metres or so; draw obstacles as objects.
-- A first-person game needs light (`environment` with a bright enough `ambient`), landmarks and a small map drawn with panels.
+- A first-person game needs light: walls the player can read from six metres away, so an `ambient` well above night even for a dark mood, wall tints no darker than #6b6259, and glowing lamps or crystals at junctions. Indoors and underground has a ceiling (a block over the corridors), never open sky. Landmarks at junctions and a small map drawn with panels. Something carried in the hand stays small and low in a corner.
 
 ### Building blocks
 
