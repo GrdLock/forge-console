@@ -471,6 +471,15 @@ describe("facts", () => {
     expect(short.problems).toEqual([]);
     expect(short.warnings[0]).toMatch(/left out/);
   });
+  it("a family's own word for its levels (nights, stages, tracks) counts the same way", () => {
+    const d = testDesign({ expect: [{ fact: "nights", op: "==", value: 6 }] });
+    // the game's own fact says 4 (two nights dropped): the levels made decide, with the allowance
+    const four = Array.from({ length: 4 }, () => report({ nights: 4 }));
+    const short = factsProblems(d, four, 2);
+    expect(short.problems).toEqual([]);
+    expect(short.warnings[0]).toMatch(/nights == 6, but the game has 4 \(2 left out/);
+    expect(factsProblems(d, four).problems).toHaveLength(1);
+  });
   it("a fact the request implies and the game lacks is a problem", () => {
     const d = testDesign({ expect: [{ fact: "rivals", op: ">=", value: 3 }] });
     expect(factsProblems(d, [report({ rivals: 0 })]).problems).toHaveLength(1);

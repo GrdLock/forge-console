@@ -259,6 +259,15 @@ export function firstDraft(design: Design, mode: Mode, family: FamilyAdapter): D
 }
 
 /** Problems with the facts the design expects (from the request) against what the bot saw. */
+/** A family's word for its levels: each is counted from the levels made, like `levels`. */
+const LEVEL_COUNTS: ReadonlySet<string> = new Set([
+  "levels",
+  "nights",
+  "stages",
+  "tracks",
+  "chapters",
+]);
+
 export function factsProblems(
   design: Design,
   reports: readonly LevelReport[],
@@ -271,10 +280,10 @@ export function factsProblems(
   const problems: string[] = [];
   const warnings: string[] = [];
   for (const e of design.expect) {
-    if (e.fact === "levels") {
+    if (LEVEL_COUNTS.has(e.fact)) {
       const n = reports.length;
       if (e.op === ">=" ? n < e.value : n !== e.value) {
-        const text = `the request implies levels ${e.op} ${e.value}, but the game has ${n}`;
+        const text = `the request implies ${e.fact} ${e.op} ${e.value}, but the game has ${n}`;
         // short only because levels were dropped: say so, but don't send it to a fix round
         if (dropped > 0 && n + dropped >= e.value)
           warnings.push(`${text} (${dropped} left out because it never worked)`);
