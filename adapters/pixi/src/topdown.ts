@@ -10,7 +10,9 @@
  */
 import { Container, Graphics } from "pixi.js";
 import type { TileStyle } from "@forge/game-lib";
+import type { ImageBank } from "./images.ts";
 import { TILE_PX } from "./looks.ts";
+import { TileArt } from "./tile-art.ts";
 
 const K = TILE_PX;
 const CHUNK = 16;
@@ -155,13 +157,16 @@ export class TopTileLayer {
   private readonly dirty = new Set<number>();
   private lastShimmer = -1;
   private readonly pals = new Map<number, Pal>();
+  private readonly painted: TileArt;
 
   constructor(
     readonly width: number,
     readonly height: number,
     tiles: readonly number[],
     private readonly styles: Readonly<Record<string, TileStyle>>,
+    bank: ImageBank | null = null,
   ) {
+    this.painted = new TileArt(styles, bank);
     this.tiles = Uint8Array.from(tiles);
     this.chunksX = Math.ceil(width / CHUNK);
     this.chunksY = Math.ceil(height / CHUNK);
@@ -351,6 +356,21 @@ export class TopTileLayer {
     // a soft patch of tone over several tiles, and a little per tile, so no floor is one flat colour
     const tone = patch(x, y, 4.5, code) - 0.5;
     const base = tone > 0 ? lighter(p.fill, tone * 0.16) : darker(p.fill, -tone * 0.14);
+    const texture = this.painted.texture(code);
+    if (texture) {
+      g.rect(px, py, K, K).fill(texture);
+      g.rect(px, py, K, K).fill({
+        color: tone > 0 ? "#ffffff" : "#000000",
+        alpha: Math.abs(tone) * 0.12,
+      });
+      if (code === C.PATH || code === C.SAND || code === C.SNOW || code === C.TIDE_LOW)
+        this.softEdges(g, x, y, code);
+      if (code === C.STAIRS)
+        for (let i = 1; i < 5; i++)
+          g.rect(px, py + (i * K) / 4 - 3, K, 3).fill({ color: "#000000", alpha: 0.35 });
+      this.islandEdge(g, x, y, p);
+      return;
+    }
     g.rect(px, py, K, K).fill(base);
     switch (code) {
       case C.GRASS: {
@@ -701,6 +721,10 @@ export class TopTileLayer {
       this.drawSky(g, x, y);
       return;
     }
+    if (this.styles[String(code)]?.image) {
+      this.ground(g, x, y, this.floorOf(x, y));
+      if (this.painted.picture(g, code, x, y, hash(x, y, 77))) return;
+    }
     switch (code) {
       case C.WALL:
       case C.CRACKED:
@@ -890,16 +914,20 @@ export class TopTileLayer {
     const capH = K - faceH;
     // the top: a slightly textured cap with a lit rim where it ends
     const t = hash(x, y, 7) - 0.5;
-    g.rect(px, py, K, capH).fill(t > 0 ? lighter(p.fill, t * 0.1) : darker(p.fill, -t * 0.1));
-    g.rect(
-      px + 4 + hash(x, y, 8) * 14,
-      py + 4 + hash(x, y, 9) * Math.max(1, capH - 10),
-      10,
-      3,
-    ).fill({
-      color: p.accent,
-      alpha: 0.35,
-    });
+    const texture = this.painted.texture(code);
+    g.rect(px, py, K, capH).fill(
+      texture ?? (t > 0 ? lighter(p.fill, t * 0.1) : darker(p.fill, -t * 0.1)),
+    );
+    if (!texture)
+      g.rect(
+        px + 4 + hash(x, y, 8) * 14,
+        py + 4 + hash(x, y, 9) * Math.max(1, capH - 10),
+        10,
+        3,
+      ).fill({
+        color: p.accent,
+        alpha: 0.35,
+      });
     const up = this.at(x, y - 1);
     if (!isWallish(up) || this.sky(x, y - 1))
       g.rect(px, py, K, 3).fill({ color: p.accent, alpha: 0.85 });
@@ -909,10 +937,11 @@ export class TopTileLayer {
       g.rect(px + K - 2.5, py, 2.5, capH).fill({ color: p.edge, alpha: 0.8 });
     if (face) {
       const fy = py + capH;
-      g.rect(px, fy, K, faceH).fill(p.front);
+      const front = this.painted.texture(code, "#8f8f98");
+      g.rect(px, fy, K, faceH).fill(front ?? p.front);
       g.rect(px, fy, K, 3).fill({ color: darker(p.front, 0.35), alpha: 0.9 });
       // courses of stone on the face
-      const rows = 2;
+      const rows = front ? 0 : 2;
       for (let r = 0; r < rows; r++) {
         const ry = fy + 3 + (r * (faceH - 3)) / rows;
         const rh = (faceH - 3) / rows;

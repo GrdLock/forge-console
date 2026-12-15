@@ -86,6 +86,8 @@ export function artProblems(
     const size = sizes.get(id);
     if (size && e.grid && (e.grid[0] > size.width || e.grid[1] > size.height))
       problems.push(`image ${id}'s frames are bigger than the image`);
+    if (size && e.box && (e.box[0] + e.box[2] > size.width || e.box[1] + e.box[3] > size.height))
+      problems.push(`image ${id}'s box reaches outside its asset`);
   }
   for (const [id] of imageAssets)
     if (!used.has(id)) problems.push(`image asset ${id} is not used by any image`);
@@ -118,7 +120,13 @@ export function artProblems(
   for (const file of bySchema(manifest, data, "tiles") as TilesFile[]) {
     for (const [themeId, theme] of Object.entries(file ?? {})) {
       for (const st of Object.values(theme.styles ?? {})) {
-        if (st.texture) need(`theme ${themeId}`, st.texture);
+        for (const name of [st.texture, st.cap]) {
+          if (!name) continue;
+          need(`theme ${themeId}`, name);
+          const e = images[name];
+          if (e && !isPixelImage(e) && e.box)
+            problems.push(`theme ${themeId}: ${name} repeats, so it can't be a box of a sheet`);
+        }
         if (st.image) need(`theme ${themeId}`, st.image, st.frames ?? [0]);
       }
     }

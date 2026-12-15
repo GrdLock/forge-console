@@ -16,7 +16,7 @@ export const IMAGE_LIMITS = {
   /** Pixels decoded across all of a package's images (64 MB of RGBA). */
   pixels: 16_000_000,
   pngBytes: 4 * 1024 * 1024,
-  imageAssets: 128,
+  imageAssets: 256,
   entries: 512,
   /** Pixel art written as data: the widest and tallest. */
   pixelSide: 64,
@@ -43,9 +43,21 @@ const assetImageSchema = z
         z.number().int().min(1).max(IMAGE_LIMITS.side),
       ])
       .optional(),
+    /** Only this part of the asset, `x, y, w, h` in pixels: many small pictures share one sheet. */
+    box: z
+      .tuple([
+        z.number().int().min(0).max(IMAGE_LIMITS.side),
+        z.number().int().min(0).max(IMAGE_LIMITS.side),
+        z.number().int().min(1).max(IMAGE_LIMITS.side),
+        z.number().int().min(1).max(IMAGE_LIMITS.side),
+      ])
+      .optional(),
     ...drawing,
   })
-  .strict();
+  .strict()
+  .refine((e) => !e.box || (!e.grid && !e.repeat), {
+    message: "a box is one still picture: no grid and no repeat with it",
+  });
 
 const PALETTE_KEY = /^[a-zA-Z0-9]$/;
 const pixelImageSchema = z

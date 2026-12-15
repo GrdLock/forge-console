@@ -6,8 +6,16 @@
  */
 import { Container, Graphics } from "pixi.js";
 import type { TileStyle } from "@forge/game-lib";
+import type { ImageBank } from "./images.ts";
 import { TILE_PX } from "./looks.ts";
+import { TileArt } from "./tile-art.ts";
 
+/** A stable number for a place, so a cell keeps its picture. */
+const hash = (x: number, y: number): number => {
+  let h = (x * 374761393 + y * 668265263) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
 const CHUNK = 16;
 const K = TILE_PX;
 
@@ -20,6 +28,7 @@ export class FlatTileLayer {
   private readonly chunksY: number;
   private readonly chunks: Graphics[] = [];
   private readonly dirty = new Set<number>();
+  private readonly painted: TileArt;
 
   constructor(
     readonly width: number,
@@ -27,7 +36,9 @@ export class FlatTileLayer {
     tiles: readonly number[],
     private readonly styles: Readonly<Record<string, TileStyle>>,
     private readonly rounding = 6,
+    bank: ImageBank | null = null,
   ) {
+    this.painted = new TileArt(styles, bank);
     this.tiles = Uint8Array.from(tiles);
     this.chunksX = Math.ceil(width / CHUNK);
     this.chunksY = Math.ceil(height / CHUNK);
@@ -90,9 +101,9 @@ export class FlatTileLayer {
           this.styles[String(this.at(x + dx, y + dy))] !== undefined;
         const up = same(0, -1);
         const left = same(-1, 0);
-        g.roundRect(px, py, K, K, r).fill({ color: s.fill });
-        const square = (ox: number, oy: number) =>
-          g.rect(px + ox, py + oy, r, r).fill({ color: s.fill });
+        const fill = this.painted.texture(code) ?? { color: s.fill };
+        g.roundRect(px, py, K, K, r).fill(fill);
+        const square = (ox: number, oy: number) => g.rect(px + ox, py + oy, r, r).fill(fill);
         if (filled(0, -1) || filled(-1, 0)) square(0, 0);
         if (filled(0, -1) || filled(1, 0)) square(K - r, 0);
         if (filled(0, 1) || filled(-1, 0)) square(0, K - r);
@@ -112,6 +123,7 @@ export class FlatTileLayer {
         line(0, open(n, w), 0, K - open(so, w), left);
         if (!so) line(open(so, w), K, K - open(so, e), K, false);
         if (!e) line(K, open(n, e), K, K - open(so, e), false);
+        this.painted.picture(g, code, x, y, hash(x, y));
       }
     }
   }

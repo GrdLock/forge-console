@@ -50,7 +50,13 @@ export const tileStyleSchema = z
     /** A seamless image (`images.json`) that fills the tile's shapes in world space, over `fill`. */
     texture: id.optional(),
     /**
-     * The tile drawn from an image sheet instead of shapes: `frames` are variants picked by a
+     * Side view: a strip along open tops (grass blades, snow, a lit edge), repeating sideways. Its
+     * top quarter tile stands above the ground line. It replaces `top`.
+     */
+    cap: id.optional(),
+    /**
+     * The tile drawn from an image sheet instead of shapes, standing on the tile's bottom edge
+     * and as big as the image is (a tree may be taller than its tile): `frames` are variants picked by a
      * stable hash of the place, or, with `autotile: 16`, 16 frames picked by which of the four
      * neighbours (up 1, right 2, down 4, left 8) are the same kind of tile.
      */

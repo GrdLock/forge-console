@@ -510,8 +510,15 @@ export class Backdrop {
         if (tex) {
           const h = (layer.height ?? 1) * H;
           const tiles = new TilingSprite({ texture: tex, width: W, height: h });
-          tiles.tileScale.set(h / tex.height);
+          const k = h / tex.height;
+          tiles.tileScale.set(k);
           tiles.y = (layer.y ?? 1) * H - h;
+          if ((layer.height ?? 1) < 1) {
+            // a band's last row must not bleed round into the clear row at its top
+            tiles.tilePosition.y = -k;
+            tiles.y += k;
+            tiles.height = h - 2 * k;
+          }
           tiles.alpha = layer.alpha ?? 1;
           node.addChild(tiles);
           (layer.factor > 1 ? this.front : this.root).addChild(node);

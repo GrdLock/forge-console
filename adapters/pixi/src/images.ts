@@ -81,6 +81,11 @@ export async function loadImages(
   const frames = new Map<string, Texture[]>();
   const sources = new Map<string, { source: CanvasImageSource; w: number; h: number }>();
   const failures: string[] = [];
+  /** Sheets are decoded and uploaded once, however many images are cut from them. */
+  const sheets = new Map<
+    string,
+    { tex: Texture; source: CanvasImageSource; w: number; h: number }
+  >();
 
   for (const [id, entry] of Object.entries(file)) {
     try {
@@ -100,6 +105,22 @@ export async function loadImages(
       } else {
         const b64 = bundle.assets[entry.asset];
         if (b64 === undefined) throw new Error("its asset is missing");
+        if (entry.box) {
+          const key = `${entry.asset}/${String(entry.smooth)}`;
+          let sheet = sheets.get(key);
+          if (!sheet) {
+            const d = await decoder.decode(base64Bytes(b64));
+            const tex = Texture.from(d.source as never);
+            tex.source.alphaMode = "premultiplied-alpha";
+            tex.source.scaleMode = entry.smooth ? "linear" : "nearest";
+            sheet = { tex, source: d.source, w: d.width, h: d.height };
+            sheets.set(key, sheet);
+          }
+          const cut = new Texture({ source: sheet.tex.source, frame: new Rectangle(...entry.box) });
+          sources.set(id, { source: sheet.source, w: sheet.w, h: sheet.h });
+          frames.set(id, [cut]);
+          continue;
+        }
         const decoded = await decoder.decode(base64Bytes(b64));
         source = decoded.source;
         width = decoded.width;

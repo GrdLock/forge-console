@@ -158,6 +158,39 @@ describe("the package check proves every picture", () => {
     );
     expect(await errorsOf(withImage({ kinds: { ship: "sound" } }))).toMatch(/isn't an image/);
   });
+  it("takes a box of a shared sheet, and refuses one that reaches outside it", async () => {
+    const still = {
+      ...LOOK_WITH_IMAGE,
+      parts: [{ shapes: [{ ...LOOK_WITH_IMAGE.parts[0]!.shapes[0]!, frame: 0 }] }],
+    };
+    const boxed = (box: number[], more = {}) =>
+      errorsOf(
+        withImage({ looks: { ship: still }, images: { ship: { asset: "ship", box, ...more } } }),
+      );
+    expect(await boxed([32, 0, 32, 32])).toBe("");
+    expect(await boxed([40, 0, 32, 32])).toMatch(/box reaches outside/);
+    expect(await boxed([0, 0, 32, 32], { repeat: true })).not.toBe("");
+    expect(await boxed([0, 0, 32, 32], { grid: [16, 16] })).not.toBe("");
+  });
+  it("refuses a tile texture or cap that is unknown, or cut from a sheet (it has to repeat)", async () => {
+    const themed = (style: object, images: object) => {
+      const f = withImage({
+        images: { ship: { asset: "ship", grid: [32, 32] }, ...images },
+      });
+      const data = { ...(f.manifest.data as object), "data/tiles.json": { schema: "tiles" } };
+      const styles = { "1": { fill: "#805030", edge: "#402010", ...style } };
+      return errorsOf({
+        ...f,
+        manifest: { ...f.manifest, data },
+        data: { ...f.data, "data/tiles.json": { cave: { styles } } },
+      });
+    };
+    const whole = { soil: { asset: "ship", repeat: true } };
+    expect(await themed({ texture: "soil", cap: "soil" }, whole)).toBe("");
+    expect(await themed({ cap: "gone" }, {})).toMatch(/unknown image gone/);
+    const cut = { soil: { asset: "ship", box: [0, 0, 32, 32] } };
+    expect(await themed({ texture: "soil" }, cut)).toMatch(/repeats, so it can't be a box/);
+  });
   it("refuses an image asset nothing uses, so nothing rides along unseen", async () => {
     expect(await errorsOf(withImage({ assets: { ship: png(64, 32), spare: png(4, 4) } }))).toMatch(
       /spare is not used/,

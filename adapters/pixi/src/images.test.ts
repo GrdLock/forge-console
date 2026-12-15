@@ -9,7 +9,10 @@ vi.mock("pixi.js", () => {
   class Texture {
     source = { scaleMode: "linear", addressMode: "clamp-to-edge" };
     frame: { x: number; y: number; width: number; height: number };
-    constructor(o: { frame?: { x: number; y: number; width: number; height: number } } = {}) {
+    constructor(
+      o: { source?: never; frame?: { x: number; y: number; width: number; height: number } } = {},
+    ) {
+      if (o.source) this.source = o.source;
       this.frame = o.frame ?? { x: 0, y: 0, width: 64, height: 32 };
     }
     static from(): Texture {
@@ -72,6 +75,21 @@ function fakeDecoder(fail = false) {
 }
 
 describe("the picture loader", () => {
+  it("decodes a shared sheet once, and cuts each picture's box from it", async () => {
+    const b = await bundleWith(
+      {
+        hat: { asset: "sheet", box: [0, 0, 16, 16] },
+        boot: { asset: "sheet", box: [16, 8, 10, 12] },
+      },
+      { sheet: PNG_B64 },
+    );
+    const { decoder, seen } = fakeDecoder();
+    const bank = await loadImages(b as never, decoder);
+    expect(seen).toHaveLength(1);
+    expect(bank.frame("boot", 0)?.frame).toMatchObject({ x: 16, y: 8, width: 10, height: 12 });
+    expect(bank.frame("hat", 0)?.source).toBe(bank.frame("boot", 0)?.source);
+  });
+
   it("decodes the bundle's own bytes and cuts the grid into frames, fetching nothing", async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);

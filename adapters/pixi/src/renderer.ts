@@ -315,11 +315,18 @@ export async function createPixiRenderer(options: PixiRendererOptions): Promise<
       world.addChildAt(tiles.water, 1);
       app.renderer.background.color = backgrounds[scene.background]?.sky[1] ?? "#0e0b18";
     } else if (flatView) {
-      tiles = new FlatTileLayer(scene.width, scene.height, scene.tiles, theme?.styles ?? {});
+      tiles = new FlatTileLayer(
+        scene.width,
+        scene.height,
+        scene.tiles,
+        theme?.styles ?? {},
+        6,
+        images,
+      );
       world.addChildAt(tiles.solid, 0);
       world.addChild(tiles.water);
     } else if (topView) {
-      tiles = new TopTileLayer(scene.width, scene.height, scene.tiles, theme?.styles ?? {});
+      tiles = new TopTileLayer(scene.width, scene.height, scene.tiles, theme?.styles ?? {}, images);
       // water's shimmer sits under the sprites in a top view: swimming is wading
       world.addChildAt(tiles.solid, 0);
       world.addChildAt(tiles.water, 1);

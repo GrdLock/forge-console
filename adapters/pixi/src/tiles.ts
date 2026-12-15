@@ -3,7 +3,7 @@
  * container. Crumbling floors redraw just their chunk. Water goes in its own layer, above the
  * sprites, so swimming looks like swimming.
  */
-import { Container, type FillInput, Graphics, Matrix } from "pixi.js";
+import { BufferImageSource, Container, type FillInput, Graphics, Sprite, Texture } from "pixi.js";
 import type { ImageBank } from "./images.ts";
 
 /** A platformer's art choices (the style file's `tiles`, session 13d); none is the old look. */
@@ -16,6 +16,7 @@ export interface PlatformArt {
 }
 import { TILE, type TileStyle } from "@forge/game-lib";
 import { TILE_PX } from "./looks.ts";
+import { TileArt } from "./tile-art.ts";
 
 const K = TILE_PX;
 const CHUNK = 16;
@@ -56,6 +57,9 @@ function hash(x: number, y: number, n = 0): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+/** Tiles to the darkest ground. */
+const DEPTH = 5;
+
 export class TileLayer {
   readonly solid = new Container();
   readonly water = new Container();
@@ -65,6 +69,7 @@ export class TileLayer {
   private readonly solidChunks: Graphics[] = [];
   private readonly waterChunks: Graphics[] = [];
   private readonly dirty = new Set<number>();
+  private readonly painted: TileArt;
 
   constructor(
     readonly width: number,
@@ -73,6 +78,7 @@ export class TileLayer {
     private readonly styles: Readonly<Record<string, TileStyle>>,
     private readonly art: PlatformArt = {},
   ) {
+    this.painted = new TileArt(styles, art.bank);
     this.tiles = Uint8Array.from(tiles);
     this.chunksX = Math.ceil(width / CHUNK);
     this.chunksY = Math.ceil(height / CHUNK);
@@ -85,6 +91,8 @@ export class TileLayer {
       this.waterChunks.push(w);
       this.dirty.add(i);
     }
+    if (Object.values(styles).some((s) => s.texture) && art.bank)
+      this.solid.addChild(this.depths());
   }
 
   private at(x: number, y: number): number {
@@ -141,25 +149,9 @@ export class TileLayer {
     return this.art.outline === undefined ? old : (old * this.art.outline) / 3;
   }
 
-  private readonly fills = new Map<number, FillInput>();
   /** A kind's fill: its theme `texture` laid in world space (seams line up), or its colour. */
   private fillOf(code: number, color: string): FillInput {
-    const name = this.styles[String(code)]?.texture;
-    if (!name || !this.art.bank) return color;
-    const hit = this.fills.get(code);
-    if (hit) return hit;
-    const tex = this.art.bank.whole(name);
-    const entry = this.art.bank.entry(name);
-    if (!tex || !entry) return color;
-    const k = K / entry.scale;
-    const fill: FillInput = {
-      texture: tex,
-      color: "#ffffff",
-      textureSpace: "global",
-      matrix: new Matrix().scale(k, k),
-    };
-    this.fills.set(code, fill);
-    return fill;
+    return this.painted.texture(code) ?? color;
   }
 
   private drawChunk(cx: number, cy: number): void {
@@ -210,6 +202,55 @@ export class TileLayer {
     }
   }
 
+  /**
+   * Painted ground gets darker away from the open air, so a mass of it reads as solid: a small
+   * picture of the whole level, one pixel a tile corner, stretched smooth over the tiles.
+   */
+  private depths(): Sprite {
+    const w = this.width + 1;
+    const h = this.height + 1;
+    const far = new Float32Array(w * h).fill(DEPTH);
+    const solid = (x: number, y: number) => y >= this.height || this.joins(this.at(x, y));
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++)
+        if (!(solid(x - 1, y - 1) && solid(x, y - 1) && solid(x - 1, y) && solid(x, y)))
+          far[y * w + x] = 0;
+    for (const way of [1, -1])
+      for (let n = 0; n < w * h; n++) {
+        const i = way > 0 ? n : w * h - 1 - n;
+        const x = i % w;
+        const y = (i - x) / w;
+        for (const [dx, dy, d] of [
+          [1, 0, 1],
+          [0, 1, 1],
+          [1, 1, 1.4],
+          [-1, 1, 1.4],
+        ] as const) {
+          const [nx, ny] = [x - dx * way, y - dy * way];
+          if (nx >= 0 && nx < w && ny >= 0 && ny < h)
+            far[i] = Math.min(far[i]!, far[ny * w + nx]! + d);
+        }
+      }
+    const px = new Uint8Array(w * h * 4);
+    for (let i = 0; i < w * h; i++)
+      px[i * 4 + 3] = Math.round((Math.max(0, far[i]! - 0.6) / DEPTH) * 80);
+    const shade = new Sprite(
+      new Texture({
+        source: new BufferImageSource({
+          resource: px,
+          width: w,
+          height: h,
+          scaleMode: "linear",
+          alphaMode: "premultiplied-alpha",
+        }),
+      }),
+    );
+    // a pixel's middle is the corner it stands for
+    shade.position.set(-K / 2, -K / 2);
+    shade.scale.set(K);
+    return shade;
+  }
+
   private drawBlock(g: Graphics, x: number, y: number, code: number): void {
     const st = this.style(code);
     const px = x * K;
@@ -218,12 +259,14 @@ export class TileLayer {
     const below = this.joins(this.at(x, y + 1));
     const left = this.joins(this.at(x - 1, y));
     const right = this.joins(this.at(x + 1, y));
-    g.rect(px, py, K + 0.5, K + 0.5).fill(this.fillOf(code, st.fill));
+    const own = code === FAKE ? SOLID : code;
+    const texture = this.painted.texture(this.styles[String(own)] ? own : SOLID);
+    g.rect(px, py, K + 0.5, K + 0.5).fill(texture ?? st.fill);
     // texture
     const r1 = hash(x, y, 1);
     const r2 = hash(x, y, 2);
     const accent = st.accent ?? st.edge;
-    switch (st.pattern) {
+    switch (texture ? "none" : st.pattern) {
       case "dots":
         g.circle(px + 8 + r1 * 24, py + 10 + r2 * 22, 2.5 + r1 * 2).fill({
           color: accent,
@@ -316,11 +359,13 @@ export class TileLayer {
     }
     // darker shading on the underside, and an outline on the open sides
     if (!below) g.rect(px, py + K - 5, K, 5).fill({ color: st.edge, alpha: 0.35 });
-    const line = 3;
+    // a painted block has no outline unless its style draws one (ink, cartoon)
+    const line = texture ? this.line(3) : 3;
     if (!left) g.rect(px, py, line, K).fill(st.edge);
     if (!right) g.rect(px + K - line, py, line, K).fill(st.edge);
     if (!below) g.rect(px, py + K - line, K, line).fill(st.edge);
     if (!above) {
+      if (this.painted.cap(g, this.styles[String(own)] ? own : SOLID, x, y)) return;
       if (st.top) {
         // a strip along the top with a bumpy lower edge
         const depth = 12;
@@ -354,13 +399,16 @@ export class TileLayer {
     const rising = code === SLOPE_R;
     const low = rising ? px : px + K;
     const high = rising ? px + K : px;
-    g.poly([low, py + K, high, py, high, py + K]).fill(st.fill);
+    const own = this.styles[String(code)] ? code : SOLID;
+    const texture = this.painted.texture(own);
+    g.poly([low, py + K, high, py, high, py + K]).fill(texture ?? st.fill);
     const accent = st.accent ?? st.edge;
     const r = hash(x, y, 1);
-    g.circle(rising ? px + 26 + r * 6 : px + 14 - r * 6, py + 30 - r * 4, 2.2).fill({
-      color: accent,
-      alpha: 0.6,
-    });
+    if (!texture)
+      g.circle(rising ? px + 26 + r * 6 : px + 14 - r * 6, py + 30 - r * 4, 2.2).fill({
+        color: accent,
+        alpha: 0.6,
+      });
     if (!this.joins(this.at(x, y + 1))) g.rect(px, py + K - 3, K, 3).fill(st.edge);
     // the walking face: a thick strip of the top colour (grass, snow) or the edge
     const face = st.top ?? st.edge;
@@ -421,7 +469,8 @@ export class TileLayer {
     const st = this.style(ONEWAY);
     const px = x * K;
     const py = y * K;
-    g.roundRect(px, py, K + 0.5, 14, 5).fill(this.fillOf(ONEWAY, st.fill));
+    const texture = this.painted.texture(ONEWAY);
+    g.roundRect(px, py, K + 0.5, 14, 5).fill(texture ?? st.fill);
     if (this.line(2.5)) g.stroke({ color: st.edge, width: this.line(2.5) });
     if (this.art.highlight !== false)
       g.roundRect(px + 2, py + 2, K - 4, 4, 2).fill({ color: st.top ?? "#ffffff", alpha: 0.65 });
@@ -436,7 +485,7 @@ export class TileLayer {
     for (let k = 0; k < 3; k++) {
       const bx = px + k * 13.3;
       g.poly([bx, py + K, bx + 6.65, py + 8, bx + 13.3, py + K])
-        .fill(st.fill)
+        .fill(this.fillOf(SPIKE, st.fill))
         .stroke({ color: st.edge, width: 2.5, join: "round" });
       g.poly([bx + 3, py + K - 4, bx + 6.65, py + 14, bx + 7.5, py + K - 4]).fill({
         color: "#ffffff",
