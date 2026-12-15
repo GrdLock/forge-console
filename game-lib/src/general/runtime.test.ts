@@ -79,6 +79,28 @@ function ctxFor(spec: GameSpec<Walk>, over: Partial<RuntimeContext> = {}): Runti
 
 const press = (b: keyof PadState): PadState => ({ ...NO_BUTTONS, [b]: true });
 
+describe("starting a level", () => {
+  it("keeps the timers `start` sets", () => {
+    const game = createCustomRuntime(
+      ctxFor(
+        walkSpec({
+          start: (g) => {
+            g.every("coin", 0.5);
+            return { x: 2, coins: 0, hits: 0 };
+          },
+          update: (s, g) => {
+            if (g.due("coin")) s.coins++;
+          },
+        }),
+      ),
+    );
+    const test = game.test as GeneralUnderTest;
+    test.start("one", { seed: 1 });
+    for (let i = 0; i < 125; i++) test.step({ ...NO_BUTTONS });
+    expect(test.facts().coins).toBe(4);
+  });
+});
+
 describe("the general runtime", () => {
   it("plays a level through the bot interface, deterministically", () => {
     const g = createCustomRuntime(ctxFor(walkSpec())).test as GeneralUnderTest;

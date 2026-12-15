@@ -2,7 +2,7 @@
 
 This guide is for the AI that writes game packages (and for anyone reading one). A game is **data plus a few lines of code** on top of this library. The library holds the systems; you choose and tune them. Everything here is checked: if a rule below is broken the package is refused before it is stored or played.
 
-Status: library version `1.0`. The first family is the **2D platformer** (reference game: `games/lumi/`, *Lumi and the Lost Lanterns*). Racing (3D, reference game `games/whizzwood/`) and the top-down adventure (reference game `games/tansy/`) have their own sections below.
+Status: library version `1.5`. The first family is the **2D platformer** (reference game: `games/lumi/`, *Lumi and the Lost Lanterns*). A game that fits no family is written with `defineGame` ("Games of your own"). Racing (3D, reference game `games/whizzwood/`) and the top-down adventure (reference game `games/tansy/`) have their own sections below.
 
 ## A package is a folder
 
@@ -71,7 +71,7 @@ What the code may do is checked by a static scan (kid mode and adult mode alike)
 - imports only from `"forge:lib"`, `"forge:lib/<system>"` and relative paths that stay inside the package;
 - none of these anywhere (as a name, a property or a string): `eval`, `Function`, `globalThis`, `self`, `window`, `document`, `constructor`, `prototype`, `__proto__`, `postMessage`, `importScripts`, `fetch`, `XMLHttpRequest`, `WebSocket`, `Reflect`, `Proxy`, `with`, `debugger`;
 - no template literals, no regular-expression literals, no `import()`;
-- **every string literal must be a text key from `text.json` or a short id** matching `^[a-z0-9._:-]{1,40}$`. So you can't build sentences in code.
+- **every string literal must be a text key from `text.json`, a short id** matching `^[a-z0-9._:-]{1,40}$`, a `#rrggbb` colour or the empty string. So you can't build sentences in code.
 
 The code runs in a worker under SES with a fixed 60 Hz step, deterministic for a seed (no clock, no `Math.random`: the library gives a seeded random). A step over 8 ms 30 times in a row, or once over 250 ms, stops the game. (The one step that sends a new level, a race or a world is allowed 4 s and is not counted, since building it happens once; every other step must stay small.)
 
@@ -635,6 +635,164 @@ Speeds (patrol and chase), `hear` (a factor on noise), `seeLit` and `seeDark` (m
 ### What the bot holds you to
 
 The pilot plays every night with the assist: it reads the work order, walks to each task by the stairs and doors, works the panels, sits at the desk and keeps the Last Hour. A night it can't finish fails the game's tests; the depth report counts its rooms, tasks, threats and their traits, notes, hiding places, puzzles, scares, Last Hour visits and how often the keeper was caught.
+
+## Games of your own (`family: "custom"`, library `1.5`)
+
+When no family fits (falling blocks, match three, tower defence, football, cards, rhythm, an endless runner, a first-person maze, farming, fighting...) you write the game itself with `defineGame`. The library still does the work every game shares: the 60 Hz step, the title screen, level select, how to play, pause, results, best scores and stars, saves, sound, drawing and the bot. You write the rules. `dimension` is `"2d"` or `"3d"`. Samples (how the library is used, never skeletons to fill in): `game-lib/samples/`.
+
+### The contract (`defineGame`)
+
+```ts
+import { body2d, defineGame, score, type Body, type Combo, type Ctx } from "forge:lib";
+
+interface Drop { id: number; x: number; y: number; v: number; kind: string }
+interface S { me: Body; drops: Drop[]; next: number; points: number; hearts: number; safe: number; chain: Combo; hurt: number }
+
+function spawn(s: S, g: Ctx): void {
+  s.drops.push({ id: s.next++, x: 2 + g.rand() * 28, y: -1, v: Number(g.data.speed ?? 5), kind: g.chance(0.3) ? "rock" : "plum" });
+}
+
+export default defineGame<S>({
+  dimension: "2d",
+  controls: { left: "ctl.run", right: "ctl.run", a: "ctl.dash" },
+  levels: ["01-orchard", "02-windy-hill"],
+  goal: "win",
+  start: (g) => {
+    g.every("drop", Number(g.data.gap ?? 0.8));
+    return { me: body2d.body(16, 15.2, 1, 1.6), drops: [], next: 0, points: 0, hearts: 3, safe: 1, chain: score.combo(), hurt: 0 };
+  },
+  update: (s, g) => {
+    if (g.due("drop")) spawn(s, g);
+    s.safe = Math.max(0, s.safe - g.dt);
+    s.me.vx = g.pad.x * (g.pad.held("a") ? 16 : 9);
+    s.me.x = Math.max(1, Math.min(31, s.me.x + s.me.vx * g.dt));
+    score.stepCombo(s.chain, g.dt);
+    for (const d of s.drops) {
+      d.y += d.v * g.dt;
+      if (!body2d.overlap({ x: d.x, y: d.y, w: 0.8, h: 0.8 }, s.me)) continue;
+      d.v = 0;
+      d.y = 99;
+      if (d.kind === "plum") {
+        score.hit(s.chain, 2);
+        s.points += 10 * score.multiplier(s.chain);
+        g.sound("pickup");
+        g.effect("sparkle", s.me.x, s.me.y - 1);
+        g.float("hud.plus", s.me.x, s.me.y - 2, [10 * score.multiplier(s.chain)], "#ffe08a");
+      } else if (s.safe === 0 && !g.assist) {
+        s.hearts--;
+        s.hurt++;
+        s.safe = 1.2;
+        g.sound("hurt");
+        g.shake(1.2);
+        g.hitstop(4);
+      }
+    }
+    s.drops = s.drops.filter((d) => d.y < 18);
+  },
+  world: () => ({ background: "orchard", view: "flat", music: "harvest" }),
+  draw: (s, d, g) => {
+    d.camera(16, 9);
+    for (const o of s.drops) d.sprite(o.kind, o.x, o.y + 0.4, { id: "d" + String(o.id), t: g.time });
+    d.sprite("picker", s.me.x, 16, { id: "me", flip: s.me.vx < 0, state: s.me.vx ? "run" : "idle", t: g.time, alpha: s.safe > 0 && g.tick % 8 < 4 ? 0.4 : 1 });
+    d.panel(0, 0, 1280, 64, "#1c1426", { alpha: 0.8 });
+    for (let i = 0; i < s.hearts; i++) d.hud("heart", 40 + i * 44, 50);
+    d.text("hud.points", 1250, 34, { anchor: "r", size: 30, role: "hud", args: [s.points, Number(g.data.target ?? 200)] });
+  },
+  status: (s, g) => ({
+    outcome: s.hearts <= 0 ? "lost" : s.points >= Number(g.data.target ?? 200) ? "won" : "playing",
+    progress: s.points / Number(g.data.target ?? 200),
+    score: s.points,
+    hurt: s.hurt,
+  }),
+  pilot: (s) => {
+    const want = s.drops.filter((d) => d.kind === "plum").sort((a, b) => b.y - a.y)[0];
+    if (!want || Math.abs(want.x - s.me.x) < 0.3) return null;
+    return want.x > s.me.x ? { right: true } : { left: true };
+  },
+  facts: (s) => ({ points: s.points, hearts: s.hearts }),
+});
+```
+
+- **State is plain data**: numbers, strings of at most 64 characters, booleans, null, arrays and plain objects. No functions, classes, Map, Set, Date, `undefined` values, `NaN` or infinity, and nothing shared by two places. The library copies, hashes and restores it (the bot, the pilot and saves all depend on that). Keep everything that changes in the state: a module-level `let` breaks replays and is a fault. Constants at module level are fine.
+- **`start(g)`** makes a level's state. **`update(s, g)`** runs one 60 Hz step and changes `s`. **`draw(s, d, g)`** only reads. Nothing random or timed outside `g`: use `g.rand()`, `g.int`, `g.pick`, `g.shuffle`, `g.chance`, `g.time`, `g.tick`, `g.dt`, and timers `g.after`, `g.every`, `g.due`, `g.left`, `g.stop`.
+- **Levels**: `levels` lists every level id in play order, each with a file `data/levels/<id>.json` (schema `custom.level`), read as `g.data` (frozen: copy what you change). The library reads `goal`, `seconds` (how long a `survive` level lasts), `stars` (three rising scores, or falling times with `"starsBy": "time"`); the rest is yours: maps as `rows` of letters, waves, speeds, opponents, charts. Put what makes levels differ in the data, never in `if (g.index === 3)`. Other tables (cards, units, fighters) go in `data/<name>.json` (schema `custom.data`), read with `g.file("data/<name>.json")`.
+- **Goals**: `win` (reach the end; report `progress` 0 to 1, rising as the player gets on), `score` (get as much as possible; the run must end), `survive` (last `seconds`; the library wins it), `versus` (beat an opponent; report `progress`). `status` returns `outcome`, `progress`, `score`, `hurt`. Let a win animation finish before `outcome` says `won`.
+- **`g.assist`** is the bot proving the level can be finished: nothing may hurt or beat the player while it is true. **`g.gentle`** is the easy setting (kid mode always has it): more hearts, slower foes.
+- **Strings in code** are text keys, short ids (`^[a-z0-9._:-]{1,40}$`), `#rrggbb` colours or the empty string. No template literals (join ids with `+` and `String(n)`), no regular expressions, no sentences. Words go in `text.json`; a number in them is `{0}`; a button is `{btn:a}` or an argument `{ button: "a" }`, never the word "A".
+- **Types**: the code is type checked in strict mode (an index into a list is taken to exist, so check it yourself where it may not). `g.data.x` is `unknown`: wrap it (`Number(g.data.speed ?? 5)`, `g.data.rows as string[]`).
+
+### The standard screens
+
+Title, level select, how to play (from `controls` and `game.how`), pause, results and the ending are drawn for you from text keys `ui.*`, `game.title`, `game.how`, `game.ending`, `level.<id>` and your `ctl.*` keys. Don't build your own title, pause or game-over screen, and don't use Start. Your HUD is hidden while one is up. Extra screens inside play (a shop between waves, a hand of cards) are yours.
+
+### Drawing a 2D game
+
+The screen is 32 x 18 tiles at zoom 1 (40 px a tile, 1280 x 720 px). Sprites and effects are placed in tiles with y down; text, panels, bars and HUD icons in screen pixels unless `world: true`.
+
+- `world(s, g)` gives the level once: `tiles` (a flat array, row by row, of codes whose colours are in `tiles.json`), `width`, `height`, `theme`, `background`, `music`, `view`: `"flat"` (boards, arenas, seen straight on or from above), `"side"` (platform worlds), `"top"`, `"aerial"`. Change single tiles with `d.edit(x, y, code)`; call `g.rebuild()` when the whole world changes. With no tiles, the background fills the screen.
+- `d.camera(x, y, zoom)` is the centre of the view. A board game fits its board: `zoom = Math.min(32 / (w + 2), 18 / (h + 3))`.
+- `d.sprite(look, x, y, { id, t, state, flip, rot, scale, tint, alpha, z, flash })`: x is the middle, **y is the feet** of the look. Give moving things a stable `id` and always pass `t: g.time` so they animate. States: idle run jump fall hurt hit attack special sleep happy.
+- `d.panel(x, y, w, h, color, { alpha, radius, border, borderWidth, world })`, `d.bar(x, y, w, h, value, color, { back, world })` (from the top-left corner), `d.text(key, x, y, { size, anchor, args, color, role, world, wrap })` (y is the middle of the line), `d.hud(look, x, y, scale)`, `d.bullets(look, [x, y, ...])` for many small things, `d.light` in a dark level, `d.dim`, `d.fade`.
+- Draw order: tiles, sprites by `z`, then panels, bars, text. So put a panel behind your HUD and menu text, and never put one over the place where play happens.
+
+### Drawing a 3D game
+
+Metres, y up, +x right (east), +z away (north). Up on the pad is usually +z. `world(s, g)` returns `environment` (in `environments.json`), `music`, `ground` (a flat floor at height 0: `{ w, d, surface, tint }`, centred on the origin; or a grid of patches with `cols`, `palette` (`{ surface, tint }` each) and `cells` (indexes into it, row 0 at the far edge) for fields), `blocks` (boxes: centre, size, `surface`, `tint`, `glow`, `ramp: "north"` and so on) and `scenery` (many copies of a model). Surfaces for blocks: asphalt concrete brick metal rust wood stone sand grass snow painted glass none.
+
+- Each frame: `d.camera(camera.chase(x, y, z, yaw, back, up, ahead, fov))`, `camera.firstPerson(...)`, `camera.orbit(...)` or `camera.topDown(...)`, then `d.object(model, x, y, z, { id, yaw, scale, tint, state, t, speed })` for what moves. `yaw` 0 faces +z. Effects take x, y, z. `g.float` in 3D takes screen pixels.
+- Use `body3d` for walls and floors: the list of blocks you draw is the list you collide with. For an endless runner, keep the player near z = 0 or send a fresh stretch with `g.rebuild()` every hundred metres or so; draw obstacles as objects.
+- A first-person game needs light (`environment` with a bright enough `ambient`), landmarks and a small map drawn with panels.
+
+### Building blocks
+
+Each is an object in `forge:lib`; signatures are in the reference.
+
+- `board`: grids. Match three: `swapCells`, `findMatches(b, 3)` (groups), clear them, `collapse(b)` (says what fell from where, for the animation), `refill`. Falling blocks: `rotateShape`, `fits`, `turnWithKicks`, `stamp`, `dropDistance`, `fullRows`, `clearRows`. Also `region`, `neighbours`, `holes`, `columnHeights`.
+- `body2d`: boxes with speed against a board of tiles (`move`), `overlap`, `touching`, `bounceCircles` (balls, pucks), `keepInside`, `friction`, `separate`, `nearest`.
+- `body3d`: walkers and balls against blocks (`moveWalker`, `moveBall`, `wallsFromRows`, `raycast`, `canSee`, `surfaceBelow`).
+- `move`: paths over a board (`path`), things following waypoints (`walker`, `walk`, `furthest` for tower targets), `seek`, `flee`, `turnToward`, `angleTo`.
+- `brain`: `choose(s, options, score, skill)` picks an option well or badly by skill (an opponent's difficulty dial); `bestMove(game, position, depth)` looks ahead in a turn game.
+- `turns`: decks and hands (`makeCards`, `draw`, `playCard`, `discardHand`), dice, whose turn it is, and an action queue so things happen one at a time where the player can see them.
+- `waves`: spawn schedules (`schedule`, `dueSpawns`), `ramp` for rising difficulty, fair bags (`bag`, `nextFromBag`, `peekBag`).
+- `beat`: a song clock, charts, `judge`, `missPassed`, `upcoming`. Call `g.songTime(clock.t)` every step so the music keeps to it.
+- `score`: combos and multipliers. `menu`: a cursor over lists and grids. `camera`: following and 3D cameras. `clock`: tweens.
+
+### The pilot: the bot that proves the game can be played
+
+Write one of: a function `pilot(s, g)` that returns the buttons to hold now (best when the right move is easy to say: follow the path, catch the nearest, press on the beat, play the best card); `{ search: { value, every, depth } }`, which tries buttons on copies of the state and keeps what gives the best `value` (good for dodging and arenas; `value` must reward getting closer to the goal smoothly); a turn game's pilot can call the same `brain` the opponent uses. The pilot sees the whole state. It must win every level with the assist within about three minutes of play, and should usually win without it. For a button that must be pressed afresh, let go between presses: `g.tick % 6 === 0 ? { a: true } : null`. A menu or shop inside play needs the pilot to choose too.
+
+### What the bot holds a game of your own to
+
+Blocks: a crash; a scene fault (an unknown look, model, sound or text key; too many of anything); a step over 50 ms or a 95th percentile over 2 ms; two runs with the same seed that differ; no button that changes anything; nothing changing for 10 s, or no progress for 40 s, while the pilot plays; a level the pilot can't win with the assist (or, for `score`, can't beat doing nothing at least two to one, or a run that never ends); being hurt in the first two seconds; winning with no input; a fact the design named that the game doesn't report; a crash or fault under random buttons. Warns: a declared button that never does anything; a level that can't be lost; a last level easier than the first.
+
+### Making it a good game
+
+- **One core loop, done well.** Say it in a sentence and build that first. It should feel like a real game of its kind, with the rules players of that kind expect.
+- **Controls answer at once.** Act on the step the button goes down; buffer presses (`g.pad.buffered("a")` then `g.pad.use("a")`); repeat held directions in grids (`g.pad.repeat`).
+- **Every action is felt**: a sound, an effect, a small scale or flash, a rising number. Big moments get `g.shake` and `g.hitstop`. Move things smoothly with tweens; never let pieces jump from place to place.
+- **The player always knows what to do**: the goal and how close it is on screen, what each button does in the first seconds of level 1 (a hint line that goes away), what is about to happen (the next piece, the next wave, the opponent's plan).
+- **Use the whole screen.** Fill 1280 x 720: make the board, arena or pitch as large as fits, put the HUD in bands at the edge or panels beside the board, and never leave a small play area in an empty screen. Characters are 1.5 to 4 tiles tall in an arena or a fight, not specks.
+- **Levels rise**: level 1 teaches with room to make mistakes; each later level adds something new (a piece, a foe, a rule, a place) and is a bit harder; rest follows effort; the last is a finale. Levels should look different too (theme, background, environment).
+- **Fair**: show danger before it hurts, give a moment of safety after a hit, never take control away for long.
+- **Readable**: text at least 20 px, light on a dark panel; things you collect, things that hurt and the player in clearly different colours and shapes.
+- **Cheap steps**: no work that grows with the level every frame; search the map once and keep the answer in the state.
+
+### Notes by kind of game
+
+- **Falling blocks**: a 10 by 20 board, seven shapes of four from a fair bag, next and held pieces, soft and hard drop, a ghost where it will land, wall kicks, a lock delay of about half a second, rows that flash before they clear, speed rising by lines. The pilot tries every column and turn and scores heights, holes and rows.
+- **Match three**: a cursor, pick up and swap; a swap that makes nothing swaps back; matches pop, pieces fall with easing, new ones drop in, chains count up and are worth more; four or five in a row make a special piece; never start with a match, and reshuffle when no move is left; goals per level (collect twenty of one kind, clear the frosting, a score in so many moves). The pilot looks for the swap that clears most of what the level wants.
+- **Cards and boards**: show the hand big, what each card costs and does, and what the opponent means to do next; energy each turn; the action queue shows each effect; at least ten kinds of card that work together, new ones after a win; an opponent with a skill dial. A turn is never stuck: ending it is always possible.
+- **Football and other team sports**: a pitch with lines and goals wider than the ball needs, one ball owned by `body2d`, the nearest teammate to the ball is the one you control (with a marker), pass, shoot with power, tackle; teammates and rivals keep places in a formation that shifts with the ball and one chases; keepers; throw-ins can be simple bounces; a clock and a score; opponents get quicker and cleverer by level.
+- **Tower defence**: a path seen clearly, build spots or free cells, a cursor, three to five towers that differ (fast, splash, slow, long range), upgrades and selling, money from kills, waves with names and a preview of the next, foes that differ (fast, armoured, many, flying), lives. The pilot builds by a plan from the level's data.
+- **Rhythm**: notes travel to a line on the beat, judged perfect or good or missed with a word each time, combo, energy that fails a song; charts that follow the song's melody and drums, easy first; the song in `songs.json` at the chart's tempo.
+- **Runners**: lanes or a jump and a slide, speed that rises, patterns of obstacles with always one way through, coins that draw the safe line, power-ups, a distance counter. A level is a distance to reach.
+- **First-person mazes**: walls from `rows`, turning at a steady rate, doors and keys, things to find, a map that fills in, landmarks at junctions, a light you carry.
+- **Farming and other sims**: a day clock, tiles to till, plant, water and harvest, crops that grow in visible stages, money, a shop, a goal per season, nothing lost for ever; make days short (about a minute) and time pass quicker on request.
+- **Fighting**: side view, two fighters filling a good part of the screen, walk, jump, crouch, light and heavy attacks and a special, blocking by holding back, moves with start, hit and recovery frames, hit stop and knockback, hit stun so combos work, health bars across the top, rounds, an opponent whose reactions and choices get better by level. The pilot keeps its distance, blocks and punishes.
+
+### Looks, sounds and songs for a game of your own
+
+Looks, tiles, backgrounds, models and environments are written as for the families above. `sfx.json` (schema `sfx`) holds sounds as numbers: `{ "coin": { "wave": "square", "from": 880, "seconds": 0.18, "notes": [0, 7], "volume": 0.4 } }` (waves: square triangle saw sine noise; `to` slides the pitch, `noise` mixes hiss in, `vibrato`, `muffle`). `songs.json` (schema `songs`) holds songs: `tempo`, `patterns` (instrument to 16 or 32 steps, four a beat; 0 silent, -1 hold, else a MIDI note or up to four; instruments lead bass pad pluck kick snare hat noise), `order`, `mix`. Their names are used like the built-in ones: `g.sound("coin")`, `music: "market-day"`. A model part can be `smooth: true` (a ball, a head) instead of faceted.
 
 ## Saves
 

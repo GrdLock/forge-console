@@ -297,10 +297,14 @@ export function createCustomRuntime(ctx: RuntimeContext): GameInstance {
   const dim3 = spec.dimension === "3d";
   // the game reads its data files and can never change them (a second start must be the same)
   freezeData(ctx.data);
-  const levels = (Array.isArray(spec.levels) ? spec.levels : [])
+  const named = (Array.isArray(spec.levels) ? spec.levels : [])
     .filter((l): l is string => typeof l === "string" && SHORT_ID.test(l))
     .slice(0, 40);
-  if (!levels.length) throw new Error("a game needs at least one level");
+  if (!named.length) throw new Error("a game needs at least one level");
+  // a level whose data file isn't in the package yet (a game still being made) or any more (one
+  // that was left out) is not in the game; a game with no level files at all keeps its list
+  const withData = named.filter((l) => `${LEVEL_FOLDER}${l}.json` in ctx.data);
+  const levels = withData.length ? withData : named;
   const controls = BUTTONS.filter(
     (b) => typeof spec.controls?.[b] === "string" && ctx.textKeys.has(spec.controls[b]!),
   );
@@ -514,7 +518,10 @@ export function createCustomRuntime(ctx: RuntimeContext): GameInstance {
     checkPlain(made);
     // a copy: nothing the code or the data files still hold is part of the running state
     const s = copyState(made) as object & Internal;
-    // keep the seed `start` advanced, and the library's fields
+    // keep what `start` did through `g`: the seed it advanced, the timers it set, its sounds
+    const before = state as unknown as Record<string, unknown>;
+    for (const k of Object.keys(before))
+      if (k.startsWith("$")) (s as unknown as Record<string, unknown>)[k] = before[k];
     s.$rng = state.$rng ?? 1;
     s.$time = 0;
     s.$tick = 0;
