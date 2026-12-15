@@ -87,12 +87,21 @@ export function playwrightSnapshotter(options: { port?: number } = {}): Snapshot
       const id = bundle.manifest.id;
       writeFileSync(join(dir, `${id}.forge.json`), JSON.stringify(bundle));
       const three = bundle.manifest.dimension === "3d";
-      const page2d = await openPageWith(
-        three ? "@forge/adapter-babylon" : "@forge/adapter-pixi",
-        resolve(import.meta.dirname, three ? "made-3d.config.ts" : "made-2d.config.ts"),
-        options.port ?? Number(process.env.FORGE_SHOTS_PORT ?? 5188),
-        { FORGE_MADE_DIR: dir },
-      );
+      // the port asked for, or the next free one (another dev page may hold it)
+      const first = options.port ?? Number(process.env.FORGE_SHOTS_PORT ?? 5188);
+      let page2d: Awaited<ReturnType<typeof openPageWith>> | undefined;
+      for (let port = first; !page2d; port += 31) {
+        try {
+          page2d = await openPageWith(
+            three ? "@forge/adapter-babylon" : "@forge/adapter-pixi",
+            resolve(import.meta.dirname, three ? "made-3d.config.ts" : "made-2d.config.ts"),
+            port,
+            { FORGE_MADE_DIR: dir },
+          );
+        } catch (e) {
+          if (!/already in use/.test(String(e)) || port > first + 31 * 8) throw e;
+        }
+      }
       const browser = await chromium.launch();
       const out: string[] = [];
       try {

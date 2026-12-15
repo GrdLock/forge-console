@@ -6,7 +6,7 @@ import { playwrightSnapshotter } from "./snapshotter.ts";
 
 const bundle = JSON.parse(readFileSync(process.argv[2]!, "utf8")) as Bundle;
 const levels = Object.entries(bundle.manifest.data)
-  .filter(([, d]) => /level|track|area|stage/.test(d.schema))
+  .filter(([, d]) => /level|track|area|stage|night/.test(d.schema))
   .map(([p]) => p.replace(/^.*\//, "").replace(/\.json$/, ""));
 const shots = shotsFor(levels, Number(process.argv[3] ?? 4));
 const pngs = await playwrightSnapshotter().shoot(bundle, shots);
