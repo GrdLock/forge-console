@@ -64,6 +64,8 @@ let context: {
   game?: GameSummary | undefined;
   /** The retro game being played, when it is not a recipe game. */
   retro?: { id: string; title: string } | undefined;
+  /** A build whose levels so far are being played (session 14b). */
+  partial?: { id: string; title: string } | undefined;
   playId?: string | undefined;
   /** Why the game window closed, once it has. */
   ended?: string | undefined;
@@ -245,6 +247,35 @@ type Making = {
   plan?: { designId: string; title: string; summary: string; style: string };
 };
 
+/** Plays the levels made so far, while the build carries on. */
+async function playPartial(b: Pick<BuildView, "id" | "title">): Promise<void> {
+  const out = await ask("make.playPartial", { id: b.id });
+  if (!out) return;
+  context = {
+    ...context,
+    playId: out.playId,
+    game: undefined,
+    partial: { id: b.id, title: b.title },
+    retro: undefined,
+    ended: undefined,
+  };
+  if (bridge && !(await bridge.game.open(out.playId))) toast("The game window would not open.");
+  await go("play");
+}
+
+/** Says so when a build has more to play than last time. */
+const seenLevels = new Map<string, number>();
+function announceLevels(builds: readonly BuildView[]): void {
+  for (const b of builds) {
+    const now = b.preview?.playable ? b.preview.levels : 0;
+    const before = seenLevels.get(b.id) ?? 0;
+    if (now > before) {
+      seenLevels.set(b.id, now);
+      if (before > 0 || now === 1) toast(`${b.title}: level ${now} is ready.`, true);
+    }
+  }
+}
+
 /** One line per build: what it is doing, and what you can do about it. */
 function buildRows(builds: BuildView[]): HTMLElement[] {
   const kid = state.mode === "kid";
@@ -258,6 +289,8 @@ function buildRows(builds: BuildView[]): HTMLElement[] {
         h("strong", {}, b.title),
         h("div", { class: "muted" }, b.error ?? b.stage),
       ),
+      b.preview?.playable &&
+        h("button", { class: "primary", onclick: () => void playPartial(b) }, "Play now"),
       b.state === "ready" &&
         b.gameId &&
         h("button", { class: "primary", onclick: () => void playMade(b.gameId!) }, "Play"),
@@ -305,6 +338,7 @@ function watchBuilds(box: HTMLElement): void {
     if (screen !== "make" && screen !== "home") return;
     const out = await rpc("make.builds");
     if (!out.ok) return;
+    announceLevels(out.data.builds);
     box.replaceChildren(
       ...(screen === "home" ? homeBuildRows(out.data.builds) : buildRows(out.data.builds)),
     );
@@ -531,7 +565,14 @@ function refine(): HTMLElement {
 async function startPlay(g: GameSummary): Promise<void> {
   const out = await ask("game.play", { id: g.id });
   if (!out) return;
-  context = { ...context, playId: out.playId, game: g, retro: undefined, ended: undefined };
+  context = {
+    ...context,
+    playId: out.playId,
+    game: g,
+    retro: undefined,
+    partial: undefined,
+    ended: undefined,
+  };
   if (bridge && !(await bridge.game.open(out.playId))) {
     toast("The game window would not open.");
   }
@@ -601,6 +642,7 @@ async function startRetro(r: Pick<RomSummary, "id" | "title">): Promise<void> {
     ...context,
     playId: out.playId,
     game: undefined,
+    partial: undefined,
     retro: { id: r.id, title: out.title },
     ended: undefined,
   };
@@ -618,13 +660,14 @@ async function stopPlay(): Promise<void> {
   if (context.playId) await rpc("play.stop", { playId: context.playId });
   context.playId = undefined;
   await bridge?.game.close();
-  await go(context.retro ? "retro" : "games");
+  await go(context.retro ? "retro" : context.partial ? "make" : "games");
 }
 
 function play(): HTMLElement {
   const game = context.game;
   const retro = context.retro;
-  const title = retro?.title ?? game?.title;
+  const partial = context.partial;
+  const title = retro?.title ?? partial?.title ?? game?.title;
   const playId = context.playId;
   clearInterval(poller);
   poller = undefined;
@@ -677,10 +720,14 @@ function play(): HTMLElement {
         context.ended === "quit"
           ? retro
             ? "Welcome back! Play again, or pick another game."
-            : "Nice game! Hold the talk button and say what to change, or play again."
+            : partial
+              ? "More levels may be ready now. Play again to see."
+              : "Nice game! Hold the talk button and say what to change, or play again."
           : retro
             ? "The game stopped. Try again, or pick another game."
-            : "This game stopped. Hold the talk button and say what to fix, or try again.",
+            : partial
+              ? "The game stopped. Try again, or wait until it is finished."
+              : "This game stopped. Hold the talk button and say what to fix, or try again.",
       ),
     h(
       "div",
@@ -691,7 +738,12 @@ function play(): HTMLElement {
           "button",
           {
             class: "primary",
-            onclick: () => void (retro ? startRetro(retro) : game && startPlay(game)),
+            onclick: () =>
+              void (retro
+                ? startRetro(retro)
+                : partial
+                  ? playPartial(partial)
+                  : game && startPlay(game)),
           },
           "Play again",
         ),

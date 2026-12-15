@@ -145,6 +145,7 @@ const ACCESS: Record<RequestType, "both" | "adult"> = {
   "make.design": "both",
   "make.start": "both",
   "make.builds": "both",
+  "make.playPartial": "both",
   "make.cancel": "both",
   "make.approve": "adult",
   "game.refine": "both",
@@ -176,6 +177,9 @@ const randomId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 16);
 
 /** Where a game's save data lives in a mode's store. */
 const saveKey = (gameId: string) => `saves/${gameId}`;
+
+/** What a build's previews save under, until the finished game takes over. */
+const buildSave = (buildId: string) => `build-${buildId}`;
 
 /** A game's save data in one store; damaged or missing data is a fresh start (null). */
 async function readSave(store: KeyValueStore, gameId: string, kind: "recipe" | "package") {
@@ -229,7 +233,13 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
   >();
   /** The one running play: a recipe game or a retro game. */
   let active:
-    | { kind: "game"; playId: string; gameId: string; gameKind: "recipe" | "package" }
+    | {
+        kind: "game";
+        playId: string;
+        gameId: string;
+        gameKind: "recipe" | "package";
+        keepsSave?: false;
+      }
     | { kind: "retro"; playId: string; romId: string }
     | undefined;
 
@@ -288,6 +298,18 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     if (m === "kid" && found.game.madeIn !== "kid")
       throw new ShellError("forbidden", "Only a grown-up can change this game.");
     return found;
+  }
+
+  /**
+   * Kid mode plays a frightening game only in its gentle setting; one with sudden frights and no
+   * gentle setting is not played at all. The request can't say otherwise.
+   */
+  function gentleFor(m: Mode, bundle: Bundle): boolean {
+    const content = bundle.manifest.content;
+    const hasGentle = content.gentle !== undefined;
+    if (m === "kid" && (content.jumpScares ?? 0) > 0 && !hasGentle)
+      throw new ShellError("unavailable", "This game has no gentle setting.");
+    return m === "kid" && hasGentle;
   }
 
   async function stopPlay(): Promise<void> {
@@ -353,6 +375,18 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
           },
         }
       : {}),
+    async takeOver(m, buildId, id, same) {
+      const store = m === "kid" ? kidStore : adultStore;
+      const from = saveKey(buildSave(buildId));
+      const saved = await store.get(from);
+      if (same && saved !== undefined) await store.set(saveKey(id), saved);
+      await store.delete(from);
+      // a preview that is being played right now goes on saving, to the finished game
+      if (active?.kind === "game" && active.gameId === buildSave(buildId)) {
+        if (same) active = { ...active, gameId: id };
+        else active = { ...active, gameId: `${buildSave(buildId)}-old`, keepsSave: false };
+      }
+    },
     ...(options.buildWait ? { wait: options.buildWait } : {}),
     pausedBy: () => {
       const b = platform.battery?.();
@@ -392,17 +426,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
 
     async "game.play"(m, req) {
       const { game } = await visibleGame(m, gameId(req));
-      // Kid mode plays a frightening game only in its gentle setting; one with sudden frights
-      // and no gentle setting is not played at all. The request can't say otherwise.
-      const content =
-        game.kind === "package"
-          ? (game.bundle as { manifest?: { content?: { jumpScares?: number; gentle?: unknown } } })
-              .manifest?.content
-          : undefined;
-      const hasGentle = content?.gentle !== undefined;
-      if (m === "kid" && (content?.jumpScares ?? 0) > 0 && !hasGentle)
-        throw new ShellError("unavailable", "This game has no gentle setting.");
-      const gentle = m === "kid" && hasGentle;
+      const gentle = game.kind === "package" && gentleFor(m, game.bundle);
       await requireTime(m);
       await stopPlay();
       const playId = randomId();
@@ -554,6 +578,28 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
 
     async "make.builds"(m) {
       return { builds: await builds.list(m) };
+    },
+
+    async "make.playPartial"(m, req) {
+      const id = text(req, "id", 40);
+      const { bundle, title } = await builds.preview(m, id);
+      const gentle = gentleFor(m, bundle);
+      await requireTime(m);
+      await stopPlay();
+      const playId = randomId();
+      const saveId = buildSave(id);
+      active = { kind: "game", playId, gameId: saveId, gameKind: "package" };
+      if (m === "kid") await guard.time.tick();
+      await record(m, { kind: "played", text: title, ok: true });
+      return {
+        playId,
+        kind: "package",
+        recipe: null,
+        package: bundle,
+        title,
+        saved: await readSave(m === "kid" ? kidStore : adultStore, saveId, "package"),
+        gentle,
+      };
     },
 
     async "make.cancel"(m, req) {
@@ -718,6 +764,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         // Mode changes stop the play, so the active play is always the current mode's.
         if (!active || active.kind !== "game") return false;
         if (typeof playId !== "string" || playId !== active.playId) return false;
+        if (active.keepsSave === false) return false;
         const clean = active.gameKind === "package" ? cleanPackageSave(data) : cleanSaveData(data);
         if (!clean) return false;
         const store = guard.mode() === "kid" ? kidStore : adultStore;

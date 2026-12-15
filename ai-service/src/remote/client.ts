@@ -129,6 +129,13 @@ export interface JobPollData {
     readonly bundle: unknown;
     readonly shots: readonly unknown[];
   };
+  /** The game so far (session 14b): how many of its levels it holds, and what the look check said. */
+  readonly preview?: {
+    readonly bundle: unknown;
+    readonly levels: readonly string[];
+    readonly of: number;
+    readonly look: unknown;
+  };
   readonly result?: { readonly bundle: unknown; readonly report: Record<string, unknown> };
   readonly error?: { readonly kind: string; readonly message: string };
 }

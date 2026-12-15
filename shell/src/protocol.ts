@@ -136,6 +136,8 @@ export interface Protocol {
   "make.start": [{ designId: string }, { build: BuildView }];
   /** This mode's builds, with their stage lines. */
   "make.builds": [Empty, { builds: BuildView[] }];
+  /** Plays the newest preview of a build (the levels made so far), as a package play. */
+  "make.playPartial": [{ id: string }, DataOf<"game.play">];
   "make.cancel": [{ id: string }, Empty];
   /** An adult lets in a kid's game whose look nobody could check. */
   "make.approve": [{ id: string }, { build: BuildView }];

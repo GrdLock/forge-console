@@ -86,7 +86,7 @@ export function fakeMaker(): RemoteMaker {
     { kind: "looking" },
     { kind: "ready" },
   ];
-  const jobs = new Map<string, { polls: number; cancelled: boolean }>();
+  const jobs = new Map<string, { polls: number; cancelled: boolean; mode: unknown }>();
   let n = 0;
   return {
     questions: async () => ({
@@ -96,9 +96,9 @@ export function fakeMaker(): RemoteMaker {
       design: { title: "Cloud Hopper", request },
       plan: { title: "Cloud Hopper", summary: "A small hopper across the clouds.", style: "pixel" },
     }),
-    async start() {
+    async start(mode) {
       const id = `fake-${++n}`;
-      jobs.set(id, { polls: 0, cancelled: false });
+      jobs.set(id, { polls: 0, cancelled: false, mode });
       return { id };
     },
     async poll(_mode, id, after): Promise<JobPollData> {
@@ -114,6 +114,17 @@ export function fakeMaker(): RemoteMaker {
         state: done ? "ready" : "running",
         events,
         next: upTo,
+        // the first level can be played once it is made, and again with the second
+        ...(events.some((e) => e.kind === "level-ready")
+          ? {
+              preview: {
+                bundle: await tinyBundle(),
+                levels: ["one", "two"].slice(0, upTo >= 5 ? 2 : 1),
+                of: 2,
+                look: { matchesRequest: "yes", unsuitable: [] },
+              },
+            }
+          : {}),
         ...(done
           ? { result: { bundle: await tinyBundle(), report: { look: { matchesRequest: "yes" } } } }
           : {}),

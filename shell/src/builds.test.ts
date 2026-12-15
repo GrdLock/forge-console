@@ -294,3 +294,184 @@ describe("package builds", () => {
     expect(stageOf({ kind: "something-new" })).toBeUndefined();
   });
 });
+
+describe("playing a build early (session 14b)", () => {
+  const GOOD = { matchesRequest: "yes", unsuitable: [] };
+  type P = NonNullable<JobPollData["preview"]>;
+
+  /** A maker driven by hand: each test says what the next poll answers. */
+  async function steps(...answers: ((bundle: unknown) => Partial<JobPollData>)[]) {
+    const f = await fakeMaker();
+    let at = 0;
+    let release: () => void = () => undefined;
+    const wait = () => new Promise<void>((r) => (release = r));
+    const maker: RemoteMaker = {
+      ...f.maker,
+      poll: async (_m, id, after) => ({
+        id,
+        state: "running",
+        events: [],
+        next: after,
+        ...(answers[Math.min(at++, answers.length - 1)]?.(f.bundle) ?? {}),
+      }),
+    };
+    const next = async () => {
+      release();
+      await new Promise((r) => setTimeout(r, 30));
+    };
+    return { maker, wait, next, bundle: f.bundle };
+  }
+  const preview =
+    (
+      levels: string[],
+      look: unknown = GOOD,
+      change: (b: Record<string, unknown>) => unknown = (b) => b,
+    ) =>
+    (bundle: unknown) => ({
+      preview: {
+        bundle: change(structuredClone(bundle) as Record<string, unknown>),
+        levels,
+        of: 2,
+        look,
+      } as P,
+    });
+  const finished = (bundle: unknown) => ({
+    state: "ready" as const,
+    result: { bundle, report: { look: GOOD } },
+  });
+
+  async function start(
+    s: Awaited<ReturnType<typeof steps>>,
+    mode: "adult" | "kid",
+    platform = memoryPlatform(new Uint8Array(32).fill(7)),
+  ) {
+    const t = await shellWith(s.maker, { buildWait: s.wait }, platform);
+    if (mode === "kid") {
+      await t.ok("pin.set", { pin: "1234" });
+      await t.ok("mode.enterKid");
+    }
+    const plan = await t.ok("make.design", { request: "a small game" });
+    const { build } = await t.ok("make.start", { designId: plan.designId });
+    await new Promise((r) => setTimeout(r, 30));
+    return { ...t, id: build.id as string };
+  }
+  const row = async (t: { ok: (type: string) => Promise<{ builds: unknown[] }> }) =>
+    (await t.ok("make.builds")).builds[0] as Record<string, unknown>;
+
+  it("nothing to play until a preview is there, then the newest one each time", async () => {
+    const levels = ["one", "two"];
+    const s = await steps(() => ({}), preview(["one"]), preview(levels), finished);
+    const t = await start(s, "adult");
+    expect((await t.call("make.playPartial", { id: t.id })).code).toBe("not-found");
+    await s.next();
+    expect(await row(t)).toMatchObject({ preview: { levels: 1, of: 2, playable: true } });
+    const play = await t.ok("make.playPartial", { id: t.id });
+    expect(play).toMatchObject({ kind: "package", saved: null });
+    // it isn't a game in the library
+    expect((await t.ok("games.list")).games).toEqual([]);
+    await s.next();
+    // a newer one is there for the next play; the running one is not touched
+    expect((await t.ok("play.check", { playId: play.playId })).allowed).toBe(true);
+    expect((await row(t)).stage).toMatch(/2 of 2 levels are ready to play/);
+    await s.next();
+    await t.shell.buildsIdle();
+    expect(await row(t)).toMatchObject({ state: "ready" });
+    expect((await t.call("make.playPartial", { id: t.id })).code).toBe("not-found");
+  });
+
+  it("the save moves to the finished game, also for a play that is still going", async () => {
+    const ids = Object.keys((await fakeMaker()).bundle.data).map((p) =>
+      p.replace(/^.*\//, "").replace(/\.json$/, ""),
+    );
+    expect(ids.length).toBeGreaterThan(0);
+    const s = await steps(preview(ids), finished);
+    const t = await start(s, "adult");
+    const play = await t.ok("make.playPartial", { id: t.id });
+    expect(await t.shell.saveGame(play.playId, { best: 3 })).toBe(true);
+    await s.next();
+    await t.shell.buildsIdle();
+    const gameId = (await row(t)).gameId as string;
+    expect(await t.shell.saveGame(play.playId, { best: 5 })).toBe(true);
+    expect((await t.ok("game.play", { id: gameId })).saved).toEqual({ best: 5 });
+  });
+
+  it("with a level gone the finished game starts fresh, never with half a save", async () => {
+    const s = await steps(preview(["a-level-that-was-dropped"]), finished);
+    const t = await start(s, "adult");
+    const play = await t.ok("make.playPartial", { id: t.id });
+    await t.shell.saveGame(play.playId, { best: 3 });
+    await s.next();
+    await t.shell.buildsIdle();
+    expect(await t.shell.saveGame(play.playId, { best: 5 })).toBe(false);
+    const gameId = (await row(t)).gameId as string;
+    expect((await t.ok("game.play", { id: gameId })).saved).toBeNull();
+  });
+
+  it("a preview whose package doesn't check out is not kept", async () => {
+    const bad = (b: Record<string, unknown>) => ({ ...b, code: `${String(b.code)} ` });
+    const s = await steps(preview(["one"], GOOD, bad), () => ({}));
+    const t = await start(s, "adult");
+    expect((await row(t)).preview).toBeUndefined();
+    expect((await t.call("make.playPartial", { id: t.id })).ok).toBe(false);
+  });
+
+  describe("kid mode", () => {
+    it("plays one whose look was checked and found suitable, in the kid's own time", async () => {
+      const s = await steps(preview(["one"]), () => ({}));
+      const t = await start(s, "kid");
+      const play = await t.ok("make.playPartial", { id: t.id });
+      t.platform.clock.advance(60_000);
+      expect((await t.ok("play.check", { playId: play.playId })).time.usedMinutes).toBeGreaterThan(
+        0,
+      );
+    });
+
+    it.each([
+      ["no look check", null],
+      ["something unsuitable", { unsuitable: ["a skull"] }],
+      ["a verdict that can't be read", { unsuitable: "none" }],
+      ["an empty verdict", {}],
+    ])("waits for a grown-up with %s", async (_name, look) => {
+      const s = await steps(preview(["one"], look), () => ({}));
+      const t = await start(s, "kid");
+      expect(await row(t)).toMatchObject({ preview: { playable: false } });
+      expect((await row(t)).stage).not.toMatch(/ready to play/);
+      expect((await t.call("make.playPartial", { id: t.id })).code).toBe("not-found");
+      expect((await t.call("make.approve", { id: t.id })).code).toBe("forbidden");
+    });
+
+    it("an adult can let that one in; a newer one waits again", async () => {
+      const s = await steps(
+        preview(["one"], null),
+        () => ({}),
+        preview(["one", "two"], null),
+        () => ({}),
+      );
+      const t = await start(s, "kid");
+      await t.ok("mode.enterAdult", { pin: "1234" });
+      await t.ok("make.approve", { id: t.id });
+      await t.ok("mode.enterKid");
+      expect((await t.call("make.playPartial", { id: t.id })).ok).toBe(true);
+      await s.next();
+      await s.next();
+      expect((await t.call("make.playPartial", { id: t.id })).code).toBe("not-found");
+    });
+
+    it("an adult's preview can't be played by a kid, whatever the look check said", async () => {
+      const s = await steps(preview(["one"]), () => ({}));
+      const t = await start(s, "adult");
+      await t.ok("pin.set", { pin: "1234" });
+      await t.ok("mode.enterKid");
+      expect((await t.call("make.playPartial", { id: t.id })).code).toBe("not-found");
+    });
+
+    it("no play time, no preview", async () => {
+      const s = await steps(preview(["one"]), () => ({}));
+      const t = await start(s, "kid");
+      await t.ok("mode.enterAdult", { pin: "1234" });
+      await t.ok("settings.set", { kidDailyMinutes: 0 });
+      await t.ok("mode.enterKid");
+      expect((await t.call("make.playPartial", { id: t.id })).code).toBe("time-limit");
+    });
+  });
+});

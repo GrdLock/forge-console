@@ -4,13 +4,20 @@
  * mode that asked for it, with its design, its stage line and the job's latest checkpoint, so a
  * build that was cut off (the app closed, the mode changed) carries on from where it got to.
  *
- * Kid mode: a kid needs play time left to start a build, but building doesn't use it up. A kid's
+ * Session 14b: the game so far can be played while the rest is made. The newest *preview* is kept
+ * beside its build and played through `make.playPartial`, never in the library. Its save is kept
+ * under the build's id and moves to the finished game when every level it had is still there.
+ *
+ * Kid mode: a kid may play a preview only when the look check saw its first level and found
+ * nothing unsuitable, or an adult approved that very preview; anything else waits. A kid needs play time left to start a build, but building doesn't use it up. A kid's
  * finished game joins the kid's library only once its look was checked; a game nobody could look
  * at waits for an adult's approval (`approve`). A kid sees and cancels only kid builds.
  */
-import type { RemoteMaker } from "@forge/ai-service/remote";
+import type { JobPollData, RemoteMaker } from "@forge/ai-service/remote";
 import type { KeyValueStore } from "@forge/platform";
+import { type Bundle, checkPackage } from "@forge/game-lib";
 import { ShellError, isRecord } from "./errors.ts";
+import { carriesPictures } from "./library.ts";
 import type { Mode } from "./protocol.ts";
 
 export type BuildState = "queued" | "running" | "needs-approval" | "ready" | "failed" | "cancelled";
@@ -26,6 +33,37 @@ export interface BuildView {
   /** The finished game, when there is one. */
   readonly gameId?: string;
   readonly error?: string;
+  /** The game so far: how many levels, and whether this mode may play it now. */
+  readonly preview?: { readonly levels: number; readonly of: number; readonly playable: boolean };
+}
+
+/** The game so far, in the store of the build's mode. */
+interface StoredPreview {
+  readonly bundle: unknown;
+  readonly levels: readonly string[];
+  readonly of: number;
+  readonly look: unknown;
+  /** An adult let this preview in (a newer one has to be let in again). */
+  readonly approved?: boolean;
+}
+
+/**
+ * Whether a look verdict lets a kid in: it must be there, be readable and have found nothing
+ * unsuitable. The same rule as the AI service's, held again here, where it counts.
+ */
+export const lookLetsKidIn = (look: unknown): boolean =>
+  isRecord(look) && Array.isArray(look.unsuitable) && look.unsuitable.length === 0;
+
+/** What a kid-made game may not be, whatever the AI service says of it. */
+export function tooMuchForKids(bundle: Bundle): boolean {
+  const c = bundle.manifest.content;
+  return (
+    carriesPictures(bundle) ||
+    bundle.manifest.family === "horror" ||
+    c.scary > 1 ||
+    c.violence > 1 ||
+    (c.jumpScares ?? 0) > 0
+  );
 }
 
 interface StoredBuild {
@@ -45,6 +83,7 @@ interface StoredBuild {
   bundle?: unknown;
   gameId?: string;
   error?: string;
+  preview?: { levels: number; of: number; playable: boolean };
 }
 
 export interface BuildsDeps {
@@ -59,6 +98,8 @@ export interface BuildsDeps {
     bundle: unknown,
     shots: readonly unknown[],
   ) => Promise<string[] | null>;
+  /** The finished game takes over from its build: the build's save moves to it when `same`. */
+  readonly takeOver?: (mode: Mode, buildId: string, gameId: string, same: boolean) => Promise<void>;
   readonly record?: (mode: Mode, text: string, ok: boolean, gameId?: string) => Promise<void>;
   /** Waits between polls (tests pass a fast one). */
   readonly wait?: () => Promise<void>;
@@ -73,6 +114,7 @@ export interface BuildsDeps {
 export const BUILD_BATTERY_PERCENT = 15;
 
 const PREFIX = "build:";
+const PREVIEWS = "preview:";
 const PRINTS = "make:prints";
 const MAX_PRINTS = 50;
 const MODES: Mode[] = ["adult", "kid"];
@@ -94,6 +136,8 @@ export function stageOf(e: Record<string, unknown>): string | undefined {
       return "Looking at the game";
     case "fixing":
       return `Fixing problems (round ${String(e.round)})`;
+    case "code":
+      return "Teaching the game something new for a level";
     case "ready":
       return "Ready to play";
     default:
@@ -110,6 +154,8 @@ export interface Builds {
   cancel(mode: Mode, id: string): Promise<void>;
   /** An adult lets a kid's game in that had no look check. */
   approve(id: string): Promise<BuildView>;
+  /** The game so far, checked again, if this mode may play it. */
+  preview(mode: Mode, id: string): Promise<{ bundle: Bundle; title: string }>;
   /** Carries on with any build that was cut off. Safe to call more than once. */
   resume(): Promise<void>;
   /** Resolves when the queue has nothing left to run (tests). */
@@ -147,8 +193,12 @@ export function createBuilds(deps: BuildsDeps): Builds {
     id: b.id,
     title: b.title,
     state: b.state,
-    stage: b.stage,
+    stage:
+      b.preview?.playable && b.state === "running"
+        ? `${b.preview.levels === 1 ? "Level 1 is" : `${b.preview.levels} of ${b.preview.of} levels are`} ready to play. ${b.stage}`
+        : b.stage,
     startedAt: b.startedAt,
+    ...(b.preview && (b.state === "running" || b.state === "queued") ? { preview: b.preview } : {}),
     ...(b.gameId ? { gameId: b.gameId } : {}),
     ...(b.error ? { error: b.error } : {}),
   });
@@ -162,6 +212,64 @@ export function createBuilds(deps: BuildsDeps): Builds {
     }
   }
 
+  async function loadPreview(mode: Mode, id: string): Promise<StoredPreview | undefined> {
+    try {
+      const p = JSON.parse((await deps.stores[mode].get(PREVIEWS + id)) ?? "null") as unknown;
+      return isRecord(p) && Array.isArray(p.levels) ? (p as unknown as StoredPreview) : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** The preview as this mode may play it, or undefined: the package checked, and kid mode's rule. */
+  async function playablePreview(
+    mode: Mode,
+    p: StoredPreview | undefined,
+  ): Promise<Bundle | undefined> {
+    if (!p) return undefined;
+    // anything that isn't exactly adult is held to the kid rule
+    const adult = mode === "adult";
+    if (!adult && !lookLetsKidIn(p.look) && p.approved !== true) return undefined;
+    const checked = await checkPackage(p.bundle);
+    if (!checked.ok) return undefined;
+    if (!adult && tooMuchForKids(checked.bundle)) return undefined;
+    return { ...checked.bundle, manifest: { ...checked.bundle.manifest, madeIn: mode } };
+  }
+
+  /** Keeps the newest preview; one that doesn't check out is not kept at all. */
+  async function keepPreview(b: StoredBuild, p: NonNullable<JobPollData["preview"]>) {
+    if (!(await checkPackage(p.bundle)).ok) return;
+    const stored: StoredPreview = {
+      bundle: p.bundle,
+      levels: p.levels.map(String).slice(0, 40),
+      of: p.of,
+      look: p.look,
+    };
+    await deps.stores[b.mode].set(PREVIEWS + b.id, JSON.stringify(stored));
+    b.preview = {
+      levels: stored.levels.length,
+      of: stored.of,
+      playable: (await playablePreview(b.mode, stored)) !== undefined,
+    };
+  }
+
+  /** The build has its game: the save moves over if every level the preview had is still there. */
+  async function handOver(b: StoredBuild, gameId: string, bundle: unknown) {
+    const p = await loadPreview(b.mode, b.id);
+    if (p) {
+      const data = isRecord(bundle) && isRecord(bundle.data) ? Object.keys(bundle.data) : [];
+      const kept = new Set(data.map((path) => path.replace(/^.*\//, "").replace(/\.json$/, "")));
+      await deps.takeOver?.(
+        b.mode,
+        b.id,
+        gameId,
+        p.levels.every((l) => kept.has(l)),
+      );
+    }
+    await deps.stores[b.mode].delete(PREVIEWS + b.id);
+    delete b.preview;
+  }
+
   async function finish(b: StoredBuild, bundle: unknown, report: Record<string, unknown>) {
     const kept = [...(await prints(b.mode)), report.fingerprint].filter(Boolean).slice(-MAX_PRINTS);
     await deps.stores[b.mode].set(PRINTS, JSON.stringify(kept));
@@ -171,6 +279,7 @@ export function createBuilds(deps: BuildsDeps): Builds {
       b.bundle = bundle;
     } else {
       b.gameId = await deps.keep(b.mode, bundle, b.title);
+      await handOver(b, b.gameId, bundle);
       b.state = "ready";
       b.stage = "Ready to play";
       await deps.record?.(b.mode, b.title, true, b.gameId);
@@ -242,6 +351,7 @@ export function createBuilds(deps: BuildsDeps): Builds {
       b.next = poll.next;
       for (const e of poll.events) b.stage = stageOf(e) ?? b.stage;
       if (poll.checkpoint) b.checkpoint = poll.checkpoint;
+      if (poll.preview) await keepPreview(b, poll.preview);
       if (poll.needShots) {
         const pictures = deps.snapshot
           ? await deps
@@ -327,18 +437,40 @@ export function createBuilds(deps: BuildsDeps): Builds {
         b.stage = "Stopped";
         await save(b);
         if (b.job) await (await deps.maker()).cancel(mode, b.job).catch(() => undefined);
-      } else await deps.stores[mode].delete(key(id));
+      } else {
+        await deps.stores[mode].delete(key(id));
+        await deps.stores[mode].delete(PREVIEWS + id);
+      }
     },
     async approve(id) {
       const b = await load("kid", id);
+      const waiting = b?.state === "running" ? await loadPreview("kid", id) : undefined;
+      if (b && waiting && b.preview && !b.preview.playable) {
+        const letIn: StoredPreview = { ...waiting, approved: true };
+        await deps.stores.kid.set(PREVIEWS + id, JSON.stringify(letIn));
+        b.preview = {
+          ...b.preview,
+          playable: (await playablePreview("kid", letIn)) !== undefined,
+        };
+        await save(b);
+        return view(b);
+      }
       if (!b || b.state !== "needs-approval" || !b.bundle)
         throw new ShellError("not-found", "No game is waiting for approval.");
       b.gameId = await deps.keep("kid", b.bundle, b.title);
+      await handOver(b, b.gameId, b.bundle);
       b.state = "ready";
       b.stage = "Ready to play";
       delete b.bundle;
       await save(b);
       return view(b);
+    },
+    async preview(mode, id) {
+      const b = await load(mode, id);
+      const going = b && (b.state === "running" || b.state === "queued");
+      const bundle = going ? await playablePreview(mode, await loadPreview(mode, id)) : undefined;
+      if (!b || !bundle) throw new ShellError("not-found", "There is nothing to play yet.");
+      return { bundle, title: b.title };
     },
     async resume() {
       await pump();

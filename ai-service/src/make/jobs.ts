@@ -11,7 +11,7 @@ import type { Design } from "./design.ts";
 import type { MakeEvent } from "./events.ts";
 import type { Shot, Snapshotter } from "./look.ts";
 import type { Maker } from "./maker.ts";
-import type { BuildCheckpoint, BuildResult } from "./pipeline.ts";
+import type { BuildCheckpoint, BuildResult, Preview } from "./pipeline.ts";
 import type { Fingerprint } from "./variety.ts";
 
 export interface JobStart {
@@ -38,6 +38,8 @@ export interface JobPoll {
     readonly bundle: Bundle;
     readonly shots: readonly Shot[];
   };
+  /** The game so far, when there is a newer one since the last poll (the shell stores it). */
+  readonly preview?: Preview;
   readonly result?: BuildResult;
   readonly error?: { readonly kind: string; readonly message: string; readonly cost: Cost };
 }
@@ -49,6 +51,8 @@ interface Job {
   readonly events: MakeEvent[];
   checkpoint?: BuildCheckpoint;
   checkpointSent: boolean;
+  /** The newest preview nobody has collected yet. */
+  preview?: Preview | undefined;
   shotsWanted?:
     | {
         ticket: number;
@@ -133,6 +137,9 @@ export function createJobs(options: { now?: () => number; newId?: () => string }
           signal: job.abort.signal,
           snapshotter,
           onEvent: (e) => job.events.push(e),
+          onPreview: (p) => {
+            job.preview = p;
+          },
           onCheckpoint: (cp) => {
             job.checkpoint = cp;
             job.checkpointSent = false;
@@ -178,10 +185,12 @@ export function createJobs(options: { now?: () => number; newId?: () => string }
               },
             }
           : {}),
+        ...(j.preview ? { preview: j.preview } : {}),
         ...(j.result ? { result: j.result } : {}),
         ...(j.error ? { error: j.error } : {}),
       };
       j.checkpointSent = true;
+      j.preview = undefined;
       return out;
     },
 

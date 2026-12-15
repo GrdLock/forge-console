@@ -3,7 +3,7 @@
  * issued, so a game window can open only for a game the shell allowed, and only the most recent one.
  */
 export interface PlayRegistry {
-  /** Look at a shell response; keep the game if it is a successful game.play. */
+  /** Look at a shell response; keep the game if it is a successful game.play or make.playPartial. */
   observe(request: unknown, response: unknown): void;
   recipeFor(playId: string): unknown;
   /** The checked bundle of a package play, undefined for a recipe play or an unknown id. */
@@ -43,7 +43,8 @@ export function createPlayRegistry(): PlayRegistry {
     observe(request, response) {
       if (!isRecord(request) || !isRecord(response) || response.ok !== true) return;
       const data = response.data;
-      if (request.type === "game.play" && isRecord(data) && typeof data.playId === "string") {
+      const isPlay = request.type === "game.play" || request.type === "make.playPartial";
+      if (isPlay && isRecord(data) && typeof data.playId === "string") {
         // Only the newest play stays openable, like the shell's single active game.
         plays.clear();
         const isPackage = data.kind === "package" && isRecord(data.package);
