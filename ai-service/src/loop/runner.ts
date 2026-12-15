@@ -13,6 +13,8 @@ export interface RunRequest {
   readonly tools: readonly ToolDef[];
   readonly budget: Budget;
   readonly signal?: AbortSignal;
+  /** How hard the model thinks (providers that have no such setting ignore it). */
+  readonly effort?: "low" | "medium" | "high";
 }
 
 export type RunEnd =

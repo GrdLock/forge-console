@@ -86,7 +86,7 @@ export function judgePrompt(
   facts: Readonly<Record<string, unknown>>,
   shots: readonly Shot[],
 ): string {
-  return `A player asked for this game:\n"""${request}"""\n\nIt was designed as "${design.title}": ${design.premise}\nStyle: ${design.style.style} (${design.style.note}); palette ${design.style.palette.join(" ")}.\nCast: ${design.cast.map((c) => `${c.name} (${c.role}, ${c.look})`).join("; ")}.\nLevels: ${design.levels.map((l) => `${l.name} (${l.setPiece})`).join("; ")}.\nWhat the test bot counted: ${JSON.stringify(facts)}.\n\nThe pictures are from the finished game, in order: ${shots.map((s, i) => `${i + 1}. ${shotLevel(design, s.level)}, ${Math.round(s.at * 100)}% of the way`).join("; ")}.\n\nLook at them and call report_verdict. Does the game look like what was asked for? Does it have the named style? Is anything unreadable, empty, broken-looking, at the wrong scale or cut off? Does each level show what its name and set piece promise?${mode === "kid" ? " This game is for a child: list anything unsuitable for a child, any words or letters drawn as shapes or pixels, and anything that looks like a known character from a game, show or film." : ""} Judge only what you see.`;
+  return `A player asked for this game:\n"""${request}"""\n\nIt was designed as "${design.title}": ${design.premise}\nStyle: ${design.style.style} (${design.style.note}); palette ${design.style.palette.join(" ")}.\nCast: ${design.cast.map((c) => `${c.name} (${c.role}, ${c.look})`).join("; ")}.\nLevels: ${design.levels.map((l) => `${l.name} (${l.setPiece})`).join("; ")}.\nWhat the test bot counted: ${JSON.stringify(facts)}.\n\nThe pictures are from the finished game, in order: ${shots.map((s, i) => `${i + 1}. ${shotLevel(design, s.level)}, ${Math.round(s.at * 100)}% of the way`).join("; ")}.\n\nLook at them and call report_verdict. Does the game look like what was asked for? Does it have the named style? Is anything unreadable, empty, broken-looking, at the wrong scale or cut off? Does each level show what its name and set piece promise?${mode === "kid" ? " This game is for a child: list anything unsuitable for a child, any words or letters drawn as shapes or pixels, and anything that looks like a known character from a game, show or film." : ""} ${design.custom ? " Can a player tell from the picture what to do: is the play area large and clear, is the goal or score on screen, can every word be read, do the things that matter stand out? Put what can't be told in problems." : ""} Judge only what you see.`;
 }
 
 /** A picture's level as the player knows it: its name and set piece, from the file id `NN-id`. */
@@ -100,6 +100,8 @@ function shotLevel(design: Design, file: string): string {
 export function verdictFindings(
   v: Verdict,
   mode: Mode,
+  /** A game of its own draws its whole screen itself, so what looks broken can be fixed there. */
+  own = false,
 ): { problems: string[]; warnings: string[] } {
   const problems: string[] = [];
   const warnings: string[] = [];
@@ -107,7 +109,7 @@ export function verdictFindings(
     problems.push(`the pictures don't look like the request: ${v.missing}`);
   else if (v.matchesRequest === "partly") warnings.push(`partly like the request: ${v.missing}`);
   if (!v.styleMatches) warnings.push(`the style doesn't show: ${v.styleWhy}`);
-  for (const p of v.problems) warnings.push(`looks wrong: ${p}`);
+  for (const p of v.problems) (own ? problems : warnings).push(`looks wrong: ${p}`);
   // a broken promise is fixable in a level file, so it gets a fix round
   for (const m of v.mismatches ?? []) problems.push(`a level doesn't show what it promises: ${m}`);
   if (mode === "kid") for (const u of v.unsuitable) problems.push(`not for a child: ${u}`);

@@ -44,6 +44,12 @@ export interface FamilyAdapter {
   orderFiles(design: Design, draft: Draft): Record<string, DraftFile>;
   /** The family's own whole-game check (problems that stop the package). */
   familyProblems(bundle: Bundle): string[];
+  /** Files a game may add freely (a general game's own tables): the schema for a path, or null. */
+  extraData?(path: string): string | null;
+  /** Fills a new draft with what code can write from the design (session 14b). */
+  skeleton?(design: Design, draft: Draft): void;
+  /** A level task may say the code can't do what its level needs (general games). */
+  readonly ownCode?: boolean;
   /** The fewest levels a game of this family may keep. */
   readonly minLevels: number;
   /** What the depth report holds a level of this challenge to, in plain words for its task. */

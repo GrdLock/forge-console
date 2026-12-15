@@ -10,7 +10,13 @@ import { type BuildCheckpoint, buildGame, designGame, factsProblems, planOf } fr
 import { PROFILES } from "./profiles.ts";
 import { designTools, type DesignState } from "./design-tools.ts";
 
-const profile = { ...PROFILES.quick, levels: [3, 4] as const, levelSeconds: 20, flatSubmits: 0 };
+const profile = {
+  ...PROFILES.quick,
+  levels: [3, 4] as const,
+  levelSeconds: 20,
+  flatSubmits: 0,
+  parallel: 1,
+};
 
 /** The foundation task, written as the fixture's files. */
 function foundationScript(
@@ -71,11 +77,19 @@ describe("building a game package", () => {
       "data/levels/03-bell.json",
     ]);
     expect(result.report.levels.every((l) => l.won)).toBe(true);
-    expect(events.map((e) => e.kind)).toEqual([
+    // previews are handed out beside the work, so only their number and order are fixed
+    const early = ["first-level-playable", "preview"];
+    expect(events.map((e) => e.kind).filter((k) => early.includes(k))[0]).toBe(
+      "first-level-playable",
+    );
+    expect(events.filter((e) => e.kind === "preview").at(-1)).toMatchObject({
+      levels: 3,
+      ok: true,
+    });
+    expect(events.map((e) => e.kind).filter((k) => !early.includes(k))).toEqual([
       "foundation",
       "level",
       "level-ready",
-      "first-level-playable",
       "level",
       "level-ready",
       "level",

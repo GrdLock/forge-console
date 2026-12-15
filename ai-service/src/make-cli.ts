@@ -12,7 +12,7 @@
  * step, and --resume picks a stopped build up from it. Keys come from .env; nothing secret is
  * printed.
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
@@ -22,6 +22,7 @@ import type { Fingerprint } from "./make/variety.ts";
 import type { Snapshotter } from "./make/look.ts";
 import { pathToFileURL } from "node:url";
 import { createMaker } from "./make/maker.ts";
+import { DEFAULT_PROFILE } from "./make/profiles.ts";
 import type { BuildCheckpoint, BuildResult } from "./make/pipeline.ts";
 import { PROVIDER_IDS, type ProviderChoice, isProviderId } from "./providers/index.ts";
 import { AiError, type Cost, normalizeMode } from "./types.ts";
@@ -51,6 +52,10 @@ function eventLine(e: MakeEvent): string | null {
       return `level ${e.n} dropped`;
     case "first-level-playable":
       return "the first level is playable";
+    case "preview":
+      return `preview: ${e.levels} of ${e.of} levels${e.ok ? "" : " (a grown-up has to look first)"}`;
+    case "code":
+      return "changing the code for a level that needs it";
     case "checking":
       return `checking the whole game (${e.what})`;
     case "fixing":
@@ -65,7 +70,14 @@ function eventLine(e: MakeEvent): string | null {
 }
 
 /** Writes the package as a folder a person can read and `pnpm games:build` style tools can load. */
-export function writePackage(result: BuildResult, dir: string): void {
+export function writePackage(
+  result: {
+    readonly bundle: BuildResult["bundle"];
+    readonly sources: BuildResult["sources"];
+    readonly report?: Pick<BuildResult["report"], "design">;
+  },
+  dir: string,
+): void {
   const draftLike = result.bundle;
   mkdirSync(dir, { recursive: true });
   const write = (path: string, body: string) => {
@@ -80,7 +92,7 @@ export function writePackage(result: BuildResult, dir: string): void {
   write("text.json", json(draftLike.text));
   for (const [path, value] of Object.entries(draftLike.data)) write(path, json(value));
   for (const [path, source] of Object.entries(result.sources)) write(path, source);
-  write("design.json", json(result.report.design));
+  if (result.report) write("design.json", json(result.report.design));
 }
 
 async function main(): Promise<void> {
@@ -96,7 +108,7 @@ async function main(): Promise<void> {
       fallback: { type: "string" },
       model: { type: "string" },
       mode: { type: "string", default: "kid" },
-      profile: { type: "string", default: "standard" },
+      profile: { type: "string", default: DEFAULT_PROFILE },
       answers: { type: "string" },
       "no-questions": { type: "boolean", default: false },
       resume: { type: "string" },
@@ -136,7 +148,18 @@ async function main(): Promise<void> {
     keys: envKeys(),
     ...(values.model ? { model: values.model } : {}),
   });
+  // the clock a player feels: from the request to the first level they can play, without the time
+  // they spend answering questions
+  const started = Date.now();
+  let asking = 0;
+  const minutes = (ms: number) =>
+    `${Math.floor(ms / 60000)}:${String(Math.round(ms / 1000) % 60).padStart(2, "0")}`;
+  let firstPlay: number | undefined;
   const onEvent = (e: MakeEvent) => {
+    if (e.kind === "first-level-playable" && firstPlay === undefined) {
+      firstPlay = Date.now() - started - asking;
+      console.log(`  first play at ${minutes(firstPlay)}`);
+    }
     const line = eventLine(e);
     if (line) console.log(`  [${new Date(e.at).toLocaleTimeString()}] ${line} (${money(e.cost)})`);
   };
@@ -158,6 +181,7 @@ async function main(): Promise<void> {
     const answers: { question: string; answer: string }[] = [];
     if (!values["no-questions"]) {
       const asked = await maker.questions(request, mode, profile);
+      const thinking = Date.now();
       const given = values.answers?.split("|").map((a) => a.trim()) ?? [];
       const tty = process.stdin.isTTY && given.length === 0;
       const rl = tty ? createInterface({ input: process.stdin, output: process.stdout }) : null;
@@ -174,13 +198,14 @@ async function main(): Promise<void> {
         answers.push({ question: q.question, answer });
       }
       rl?.close();
+      if (tty) asking = Date.now() - thinking;
       if (asked.questions.length === 0) console.log("  (no questions: the request is clear)");
     }
     const designed = await maker.design(request, mode, { answers, profile });
     design = designed.design;
     console.log(`\nPlan (${designed.provider}, ${money(designed.cost)}):`);
     console.log(`  ${designed.plan.title}: ${designed.plan.summary}`);
-    console.log(`  style: ${designed.plan.style}; ${design.family}`);
+    console.log(`  style: ${designed.plan.style}; ${design.family} (${design.fit.why})`);
     for (const l of design.levels)
       console.log(`  - ${l.name} (challenge ${l.challenge}, ${l.signature}): ${l.twist}`);
   }
@@ -204,6 +229,11 @@ async function main(): Promise<void> {
     ...(request ? { request } : {}),
     ...(checkpoint ? { checkpoint } : {}),
     onEvent,
+    onPreview: (p) => {
+      const dir = join(outDir, p.bundle.manifest.id, "preview");
+      rmSync(dir, { recursive: true, force: true });
+      writePackage({ bundle: p.bundle, sources: p.bundle.sources }, dir);
+    },
     onCheckpoint: (cp) => writeFileSync(cpFile, JSON.stringify(cp)),
   });
 
@@ -213,9 +243,12 @@ async function main(): Promise<void> {
   writeFileSync(join(outDir, `${id}.forge.json`), JSON.stringify(result.bundle));
   writeFileSync(
     join(dir, "make-report.json"),
-    `${JSON.stringify({ ...result.report, steps: result.report.steps.map((s) => ({ ...s, log: undefined })) }, null, 2)}\n`,
+    `${JSON.stringify({ ...result.report, firstPlaySeconds: firstPlay === undefined ? null : Math.round(firstPlay / 1000), totalSeconds: Math.round((Date.now() - started - asking) / 1000), steps: result.report.steps.map((s) => ({ ...s, log: undefined })) }, null, 2)}\n`,
   );
-  console.log(`\nMade "${result.bundle.manifest.title}" (${money(result.report.cost)})`);
+  console.log(
+    `\nFirst play at ${firstPlay === undefined ? "never" : minutes(firstPlay)}, finished at ${minutes(Date.now() - started - asking)}`,
+  );
+  console.log(`Made "${result.bundle.manifest.title}" (${money(result.report.cost)})`);
   for (const l of result.report.levels)
     console.log(
       `  ${l.level}: ${l.won ? `won in ${l.seconds} s` : "not won"}${l.findings.length ? `; ${l.findings.map((f) => f.kind).join(", ")}` : ""}`,

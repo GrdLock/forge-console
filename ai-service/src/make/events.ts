@@ -15,6 +15,13 @@ export type MakeEvent = { readonly at: number; readonly cost: Cost } & (
   | { readonly kind: "level-ready"; readonly n: number; readonly of: number }
   | { readonly kind: "level-dropped"; readonly n: number; readonly of: number }
   | { readonly kind: "first-level-playable" }
+  /**
+   * The levels made so far can be played (session 14b): how many, and whether a kid may play
+   * them (`ok` false: a grown-up has to look first).
+   */
+  | { readonly kind: "preview"; readonly levels: number; readonly of: number; readonly ok: boolean }
+  /** The code is being changed so a level can be made. */
+  | { readonly kind: "code" }
   | { readonly kind: "checking"; readonly what: "package" | "playtest" | "variety" | "facts" }
   | { readonly kind: "looking" }
   | { readonly kind: "fixing"; readonly round: number }

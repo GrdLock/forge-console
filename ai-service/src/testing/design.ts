@@ -6,6 +6,10 @@ export function testDesign(over: Partial<Design> = {}): Design {
     title: "Tower Knight",
     premise: "A knight climbs a crumbling tower to ring its broken bell.",
     summary: "A pixel-art knight climbs a crumbling tower, floor by floor. Want that?",
+    fit: {
+      coreLoop: "Run and jump up through the tower's floors to its bell.",
+      why: "Running and jumping to a goal is a platformer.",
+    },
     family: "platformer",
     world: { setting: "A crumbling stone tower above a misty valley", tone: "quiet, brave" },
     cast: [{ id: "knight", name: "Sir Ashby", role: "the hero", look: "grey armour, red plume" }],

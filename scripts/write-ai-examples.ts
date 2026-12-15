@@ -25,10 +25,13 @@ export const EXCERPTS_FILE = resolve(
   "../ai-service/src/examples/excerpts.json",
 );
 
-async function bundles() {
+/** The general route's samples (session 14b): never shown to the AI, only guarded against copies. */
+export const SAMPLE_GAMES = ["ember-ring", "frost-slide", "glass-run", "moss-and-stone"] as const;
+
+async function bundles(ids: readonly string[] = REFERENCE_GAMES, folder = "../games") {
   const out = [];
-  for (const id of REFERENCE_GAMES) {
-    const built = await buildBundle(readGameFolder(resolve(import.meta.dirname, "../games", id)));
+  for (const id of ids) {
+    const built = await buildBundle(readGameFolder(resolve(import.meta.dirname, folder, id)));
     if (!built.bundle) throw new Error(`${id} does not build: ${built.errors.join("; ")}`);
     out.push(built.bundle);
   }
@@ -36,7 +39,8 @@ async function bundles() {
 }
 
 export async function fingerprintsJson(): Promise<string> {
-  return `${JSON.stringify((await bundles()).map(fingerprint))}\n`;
+  const all = [...(await bundles()), ...(await bundles(SAMPLE_GAMES, "../game-lib/samples"))];
+  return `${JSON.stringify(all.map(fingerprint))}\n`;
 }
 
 /** Excerpts by family, then system. */

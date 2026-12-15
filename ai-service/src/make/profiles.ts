@@ -9,13 +9,28 @@ export const PROFILE_IDS = ["quick", "standard", "deep"] as const;
 export type ProfileId = (typeof PROFILE_IDS)[number];
 
 /** The steps of a build, each with its own model and budget. */
-export type Step = "questions" | "design" | "foundation" | "level" | "fix" | "look";
+export type Step =
+  | "questions"
+  | "design"
+  | "foundation"
+  /** The rules and the first level (session 14b), side by side with `art`. */
+  | "core"
+  | "art"
+  | "level"
+  | "fix"
+  | "look";
+
+/** How much a model thinks before it answers; left out, the provider's own default. */
+export type Effort = "low" | "medium" | "high";
 
 export interface Profile {
   readonly id: ProfileId;
   readonly levels: readonly [number, number];
   /** Model per step for the Claude routes (subscription aliases, or API ids by the same names). */
   readonly models: Readonly<Record<Step, "opus" | "sonnet" | "haiku">>;
+  readonly efforts?: Partial<Readonly<Record<Step, Effort>>>;
+  /** Level tasks run side by side (a family whose levels link to each other runs one at a time). */
+  readonly parallel: number;
   /** The model used after a failed attempt. */
   readonly stronger: "opus" | "sonnet";
   readonly fixRounds: number;
@@ -36,6 +51,8 @@ const budgets = (scale: number): Record<Step, Budget> => ({
   questions: { maxUsd: 0.5, maxSeconds: 120, maxTurns: 4 },
   design: { maxUsd: 2, maxSeconds: 420, maxTurns: 8 },
   foundation: { maxUsd: 8 * scale, maxSeconds: 1500 * scale, maxTurns: Math.round(60 * scale) },
+  core: { maxUsd: 8 * scale, maxSeconds: 1200 * scale, maxTurns: Math.round(50 * scale) },
+  art: { maxUsd: 5 * scale, maxSeconds: 700 * scale, maxTurns: Math.round(24 * scale) },
   // 900 s an attempt and two attempts: a level that never works costs at most half an hour
   level: { maxUsd: 6 * scale, maxSeconds: 900 * scale, maxTurns: Math.round(70 * scale) },
   fix: { maxUsd: 4 * scale, maxSeconds: 900 * scale, maxTurns: Math.round(40 * scale) },
@@ -50,11 +67,23 @@ export const PROFILES: Readonly<Record<ProfileId, Profile>> = {
       questions: "sonnet",
       design: "sonnet",
       foundation: "sonnet",
+      core: "sonnet",
+      art: "sonnet",
       level: "sonnet",
       fix: "sonnet",
       look: "sonnet",
     },
-    stronger: "sonnet",
+    // first play in about five minutes: think less, try sooner
+    efforts: {
+      questions: "low",
+      design: "low",
+      core: "low",
+      art: "low",
+      level: "low",
+      look: "low",
+    },
+    parallel: 3,
+    stronger: "opus",
     fixRounds: 1,
     levelAttempts: 3,
     shots: 3,
@@ -71,10 +100,13 @@ export const PROFILES: Readonly<Record<ProfileId, Profile>> = {
       questions: "sonnet",
       design: "opus",
       foundation: "opus",
+      core: "opus",
+      art: "opus",
       level: "sonnet",
       fix: "opus",
       look: "opus",
     },
+    parallel: 3,
     stronger: "opus",
     fixRounds: 2,
     levelAttempts: 3,
@@ -92,10 +124,13 @@ export const PROFILES: Readonly<Record<ProfileId, Profile>> = {
       questions: "opus",
       design: "opus",
       foundation: "opus",
+      core: "opus",
+      art: "opus",
       level: "opus",
       fix: "opus",
       look: "opus",
     },
+    parallel: 2,
     stronger: "opus",
     fixRounds: 3,
     levelAttempts: 4,
@@ -108,12 +143,15 @@ export const PROFILES: Readonly<Record<ProfileId, Profile>> = {
   },
 };
 
+/** What a build uses when nobody chose (session 14b): first play soon, then the rest. */
+export const DEFAULT_PROFILE: ProfileId = "quick";
+
 export const isProfileId = (v: unknown): v is ProfileId =>
   (PROFILE_IDS as readonly unknown[]).includes(v);
 
 /** Kid mode can't go past Standard (the adult's profile is the ceiling, session 17). */
 export function profileFor(id: unknown, mode: Mode): Profile {
-  const wanted = isProfileId(id) ? id : "standard";
+  const wanted = isProfileId(id) ? id : DEFAULT_PROFILE;
   if (mode === "kid" && wanted === "deep") return PROFILES.standard;
   return PROFILES[wanted];
 }

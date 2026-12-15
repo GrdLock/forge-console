@@ -3,13 +3,23 @@
  * plan every later step follows. It is designed from the request, with no reference game in
  * view, and it always names an art style (cartoon is one choice, never the default).
  */
-import { BUILTIN_MUSIC, FONT_NAMES, MOODS, SURFACE_KINDS } from "@forge/game-lib";
+import { BUILTIN_MUSIC, BUTTONS, FONT_NAMES, GOALS, MOODS, SURFACE_KINDS } from "@forge/game-lib";
 import { z } from "zod";
 import { PLAN_STYLES } from "../style.ts";
 import type { Mode } from "../types.ts";
 
-/** The families the AI can make; kid mode may not pick horror (see `familyAllowed`). */
-export const DESIGN_FAMILIES = ["platformer", "shooter", "adventure", "racing", "horror"] as const;
+/**
+ * The kinds of game the AI can make: the five families, and `custom`, a game of its own on the
+ * library's building blocks (session 14b). Kid mode may not pick horror (see `familyAllowed`).
+ */
+export const DESIGN_FAMILIES = [
+  "platformer",
+  "shooter",
+  "adventure",
+  "racing",
+  "horror",
+  "custom",
+] as const;
 export type DesignFamily = (typeof DESIGN_FAMILIES)[number];
 
 const shortId = z
@@ -31,9 +41,73 @@ export const designLevelSchema = z
     twist: words(100),
     /** The family's own notes for this level: its place, boss, track, tool... */
     notes: words(300),
+    /** A game of its own: how this level is finished, when it isn't the game's usual goal. */
+    goal: z.enum(GOALS).optional(),
   })
   .strict();
 export type DesignLevel = z.infer<typeof designLevelSchema>;
+
+const artId = z
+  .string()
+  .regex(/^[a-z0-9][a-z0-9-]{0,31}$/, "lower-case letters, digits and dashes");
+const sized = z
+  .object({
+    id: artId,
+    what: words(160),
+    /** 2D: width and height in tiles; 3D: width, height and depth in metres. */
+    w: z.number().min(0.1).max(60),
+    h: z.number().min(0.1).max(60),
+    d: z.number().min(0.1).max(60).optional(),
+  })
+  .strict();
+const named = z.object({ id: artId, what: words(160) }).strict();
+
+/**
+ * The ids sheet (session 14b): every picture, place and sound the game will name. Code writes a
+ * plain stand-in for each at once, so the task that writes the rules and the task that draws can
+ * work side by side: one uses the ids, the other fills them in.
+ */
+export const sheetSchema = z
+  .object({
+    looks: z.array(sized).max(40).default([]),
+    themes: z.array(named).max(10).default([]),
+    backgrounds: z.array(named).max(10).default([]),
+    models: z.array(sized).max(40).default([]),
+    environments: z.array(named).max(10).default([]),
+    sounds: z.array(named).max(24).default([]),
+    songs: z.array(named).max(6).default([]),
+  })
+  .strict();
+export type Sheet = z.infer<typeof sheetSchema>;
+
+/** What a design says about a game of its own (`family: "custom"`). */
+export const customDesignSchema = z
+  .object({
+    dimension: z.enum(["2d", "3d"]),
+    /** How it is seen: "flat board filling the screen", "chase camera behind the runner". */
+    camera: words(120),
+    /** How a level is finished, unless the level says otherwise. */
+    goal: z.enum(GOALS),
+    controls: z
+      .array(z.object({ button: z.enum(BUTTONS), does: words(40) }).strict())
+      .min(1)
+      .max(11),
+    /** The rules, as you would explain them to the programmer. */
+    rules: z.array(words(300)).min(3).max(14),
+    /** Named mechanics, each with the first level that uses it. */
+    mechanics: z
+      .array(z.object({ id: artId, what: words(200), from: shortId }).strict())
+      .min(2)
+      .max(12),
+    pilot: z.object({ kind: z.enum(["code", "search"]), how: words(240) }).strict(),
+    /** Numbers the code reports, so a check can see the game has what was asked for. */
+    facts: z
+      .array(z.string().regex(/^[a-z][a-zA-Z0-9]{0,23}$/))
+      .min(1)
+      .max(6),
+  })
+  .strict();
+export type CustomDesign = z.infer<typeof customDesignSchema>;
 
 export const designSchema = z
   .object({
@@ -41,6 +115,8 @@ export const designSchema = z
     premise: words(200),
     /** The plan the player reads: one or two sentences, ending with a question. */
     summary: words(240),
+    /** The game's core loop in one sentence, and why the kind of game picked fits it. */
+    fit: z.object({ coreLoop: words(240), why: words(240) }).strict(),
     family: z.enum(DESIGN_FAMILIES),
     world: z.object({ setting: words(160), tone: words(60) }).strict(),
     cast: z
@@ -54,7 +130,6 @@ export const designSchema = z
           })
           .strict(),
       )
-      .min(1)
       .max(7),
     style: z
       .object({
@@ -91,10 +166,7 @@ export const designSchema = z
     levels: z.array(designLevelSchema).min(3).max(8),
     finale: words(160),
     secret: words(160),
-    music: z
-      .array(z.enum(BUILTIN_MUSIC as unknown as [string, ...string[]]))
-      .min(1)
-      .max(6),
+    music: z.array(z.enum(BUILTIN_MUSIC as unknown as [string, ...string[]])).max(6),
     content: z
       .object({
         scary: z.number().int().min(0).max(3),
@@ -113,18 +185,25 @@ export const designSchema = z
           .strict(),
       )
       .max(8),
+    /** Needed when `family` is `custom`, and only then. */
+    custom: customDesignSchema.optional(),
+    /** The ids the game will use (always for `custom`; for a family, its places at least). */
+    sheet: sheetSchema.optional(),
   })
   .strict();
 export type Design = z.infer<typeof designSchema>;
 
-/** Two-dimensional families and three-dimensional ones. */
-export const DIMENSION: Readonly<Record<DesignFamily, "2d" | "3d">> = {
+/** Two-dimensional families and three-dimensional ones (a game of its own says which it is). */
+const DIMENSION: Readonly<Record<Exclude<DesignFamily, "custom">, "2d" | "3d">> = {
   platformer: "2d",
   shooter: "2d",
   adventure: "2d",
   racing: "3d",
   horror: "3d",
 };
+
+export const dimensionOf = (design: Design): "2d" | "3d" =>
+  design.family === "custom" ? (design.custom?.dimension ?? "2d") : DIMENSION[design.family];
 
 /** Families a mode may make: no horror in kid mode (until session 18's content settings). */
 export function familyAllowed(family: DesignFamily, mode: Mode, available: readonly string[]) {
@@ -146,6 +225,7 @@ export function designProblems(
   },
 ): string[] {
   const out: string[] = [];
+  const custom = design.family === "custom";
   if (!familyAllowed(design.family, options.mode, options.families))
     out.push(
       options.mode === "kid" && design.family === "horror"
@@ -159,12 +239,12 @@ export function designProblems(
   design.levels.forEach((level, i) => {
     if (ids.has(level.id)) out.push(`two levels have the id "${level.id}"`);
     ids.add(level.id);
-    if (!options.signatures.includes(level.signature))
+    if (!custom && !options.signatures.includes(level.signature))
       out.push(
         `level "${level.id}": signature "${level.signature}" is not one of ${options.signatures.join(", ")}`,
       );
     const prev = design.levels[i - 1];
-    if (prev && prev.signature === level.signature && level.signature !== "boss")
+    if (!custom && prev && prev.signature === level.signature && level.signature !== "boss")
       out.push(`levels "${prev.id}" and "${level.id}" share a signature in a row`);
   });
   const first = design.levels[0]?.challenge ?? 1;
@@ -175,7 +255,10 @@ export function designProblems(
     if (castIds.has(c.id)) out.push(`two cast members have the id "${c.id}"`);
     castIds.add(c.id);
   }
-  const is3d = DIMENSION[design.family] === "3d";
+  if (!custom && design.cast.length === 0) out.push("give the game a cast (at least its hero)");
+  if (!custom && design.music.length === 0) out.push("pick at least one built-in song for music");
+  out.push(...customProblems(design, ids));
+  const is3d = dimensionOf(design) === "3d";
   if (is3d && !design.style.look3d) out.push("a 3D game needs style.look3d (mood, surfaces, wear)");
   if (!is3d && !design.style.look2d)
     out.push("a 2D game needs style.look2d (outline, highlight, eye, fx)");
@@ -183,6 +266,52 @@ export function designProblems(
     out.push("a pixel-art 2D game needs style.look2d.pixel (2 to 6)");
   if (options.mode === "kid" && (design.content.scary > 1 || design.content.violence > 1))
     out.push("kid mode: content.scary and content.violence must be 0 or 1");
+  return out;
+}
+
+/** What a game of its own must say before anyone can build it (and a family game must not). */
+function customProblems(design: Design, levelIds: ReadonlySet<string>): string[] {
+  const c = design.custom;
+  if (design.family !== "custom")
+    return c ? ['"custom" is only for a game of its own (family custom); leave it out'] : [];
+  if (!c)
+    return [
+      'a game of its own needs "custom": dimension, camera, goal, controls, rules, mechanics, pilot and facts',
+    ];
+  const out: string[] = [];
+  const buttons = c.controls.map((b) => b.button);
+  if (new Set(buttons).size !== buttons.length) out.push("custom.controls names a button twice");
+  if (buttons.includes("start"))
+    out.push("custom.controls: Start always pauses; give that to another button");
+  for (const m of c.mechanics)
+    if (!levelIds.has(m.from))
+      out.push(`mechanic "${m.id}" starts in "${m.from}", which is not a level id`);
+  const first = design.levels[0]?.id;
+  if (!c.mechanics.some((m) => m.from === first))
+    out.push(`no mechanic starts in the first level ("${String(first)}")`);
+  const s = design.sheet;
+  if (!s)
+    return [
+      ...out,
+      'a game of its own needs "sheet": the ids of every look or model, place, sound and song it will use',
+    ];
+  if (c.dimension === "2d") {
+    if (!s.looks.length) out.push("sheet.looks is empty: name everything the game draws");
+    if (!s.backgrounds.length && !s.themes.length)
+      out.push("the sheet needs a background or a tile theme");
+  } else {
+    if (!s.models.length) out.push("sheet.models is empty: name everything the game draws");
+    if (!s.environments.length) out.push("a 3D game's sheet needs an environment");
+    for (const m of s.models)
+      if (m.d === undefined) out.push(`sheet.models "${m.id}" needs d (its depth in metres)`);
+  }
+  for (const [kind, list] of Object.entries(s)) {
+    const seen = new Set<string>();
+    for (const e of list as readonly { id: string }[]) {
+      if (seen.has(e.id)) out.push(`sheet.${kind} has "${e.id}" twice`);
+      seen.add(e.id);
+    }
+  }
   return out;
 }
 
@@ -200,5 +329,18 @@ export function designText(design: Design): string[] {
     ...design.levels.flatMap((l) => [l.name, l.setPiece, l.twist, l.notes]),
     design.finale,
     design.secret,
+    design.fit.coreLoop,
+    design.fit.why,
+    ...(design.custom
+      ? [
+          design.custom.camera,
+          ...design.custom.controls.map((c) => c.does),
+          ...design.custom.rules,
+          ...design.custom.mechanics.map((m) => m.what),
+        ]
+      : []),
+    ...(design.sheet
+      ? Object.values(design.sheet).flatMap((l) => l.map((e: { what: string }) => e.what))
+      : []),
   ];
 }

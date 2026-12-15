@@ -17,6 +17,7 @@ import {
   type BuildCheckpoint,
   type BuildResult,
   type MakeDeps,
+  type Preview,
   askQuestions,
   buildGame,
   designGame,
@@ -90,6 +91,8 @@ export interface Maker {
       readonly request?: string;
       /** Pictures for this build's look check (a job asks the shell for them). */
       readonly snapshotter?: Snapshotter;
+      /** Called with the game so far each time more of it can be played. */
+      readonly onPreview?: (preview: Preview) => void;
     },
   ): Promise<BuildResult>;
 }
@@ -111,6 +114,7 @@ export function createMaker(config: MakerConfig): Maker {
       lastProvider: () => last,
       async runTask(step: Step, stronger: boolean, request: RunRequest) {
         const alias = stronger ? profile.stronger : profile.models[step];
+        const effort = stronger ? undefined : profile.efforts?.[step];
         const choices = [config.main, ...(config.fallback ? [config.fallback] : [])];
         const reasons: string[] = [];
         let spent = NO_COST;
@@ -118,7 +122,7 @@ export function createMaker(config: MakerConfig): Maker {
           try {
             const model = modelFor(choice, alias, config.model);
             const runner = make(model ? { id: choice.id, model } : { id: choice.id }, config.keys);
-            const run = await runner.run(request);
+            const run = await runner.run(effort ? { ...request, effort } : request);
             spent = addCost(spent, run.cost);
             last = runner.label;
             return { run, provider: runner.label };
@@ -186,6 +190,7 @@ export function createMaker(config: MakerConfig): Maker {
         ...(options.signal ? { signal: options.signal } : {}),
         ...(options.others ? { others: options.others } : {}),
         ...(options.request ? { request: options.request } : {}),
+        ...(options.onPreview ? { onPreview: options.onPreview } : {}),
       });
     },
   };

@@ -12,6 +12,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "make": "node src/make-cli.ts",
     "make:suite": "node src/make-suite.ts",
+    "make:route": "node src/route-suite.ts",
     "make:recipe": "node src/cli.ts"
   },
   "dependencies": {

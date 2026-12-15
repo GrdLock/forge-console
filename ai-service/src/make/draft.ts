@@ -4,6 +4,7 @@
  */
 import type { GameFolder } from "@forge/game-lib/build";
 import type { Mode } from "../types.ts";
+import type { ArtItem } from "./art.ts";
 
 export interface DraftFile {
   readonly schema: string;
@@ -22,6 +23,8 @@ export interface Draft {
   files: Record<string, DraftFile>;
   /** Code modules by path; `src/main.ts` is the entry. */
   sources: Record<string, string>;
+  /** Pictures, places and sounds that are still stand-ins, by `kind/id` (session 14b, `art.ts`). */
+  art?: Record<string, ArtItem>;
 }
 
 export const ENTRY = "src/main.ts";

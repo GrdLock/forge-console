@@ -3,7 +3,7 @@
  * folder each, and a report of what came out (development only):
  *
  *   pnpm make:suite [--provider claude-subscription] [--profile standard] [--only a,b]
- *                   [--concurrency 2] [--out .forge/make-runs/<date>] [--report-only]
+ *                   [--set families|general] [--concurrency 2] [--out .forge/make-runs/<date>] [--report-only]
  *
  * Questions are answered with each first option (as a player who just presses A would).
  * `space-b` waits for `space-a`, so the variety check can compare the two. The report
@@ -33,7 +33,97 @@ export interface SuiteEntry {
   readonly expect: string;
   /** Another entry that must be made first (the variety check compares them). */
   readonly after?: string;
+  /** The kind of game it should be routed to (the general set). */
+  readonly want?: "custom" | "platformer" | "racing";
 }
+
+/** The general set (session 14b): ten requests no family fits, and two that a family does. */
+export const GENERAL_SUITE: readonly SuiteEntry[] = [
+  {
+    id: "blocks",
+    request: "A falling-block puzzle in crisp 8-bit pixel art",
+    mode: "adult",
+    expect: "2D, pixel",
+    want: "custom",
+  },
+  {
+    id: "match3",
+    request: "A match-three game in a painted sweet shop",
+    mode: "kid",
+    expect: "2D, painterly, a proper cascade",
+    want: "custom",
+  },
+  {
+    id: "towers",
+    request: "A gritty sci-fi tower defence on a ruined moon base",
+    mode: "adult",
+    expect: "2D, gritty, waves and upgrades",
+    want: "custom",
+  },
+  {
+    id: "football",
+    request: "A top-down five-a-side football game, bright and bouncy",
+    mode: "kid",
+    expect: "2D, cartoon, two teams of five",
+    want: "custom",
+  },
+  {
+    id: "cards",
+    request: "A turn-based card battler with ink-drawn monsters",
+    mode: "adult",
+    expect: "2D, ink",
+    want: "custom",
+  },
+  {
+    id: "rhythm",
+    request: "A neon rhythm game where you tap to the beat",
+    mode: "kid",
+    expect: "2D, neon",
+    want: "custom",
+  },
+  {
+    id: "runner",
+    request: "A 3D endless runner through a snowy forest",
+    mode: "kid",
+    expect: "3D",
+    want: "custom",
+  },
+  {
+    id: "maze",
+    request: "A first-person maze explorer in old stone catacombs",
+    mode: "adult",
+    expect: "3D, dark",
+    want: "custom",
+  },
+  {
+    id: "farm",
+    request: "A cosy farming sim on a small island, low-poly",
+    mode: "kid",
+    expect: "3D, low-poly",
+    want: "custom",
+  },
+  {
+    id: "fighter",
+    request: "A one-on-one fighting game, realistic martial artists in a dojo",
+    mode: "adult",
+    expect: "2D, realistic, blocks and combos",
+    want: "custom",
+  },
+  {
+    id: "frog",
+    request: "A pixel-art platformer about a frog",
+    mode: "kid",
+    expect: "platformer, pixel",
+    want: "platformer",
+  },
+  {
+    id: "beach",
+    request: "A kart race along a sunny beach",
+    mode: "adult",
+    expect: "racing",
+    want: "racing",
+  },
+];
 
 export const SUITE: readonly SuiteEntry[] = [
   {
@@ -99,6 +189,7 @@ interface LevelReport {
   readonly won: boolean;
   readonly seconds?: number;
   readonly findings: readonly { kind: string; detail: string }[];
+  readonly general?: { readonly stepMs: { readonly p95: number } };
 }
 interface MakeReport {
   readonly design: { title: string; family: string; style: { style: string }; levels: unknown[] };
@@ -108,6 +199,8 @@ interface MakeReport {
   readonly steps: readonly { step: string; ok: boolean; seconds: number }[];
   readonly cost: { usd: number; turns: number };
   readonly look: { matchesRequest: string; styleMatches: boolean } | null;
+  readonly firstPlaySeconds?: number | null;
+  readonly totalSeconds?: number;
 }
 
 export interface SuiteRow {
@@ -127,6 +220,10 @@ export interface SuiteRow {
   readonly look?: string;
   readonly warnings?: readonly string[];
   readonly error?: string;
+  /** From the request to a first level the player may play (session 14b). */
+  readonly firstPlaySeconds?: number | null;
+  /** The slowest level's 95th percentile step, in ms (games of their own). */
+  readonly stepMs?: number;
 }
 
 /** One finished (or failed) game's row, from what `pnpm make` left in its folder. */
@@ -172,6 +269,10 @@ export function rowOf(entry: SuiteEntry, dir: string, minutes: number): SuiteRow
     style: r.design.style.style,
     levels: `${r.levels.length} of ${r.design.levels.length}`,
     bot,
+    ...(r.firstPlaySeconds !== undefined ? { firstPlaySeconds: r.firstPlaySeconds } : {}),
+    ...(r.levels.some((l) => l.general)
+      ? { stepMs: Math.max(...r.levels.map((l) => l.general?.stepMs.p95 ?? 0)) }
+      : {}),
     fixRounds: r.steps.filter((s) => s.step.startsWith("fix")).length,
     look: r.look
       ? `${r.look.matchesRequest}${r.look.styleMatches ? ", style shows" : ", style doesn't show"}`
@@ -185,22 +286,40 @@ const cell = (s: unknown) =>
     .replace(/\|/g, "/")
     .replace(/\n/g, " ");
 
+const clock = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(Math.round(seconds) % 60).padStart(2, "0")}`;
+
+/** The middle first-play time of the games made, and the slowest, in seconds. */
+export function firstPlays(rows: readonly SuiteRow[]): { median: number; worst: number } | null {
+  const times = rows
+    .map((r) => r.firstPlaySeconds)
+    .filter((t): t is number => typeof t === "number")
+    .sort((a, b) => a - b);
+  if (!times.length) return null;
+  const mid = Math.floor(times.length / 2);
+  return {
+    median: times.length % 2 ? times[mid]! : (times[mid - 1]! + times[mid]!) / 2,
+    worst: times.at(-1)!,
+  };
+}
+
 export function reportMd(
   rows: readonly SuiteRow[],
   options: { provider: string; profile: string },
 ): string {
   const total = rows.reduce((n, r) => n + r.usd, 0);
   const made = rows.filter((r) => r.ok).length;
+  const first = firstPlays(rows);
   const lines = [
     `# Make suite: ${options.provider}, ${options.profile} profile`,
     "",
-    `${made} of ${rows.length} games made, $${total.toFixed(2)} in all (the subscription's figure is an estimate).`,
+    `${made} of ${rows.length} games made, $${total.toFixed(2)} in all (the subscription's figure is an estimate).${first ? ` First play: median ${clock(first.median)}, slowest ${clock(first.worst)}.` : ""}`,
     "",
-    "| Game | Mode | Made | Family / style | Title | Levels kept | Bot per level | Fix rounds | Look | Cost | Time |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    "| Game | Mode | Made | Family / style | Title | Levels kept | Bot per level | Fix rounds | Look | Step p95 | First play | Finished | Cost |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ...rows.map(
       (r) =>
-        `| ${r.id} | ${r.mode} | ${r.ok ? "yes" : `no: ${cell(r.error)}`} | ${cell(r.family ?? "")}${r.style ? ` / ${r.style}` : ""} | ${cell(r.title ?? "")} | ${r.levels ?? ""} | ${cell(r.bot ?? "")} | ${r.fixRounds ?? ""} | ${cell(r.look ?? "")} | $${r.usd.toFixed(2)} | ${r.minutes.toFixed(0)} min |`,
+        `| ${r.id} | ${r.mode} | ${r.ok ? "yes" : `no: ${cell(r.error)}`} | ${cell(r.family ?? "")}${r.style ? ` / ${r.style}` : ""} | ${cell(r.title ?? "")} | ${r.levels ?? ""} | ${cell(r.bot ?? "")} | ${r.fixRounds ?? ""} | ${cell(r.look ?? "")} | ${r.stepMs !== undefined ? `${r.stepMs.toFixed(1)} ms` : ""} | ${typeof r.firstPlaySeconds === "number" ? clock(r.firstPlaySeconds) : ""} | ${r.minutes.toFixed(0)} min | $${r.usd.toFixed(2)} |`,
     ),
     "",
     "## Warnings",
@@ -215,7 +334,7 @@ export function reportMd(
 async function runOne(
   entry: SuiteEntry,
   runDir: string,
-  args: { provider: string; profile: string },
+  args: { provider: string; profile: string; port: number },
 ): Promise<SuiteRow> {
   const dir = join(runDir, entry.id);
   mkdirSync(dir, { recursive: true });
@@ -245,7 +364,7 @@ async function runOne(
           ...process.env,
           INIT_CWD: ROOT,
           // each game's screenshot page on its own port, so games made side by side don't clash
-          FORGE_SHOTS_PORT: String(5190 + SUITE.findIndex((e) => e.id === entry.id)),
+          FORGE_SHOTS_PORT: String(args.port),
         },
         stdio: ["ignore", "pipe", "pipe"],
       },
@@ -267,22 +386,28 @@ async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
       provider: { type: "string", default: "claude-subscription" },
-      profile: { type: "string", default: "standard" },
+      profile: { type: "string" },
+      set: { type: "string", default: "families" },
       only: { type: "string" },
       concurrency: { type: "string", default: "2" },
       out: { type: "string" },
       "report-only": { type: "boolean", default: false },
     },
   });
+  const general = values.set === "general";
+  const suite = general ? GENERAL_SUITE : SUITE;
   const day = new Date().toISOString().slice(0, 10);
   const runDir = resolve(
     process.env.INIT_CWD ?? ROOT,
-    values.out ?? join(".forge", "make-runs", day),
+    values.out ?? join(".forge", "make-runs", general ? `${day}-general` : day),
   );
   mkdirSync(runDir, { recursive: true });
   const only = values.only?.split(",").map((s) => s.trim());
-  const entries = SUITE.filter((e) => !only || only.includes(e.id));
-  const args = { provider: values.provider, profile: values.profile };
+  const entries = suite.filter((e) => !only || only.includes(e.id));
+  const args = {
+    provider: values.provider,
+    profile: values.profile ?? (general ? "quick" : "standard"),
+  };
 
   const rows = new Map<string, SuiteRow>();
   if (values["report-only"]) {
@@ -303,10 +428,12 @@ async function main(): Promise<void> {
         const e = waiting.splice(next, 1)[0]!;
         running.set(
           e.id,
-          runOne(e, runDir, args).then((row) => {
-            rows.set(e.id, row);
-            running.delete(e.id);
-          }),
+          runOne(e, runDir, { ...args, port: (general ? 5290 : 5190) + suite.indexOf(e) }).then(
+            (row) => {
+              rows.set(e.id, row);
+              running.delete(e.id);
+            },
+          ),
         );
         continue;
       }
@@ -321,13 +448,17 @@ async function main(): Promise<void> {
       : []
     ).map((r) => [r.id, r]),
   );
-  const ordered = SUITE.map((e) => {
-    const saved = join(runDir, `${e.id}.row.json`);
-    return (
-      rows.get(e.id) ??
-      (existsSync(saved) ? (JSON.parse(readFileSync(saved, "utf8")) as SuiteRow) : before.get(e.id))
-    );
-  }).filter((r): r is SuiteRow => r !== undefined);
+  const ordered = suite
+    .map((e) => {
+      const saved = join(runDir, `${e.id}.row.json`);
+      return (
+        rows.get(e.id) ??
+        (existsSync(saved)
+          ? (JSON.parse(readFileSync(saved, "utf8")) as SuiteRow)
+          : before.get(e.id))
+      );
+    })
+    .filter((r): r is SuiteRow => r !== undefined);
   writeFileSync(join(runDir, "report.json"), `${JSON.stringify(ordered, null, 2)}\n`);
   writeFileSync(join(runDir, "report.md"), reportMd(ordered, args));
   console.log(`\nReport: ${join(runDir, "report.md")}`);

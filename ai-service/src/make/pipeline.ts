@@ -1,8 +1,12 @@
 /**
  * Making a game package (session 14): a pipeline in code whose steps are short tool-loop tasks.
  * Questions, design and plan come first (the player approves the plan); then the build runs as
- * foundation, one task per level, and the whole-game checks with capped fix rounds. Every step
+ * a first slice, the other levels, and the whole-game checks with capped fix rounds. Every step
  * ends in a checkpoint, so a build resumes from where it was after sleep, a restart or a crash.
+ *
+ * Session 14b: code writes a skeleton from the design; the rules (with the first level) and the
+ * art are then made side by side, and the player can play that first level while the others are
+ * made, several at once. Each time the game gains a level it is handed out as a preview.
  */
 import type { Bundle } from "@forge/game-lib";
 import type { RunRequest, RunResult } from "../loop/runner.ts";
@@ -11,26 +15,38 @@ import type { Playtester } from "../playtest/runner.ts";
 import {
   buildInstructions,
   designInstructions,
+  artPrompt,
+  codeFixPrompt,
+  corePrompt,
   designPrompt,
   fixPrompt,
   foundationPrompt,
   levelPrompt,
   modeNote,
+  ownFixPrompt,
+  ownLevelPrompt,
   questionsPrompt,
 } from "../prompts/make.ts";
 import { screenText } from "../safety/filter.ts";
 import { styleHint } from "../style.ts";
 import { AiError, type Cost, type Mode, NO_COST, type ToolDef, addCost } from "../types.ts";
 import { assemble } from "./assemble.ts";
-import { type Design, DIMENSION } from "./design.ts";
+import { ART_SCHEMAS, artLeft } from "./art.ts";
+import { type Design, dimensionOf } from "./design.ts";
 import { type DesignState, type Question, designTools, questionTools } from "./design-tools.ts";
 import { type Draft, ENTRY, cloneDraft, idFromTitle, newDraft } from "./draft.ts";
 import type { MakeEvent, MakeEventBody } from "./events.ts";
-import { FAMILY_ADAPTERS, availableFamilies, type FamilyAdapter } from "./families/index.ts";
+import {
+  FAMILY_ADAPTERS,
+  adapterFor,
+  availableFamilies,
+  type FamilyAdapter,
+} from "./families/index.ts";
+import { joinDrafts } from "./join.ts";
 import { levelFiles, levelIdOf } from "./families/types.ts";
 import { type Profile, type Step } from "./profiles.ts";
 import REFERENCE_PRINTS from "../examples/fingerprints.json" with { type: "json" };
-import { type Fingerprint, fingerprint, varietyFindings } from "./variety.ts";
+import { type Fingerprint, fingerprint, varietyFindings, hash } from "./variety.ts";
 import {
   type Snapshotter,
   type Verdict,
@@ -39,7 +55,15 @@ import {
   shotsFor,
   verdictFindings,
 } from "./look.ts";
-import { type BuildContext, buildTools, fixTools, foundationTools, levelTools } from "./tools.ts";
+import {
+  type BuildContext,
+  artTools,
+  buildTools,
+  coreTools,
+  fixTools,
+  foundationTools,
+  levelTools,
+} from "./tools.ts";
 
 /** What the pipeline needs from outside: a way to run a task, and the playtester. */
 export interface MakeDeps {
@@ -77,8 +101,15 @@ export interface BuildCheckpoint {
   readonly mode: Mode;
   readonly profile: Profile["id"];
   readonly stage: "foundation" | "levels" | "checks" | "done";
-  /** The next level of the design to build. */
+  /** The next level of the design to build (session 14's order); `built` says which are done. */
   readonly level: number;
+  /** Design levels that are made (their indexes); levels are made side by side (session 14b). */
+  readonly built?: readonly number[];
+  /**
+   * What the look check said before a kid could play the game so far, and a hash of the pictures
+   * it was about: once those change, it is asked again.
+   */
+  readonly firstLook?: { readonly verdict: Verdict; readonly art: string };
   readonly draft: Draft | null;
   /** Design levels that were dropped (their indexes). */
   readonly dropped: readonly number[];
@@ -117,6 +148,22 @@ export interface BuildResult {
   readonly pictures: readonly string[];
 }
 
+/** The game so far: a whole, valid package holding the levels that are done. */
+export interface Preview {
+  readonly bundle: Bundle;
+  readonly levels: readonly string[];
+  readonly of: number;
+  /**
+   * The look check's verdict on its first level, or null when nobody looked. A kid may play a
+   * preview only with a verdict that found nothing unsuitable (the shell holds it to that).
+   */
+  readonly look: Verdict | null;
+}
+
+/** Whether a kid may play a preview without a grown-up having looked (the same rule everywhere). */
+export const kidMayPreview = (look: Verdict | null): boolean =>
+  look !== null && Array.isArray(look.unsuitable) && look.unsuitable.length === 0;
+
 export interface BuildOptions {
   readonly design: Design;
   readonly mode: Mode;
@@ -124,6 +171,7 @@ export interface BuildOptions {
   readonly checkpoint?: BuildCheckpoint;
   readonly onEvent?: (event: MakeEvent) => void;
   readonly onCheckpoint?: (checkpoint: BuildCheckpoint) => void;
+  readonly onPreview?: (preview: Preview) => void;
   readonly signal?: AbortSignal;
   /** Fingerprints of the other games made on this console (the reference games are always in). */
   readonly others?: readonly Fingerprint[];
@@ -239,7 +287,7 @@ function failedRun(run: RunResult, spent: Cost, what: string): never {
 // ---- the build ---------------------------------------------------------------------------------
 
 export function familyOf(design: Design): FamilyAdapter {
-  const f = FAMILY_ADAPTERS[design.family];
+  const f = adapterFor(design);
   if (!f)
     throw new AiError("invalid-after-retries", `Forge can't make ${design.family} games yet.`);
   return f;
@@ -249,12 +297,13 @@ export function firstDraft(design: Design, mode: Mode, family: FamilyAdapter): D
   const draft = newDraft({
     id: idFromTitle(design.title),
     family: family.family,
-    dimension: DIMENSION[design.family],
+    dimension: dimensionOf(design),
     library: family.library,
     mode,
     content: design.content,
   });
   draft.text["game.title"] = design.title;
+  family.skeleton?.(design, draft);
   return draft;
 }
 
@@ -311,7 +360,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
   const { design, mode, profile, signal } = options;
   const family = familyOf(design);
   const started = stamp(deps);
-  const stable = buildInstructions(family);
+  const own = family.ownCode === true;
   const extra = modeNote(mode);
 
   let cp: BuildCheckpoint = options.checkpoint ?? {
@@ -338,7 +387,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
   const record = (r: StepRecord) =>
     save({ steps: [...cp.steps, r], cost: addCost(cp.cost, r.cost) });
   const cancelled = () => {
-    if (signal?.aborted) throw new AiError("over-budget", "The build was cancelled.", cp.cost);
+    if (stop.aborted) throw new AiError("over-budget", "The build was cancelled.", cp.cost);
   };
   const overTime = () => (stamp(deps) - started) / 1000 > profile.maxJobSeconds;
   if (options.checkpoint) emit({ kind: "resumed" });
@@ -354,7 +403,25 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     levelSeconds: profile.levelSeconds,
     flatSubmits: profile.flatSubmits,
     reports: new Map(),
+    ...(design.custom ? { expectFacts: design.custom.facts } : {}),
   });
+  /** Runs tasks side by side; when one fails for good the others are stopped, then it fails. */
+  const halt = new AbortController();
+  const stop = signal ? AbortSignal.any([signal, halt.signal]) : halt.signal;
+  const together = async <T>(jobs: readonly (() => Promise<T>)[]): Promise<T[]> => {
+    let first: { error: unknown } | undefined;
+    const done = await Promise.all(
+      jobs.map((job) =>
+        job().catch((error: unknown) => {
+          first ??= { error };
+          halt.abort();
+          return undefined;
+        }),
+      ),
+    );
+    if (first) throw first.error;
+    return done as T[];
+  };
   const runIn = async (
     name: string,
     step: Step,
@@ -365,11 +432,11 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
   ) => {
     cancelled();
     const { run, record: r } = await task(deps, name, step, stronger, {
-      system: { stable, extra },
+      system: { stable: buildInstructions(family, step === "art" ? "art" : "code"), extra },
       prompt,
       tools,
       budget: profile.budgets[step],
-      ...(signal ? { signal } : {}),
+      signal: stop,
     });
     const failure = ctx.accepted ? undefined : ctx.lastFailure?.slice(0, 2000);
     record({
@@ -382,8 +449,127 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     return run;
   };
 
-  // 1. foundation
-  if (cp.stage === "foundation") {
+  const built = () => cp.built ?? range(0, cp.level).filter((i) => !cp.dropped.includes(i));
+  const pathOf = (i: number) => family.levelPath(i, design.levels[i]!.id);
+  const total = design.levels.length;
+
+  /** The look check on some pictures of a bundle: a verdict, or why there is none. */
+  const judge = async (
+    bundle: Bundle,
+    levels: readonly string[],
+    count: number,
+    facts: Readonly<Record<string, unknown>>,
+  ): Promise<{ verdict: Verdict | null; pictures: string[] }> => {
+    const shots = shotsFor(levels, count);
+    const taken = await deps.snapshotter!.shoot(bundle, shots).catch(() => []);
+    if (taken.length === 0) return { verdict: null, pictures: [] };
+    cancelled();
+    const state: { verdict?: Verdict } = {};
+    const { run, record: r } = await task(deps, "look", "look", false, {
+      system: { stable: designInstructions(), extra },
+      prompt: judgePrompt(options.request ?? design.premise, design, mode, facts, shots),
+      images: taken,
+      tools: judgeTools(state),
+      budget: profile.budgets.look,
+      signal: stop,
+    });
+    record({ ...r, ok: state.verdict !== undefined });
+    if (run.end === "refused") throw new AiError("refused", "The AI declined to look.", cp.cost);
+    return { verdict: state.verdict ?? null, pictures: taken };
+  };
+  const canLook = deps.snapshotter !== undefined && deps.vision !== false;
+
+  /**
+   * Hands out the game so far. In kid mode the first level is looked at first, once; with no
+   * verdict, or one that found something unsuitable, the preview says so and waits for an adult.
+   */
+  let handedOut = false;
+  let previews: Promise<void> = Promise.resolve();
+  const preview = (): Promise<void> => {
+    previews = previews.then(async () => {
+      const draft = cp.draft;
+      if (!draft || cancelledNow()) return;
+      const ready = await assemble(draft, design, family);
+      if (!ready.bundle) return;
+      const levels = levelFiles(draft, family.levelSchema).map(([p]) => levelIdOf(p));
+      // a game starts at its first level: nothing is handed out until that one is settled
+      if (!draft.files[pathOf(0)] && !cp.dropped.includes(0)) return;
+      const art = artPrint(draft);
+      if (mode === "kid" && cp.firstLook?.art !== art && canLook) {
+        const seen = await judge(ready.bundle, levels.slice(0, 1), 1, {});
+        if (seen.verdict) save({ firstLook: { verdict: seen.verdict, art } });
+      }
+      const look = cp.firstLook?.art === art ? cp.firstLook.verdict : null;
+      const ok = mode === "adult" || kidMayPreview(look);
+      options.onPreview?.({ bundle: ready.bundle, levels, of: total, look });
+      if (ok && !handedOut) {
+        handedOut = true;
+        emit({ kind: "first-level-playable" });
+      }
+      emit({ kind: "preview", levels: levels.length, of: total, ok });
+    });
+    return previews;
+  };
+  const cancelledNow = () => stop.aborted;
+
+  // 1. the first slice: a game of its own has its rules and its art made side by side; a family
+  // game has its foundation laid first
+  if (cp.stage === "foundation" && own) {
+    emit({ kind: "foundation" });
+    const base = cp.draft ? cloneDraft(cp.draft) : firstDraft(design, mode, family);
+    const artPaths = new Set(family.foundation.map((f) => f.path));
+    const path = pathOf(0);
+    emit({ kind: "level", n: 1, of: total, name: design.levels[0]!.name });
+
+    const core = async (): Promise<Draft> => {
+      let draft = cloneDraft(base);
+      let failure: string | undefined;
+      for (const stronger of [false, true]) {
+        const ctx = context(
+          draft,
+          (p) =>
+            p === path ||
+            p.startsWith("src/") ||
+            (!artPaths.has(p) && family.extraData?.(p) === "custom.data"),
+        );
+        const run = await runIn(
+          "core",
+          "core",
+          stronger,
+          ctx,
+          corePrompt(design, family, path, failure),
+          [...buildTools(ctx), ...coreTools(ctx, path)],
+        );
+        if (ctx.accepted) return ctx.draft;
+        if (ctx.blocked && mode === "kid" && stronger)
+          throw new AiError(
+            "blocked",
+            `The game's text was stopped by the safety filter: ${ctx.blocked.join(", ")}`,
+            cp.cost,
+          );
+        if (stronger) failedRun(run, cp.cost, "The game's first level did not come together");
+        draft = ctx.draft; // the second try carries on from what is there
+        failure = ctx.lastFailure?.slice(0, 2000) ?? "it was not finished";
+      }
+      return draft;
+    };
+    const art = async (): Promise<Draft> => {
+      const ctx = context(cloneDraft(base), (p) => artPaths.has(p));
+      await runIn(
+        "art",
+        "art",
+        false,
+        ctx,
+        artPrompt(design, family, artLeft(ctx.draft)),
+        artTools(ctx),
+      );
+      return ctx.draft; // what is not drawn yet stays on the list
+    };
+    const [rules, drawn] = (await together([core, art])) as [Draft, Draft];
+    save({ stage: "levels", draft: joinDrafts(base, [drawn, rules]), level: 1, built: [0] });
+    emit({ kind: "level-ready", n: 1, of: total });
+    await preview();
+  } else if (cp.stage === "foundation") {
     emit({ kind: "foundation" });
     let done: Draft | null = null;
     for (const stronger of [false, true]) {
@@ -411,57 +597,121 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
         );
       if (stronger) failedRun(run, cp.cost, "The game's foundation did not come together");
     }
-    save({ stage: "levels", draft: done, level: 0 });
+    save({ stage: "levels", draft: done, level: 0, built: [] });
   }
 
-  // 2. one task per level
+  // 2. the other levels, several at once where they don't depend on each other
   if (cp.stage === "levels") {
-    const total = design.levels.length;
-    for (let i = cp.level; i < total; i++) {
-      cancelled();
-      if (overTime() && keptLevels(cp, family) >= family.minLevels) {
-        save({ dropped: [...cp.dropped, ...range(i, total)], level: total });
-        break;
-      }
+    const codeRequests: { index: number; level: string; change: string }[] = [];
+    const tried = new Map<number, string>();
+
+    const makeLevel = async (i: number): Promise<void> => {
       const level = design.levels[i]!;
-      const path = family.levelPath(i, level.id);
-      const previous = levelFiles(cp.draft!, family.levelSchema).at(-1)?.[0] ?? null;
-      const nextLevel = design.levels[i + 1];
-      const links = family.levelLinks?.(
-        previous,
-        path,
-        nextLevel ? family.levelPath(i + 1, nextLevel.id) : null,
-      );
+      const path = pathOf(i);
       emit({ kind: "level", n: i + 1, of: total, name: level.name });
-      let accepted: Draft | null = null;
-      for (let attempt = 0; attempt < 2 && !accepted; attempt++) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const base = cp.draft!;
+        const previous = levelFiles(base, family.levelSchema).at(-1)?.[0] ?? null;
+        const nextLevel = design.levels[i + 1];
+        const links = family.levelLinks?.(previous, path, nextLevel ? pathOf(i + 1) : null);
         const ctx = context(
-          cloneDraft(cp.draft!),
+          cloneDraft(base),
           (p) =>
             p === path ||
-            (family.linksPrevious === true && p === previous) ||
-            family.foundation.some((f) => f.path === p && f.schema !== "style2d"),
+            (!own &&
+              ((family.linksPrevious === true && p === previous) ||
+                family.foundation.some((f) => f.path === p && f.schema !== "style2d"))),
         );
         await runIn(
           `level ${i + 1}`,
           "level",
           attempt > 0,
           ctx,
-          levelPrompt(design, level, i, path, ctx.draft, family, links),
-          [...buildTools(ctx), ...levelTools(ctx, path)],
+          own
+            ? ownLevelPrompt(design, level, i, path, ctx.draft, family, tried.get(i))
+            : levelPrompt(design, level, i, path, ctx.draft, family, links),
+          [
+            ...buildTools(ctx).filter(
+              (t) => !own || !["write_code", "patch_code", "need_art"].includes(t.name),
+            ),
+            ...levelTools(ctx, path),
+          ],
         );
-        if (ctx.accepted) accepted = ctx.draft;
+        if (ctx.accepted) {
+          // other levels may have been finished meanwhile: join this one to the game as it is now
+          save({
+            draft: joinDrafts(base, [cp.draft!, ctx.draft]),
+            built: [...built(), i].sort((a, b) => a - b),
+            level: Math.max(cp.level, i + 1),
+          });
+          emit({ kind: "level-ready", n: i + 1, of: total });
+          void preview().catch(() => undefined);
+          return;
+        }
+        if (ctx.needsCode && !codeRequests.some((r) => r.index === i)) {
+          codeRequests.push({ index: i, level: levelIdOf(path), change: ctx.needsCode });
+          return;
+        }
+        tried.set(i, ctx.lastFailure?.slice(0, 1500) ?? "it was not finished");
       }
-      if (accepted) {
-        const first = keptLevels(cp, family) === 0;
-        save({ draft: accepted, level: i + 1 });
-        emit({ kind: "level-ready", n: i + 1, of: total });
-        if (first) emit({ kind: "first-level-playable" });
-      } else {
-        save({ dropped: [...cp.dropped, i], level: i + 1 });
-        emit({ kind: "level-dropped", n: i + 1, of: total });
-      }
+      save({ dropped: [...cp.dropped, i], level: Math.max(cp.level, i + 1) });
+      emit({ kind: "level-dropped", n: i + 1, of: total });
+    };
+
+    /** Stand-ins left over from the slice, or asked for by the rules task. */
+    const drawRest = async (): Promise<void> => {
+      const base = cp.draft!;
+      const left = artLeft(base);
+      if (!left.length) return;
+      const ctx = context(cloneDraft(base), (p) => family.foundation.some((f) => f.path === p));
+      await runIn("art (rest)", "art", false, ctx, artPrompt(design, family, left), artTools(ctx));
+      save({ draft: joinDrafts(base, [cp.draft!, ctx.draft]) });
+    };
+
+    const runLevels = async (wanted: readonly number[], extra: (() => Promise<void>)[] = []) => {
+      const jobs: (() => Promise<void>)[] = [
+        ...extra,
+        ...wanted.map((i) => async () => {
+          if (overTime() && built().length >= family.minLevels) {
+            save({ dropped: [...cp.dropped, i], level: Math.max(cp.level, i + 1) });
+            emit({ kind: "level-dropped", n: i + 1, of: total });
+            return;
+          }
+          await makeLevel(i);
+        }),
+      ];
+      const lanes = family.linksPrevious ? 1 : Math.max(1, profile.parallel);
+      const worker = async () => {
+        for (let job = jobs.shift(); job; job = jobs.shift()) {
+          cancelled();
+          await job();
+        }
+      };
+      await together(Array.from({ length: lanes }, () => worker));
+    };
+
+    const left = () =>
+      range(0, total).filter((i) => !built().includes(i) && !cp.dropped.includes(i));
+    await runLevels(left(), own ? [drawRest] : []);
+
+    if (codeRequests.length) {
+      // the code is changed once, with every request together, and those levels are tried again
+      emit({ kind: "code" });
+      const ctx = context(
+        cloneDraft(cp.draft!),
+        (p) => p.startsWith("src/") || (p in cp.draft!.files && !p.startsWith("data/levels/")),
+      );
+      await runIn("code", "fix", false, ctx, codeFixPrompt(design, ctx.draft, codeRequests), [
+        ...buildTools(ctx),
+        ...fixTools(
+          ctx,
+          levelFiles(ctx.draft, family.levelSchema).map(([p]) => levelIdOf(p)),
+        ),
+      ]);
+      if (ctx.accepted) save({ draft: ctx.draft });
+      await runLevels(left());
     }
+    await previews.catch(() => undefined);
     if (keptLevels(cp, family) < family.minLevels)
       throw new AiError(
         "invalid-after-retries",
@@ -472,7 +722,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
   }
 
   // 3. whole-game checks and the look check, with capped fix rounds
-  const lookable = deps.snapshotter !== undefined && deps.vision !== false && profile.shots > 0;
+  const lookable = canLook && profile.shots > 0;
   let verdict: Verdict | null = null;
   let lookWarnings: string[] = [];
   let pictures: string[] = [];
@@ -493,35 +743,18 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     if (checked.problems.length === 0 && checked.bundle && lookable) {
       emit({ kind: "looking" });
       const levels = levelFiles(cp.draft!, family.levelSchema).map(([p]) => levelIdOf(p));
-      const shots = shotsFor(levels, profile.shots);
-      pictures = await deps.snapshotter!.shoot(checked.bundle, shots).catch(() => []);
-      const state: { verdict?: Verdict } = {};
-      if (pictures.length === 0) {
-        verdict = null;
+      const seen = await judge(
+        checked.bundle,
+        levels,
+        profile.shots,
+        checked.reports[0]?.facts ?? {},
+      );
+      pictures = seen.pictures;
+      verdict = seen.verdict;
+      if (pictures.length === 0)
         lookWarnings = ["no pictures could be taken, so the look was not checked"];
-      } else {
-        cancelled();
-        const { run, record: r } = await task(deps, "look", "look", false, {
-          system: { stable: designInstructions(), extra },
-          prompt: judgePrompt(
-            options.request ?? design.premise,
-            design,
-            mode,
-            checked.reports[0]?.facts ?? {},
-            shots,
-          ),
-          images: pictures,
-          tools: judgeTools(state),
-          budget: profile.budgets.look,
-          ...(signal ? { signal } : {}),
-        });
-        record({ ...r, ok: state.verdict !== undefined });
-        if (run.end === "refused")
-          throw new AiError("refused", "The AI declined to look.", cp.cost);
-        verdict = state.verdict ?? null;
-      }
       if (verdict) {
-        const found = verdictFindings(verdict, mode);
+        const found = verdictFindings(verdict, mode, own);
         lookProblems = found.problems;
         lookWarnings = found.warnings;
       }
@@ -564,14 +797,30 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     const lookRound = lookProblems.length > 0 && !cp.lookFixed;
     if ((cp.fixRound < profile.fixRounds || lookRound) && !overTime()) {
       emit({ kind: "fixing", round: cp.fixRound + 1 });
-      const ctx = context(cloneDraft(cp.draft!), (p) => p in cp.draft!.files || p === ENTRY);
+      const ctx = context(
+        cloneDraft(cp.draft!),
+        (p) => p in cp.draft!.files || p === ENTRY || (own && p.startsWith("src/")),
+      );
       await runIn(
         `fix ${cp.fixRound + 1}`,
         "fix",
         cp.fixRound > 0,
         ctx,
-        fixPrompt(design, ctx.draft, family, [...checked.problems, ...lookProblems]),
-        [...buildTools(ctx), ...fixTools(ctx, checked.failingLevels)],
+        (own ? ownFixPrompt : fixPrompt)(design, ctx.draft, family, [
+          ...checked.problems,
+          ...lookProblems,
+        ]),
+        [
+          ...buildTools(ctx),
+          ...(own ? artTools(ctx).filter((t) => t.name === "write_art") : []),
+          // a change to a game's own code can break any level, so all of them are played again
+          ...fixTools(
+            ctx,
+            own
+              ? levelFiles(ctx.draft, family.levelSchema).map(([p]) => levelIdOf(p))
+              : checked.failingLevels,
+          ),
+        ],
       );
       save({
         fixRound: cp.fixRound + 1,
@@ -605,6 +854,16 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     );
   }
 }
+
+/** A hash of everything that decides how a game looks. */
+const artPrint = (draft: Draft): string =>
+  hash(
+    JSON.stringify(
+      Object.entries(draft.files)
+        .filter(([, f]) => ART_SCHEMAS.has(f.schema))
+        .sort(([a], [b]) => (a < b ? -1 : 1)),
+    ),
+  );
 
 const range = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => from + i);
 
@@ -649,6 +908,7 @@ export async function wholeGame(
     levels: levelFiles(draft, family.levelSchema).map(([p]) => levelIdOf(p)),
     gentle: mode === "kid",
     maxSeconds: profile.levelSeconds,
+    ...(design.custom ? { expectFacts: design.custom.facts } : {}),
   });
   if (report.error)
     return {
@@ -670,11 +930,11 @@ export async function wholeGame(
       );
     }
     for (const f of r.findings)
-      if (f.kind === "flat" && !profile.flatBlocks)
-        warnings.push(`level ${r.level}: flat: ${f.detail}`);
+      if (!blocking.includes(f)) warnings.push(`level ${r.level}: ${f.kind}: ${f.detail}`);
   }
   const facts = factsProblems(design, report.reports, dropped);
   warnings.push(...facts.warnings);
+  for (const i of artLeft(draft)) warnings.push(`${i.kind} ${i.id} is still a plain stand-in`);
   const copies = varietyFindings(fingerprint(built.bundle), [
     ...(REFERENCE_PRINTS as Fingerprint[]),
     ...others,

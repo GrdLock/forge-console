@@ -87,6 +87,7 @@ export function agentSdkRunner(options: AgentSdkOptions = {}): Runner {
             cwd,
             env: subscriptionEnv(),
             ...(options.model ? { model: options.model } : {}),
+            ...(req.effort ? { effort: req.effort } : {}),
           },
         });
         for await (const message of messages) {

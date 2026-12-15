@@ -15,6 +15,7 @@ import { screenText } from "../safety/filter.ts";
 import type { Mode, ToolDef } from "../types.ts";
 import { assemble, missingFor } from "./assemble.ts";
 import type { Design } from "./design.ts";
+import { ART_FILES, ART_KINDS, type ArtKind, addStandIn, artLeft, storeArt } from "./art.ts";
 import { type Draft, ENTRY } from "./draft.ts";
 import type { FamilyAdapter } from "./families/types.ts";
 import { levelIdOf } from "./families/types.ts";
@@ -44,6 +45,10 @@ export interface BuildContext {
   blocked?: string[];
   /** The last check that failed, for the step's record. */
   lastFailure?: string;
+  /** Facts every level must report (a game of its own names them in its design). */
+  readonly expectFacts?: readonly string[];
+  /** What a level needs from the code that the code can't do (`needs_code`). */
+  needsCode?: string;
 }
 
 const ok = (content: string) => ({ content });
@@ -66,7 +71,7 @@ export function schemaFor(family: FamilyAdapter, path: string): string | null {
     /^[a-z0-9][a-z0-9._-]{0,39}\.json$/.test(path.slice(levelDir.length))
   )
     return family.levelSchema;
-  return null;
+  return family.extraData?.(path) ?? null;
 }
 
 /** Checks one data file on its own: schema, no sentences, kid mode's picture rule. */
@@ -98,7 +103,7 @@ export function playtestText(report: PlaytestReport, flatBlocks: boolean): strin
       const blocking = blockingFindings(r, flatBlocks);
       const head = `Level ${r.level}: ${r.won ? `the bot finished it in ${r.seconds} s` : "the bot did not finish it"}${blocking.length ? "" : " (accepted)"}`;
       const findings = r.findings.map(
-        (f) => `- ${f.kind}${f.kind === "flat" && !flatBlocks ? " (a warning)" : ""}: ${f.detail}`,
+        (f) => `- ${f.kind}${blocking.includes(f) ? "" : " (a warning)"}: ${f.detail}`,
       );
       const loose = `Without the assist the bot ${r.unassisted.won ? "also finished" : "did not finish"} (hurt ${r.unassisted.hurt} times).`;
       const depth = r.depth
@@ -107,7 +112,13 @@ export function playtestText(report: PlaytestReport, flatBlocks: boolean): strin
             .map(([k, v]) => `${k} ${Array.isArray(v) ? v.join("/") || "-" : String(v)}`)
             .join(", ")}`
         : "";
-      return [head, ...findings, loose, depth].filter(Boolean).join("\n");
+      const facts = r.general
+        ? `The game says: ${Object.entries(r.facts)
+            .slice(0, 12)
+            .map(([k, v]) => `${k} ${String(v)}`)
+            .join(", ")}.`
+        : "";
+      return [head, ...findings, loose, depth, facts].filter(Boolean).join("\n");
     })
     .join("\n\n");
 }
@@ -232,32 +243,63 @@ export function buildTools(ctx: BuildContext): ToolDef[] {
     name: "write_code",
     description:
       "Write a code module (TypeScript). It is checked at once: imports only forge:lib and the game's own modules, string literals only text keys or short ids, and a type check against the library.",
-    input: { path: z.string().regex(/^src\/[a-z0-9-]+\.ts$/), source: z.string().max(20000) },
+    input: { path: z.string().regex(/^src\/[a-z0-9-]+\.ts$/), source: z.string().max(60000) },
     run({ path, source }) {
       const p = path as string;
       if (!ctx.writable(p) && p !== ENTRY) return err(`This task doesn't write ${p}.`);
-      const sources = { ...ctx.draft.sources, [p]: source as string };
-      const found = staticCheck(sources, {
-        textKeys: new Set(Object.keys(ctx.draft.text)),
-        mode: "source",
-      });
-      if (found.length)
-        return err(
-          found
-            .slice(0, 8)
-            .map((f) => `- ${f.file}:${f.line}: ${f.message}`)
-            .join("\n"),
-        );
-      const types = typecheckModules(sources);
-      if (types.length)
-        return err(
-          types
-            .slice(0, 8)
-            .map((t) => `- ${t.file}:${t.line}: ${t.message}`)
-            .join("\n"),
-        );
-      ctx.draft.sources[p] = source as string;
-      return ok(`Stored ${p}.`);
+      return storeCode(ctx, p, source as string);
+    },
+  };
+
+  const patchCode: ToolDef = {
+    name: "patch_code",
+    description:
+      "Change a code module by replacing exact pieces of it, then check it as write_code does. Each `find` must appear exactly once. Much quicker than writing the module again.",
+    input: {
+      path: z.string().regex(/^src\/[a-z0-9-]+\.ts$/),
+      edits: z
+        .array(z.object({ find: z.string().min(1).max(8000), replace: z.string().max(20000) }))
+        .min(1)
+        .max(40),
+    },
+    run({ path, edits }) {
+      const p = path as string;
+      const before = ctx.draft.sources[p];
+      if (before === undefined) return err(`No module ${p}.`);
+      let source: string = before;
+      if (!ctx.writable(p) && p !== ENTRY) return err(`This task doesn't write ${p}.`);
+      const list = edits as { find: string; replace: string }[];
+      for (const [i, e] of list.entries()) {
+        const parts: string[] = source.split(e.find);
+        if (parts.length !== 2)
+          return err(
+            `Edit ${i + 1}: the text to find appears ${parts.length - 1} times in ${p}; nothing was changed.`,
+          );
+        source = parts.join(e.replace);
+      }
+      return storeCode(ctx, p, source);
+    },
+  };
+
+  const needArt: ToolDef = {
+    name: "need_art",
+    description: `Add an id the ids sheet lacks (kinds: ${ART_KINDS.join(", ")}). A plain stand-in is there at once, so you can use the id; it is drawn later from what you say.`,
+    input: {
+      kind: z.enum(ART_KINDS),
+      id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,31}$/),
+      what: z.string().min(3).max(200).describe("What it looks or sounds like"),
+      w: z.number().min(0.1).max(60).optional().describe("Width: tiles (looks), metres (models)"),
+      h: z.number().min(0.1).max(60).optional(),
+      d: z.number().min(0.1).max(60).optional(),
+    },
+    run(args) {
+      const item = args as unknown as Parameters<typeof addStandIn>[1];
+      const screened = screenText(item.what, ctx.mode);
+      if (!screened.allowed)
+        return err(`Not allowed in ${ctx.mode} mode (${screened.reasons.join(", ")}).`);
+      return addStandIn(ctx.draft, item, ctx.design.style.palette)
+        ? ok(`Added ${item.kind} ${item.id}.`)
+        : ok(`${item.kind} ${item.id} is already there.`);
     },
   };
 
@@ -314,8 +356,133 @@ export function buildTools(ctx: BuildContext): ToolDef[] {
     patchData,
     writeText,
     writeCode,
-    missing,
-    getExample,
+    patchCode,
+    ...(ctx.family.ownCode ? [needArt] : [missing]),
+    ...(examples.length ? [getExample] : []),
+  ];
+}
+
+/** Checks a module with the rest of the code and stores it: imports, strings, types. */
+function storeCode(ctx: BuildContext, p: string, source: string): { content: string } {
+  const sources = { ...ctx.draft.sources, [p]: source };
+  const found = staticCheck(sources, {
+    textKeys: new Set(Object.keys(ctx.draft.text)),
+    mode: "source",
+  });
+  const problems = found.length
+    ? found.map((f) => `- ${f.file}:${f.line}: ${f.message}`)
+    : typecheckModules(sources).map((t) => `- ${t.file}:${t.line}: ${t.message}`);
+  if (!problems.length) {
+    ctx.draft.sources[p] = source;
+    return ok(`Stored ${p}.`);
+  }
+  if (!ctx.family.ownCode) return err(problems.slice(0, 8).join("\n"));
+  // a long module is kept as it is, so the next call can patch it instead of sending it all again
+  ctx.draft.sources[p] = source;
+  return err(
+    `Stored ${p}, but it doesn't pass its checks yet (fix it with patch_code):\n${problems.slice(0, 16).join("\n")}`,
+  );
+}
+
+/** One entry of an art file, checked on its own. */
+function artProblem(kind: ArtKind, id: string, entry: unknown, mode: Mode): string | null {
+  const { path, schema } = ART_FILES[kind];
+  return dataProblems(schema, { [id]: entry }, mode, `${path} ${id}`)[0] ?? null;
+}
+
+/** The art task's tools: entries of the sheet, stored one by one, so one mistake costs one entry. */
+export function artTools(ctx: BuildContext): ToolDef[] {
+  const kinds = ART_KINDS.filter((k) =>
+    ctx.family.foundation.some((f) => f.path === ART_FILES[k].path),
+  );
+  const leftText = () => {
+    const left = artLeft(ctx.draft);
+    return left.length
+      ? `Still to do: ${left.map((i) => `${i.kind} ${i.id}`).join(", ")}.`
+      : "Everything in the sheet is done.";
+  };
+  return [
+    {
+      name: "write_art",
+      description: `Write entries of one kind (${kinds.join(", ")}): an object of id to entry, in that kind's schema. Good entries are stored and bad ones come back with the reason. Send every entry of a kind in one call, and several kinds side by side.`,
+      input: {
+        kind: z.enum(ART_KINDS),
+        entries: z.record(z.string(), z.unknown()),
+      },
+      run({ kind, entries }) {
+        const k = kind as ArtKind;
+        if (!kinds.includes(k)) return err(`This game has no ${k}.`);
+        const good: Record<string, unknown> = {};
+        const bad: string[] = [];
+        for (const [id, entry] of Object.entries(entries as Record<string, unknown>)) {
+          const problem = artProblem(k, id, entry, ctx.mode);
+          if (problem) bad.push(problem);
+          else good[id] = entry;
+        }
+        storeArt(ctx.draft, k, good);
+        const head = `Stored ${Object.keys(good).length} of ${k}.`;
+        if (bad.length) return err(`${head} Not stored:\n${bad.join("\n")}\n${leftText()}`);
+        return ok(`${head} ${leftText()}`);
+      },
+    },
+    ...buildTools(ctx).filter((t) =>
+      ["write_data", "patch_data", "read_file", "read_guide"].includes(t.name),
+    ),
+    {
+      name: "submit_art",
+      description: "Finish the art task. It is accepted when every id in the sheet is done.",
+      input: {},
+      run() {
+        const left = artLeft(ctx.draft);
+        if (left.length) {
+          ctx.lastFailure = leftText();
+          return err(`Not accepted. ${leftText()}`);
+        }
+        ctx.accepted = true;
+        return { content: 'Accepted. You are done; reply with "done".', done: true };
+      },
+    },
+  ];
+}
+
+/** The core task's tools: the rules and the first level, tried as often as needed. */
+export function coreTools(ctx: BuildContext, path: string): ToolDef[] {
+  const id = levelIdOf(path);
+  const ready = (): string | null =>
+    !ctx.draft.files[path]
+      ? `Write ${path} first.`
+      : ctx.draft.sources[ENTRY] === undefined
+        ? `Write ${ENTRY} first.`
+        : null;
+  const missingText = () => missingFor(ctx.draft, ctx.family);
+  return [
+    {
+      name: "try_game",
+      description: `Build the game and have the test bot play ${id}: does it run, can it be won, do the buttons do anything, is it quick enough, does it draw only what it may. Use it as soon as the code is written, and after each fix.`,
+      input: {},
+      async run() {
+        const not = ready();
+        if (not) return err(not);
+        const r = await checkAndPlay(ctx, [id], false);
+        return r.ok ? ok(r.text) : err(r.text);
+      },
+    },
+    {
+      name: "submit_core",
+      description: `Submit the rules and ${id}. It is checked like try_game; if nothing blocks it, the task is done.`,
+      input: {},
+      async run() {
+        const not = ready();
+        if (not) return err(not);
+        const gaps = missingText();
+        if (gaps.length) return err(`Not accepted:\n${gaps.map((g) => `- ${g}`).join("\n")}`);
+        ctx.submits = (ctx.submits ?? 0) + 1;
+        const r = await checkAndPlay(ctx, [id], false);
+        if (!r.ok) return err(`Not accepted.\n${r.text}`);
+        ctx.accepted = true;
+        return { content: `Accepted.\n${r.text}\nYou are done; reply with "done".`, done: true };
+      },
+    },
   ];
 }
 
@@ -341,6 +508,7 @@ async function checkAndPlay(
     levels,
     gentle: ctx.mode === "kid",
     maxSeconds: ctx.levelSeconds,
+    ...(ctx.expectFacts?.length ? { expectFacts: ctx.expectFacts } : {}),
   });
   for (const r of report.reports) ctx.reports.set(r.level, r);
   const ok =
@@ -387,6 +555,20 @@ export function levelTools(ctx: BuildContext, path: string): ToolDef[] {
         return { content: `Accepted.\n${r.text}\nYou are done; reply with "done".`, done: true };
       },
     },
+    ...(ctx.family.ownCode
+      ? [
+          {
+            name: "needs_code",
+            description:
+              "Only when this level can't work as designed without a change to the game's code (a rule it lacks, a bug that stops it): say exactly what must change. The code is changed by another task and you get the level again. This ends the task.",
+            input: { change: z.string().min(10).max(600) },
+            run({ change }: Record<string, unknown>) {
+              ctx.needsCode = change as string;
+              return { content: 'Noted. You are done; reply with "done".', done: true };
+            },
+          } satisfies ToolDef,
+        ]
+      : []),
   ];
 }
 

@@ -8,6 +8,7 @@ import {
   type Bundle,
   type GameInstance,
   type GameUnderTest,
+  type GeneralFindingKind,
   NO_BUTTONS,
   checkFrameScene,
   checkFrameScene3d,
@@ -15,6 +16,7 @@ import {
   checkLevelScene3d,
   playLevel,
   playWithDepth,
+  playtestGeneral,
 } from "@forge/game-lib";
 import { vocabularyFor } from "@forge/game-lib/host";
 
@@ -27,11 +29,16 @@ export interface PlaytestRequest {
   readonly gentle?: boolean;
   /** The pilot's time limit per level, in game seconds. */
   readonly maxSeconds?: number;
+  /** Facts a game of its own must report on every level (its design names them). */
+  readonly expectFacts?: readonly string[];
 }
 
 export interface LevelFinding {
-  readonly kind: "crash" | "unsafe-start" | "unwinnable" | "softlock" | "flat" | "scene";
+  readonly kind:
+    "crash" | "unsafe-start" | "unwinnable" | "softlock" | "flat" | "scene" | GeneralFindingKind;
   readonly detail: string;
+  /** The general playtest's findings say themselves whether they block. */
+  readonly blocks?: boolean;
 }
 
 export interface LevelReport {
@@ -44,6 +51,12 @@ export interface LevelReport {
   readonly unassisted: { readonly won: boolean; readonly hurt: number; readonly seconds: number };
   readonly depth: Readonly<Record<string, unknown>> | null;
   readonly facts: Readonly<Record<string, number | string | boolean>>;
+  /** A game of its own (session 14b): its goal, score and speed. */
+  readonly general?: {
+    readonly goal: string;
+    readonly score: number;
+    readonly stepMs: { readonly p95: number; readonly max: number };
+  };
 }
 
 export interface PlaytestReport {
@@ -67,6 +80,8 @@ export function playtestGame(instanceFor: InstanceFor, request: PlaytestRequest)
     if (is3d) return (level ? checkLevelScene3d : checkFrameScene3d)(scene, vocab).faults;
     return (level ? checkLevelScene : checkFrameScene)(scene, vocab).faults;
   };
+
+  if (bundle.manifest.family === "custom") return playOwn(instanceFor, request, faultsOf);
 
   let assisted: GameInstance;
   let plain: GameInstance;
@@ -97,6 +112,72 @@ export function playtestGame(instanceFor: InstanceFor, request: PlaytestRequest)
       facts: {},
     });
   return { levels, reports };
+}
+
+/**
+ * The wall-clock limits for a step of a game of its own, in ms. The budget is 2 ms at the 95th
+ * percentile on a quiet PC; made games are checked while other work runs, so it is judged here
+ * with room, and the plain figure is in the report.
+ */
+const SLOW_P95_MS = 4;
+const SLOW_MAX_MS = 120;
+
+/** A game of its own (session 14b): the general playtest, as one report per level. */
+function playOwn(
+  instanceFor: InstanceFor,
+  request: PlaytestRequest,
+  faultsOf: (scene: unknown, level: boolean) => readonly string[],
+): PlaytestReport {
+  let game: GameInstance;
+  try {
+    game = instanceFor(false);
+  } catch (e) {
+    return { levels: [], reports: [], error: `the game did not start: ${message(e)}` };
+  }
+  const report = playtestGeneral(game, {
+    faultsOf,
+    now: () => performance.now(),
+    slowP95: SLOW_P95_MS,
+    slowMax: SLOW_MAX_MS,
+    maxSeconds: request.maxSeconds ?? 240,
+    ...(request.seed !== undefined ? { seed: request.seed } : {}),
+    ...(request.levels ? { levels: request.levels } : {}),
+    ...(request.expectFacts ? { expectFacts: request.expectFacts } : {}),
+  });
+  const reports: LevelReport[] = report.reports.map((r) => ({
+    level: r.level,
+    won: r.won,
+    seconds: r.seconds,
+    findings: r.findings,
+    unassisted: {
+      won: r.unassisted.won,
+      hurt: r.unassisted.hurt,
+      seconds: r.unassisted.seconds,
+    },
+    depth: null,
+    facts: r.facts,
+    general: { goal: r.goal, score: r.score, stepMs: r.stepMs },
+  }));
+  for (const level of request.levels ?? [])
+    if (!report.levels.includes(level))
+      reports.push({
+        level,
+        won: false,
+        seconds: 0,
+        findings: [
+          {
+            kind: "crash",
+            detail: `the game has no level "${level}": list it in defineGame's levels, and write its data file`,
+          },
+        ],
+        unassisted: { won: false, hurt: 0, seconds: 0 },
+        depth: null,
+        facts: {},
+      });
+  const last = reports.at(-1);
+  if (last && report.findings.length)
+    reports[reports.length - 1] = { ...last, findings: [...last.findings, ...report.findings] };
+  return { levels: report.levels, reports, ...(report.error ? { error: report.error } : {}) };
 }
 
 function playOne(
@@ -170,5 +251,5 @@ function playOne(
 
 /** Findings that stop a level being accepted (`flat` blocks only when `flatBlocks`). */
 export function blockingFindings(report: LevelReport, flatBlocks = false): readonly LevelFinding[] {
-  return report.findings.filter((f) => f.kind !== "flat" || flatBlocks);
+  return report.findings.filter((f) => f.blocks ?? (f.kind !== "flat" || flatBlocks));
 }

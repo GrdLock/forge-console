@@ -18,6 +18,8 @@ export interface Fingerprint {
   readonly signatures: readonly string[];
   /** Hashes of looks, themes, backgrounds and models with real detail, and of style.json. */
   readonly entries: readonly string[];
+  /** A game of its own: hashed runs of its code (session 14b; older prints have none). */
+  readonly code?: readonly string[];
 }
 
 export interface VarietyFinding {
@@ -30,11 +32,14 @@ export const VARIETY_LIMITS = {
   text: 0.3,
   level: 0.4,
   signatureRun: 3,
+  code: 0.4,
   /** Fewest sampled hashes a set needs before its share counts (tiny sets prove nothing). */
   minSet: 12,
 } as const;
 
 const TEXT_SAMPLE = 2; // keep 1 in 2 text shingles
+const CODE_SAMPLE = 4; // keep 1 in 4 code runs
+const CODE_RUN = 8;
 const TILE_SAMPLE = 4; // keep 1 in 4 tile windows
 
 /** FNV-1a, 32 bits, as base-36. */
@@ -104,6 +109,23 @@ function pointRuns(points: readonly (readonly number[])[]): string[] {
   return [...out].sort();
 }
 
+/** Hashed runs of eight tokens of a game's code, with comments and numbers left out. */
+function codeShingles(sources: Readonly<Record<string, string>>): string[] {
+  const out = new Set<string>();
+  for (const source of Object.values(sources)) {
+    const tokens =
+      source
+        .replace(/\/\*[\s\S]*?\*\//g, " ")
+        .replace(/\/\/.*$/gm, " ")
+        .match(/[A-Za-z_$][\w$]*|[^\s\w]/g) ?? [];
+    for (let i = 0; i + CODE_RUN <= tokens.length; i++) {
+      const h = hash(tokens.slice(i, i + CODE_RUN).join(" "));
+      if (keep(h, CODE_SAMPLE)) out.add(h);
+    }
+  }
+  return [...out].sort();
+}
+
 interface LevelLike {
   readonly rows?: readonly string[];
   readonly layout?: unknown;
@@ -117,6 +139,7 @@ const LEVEL_SCHEMAS = new Set([
   "racing.track",
   "adventure.area",
   "shooter.stage",
+  "custom.level",
 ]);
 const ENTRY_SCHEMAS = new Set(["looks", "tiles", "backgrounds", "models", "environments"]);
 
@@ -132,11 +155,15 @@ export function fingerprint(bundle: Bundle): Fingerprint {
       const level = value as LevelLike;
       const id = path.replace(/^.*\//, "").replace(/\.json$/, "");
       levels[id] =
-        level.rows || level.layout
-          ? tileWindows(adventure.areaRows(level as Parameters<typeof adventure.areaRows>[0]))
-          : level.points
-            ? pointRuns(level.points)
-            : [];
+        schema === "custom.level"
+          ? Array.isArray(level.rows) && level.rows.every((r) => typeof r === "string")
+            ? tileWindows(level.rows)
+            : []
+          : level.rows || level.layout
+            ? tileWindows(adventure.areaRows(level as Parameters<typeof adventure.areaRows>[0]))
+            : level.points
+              ? pointRuns(level.points)
+              : [];
       const sig = level.signature ?? level.chapter?.signature;
       if (sig) signatures.push({ order: level.chapter?.order ?? index, sig });
     } else if (schema === "horror.building") {
@@ -160,6 +187,7 @@ export function fingerprint(bundle: Bundle): Fingerprint {
     levels,
     signatures: signatures.sort((a, b) => a.order - b.order).map((s) => s.sig),
     entries: [...entries].sort(),
+    ...(bundle.manifest.family === "custom" ? { code: codeShingles(bundle.sources) } : {}),
   };
 }
 
@@ -213,6 +241,12 @@ export function varietyFindings(
           detail: `${run} levels in a row have the same signatures in the same order as ${other.id}; change the arc`,
         });
     }
+    const code = share(game.code ?? [], new Set(other.code ?? []));
+    if (code !== null && code > VARIETY_LIMITS.code)
+      out.push({
+        against: other.id,
+        detail: `${pct(code)} of the game's code is also in ${other.id}; write your own rules`,
+      });
     const theirEntries = new Set(other.entries);
     const same = game.entries.filter((e) => theirEntries.has(e)).length;
     if (same > 0)

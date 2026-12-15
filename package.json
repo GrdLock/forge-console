@@ -21,6 +21,7 @@
     "schema": "node scripts/write-recipe-schema.ts && prettier --write game-kit/schema",
     "make": "pnpm --filter @forge/ai-service make",
     "make:suite": "pnpm --filter @forge/ai-service make:suite",
+    "make:route": "pnpm --filter @forge/ai-service make:route",
     "benchmark": "pnpm --filter @forge/benchmark benchmark",
     "launcher": "pnpm --filter @forge/shell launcher",
     "simulator": "pnpm --filter @forge/simulator start",
