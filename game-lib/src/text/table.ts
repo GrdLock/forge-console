@@ -15,8 +15,8 @@ export type TextArg = number | { readonly key: string } | { readonly button: Hin
 export const isTextKey = (table: TextTable, key: unknown): key is string =>
   typeof key === "string" && Object.hasOwn(table, key);
 
-/** `{btn:a}` in a text: the name of a button on the input in use. */
-export const BUTTON_TOKEN = /\{btn:([a-z]+)\}/g;
+/** `{btn:a}` in a text (or `{btn:A}`): the name of a button on the input in use. */
+export const BUTTON_TOKEN = /\{btn:([a-z]+)\}/gi;
 
 /**
  * Fills `{0}` with a number, a key's text or a button's name, `{0:time}` with seconds as m:ss,
@@ -30,9 +30,10 @@ export function formatText(
   input: InputKind = "gamepad",
 ): string {
   const names = BUTTON_NAMES[input];
-  const template = (table[key] ?? "").replace(BUTTON_TOKEN, (_, b: string) =>
-    isHintButton(b) ? names[b] : "",
-  );
+  const template = (table[key] ?? "").replace(BUTTON_TOKEN, (_, raw: string) => {
+    const b = raw.toLowerCase();
+    return isHintButton(b) ? names[b] : "";
+  });
   return template.replace(/\{(\d+)(?::(time|s))?\}/g, (_, index: string, format?: string) => {
     const arg = args[Number(index)];
     if (arg === undefined) return "";
@@ -62,7 +63,8 @@ export function textButtonProblems(table: TextTable): string[] {
   const out: string[] = [];
   for (const [key, value] of Object.entries(table)) {
     for (const m of value.matchAll(BUTTON_TOKEN))
-      if (!isHintButton(m[1])) out.push(`text "${key}" names no button: {btn:${m[1]}}`);
+      if (!isHintButton(m[1]!.toLowerCase()))
+        out.push(`text "${key}" names no button: {btn:${m[1]}}`);
     const bare = value.replace(BUTTON_TOKEN, "");
     const lit = LITERAL_BUTTON.exec(bare);
     if (lit)

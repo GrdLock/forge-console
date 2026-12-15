@@ -43,6 +43,8 @@ describe("button names in hints", () => {
     expect(textButtonProblems({ a: "Press B to go back" })[0]).toMatch(/fixed name/);
     expect(textButtonProblems({ a: "Hold A to flutter" })[0]).toMatch(/fixed name/);
     expect(textButtonProblems({ a: "press start" })[0]).toMatch(/fixed name/);
+    expect(textButtonProblems({ a: "Press {btn:B} or {btn:Start}" })).toEqual([]);
+    expect(formatText({ a: "Press {btn:B}" }, "a")).toBe(formatText({ a: "Press {btn:b}" }, "a"));
     expect(textButtonProblems({ a: "Press {btn:zz}" })[0]).toMatch(/names no button/);
     expect(textButtonProblems({ a: "A bird in a tree", b: "Use the map" })).toEqual([]);
   });

@@ -225,11 +225,14 @@ function playOne(
       return {};
     }
   })();
-  const loose = playLevel(plain.test, level, {
-    seed,
-    assist: false,
-    maxSeconds: Math.min(maxSeconds, 120),
-  });
+  // how hard it is only matters once it can be finished at all, and a stuck bot is slow to watch
+  const loose = run.won
+    ? playLevel(plain.test, level, {
+        seed,
+        assist: false,
+        maxSeconds: Math.min(maxSeconds, 120),
+      })
+    : { won: false, hurt: 0, seconds: 0 };
   const findings: LevelFinding[] = [
     ...run.findings.map((f) => ({ kind: f.kind, detail: f.detail })),
     ...[...sceneFaults].map((detail) => ({ kind: "scene" as const, detail })),

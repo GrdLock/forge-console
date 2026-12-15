@@ -121,6 +121,8 @@ export function playWithDepth(
 ): DepthResult {
   const result = playLevel(game, level, { ...options, assist: true });
   const depth = ((): LevelDepth | null => {
+    // measured with more runs of the pilot: worth it only for a level that can be finished
+    if (!result.won) return null;
     try {
       return game.depth?.() ?? null;
     } catch {

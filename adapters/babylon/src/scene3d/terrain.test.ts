@@ -15,6 +15,14 @@ describe("terrain", () => {
     expect(t.mesh.positions.every(Number.isFinite)).toBe(true);
   });
 
+  it("keeps the water below the lowest road, whatever height the data gives it", () => {
+    const water = { color: "#2f9fc8", alpha: 0.8 };
+    const level = (y: number) =>
+      buildTerrain(roads, { ...TEST_ENV, water: { ...water, y } }).waterY!;
+    expect(level(1.2)).toBeCloseTo(level(-0.3));
+    expect(level(-2)).toBeCloseTo(level(1.2) - 1.7);
+  });
+
   it("heightAt is the mesh: at every grid point it is the vertex height", () => {
     const nx = Math.round((t.maxX - t.minX) / t.cell) + 1;
     for (const [i, j] of [

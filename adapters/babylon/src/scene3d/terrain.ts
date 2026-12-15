@@ -255,7 +255,10 @@ export function buildTerrain(
   const c2 = env.ground.color2 ? hexRgb(env.ground.color2) : shade(c1, 1.14);
   const seed = hills?.seed ?? 3;
   const sand: RGB = [0.93, 0.84, 0.6];
-  const waterY = env.water ? lowest + env.water.y : null;
+  // measured from the lowest road, which it never covers, whatever the data says
+  const waterY = env.water
+    ? lowest + (roads.length > 0 ? Math.min(env.water.y, -0.3) : env.water.y)
+    : null;
   const colorAt = (x: number, z: number): RGB => {
     const n = fbm(x / 70 + 31, z / 70 - 17, seed + 5);
     let c = mixRgb(c1, c2, smoothstep(0.3, 0.7, n));
