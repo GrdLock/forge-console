@@ -5,7 +5,7 @@
  */
 import { BUILTIN_MUSIC, BUILTIN_SOUNDS, dataJsonSchemas } from "@forge/game-lib";
 import { type ArtItem, ART_FILES, ART_KINDS, ART_SCHEMAS, artLeft } from "../make/art.ts";
-import type { Design, DesignLevel } from "../make/design.ts";
+import { type Design, type DesignLevel, designJsonSchema } from "../make/design.ts";
 import type { Draft } from "../make/draft.ts";
 import { FAMILY_ADAPTERS, type FamilyAdapter } from "../make/families/index.ts";
 import { controlKeys, customLevelIds } from "../make/families/custom.ts";
@@ -98,7 +98,11 @@ export function designInstructions(): string {
     `## Built-in music\n${BUILTIN_MUSIC.join(", ")}\n\n## Built-in sounds\n${BUILTIN_SOUNDS.join(", ")}`,
     `## Designing a game
 
-Design the whole game before anything is built: a premise, a world, a small original cast, an art style with a palette of five to eight colours and its lettering, and an arc of levels. Each level has a challenge (1 for little kids to 5 hardest), one signature idea it is built around (used four times: safe, then with danger, then mixed with another idea, then a final test), a set piece (a chase, a climb, a timed race, a ride, a boss...) and a twist: what is new in it. The curve rises; each level adds something rather than repeating the last; the last level is a finale. Add one secret. Pick music from the built-in list. Say in "expect" what the request implies the game has, in the family's fact names where you know them (leave it empty if unsure).`,
+Design the whole game before anything is built: a premise, a world, a small original cast, an art style with a palette of five to eight colours and its lettering, and an arc of levels. Each level has a challenge (1 for little kids to 5 hardest), one signature idea it is built around (used four times: safe, then with danger, then mixed with another idea, then a final test), a set piece (a chase, a climb, a timed race, a ride, a boss...) and a twist: what is new in it. The curve rises; each level adds something rather than repeating the last; the last level is a finale. Add one secret. Pick music from the built-in list. Say in "expect" what the request implies the game has, in the family's fact names where you know them (leave it empty if unsure).
+
+propose_design takes the design as one object of exactly this shape (JSON Schema; no other keys, and every text within its maxLength):
+
+${JSON.stringify(designJsonSchema())}`,
   ].join("\n\n");
   return designStable;
 }

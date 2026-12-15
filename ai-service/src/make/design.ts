@@ -25,7 +25,17 @@ export type DesignFamily = (typeof DESIGN_FAMILIES)[number];
 const shortId = z
   .string()
   .regex(/^[a-z][a-z0-9-]{0,23}$/, "lower-case letters, digits and dashes, starting with a letter");
-const words = (max: number) => z.string().trim().min(1).max(max);
+/**
+ * A short text. The design step is told `max`, but nobody counts letters well: a text a little
+ * over is kept (it is only read by the next tasks), and one far over comes back.
+ */
+const words = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(Math.round(max * 1.6))
+    .meta({ maxLength: max });
 const colour = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
 export const designLevelSchema = z
@@ -192,6 +202,13 @@ export const designSchema = z
   })
   .strict();
 export type Design = z.infer<typeof designSchema>;
+
+/** The design's shape as JSON Schema, for the design step's instructions. */
+export const designJsonSchema = (): unknown => {
+  const { $schema: _schema, ...rest } = z.toJSONSchema(designSchema, { io: "input" });
+  void _schema;
+  return rest;
+};
 
 /** Two-dimensional families and three-dimensional ones (a game of its own says which it is). */
 const DIMENSION: Readonly<Record<Exclude<DesignFamily, "custom">, "2d" | "3d">> = {
