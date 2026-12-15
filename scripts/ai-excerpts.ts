@@ -182,6 +182,39 @@ export function excerptsOf(bundle: Bundle): Excerpt[] {
         });
     }
   }
+  if (bundle.manifest.family === "platformer") {
+    // a climb: the tallest level, its fields and a band of its rows, so a level that has to go up
+    // has something to follow (a level built only sideways is flat at the higher challenges)
+    type Lv = { layout?: { width: number; height: number; pieces: { rows: string[] }[] } };
+    const tall = [...(levels("platformer.level") as Lv[])]
+      .filter((l) => l.layout && l.layout.height > l.layout.width)
+      .sort((a, b) => b.layout!.height / b.layout!.width - a.layout!.height / a.layout!.width)[0];
+    const piece = tall?.layout?.pieces[0];
+    if (tall && piece) {
+      const width = piece.rows[0]?.length ?? 1;
+      const band = Math.max(8, Math.floor((MAX * 0.75) / (width + 3)));
+      const from = Math.max(0, Math.floor(piece.rows.length / 2 - band / 2));
+      add(
+        "climb",
+        `a climbing level: ${tall.layout!.width} wide and ${tall.layout!.height} high, the start at the bottom and the goal at the top; ${band} of its rows from the middle, read top to bottom, platforms in reach of a jump (4 rows up at most) zig-zagging between walls`,
+        {
+          ...omit(tall as Record<string, unknown>, [
+            "layout",
+            "signs",
+            "deco",
+            "movers",
+            "wind",
+            "formations",
+          ]),
+          layout: {
+            width: tall.layout!.width,
+            height: tall.layout!.height,
+            pieces: [{ ...piece, rows: piece.rows.slice(from, from + band) }],
+          },
+        },
+      );
+    }
+  }
   if (bundle.manifest.family === "racing") {
     const t = levels("racing.track")[Math.floor(levels("racing.track").length / 2)];
     if (t) add("track", "a track (points cut short)", t);

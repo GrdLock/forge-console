@@ -159,10 +159,17 @@ Build level ${index + 1} of ${design.levels.length}: "${level.name}" (design id 
 
 Use the themes, backgrounds and looks the foundation has. If this level needs a new one (a new place, a boss, a hazard's look), add it with patch_data on that file, keeping everything already there: earlier levels use it.
 
-Depth targets for challenge ${level.challenge}: ${family.depthTargets(level.challenge)}.
+Depth targets for challenge ${level.challenge}: ${family.depthTargets(level.challenge)}.${advice(family, level)}
+
+The level's name and set piece are promises the player sees: build what they name into it (a conveyor hall has conveyors, a flooded hall has water, a boss level has its boss in the arena). The look check compares the finished game's pictures with them.
 
 Build it to the level-design rules: the signature in four beats, routes from challenge 2, a set piece, rest after hard parts, use the height. Then playtest_level, fix what it reports, and submit_level.`;
 }
+
+const advice = (family: FamilyAdapter, level: DesignLevel): string => {
+  const text = family.levelAdvice?.(level);
+  return text ? `\n\n${text}` : "";
+};
 
 export function fixPrompt(
   design: Design,

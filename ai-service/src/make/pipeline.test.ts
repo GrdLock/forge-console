@@ -250,6 +250,46 @@ describe("building a game package", () => {
       expect(result.report.warnings.some((w) => /no clock tower/.test(w))).toBe(true);
     }, 180000);
 
+    it("the look gets a fix round of its own when the others are used up", async () => {
+      const deps = {
+        ...scriptedDeps(
+          {
+            foundation: foundationScript(),
+            level: levelScript(),
+            fix: fixScript,
+            look: () => [
+              ["report_verdict", verdict({ matchesRequest: "no", missing: "no tower" })],
+            ],
+          },
+          inProcessPlaytester(),
+        ),
+        snapshotter: pictures,
+      };
+      const result = await buildGame(deps, {
+        design: testDesign(),
+        mode: "adult",
+        profile: { ...profile, shots: 2, fixRounds: 0 },
+      });
+      expect(deps.runs.filter((r) => r.step === "fix")).toHaveLength(1);
+      expect(result.report.warnings.some((w) => /no tower/.test(w))).toBe(true);
+    }, 180000);
+
+    it("kid mode: a look that only misses the request is kept, with a warning", async () => {
+      const { built } = run(
+        { matchesRequest: "no", missing: "no tower", mismatches: ["Gate: no gate"] },
+        "kid",
+      );
+      const result = await built;
+      expect(result.report.warnings.some((w) => /no gate/.test(w))).toBe(true);
+    }, 180000);
+
+    it("a level that lacks what its name promises goes to a fix round", async () => {
+      const { deps, built } = run({ mismatches: ["Conveyor Hall: no conveyors"] });
+      const result = await built;
+      expect(deps.runs.find((r) => r.step === "fix")!.prompt).toMatch(/no conveyors/);
+      expect(result.report.warnings.some((w) => /no conveyors/.test(w))).toBe(true);
+    }, 180000);
+
     it("kid mode: something unsuitable that stays after the fix rounds stops the game", async () => {
       const { built } = run({ unsuitable: ["a skull"] }, "kid");
       await expect(built).rejects.toThrow(/not suitable for a child/);

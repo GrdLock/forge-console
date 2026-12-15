@@ -83,6 +83,11 @@ export interface BuildCheckpoint {
   /** Design levels that were dropped (their indexes). */
   readonly dropped: readonly number[];
   readonly fixRound: number;
+  /**
+   * Whether a fix round has had the look check's notes. The look check runs only once the other
+   * checks pass, often after the last fix round: it then gets one round of its own.
+   */
+  readonly lookFixed?: boolean;
   readonly cost: Cost;
   readonly steps: readonly StepRecord[];
 }
@@ -513,11 +518,15 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
       }
       // look problems get fix rounds like any other; once those are used up, an adult's game
       // keeps them as warnings, and a kid's game with something unsuitable is not kept
-      if (lookProblems.length && (cp.fixRound >= profile.fixRounds || overTime())) {
-        if (mode === "kid")
+      if (
+        lookProblems.length &&
+        ((cp.fixRound >= profile.fixRounds && cp.lookFixed) || overTime())
+      ) {
+        const unsuitable = lookProblems.filter((p) => p.startsWith("not for a child: "));
+        if (mode === "kid" && unsuitable.length)
           throw new AiError(
             "blocked",
-            `The look check found things not suitable for a child: ${lookProblems.join("; ")}`,
+            `The look check found things not suitable for a child: ${unsuitable.join("; ")}`,
             cp.cost,
           );
         lookWarnings = [...lookWarnings, ...lookProblems];
@@ -543,7 +552,8 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
         },
       };
     }
-    if (cp.fixRound < profile.fixRounds && !overTime()) {
+    const lookRound = lookProblems.length > 0 && !cp.lookFixed;
+    if ((cp.fixRound < profile.fixRounds || lookRound) && !overTime()) {
       emit({ kind: "fixing", round: cp.fixRound + 1 });
       const ctx = context(cloneDraft(cp.draft!), (p) => p in cp.draft!.files || p === ENTRY);
       await runIn(
@@ -554,7 +564,11 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
         fixPrompt(design, ctx.draft, family, [...checked.problems, ...lookProblems]),
         [...buildTools(ctx), ...fixTools(ctx, checked.failingLevels)],
       );
-      save({ fixRound: cp.fixRound + 1, ...(ctx.accepted ? { draft: ctx.draft } : {}) });
+      save({
+        fixRound: cp.fixRound + 1,
+        ...(lookProblems.length ? { lookFixed: true } : {}),
+        ...(ctx.accepted ? { draft: ctx.draft } : {}),
+      });
       continue;
     }
     // out of fix rounds: drop the levels that still fail, if enough are left

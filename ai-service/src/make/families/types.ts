@@ -55,6 +55,8 @@ export interface FamilyAdapter {
   readonly linksPrevious?: boolean;
   /** How a level joins the ones around it, for its task (paths; null at the ends). */
   levelLinks?(previous: string | null, current: string, next: string | null): string;
+  /** A family's extra advice for one level (a climb's example, say), or nothing. */
+  levelAdvice?(level: { name: string; setPiece: string; notes: string; challenge: number }): string;
 }
 
 /** The ids in a draft's data file of a schema (looks, tiles, backgrounds...). */

@@ -37,6 +37,8 @@ export interface Verdict {
   readonly styleWhy: string;
   readonly problems: readonly string[];
   readonly unsuitable: readonly string[];
+  /** Levels whose pictures plainly lack what their name or set piece promises. */
+  readonly mismatches?: readonly string[];
 }
 
 const verdictInput = {
@@ -53,6 +55,13 @@ const verdictInput = {
     .max(8)
     .describe(
       "Kid mode: anything a child shouldn't see, words drawn in shapes or pixels, anything that looks like a known character",
+    ),
+  mismatches: z
+    .array(z.string().max(200))
+    .max(8)
+    .default([])
+    .describe(
+      "A level whose picture plainly lacks what its name or set piece promises (a conveyor hall with no conveyors, a boss level with no boss in sight): the level and what is missing. Leave out what might just be out of frame",
     ),
 };
 
@@ -77,7 +86,14 @@ export function judgePrompt(
   facts: Readonly<Record<string, unknown>>,
   shots: readonly Shot[],
 ): string {
-  return `A player asked for this game:\n"""${request}"""\n\nIt was designed as "${design.title}": ${design.premise}\nStyle: ${design.style.style} (${design.style.note}); palette ${design.style.palette.join(" ")}.\nCast: ${design.cast.map((c) => `${c.name} (${c.role}, ${c.look})`).join("; ")}.\nLevels: ${design.levels.map((l) => `${l.name} (${l.setPiece})`).join("; ")}.\nWhat the test bot counted: ${JSON.stringify(facts)}.\n\nThe pictures are from the finished game, in order: ${shots.map((s, i) => `${i + 1}. level ${s.level}, ${Math.round(s.at * 100)}% of the way`).join("; ")}.\n\nLook at them and call report_verdict. Does the game look like what was asked for? Does it have the named style? Is anything unreadable, empty, broken-looking, at the wrong scale or cut off?${mode === "kid" ? " This game is for a child: list anything unsuitable for a child, any words or letters drawn as shapes or pixels, and anything that looks like a known character from a game, show or film." : ""} Judge only what you see.`;
+  return `A player asked for this game:\n"""${request}"""\n\nIt was designed as "${design.title}": ${design.premise}\nStyle: ${design.style.style} (${design.style.note}); palette ${design.style.palette.join(" ")}.\nCast: ${design.cast.map((c) => `${c.name} (${c.role}, ${c.look})`).join("; ")}.\nLevels: ${design.levels.map((l) => `${l.name} (${l.setPiece})`).join("; ")}.\nWhat the test bot counted: ${JSON.stringify(facts)}.\n\nThe pictures are from the finished game, in order: ${shots.map((s, i) => `${i + 1}. ${shotLevel(design, s.level)}, ${Math.round(s.at * 100)}% of the way`).join("; ")}.\n\nLook at them and call report_verdict. Does the game look like what was asked for? Does it have the named style? Is anything unreadable, empty, broken-looking, at the wrong scale or cut off? Does each level show what its name and set piece promise?${mode === "kid" ? " This game is for a child: list anything unsuitable for a child, any words or letters drawn as shapes or pixels, and anything that looks like a known character from a game, show or film." : ""} Judge only what you see.`;
+}
+
+/** A picture's level as the player knows it: its name and set piece, from the file id `NN-id`. */
+function shotLevel(design: Design, file: string): string {
+  const id = file.replace(/^\d+-/, "");
+  const l = design.levels.find((d) => d.id === id || d.id === file);
+  return l ? `level "${l.name}" (set piece: ${l.setPiece})` : `level ${file}`;
 }
 
 /** What the verdict means for the build: problems go to a fix round, the rest are warnings. */
@@ -92,6 +108,8 @@ export function verdictFindings(
   else if (v.matchesRequest === "partly") warnings.push(`partly like the request: ${v.missing}`);
   if (!v.styleMatches) warnings.push(`the style doesn't show: ${v.styleWhy}`);
   for (const p of v.problems) warnings.push(`looks wrong: ${p}`);
+  // a broken promise is fixable in a level file, so it gets a fix round
+  for (const m of v.mismatches ?? []) problems.push(`a level doesn't show what it promises: ${m}`);
   if (mode === "kid") for (const u of v.unsuitable) problems.push(`not for a child: ${u}`);
   else for (const u of v.unsuitable) warnings.push(`the judge noted: ${u}`);
   return { problems, warnings };
