@@ -135,7 +135,10 @@ async function main(): Promise<void> {
 
   let checkpoint: BuildCheckpoint | undefined;
   if (values.resume)
-    checkpoint = JSON.parse(readFileSync(values.resume, "utf8")) as BuildCheckpoint;
+    // pnpm runs this from ai-service/; the path is from where the command was typed
+    checkpoint = JSON.parse(
+      readFileSync(resolve(process.env.INIT_CWD ?? process.cwd(), values.resume), "utf8"),
+    ) as BuildCheckpoint;
   const mode = checkpoint?.mode ?? normalizeMode(values.mode);
   const profile = checkpoint?.profile ?? values.profile;
   console.log(
