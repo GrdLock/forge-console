@@ -311,11 +311,18 @@ async function main(): Promise<void> {
     }
   }
   // every game of the run in the report, the ones made in earlier calls (--only) too
+  const reportFile = join(runDir, "report.json");
+  const before = new Map(
+    (existsSync(reportFile)
+      ? (JSON.parse(readFileSync(reportFile, "utf8")) as SuiteRow[])
+      : []
+    ).map((r) => [r.id, r]),
+  );
   const ordered = SUITE.map((e) => {
     const saved = join(runDir, `${e.id}.row.json`);
     return (
       rows.get(e.id) ??
-      (existsSync(saved) ? (JSON.parse(readFileSync(saved, "utf8")) as SuiteRow) : undefined)
+      (existsSync(saved) ? (JSON.parse(readFileSync(saved, "utf8")) as SuiteRow) : before.get(e.id))
     );
   }).filter((r): r is SuiteRow => r !== undefined);
   writeFileSync(join(runDir, "report.json"), `${JSON.stringify(ordered, null, 2)}\n`);
