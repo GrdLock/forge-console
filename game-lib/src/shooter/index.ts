@@ -12,6 +12,12 @@ export {
   varietyProblems,
 } from "./depth.ts";
 export type { Band, CurveStage } from "./depth.ts";
-export { checkShooter, wayThrough, REQUIRED_UI, REQUIRED_LOOKS } from "./stage-check.ts";
+export {
+  bossCannotUse,
+  checkShooter,
+  wayThrough,
+  REQUIRED_UI,
+  REQUIRED_LOOKS,
+} from "./stage-check.ts";
 export { cleanSave, freshSave, saveBytes, SAVE_VERSION } from "./save.ts";
 export type { ShooterSave } from "./save.ts";

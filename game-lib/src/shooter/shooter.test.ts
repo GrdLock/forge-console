@@ -14,7 +14,7 @@ import { createPilot } from "./pilot.ts";
 import { SAVE_VERSION, cleanSave, freshSave, saveBytes } from "./save.ts";
 import { createShooterRuntime } from "./runtime.ts";
 import { StageSim } from "./stage.ts";
-import { checkShooter } from "./stage-check.ts";
+import { bossCannotUse, checkShooter } from "./stage-check.ts";
 
 const definition = defineShooter({ craft: "craft", intro: "intro", ending: "ending" });
 const fx = fixtureContext();
@@ -174,6 +174,28 @@ describe("shooter: the stage check", () => {
       ),
     );
     expect(p.some((m) => m.includes('signature "fog" isn\'t in its data'))).toBe(true);
+  });
+});
+
+describe("shooter: what a boss fight can count", () => {
+  const boss = (modes: string[], roles: string[]) => ({
+    parts: roles.map((role) => ({ role })),
+    phases: modes.map((mode) => ({ mode, launch: mode === "launch" ? [{}] : [] })),
+  });
+  it("a formation boss needs a launch phase and a plate to knock off", () => {
+    expect(bossCannotUse(boss(["launch"], ["core", "armour"]), "formation")).toBeNull();
+    expect(bossCannotUse(boss(["guns"], ["core", "armour"]), "formation")).toContain("launch");
+    expect(bossCannotUse(boss(["launch"], ["core"]), "formation")).toContain("armour");
+  });
+  it("walls, bomb and floes need their phase; roll, chain and remix come from the player", () => {
+    expect(bossCannotUse(boss(["guns"], ["core"]), "walls")).toContain("burrow");
+    expect(bossCannotUse(boss(["guns"], ["core", "shell"]), "bomb")).toBeNull();
+    expect(bossCannotUse(boss(["guns"], ["core"]), "floes")).toContain("floe");
+    for (const s of ["roll", "chain", "remix"])
+      expect(bossCannotUse(boss(["guns"], ["core"]), s)).toBeNull();
+  });
+  it("refuses a signature no boss fight can use", () => {
+    expect(bossCannotUse(boss(["guns"], ["core"]), "fog")).toContain("can't use the signature fog");
   });
 });
 

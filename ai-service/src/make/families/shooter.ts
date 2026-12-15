@@ -33,7 +33,8 @@ export const shooterFamily: FamilyAdapter = {
   define: "defineShooter",
   heroOption: "craft",
   defineOptions: 'intro: "intro", ending: "ending"',
-  signatures: sh.SIGNATURES,
+  // every stage ends in a boss, and a boss fight can use only these (game-lib's bossCannotUse)
+  signatures: ["formation", "walls", "bomb", "floes", "roll", "chain", "remix"],
   guideTrees: [],
   guideSections: [
     "Vertical shooters",

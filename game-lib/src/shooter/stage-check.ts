@@ -523,6 +523,8 @@ export function checkShooter(input: CheckInput): string[] {
     else {
       if (boss.tests !== s.signature)
         err(`${at}: its boss tests ${boss.tests}, not the signature ${s.signature}`);
+      const why = bossCannotUse(boss, s.signature);
+      if (why) err(`${at}: ${why}`);
       if (story.length > 4 && sid === story[story.length - 1]) {
         const earlier = new Set(story.slice(0, -1).map((x) => cat.stages.get(x)?.spec.signature));
         const named = new Set(boss.phases.map((p) => p.tests).filter((t) => t && earlier.has(t)));
@@ -551,4 +553,41 @@ export function checkShooter(input: CheckInput): string[] {
       err(`${at}: its signature "${s.signature}" isn't in its data`);
   }
   return out;
+}
+
+/**
+ * What a boss fight needs before the pilot's use of the signature can count against it (the
+ * depth report's "never used the signature against the boss"), or null when it can. Only some
+ * signatures can be used on a boss at all; a remix finale counts the earlier ones it asks for.
+ */
+export function bossCannotUse(
+  boss: {
+    readonly parts: readonly { readonly role: string }[];
+    readonly phases: readonly { readonly mode: string; readonly launch?: readonly unknown[] }[];
+  },
+  signature: string,
+): string | null {
+  const mode = (m: string) => boss.phases.some((p) => p.mode === m);
+  const part = (r: string) => boss.parts.some((p) => p.role === r);
+  switch (signature) {
+    case "remix":
+    case "roll":
+    case "chain":
+      return null;
+    case "formation":
+      return boss.phases.some((p) => p.mode === "launch" && (p.launch?.length ?? 0) > 0) &&
+        part("armour")
+        ? null
+        : "a formation boss needs a launch phase that sends formations and an armour part (a wiped formation knocks off a plate)";
+    case "walls":
+      return mode("burrow") ? null : "a walls boss needs a burrow phase";
+    case "bomb":
+      return mode("shell") || part("shell")
+        ? null
+        : "a bomb boss needs a shell phase or a shell part";
+    case "floes":
+      return mode("floe") ? null : "a floes boss needs a floe phase";
+    default:
+      return `a boss fight can't use the signature ${signature}: give a stage with a boss one of formation, walls, bomb, floes, roll or chain (or remix for the finale)`;
+  }
 }

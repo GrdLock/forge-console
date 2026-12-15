@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DATA_SCHEMAS } from "@forge/game-lib";
+import { DATA_SCHEMAS, shooter as sh } from "@forge/game-lib";
 import { testDesign } from "../../testing/design.ts";
 import { newDraft } from "../draft.ts";
 import { shooterFamily } from "./shooter.ts";
@@ -76,5 +76,21 @@ describe("the shooter family", () => {
   it("asks for the runtime's text keys and callsigns, and gives a stage its band", () => {
     expect(shooterFamily.requiredText(draftWith(0))).toContain("cs.12");
     expect(shooterFamily.depthTargets(3)).toMatch(/22 waves/);
+  });
+});
+
+describe("shooter signatures", () => {
+  it("offers the design only signatures the library knows and a boss fight can use", () => {
+    // a boss with every phase and part, so only the signature decides
+    const any = {
+      parts: ["core", "armour", "shell"].map((role) => ({ role })),
+      phases: ["launch", "burrow", "shell", "floe"].map((mode) => ({ mode, launch: [{}] })),
+    };
+    for (const s of shooterFamily.signatures) {
+      expect(sh.SIGNATURES).toContain(s);
+      expect(sh.bossCannotUse(any, s)).toBeNull();
+    }
+    const left = sh.SIGNATURES.filter((s) => !shooterFamily.signatures.includes(s));
+    for (const s of left) expect(sh.bossCannotUse(any, s)).not.toBeNull();
   });
 });
