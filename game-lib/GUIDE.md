@@ -720,6 +720,7 @@ export default defineGame<S>({
 - **Length**: a level lasts a player one to four minutes. The bot plays perfectly and fast, so it should still need at least 15 s; set targets, waves and boards for that.
 - **`facts(s)`** reports numbers about the run (`{ "rows-cleared": s.rows }`): names are lower-case letters, digits, `.`, `-` and `_`, anything else is dropped.
 - **`g.assist`** is the bot proving the level can be finished: nothing may hurt or beat the player while it is true. **`g.gentle`** is the easy setting (kid mode always has it): more hearts, slower foes.
+- **Map letters** in `rows` are lower-case letters, digits or `.`, since the code compares with them (`row.charAt(x) === "w"` passes the code check, `"W"` and `"#"` do not).
 - **Strings in code** are text keys, short ids (`^[a-z0-9._:-]{1,40}$`), `#rrggbb` colours or the empty string. No template literals (join ids with `+` and `String(n)`), no regular expressions, no sentences. Words go in `text.json`; a number in them is `{0}`; a button is `{btn:a}` or an argument `{ button: "a" }`, never the word "A".
 - **Types**: the code is type checked in strict mode (an index into a list is taken to exist, so check it yourself where it may not). `g.data.x` is `unknown`: wrap it (`Number(g.data.speed ?? 5)`, `g.data.rows as string[]`).
 

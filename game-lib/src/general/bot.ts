@@ -80,6 +80,9 @@ export interface GeneralPlaytestReport {
   readonly error?: string;
 }
 
+/** How long a player does nothing before the bot gives up on the level beating them. */
+const IDLE_SECONDS = 150;
+
 /** A level the bot wins faster than this is over before a player has got going. */
 const SHORT_SECONDS = 15;
 
@@ -431,7 +434,7 @@ function playOneGeneral(
   try {
     t.start(level, { seed, assist: { invulnerable: false } });
     let lost = false;
-    for (let i = 0; i < 60 * 60; i++) {
+    for (let i = 0; i < IDLE_SECONDS * 60; i++) {
       t.step(NO_BUTTONS);
       const st = t.status();
       if (i === 119 && (st.hurt > 0 || st.outcome === "lost"))
