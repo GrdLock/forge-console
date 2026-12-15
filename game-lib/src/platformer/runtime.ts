@@ -17,6 +17,7 @@ import type {
 } from "../scene/protocol.ts";
 import type { TextArg } from "../text/table.ts";
 import type { LookState } from "../looks/schema.ts";
+import type { TextRole } from "../looks/style.ts";
 import {
   DEFAULT_TUNING,
   type LevelData,
@@ -299,6 +300,7 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
     args?: TextArg[],
     color?: string,
     alpha?: number,
+    role: TextRole = roleOf(key, size, anchor, y),
   ) => {
     const t: SceneText = {
       key,
@@ -307,12 +309,25 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
       space: "screen",
       anchor,
       size,
+      role,
       ...(args ? { args } : {}),
       ...(color ? { color } : {}),
       ...(alpha !== undefined ? { alpha } : {}),
     };
     c.texts.push(t);
   };
+  /**
+   * What a text is for, so a game's style file can dress each kind (session 14): the game's
+   * title, headings, the counters in the corners, small hints, and body text for the rest. A game
+   * with no style file looks the same whatever the role.
+   */
+  function roleOf(key: string, size: number, anchor: "l" | "c" | "r", y: number): TextRole {
+    if (key === "game.title") return "title";
+    if (key === "ui.timer" || (anchor === "l" && y < 200)) return "hud";
+    if (size >= 50) return "heading";
+    if (size <= 26) return "small";
+    return "body";
+  }
   /** A small line naming buttons (`{btn:b}` in its text); left out if the game has no such key. */
   const hint = (c: Canvas, key: string, x: number, y: number, anchor: "l" | "c" | "r" = "c") => {
     if (ctx.textKeys.has(key)) text(c, key, x, y, 24, anchor, undefined, "#e6eef8", 0.9);
@@ -596,7 +611,7 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
       const y = 190 + i * 58;
       const sel = i === cursor;
       if (sel) box(c, 400, y, 560, 52, "panel-hi", 0.9);
-      text(c, it.name, 140, y + 10, 30, "l");
+      text(c, it.name, 140, y + 10, 30, "l", undefined, undefined, undefined, "menu");
       const owned = save.own.includes(it.id) || it.price === 0;
       const on = save.col === it.id || save.hat === it.id;
       if (on) text(c, "ui.equipped", 660, y + 10, 26, "r", undefined, "#8cf59a");
@@ -652,7 +667,7 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
     items.forEach((it, i) => {
       const y = 340 + i * 70 - (items.length - 3) * 20;
       if (i === cursor) box(c, 640, y - 12, 520, 56, "panel-hi", 0.9);
-      text(c, it.key, 640, y, 34, "c", it.args);
+      text(c, it.key, 640, y, 34, "c", it.args, undefined, undefined, "menu");
     });
   }
   const pauseItems = () => [
@@ -918,7 +933,7 @@ export const createPlatformerRuntime: RuntimeFactory = (ctx: RuntimeContext): Ga
           z: 6,
         });
         box(c, 640, 600, 1100, 150, "panel", 0.92);
-        text(c, p.text, 640, 590, 34, "c");
+        text(c, p.text, 640, 590, 34, "c", undefined, undefined, undefined, "story");
         hint(c, "ui.skip", 80, 680, "l");
         text(
           c,
