@@ -278,6 +278,12 @@ export function cleanGeneralSave(raw: unknown, levels: readonly string[]): Gener
   return out;
 }
 
+function freezeData(v: unknown): void {
+  if (typeof v !== "object" || v === null || Object.isFrozen(v)) return;
+  Object.freeze(v);
+  for (const inner of Object.values(v)) freezeData(inner);
+}
+
 export function createCustomRuntime(ctx: RuntimeContext): GameInstance {
   const def = ctx.definition as Partial<CustomDefinition> | null;
   const spec =
@@ -285,6 +291,8 @@ export function createCustomRuntime(ctx: RuntimeContext): GameInstance {
   if (!spec || typeof spec.start !== "function" || typeof spec.update !== "function")
     throw new Error("not a game made with defineGame");
   const dim3 = spec.dimension === "3d";
+  // the game reads its data files and can never change them (a second start must be the same)
+  freezeData(ctx.data);
   const levels = (Array.isArray(spec.levels) ? spec.levels : [])
     .filter((l): l is string => typeof l === "string" && SHORT_ID.test(l))
     .slice(0, 40);
@@ -495,13 +503,14 @@ export function createCustomRuntime(ctx: RuntimeContext): GameInstance {
     const made = spec.start(g) as unknown;
     if (typeof made !== "object" || made === null || Array.isArray(made))
       throw new Error("start must return the state, an object");
-    const s = made as object & Internal;
+    checkPlain(made);
+    // a copy: nothing the code or the data files still hold is part of the running state
+    const s = copyState(made) as object & Internal;
     // keep the seed `start` advanced, and the library's fields
     s.$rng = state.$rng ?? 1;
     s.$time = 0;
     s.$tick = 0;
     state = s;
-    checkPlain(state);
     nowBits = 0;
     lastStatus = callStatus();
     cachedPlan = null;
