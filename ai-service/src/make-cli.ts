@@ -42,7 +42,7 @@ function choice(id: string | undefined): ProviderChoice | undefined {
 function eventLine(e: MakeEvent): string | null {
   switch (e.kind) {
     case "foundation":
-      return "building the foundation (looks, tiles, text, style)";
+      return "building the foundation (everything but the levels)";
     case "level":
       return `building level ${e.n} of ${e.of}: ${e.name}`;
     case "level-ready":
