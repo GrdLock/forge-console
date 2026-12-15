@@ -22,6 +22,8 @@ interface GameBase {
   /** Ships with the device: read-only, an adult game, reaches kid mode only when approved. */
   readonly builtin: boolean;
 }
+/** What a list shows of a game: kept beside it, so listing never opens a game. */
+export type GameInfo = GameBase & { readonly kind: "recipe" | "package" };
 /** A recipe game (game-kit) or a game package (game-lib). */
 export type Game =
   | (GameBase & { readonly kind: "recipe"; readonly recipe: Recipe })
@@ -41,6 +43,7 @@ interface Stored {
 }
 
 const PREFIX = "games/";
+const INFO = "gameinfo/";
 /** A stored package version is `{ kind: "package", bundle }`; anything else is a recipe. */
 const isPackageVersion = (v: unknown): v is { kind: "package"; bundle: unknown } =>
   isRecord(v) && v.kind === "package";
@@ -54,8 +57,13 @@ const slug = (title: string) =>
     .slice(0, 30);
 
 export interface Library {
-  /** Every game in both stores that still validates, and the built-ins. Callers filter by mode. */
-  all(): Promise<Game[]>;
+  /**
+   * Every game in both stores, and the built-ins, as a list shows them. Callers filter by mode. A
+   * game is checked in full when it is stored and each time it is played (`get`); here only when
+   * it isn't the one its list entry was written for.
+   */
+  all(): Promise<GameInfo[]>;
+  /** One game, checked in full. */
   get(id: string): Promise<Game | undefined>;
   create(madeIn: Mode, title: string, recipe: Recipe): Promise<Game>;
   /** Stores a checked package. Only the host or the AI service's build may call this. */
@@ -159,7 +167,50 @@ export function createLibrary(
     return undefined;
   }
 
-  const write = (store: KeyValueStore, s: Stored) => store.set(PREFIX + s.id, JSON.stringify(s));
+  /** Keeps what a list shows of a game, with the mark of the very game it is about. */
+  async function writeInfo(store: KeyValueStore, g: Game): Promise<void> {
+    const tag = await store.tag?.(PREFIX + g.id);
+    if (!tag) return;
+    const { id, title, madeIn, createdAt, updatedAt, head, versions, kind } = g;
+    const info = { tag, id, title, madeIn, createdAt, updatedAt, head, versions, kind };
+    // a store that can't be written (a kid session's view of the adult's) just has no entry
+    await store.set(INFO + g.id, JSON.stringify(info)).catch(() => undefined);
+  }
+
+  /** A list entry that still fits its game, in the store of the mode that made it. */
+  async function readInfo(
+    store: KeyValueStore,
+    m: Mode,
+    key: string,
+  ): Promise<GameInfo | undefined> {
+    const id = key.slice(PREFIX.length);
+    const tag = await store.tag?.(key);
+    const raw = tag ? parseJson(await store.get(INFO + id)) : undefined;
+    if (!isRecord(raw) || raw.tag !== tag || raw.id !== id || raw.madeIn !== m) return undefined;
+    const { title, createdAt, updatedAt, head, versions, kind } = raw;
+    if (!isGameId(id) || typeof title !== "string" || title.length > 60) return undefined;
+    if (kind !== "recipe" && kind !== "package") return undefined;
+    if (![createdAt, updatedAt, head, versions].every((n) => typeof n === "number"))
+      return undefined;
+    return {
+      id,
+      title,
+      madeIn: m,
+      kind,
+      createdAt: createdAt as number,
+      updatedAt: updatedAt as number,
+      head: head as number,
+      versions: versions as number,
+      builtin: false,
+    };
+  }
+
+  const write = async (store: KeyValueStore, s: Stored): Promise<Game | undefined> => {
+    await store.set(PREFIX + s.id, JSON.stringify(s));
+    const game = await toGame(s);
+    if (game) await writeInfo(store, game);
+    return game;
+  };
 
   function must(g: Game | undefined): Game {
     if (!g) throw new ShellError("invalid", "That game is not valid.");
@@ -171,13 +222,20 @@ export function createLibrary(
 
   return {
     async all() {
-      const out: Game[] = [];
+      const out: GameInfo[] = [];
       for (const m of modes) {
         for (const key of await stores[m].keys(PREFIX)) {
+          const known = await readInfo(stores[m], m, key);
+          if (known) {
+            out.push(known);
+            continue;
+          }
           const stored = parse(parseJson(await stores[m].get(key)));
           if (!stored || stored.madeIn !== m) continue;
           const game = await toGame(stored);
-          if (game) out.push(game);
+          if (!game) continue;
+          out.push(game);
+          await writeInfo(stores[m], game);
         }
       }
       out.sort((a, b) => b.updatedAt - a.updatedAt);
@@ -205,8 +263,7 @@ export function createLibrary(
         head: 0,
         versions: [{ kind: "package", bundle: checked.bundle }],
       };
-      await write(stores[madeIn], stored);
-      return must(await toGame(stored));
+      return must(await write(stores[madeIn], stored));
     },
     async create(madeIn, title, recipe) {
       const checked = validateRecipe(recipe);
@@ -222,8 +279,7 @@ export function createLibrary(
         head: 0,
         versions: [checked.recipe],
       };
-      await write(stores[madeIn], stored);
-      return must(await toGame(stored));
+      return must(await write(stores[madeIn], stored));
     },
     async addVersion(id, recipe) {
       notBuiltin(id);
@@ -240,8 +296,7 @@ export function createLibrary(
         updatedAt: clock.now(),
         head: stored.head + 1,
       };
-      await write(store, next);
-      return must(await toGame(next));
+      return must(await write(store, next));
     },
     async undo(id) {
       notBuiltin(id);
@@ -250,14 +305,14 @@ export function createLibrary(
       const { stored, store } = found;
       if (stored.head === 0) throw new ShellError("invalid", "Nothing to undo.");
       const next: Stored = { ...stored, head: stored.head - 1, updatedAt: clock.now() };
-      await write(store, next);
-      return must(await toGame(next));
+      return must(await write(store, next));
     },
     async remove(id) {
       notBuiltin(id);
       const found = await find(id);
       if (!found) throw new ShellError("not-found", "No such game.");
       await found.store.delete(PREFIX + id);
+      await found.store.delete(INFO + id);
     },
   };
 }

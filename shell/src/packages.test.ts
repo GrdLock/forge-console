@@ -194,6 +194,39 @@ async function pictureBundle() {
 }
 
 describe("pictures in kid-made games (session 13d)", () => {
+  it("lists games from a small entry, without opening them, and checks in full to play", async () => {
+    const t = await setup();
+    const lib = createLibrary(t.platform.stores, t.platform.clock);
+    const game = await lib.createPackage("adult", t.bundle);
+    const store = t.platform.stores.adult;
+    const reads: string[] = [];
+    const watched = {
+      ...store,
+      get: (k: string) => (reads.push(k), store.get(k)),
+    };
+    const listing = createLibrary({ ...t.platform.stores, adult: watched }, t.platform.clock);
+    expect((await listing.all()).map((g) => g.id)).toEqual([game.id]);
+    expect(reads).toEqual([`gameinfo/${game.id}`]);
+
+    // the game changes behind the entry's back: the entry no longer counts, and it won't play
+    const raw = JSON.parse((await store.get(`games/${game.id}`))!) as {
+      versions: { bundle: { code: string } }[];
+    };
+    raw.versions[0]!.bundle.code += "\n// changed";
+    await store.set(`games/${game.id}`, JSON.stringify(raw));
+    expect(await listing.all()).toEqual([]);
+    expect(await listing.get(game.id)).toBeUndefined();
+
+    // an entry can't speak for another game or another mode, and goes with its game
+    const other = await lib.createPackage("adult", t.bundle);
+    const entry = (await store.get(`gameinfo/${other.id}`))!;
+    await t.platform.stores.kid.set("games/fake-game", "{}");
+    await t.platform.stores.kid.set("gameinfo/fake-game", entry);
+    expect((await lib.all()).map((g) => g.id)).toEqual([other.id]);
+    await lib.remove(other.id);
+    expect(await store.get(`gameinfo/${other.id}`)).toBeUndefined();
+  });
+
   it("knows a game that carries pictures", async () => {
     expect(carriesPictures(await tinyBundle())).toBe(false);
     expect(carriesPictures(await pictureBundle())).toBe(true);

@@ -23,6 +23,9 @@ export const isRole = (v: unknown): v is Role => (ROLES as readonly unknown[]).i
 type Empty = Record<never, never>;
 
 /** Request type -> [request fields, response data]. */
+/** The longest piece of a stored game in one answer, in characters (a message may be 8 MB). */
+export const GAME_PIECE = 1024 * 1024;
+
 export interface GuardProtocol {
   hello: [Empty, { role: Role }];
   state: [Empty, GuardState];
@@ -45,8 +48,16 @@ export interface GuardProtocol {
   "accounts.setOllamaHost": [{ host: string }, Empty];
   /** Ids of the adult-made games approved for kids. */
   "games.approved": [Empty, { ids: string[] }];
-  /** One approved adult game as stored, or null (not approved and not there look the same). */
-  "game.approved": [{ id: string }, { game: string | null }];
+  /**
+   * One approved adult game as stored, or null (not approved and not there look the same). A game
+   * may be bigger than one message: it comes in pieces, each from a place in it, and `size` is
+   * the whole. `info` gives its small list entry instead,
+   * with the mark of the game it belongs to.
+   */
+  "game.approved": [
+    { id: string; from?: number; info?: boolean },
+    { game: string | null; size?: number; tag?: string },
+  ];
   /** Providers and keys. Only the AI service's socket gets an answer. */
   "ai.access": [Empty, AiAccess];
 }

@@ -170,11 +170,30 @@ describe("what a kid session can learn", () => {
     });
     expect(await h.ask("kid", "game.approved", { id: "approved-game" })).toEqual({
       ok: true,
-      data: { game: '{"secret":"approved recipe"}' },
+      data: { game: '{"secret":"approved recipe"}', size: 28 },
     });
     const none = { ok: true, data: { game: null } };
     for (const id of ["hidden-game", "no-such-game", "../adult", "games/hidden-game", "", 5, null])
-      expect(await h.ask("kid", "game.approved", { id }), String(id)).toEqual(none);
+      for (const more of [{}, { info: true }, { from: 3 }])
+        expect(await h.ask("kid", "game.approved", { id, ...more }), String(id)).toEqual(none);
+  });
+
+  it("gets a big approved game in pieces no message is too small for", async () => {
+    const h = await filled();
+    const big = JSON.stringify({ pad: "x".repeat(3_000_000) });
+    await h.platform.stores.adult.set("games/approved-game", big);
+    const sizes: number[] = [];
+    const { approvedGames } = await createRemoteGuard(async (m) => {
+      const r = await h.server("kid", m);
+      sizes.push(JSON.stringify(r).length);
+      return r;
+    });
+    expect(await approvedGames.get("approved-game")).toBe(big);
+    expect(Math.max(...sizes)).toBeLessThan(1_200_000);
+    expect(await approvedGames.info("approved-game")).toEqual({
+      tag: await h.platform.stores.adult.tag!("games/approved-game"),
+    });
+    expect(await approvedGames.info("hidden-game")).toEqual({});
   });
 
   it("loses a game the moment its approval is taken away", async () => {

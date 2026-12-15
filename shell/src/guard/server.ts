@@ -10,6 +10,7 @@ import { ShellError, isRecord } from "../errors.ts";
 import { isGameId } from "../game-id.ts";
 import { APPROVAL_KINDS, type ApprovalKind, type HistoryEntry, type Mode } from "../protocol.ts";
 import {
+  GAME_PIECE,
   type GuardDataOf,
   type GuardRequestType,
   type GuardResponse,
@@ -50,7 +51,7 @@ export const GUARD_ACCESS: Record<GuardRequestType, readonly Role[]> = {
 
 export interface GuardServerHooks {
   /** The adult's game store, read fresh each time (the helper can read it; a kid session can't). */
-  readonly adultGames: Pick<KeyValueStore, "get">;
+  readonly adultGames: Pick<KeyValueStore, "get" | "tag">;
   /** A mode change was accepted and saved: the host now restarts the app as the other user. */
   switchTo?(mode: Mode): void;
   /** An approved list changed (the host keeps the kid's ROM folder in step). */
@@ -188,7 +189,15 @@ export function createGuardServer(guard: Guard, hooks: GuardServerHooks): GuardS
       const id = req.id;
       // Not approved and not there are the same answer, so a kid session can't probe for games.
       if (!isGameId(id) || !(await guard.approvals("games")).includes(id)) return { game: null };
-      return { game: (await hooks.adultGames.get(`games/${id}`)) ?? null };
+      if (req.info === true) {
+        const tag = await hooks.adultGames.tag?.(`games/${id}`);
+        const game = (await hooks.adultGames.get(`gameinfo/${id}`)) ?? null;
+        return { game, ...(tag ? { tag } : {}) };
+      }
+      const from = typeof req.from === "number" && Number.isInteger(req.from) ? req.from : 0;
+      const game = await hooks.adultGames.get(`games/${id}`);
+      if (game === undefined || from < 0 || from > game.length) return { game: null };
+      return { game: game.slice(from, from + GAME_PIECE), size: game.length };
     },
 
     "ai.access": () => guard.aiAccess(),

@@ -15,7 +15,7 @@ import { MAX_KID_MINUTES } from "./adult-data.ts";
 import { ShellError, isRecord } from "./errors.ts";
 import { createLocalGuard, guardStoresOf } from "./guard/local.ts";
 import type { AiAccess, Guard } from "./guard/types.ts";
-import { type Game, carriesPictures, createLibrary, isGameId } from "./library.ts";
+import { type Game, type GameInfo, carriesPictures, createLibrary, isGameId } from "./library.ts";
 import { isValidPin } from "./pin.ts";
 import {
   APPROVAL_KINDS,
@@ -266,10 +266,10 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     return rom;
   }
 
-  const visible = (m: Mode, g: Game, approved: readonly string[]) =>
+  const visible = (m: Mode, g: GameInfo, approved: readonly string[]) =>
     m === "adult" || g.madeIn === "kid" || approved.includes(g.id);
 
-  function summary(m: Mode, g: Game, approved: readonly string[]): GameSummary {
+  function summary(m: Mode, g: GameInfo, approved: readonly string[]): GameSummary {
     // Recipes only: refining packages comes with the AI service's package builder.
     const canRefine = g.kind === "recipe" && !g.builtin && (m === "adult" || g.madeIn === "kid");
     return {

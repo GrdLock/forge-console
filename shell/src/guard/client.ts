@@ -14,6 +14,8 @@ export interface ApprovedGames {
   ids(): Promise<string[]>;
   /** The stored game, or undefined when it is not approved (or not there). */
   get(id: string): Promise<string | undefined>;
+  /** Its list entry, and the mark of the game as it is now. */
+  info(id: string): Promise<{ entry?: string; tag?: string }>;
 }
 
 export interface RemoteGuard {
@@ -120,13 +122,27 @@ export async function createRemoteGuard(send: GuardSend): Promise<RemoteGuard> {
 
   const approvedGames: ApprovedGames = {
     ids: async () => (await call("games.approved")).ids,
-    get: async (id) => (await call("game.approved", { id })).game ?? undefined,
+    async get(id) {
+      let out = "";
+      for (;;) {
+        const { game, size } = await call("game.approved", { id, from: out.length });
+        // a game that changed on the way here doesn't parse, and is left out like any damaged one
+        if (game === null || (game === "" && out.length < (size ?? 0))) return undefined;
+        out += game;
+        if (out.length >= (size ?? 0)) return out;
+      }
+    },
+    async info(id) {
+      const { game, tag } = await call("game.approved", { id, info: true });
+      return { ...(game !== null ? { entry: game } : {}), ...(tag ? { tag } : {}) };
+    },
   };
 
   return { role, guard, approvedGames };
 }
 
 const GAMES = "games/";
+const INFO = "gameinfo/";
 
 /**
  * The kid session's "adult" store: only approved adult games, read-only. Everything else an
@@ -137,7 +153,14 @@ export function approvedGamesStore(approved: ApprovedGames): KeyValueStore {
     throw new ShellError("forbidden", "Only a grown-up can change this.");
   };
   return {
-    get: async (key) => (key.startsWith(GAMES) ? approved.get(key.slice(GAMES.length)) : undefined),
+    get: async (key) =>
+      key.startsWith(GAMES)
+        ? approved.get(key.slice(GAMES.length))
+        : key.startsWith(INFO)
+          ? (await approved.info(key.slice(INFO.length))).entry
+          : undefined,
+    tag: async (key) =>
+      key.startsWith(GAMES) ? (await approved.info(key.slice(GAMES.length))).tag : undefined,
     keys: async (prefix = "") =>
       (await approved.ids())
         .map((id) => GAMES + id)
