@@ -4,7 +4,7 @@
  *   pnpm make "A pixel-art platformer about a knight in a tower"
  *             [--provider claude-subscription] [--fallback claude] [--mode kid|adult]
  *             [--profile quick|standard|deep] [--model <id>] [--answers "a|b|c"] [--no-questions]
- *             [--resume <checkpoint.json>] [--no-look]
+ *             [--resume <checkpoint.json>] [--no-look] [--out <dir>] [--compare <dir,dir>]
  *
  * Asks its questions (answered from --answers, at the terminal, or with each first option),
  * designs, shows the plan, then builds. The package folder lands in .forge/games/<id>/ with its
@@ -101,8 +101,16 @@ async function main(): Promise<void> {
       "no-questions": { type: "boolean", default: false },
       resume: { type: "string" },
       "no-look": { type: "boolean", default: false },
+      /** Where the package goes (default .forge/games); the suite gives each game its own. */
+      out: { type: "string" },
+      /** More folders of made games for the variety check, comma separated. */
+      compare: { type: "string" },
     },
   });
+  if (values.out) {
+    outOfRun = resolve(process.env.INIT_CWD ?? process.cwd(), values.out);
+    mkdirSync(outOfRun, { recursive: true });
+  }
   const request = positionals.join(" ").trim();
   if (!request && !values.resume) {
     console.error(
@@ -177,21 +185,19 @@ async function main(): Promise<void> {
       console.log(`  - ${l.name} (challenge ${l.challenge}, ${l.signature}): ${l.twist}`);
   }
 
-  const cpFile = join(
-    CHECKPOINTS_DIR,
-    `${design.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.json`,
-  );
-  mkdirSync(CHECKPOINTS_DIR, { recursive: true });
+  const here = process.env.INIT_CWD ?? process.cwd();
+  const outDir = values.out ? resolve(here, values.out) : PACKAGES_DIR;
+  const cpDir = values.out ? join(outDir, "checkpoints") : CHECKPOINTS_DIR;
+  const cpFile = join(cpDir, `${design.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.json`);
+  mkdirSync(cpDir, { recursive: true });
   console.log(`\nBuilding (checkpoint ${cpFile})`);
   // the variety check compares the new game with every game made here before
   const others: Fingerprint[] = [];
-  for (const name of existsSync(PACKAGES_DIR) ? readdirSync(PACKAGES_DIR) : []) {
-    const report = join(PACKAGES_DIR, name, "make-report.json");
-    if (!existsSync(report)) continue;
-    const print = (JSON.parse(readFileSync(report, "utf8")) as { fingerprint?: Fingerprint })
-      .fingerprint;
-    if (print) others.push(print);
-  }
+  const folders = [
+    PACKAGES_DIR,
+    ...(values.compare?.split(",").map((d) => resolve(here, d.trim())) ?? []),
+  ];
+  for (const folder of folders) others.push(...printsIn(folder));
   const result = await maker.build(design, mode, {
     profile,
     others,
@@ -202,9 +208,9 @@ async function main(): Promise<void> {
   });
 
   const id = result.bundle.manifest.id;
-  const dir = join(PACKAGES_DIR, id);
+  const dir = join(outDir, id);
   writePackage(result, dir);
-  writeFileSync(join(PACKAGES_DIR, `${id}.forge.json`), JSON.stringify(result.bundle));
+  writeFileSync(join(outDir, `${id}.forge.json`), JSON.stringify(result.bundle));
   writeFileSync(
     join(dir, "make-report.json"),
     `${JSON.stringify({ ...result.report, steps: result.report.steps.map((s) => ({ ...s, log: undefined })) }, null, 2)}\n`,
@@ -233,7 +239,31 @@ async function main(): Promise<void> {
   console.log(`\nSaved ${dir}`);
 }
 
+/** Fingerprints of the games made in a folder (each `<id>/make-report.json`, a folder deep or two). */
+function printsIn(folder: string, depth = 2): Fingerprint[] {
+  if (!existsSync(folder)) return [];
+  const out: Fingerprint[] = [];
+  for (const name of readdirSync(folder, { withFileTypes: true })) {
+    if (!name.isDirectory()) continue;
+    const report = join(folder, name.name, "make-report.json");
+    if (existsSync(report)) {
+      const print = (JSON.parse(readFileSync(report, "utf8")) as { fingerprint?: Fingerprint })
+        .fingerprint;
+      if (print) out.push(print);
+    } else if (depth > 1) out.push(...printsIn(join(folder, name.name), depth - 1));
+  }
+  return out;
+}
+
+/** The --out folder of this run, where a failure is written down for the suite. */
+let outOfRun: string | undefined;
+
 main().catch((e: unknown) => {
+  if (outOfRun)
+    writeFileSync(
+      join(outOfRun, "failed.json"),
+      `${JSON.stringify({ kind: e instanceof AiError ? e.kind : "error", message: e instanceof Error ? e.message : String(e), cost: e instanceof AiError ? e.cost : null }, null, 2)}\n`,
+    );
   if (e instanceof AiError) console.error(`\n${e.kind}: ${e.message}\nCost: ${money(e.cost)}`);
   else console.error(e instanceof Error ? (e.stack ?? e.message) : e);
   process.exitCode = 1;

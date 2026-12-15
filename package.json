@@ -20,6 +20,7 @@
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
     "schema": "node scripts/write-recipe-schema.ts && prettier --write game-kit/schema",
     "make": "pnpm --filter @forge/ai-service make",
+    "make:suite": "pnpm --filter @forge/ai-service make:suite",
     "benchmark": "pnpm --filter @forge/benchmark benchmark",
     "launcher": "pnpm --filter @forge/shell launcher",
     "simulator": "pnpm --filter @forge/simulator start",
