@@ -108,6 +108,15 @@ export function planPads(bundle: Bundle, level: string, at: number): PadState[] 
 /** A 1280 x 720 picture of one plain colour is smaller than this: the scene isn't drawn yet. */
 const BLANK_BYTES = 12_000;
 
+/**
+ * Drawn by the graphics card on Windows: in software a 3D page keeps every core busy. These
+ * pictures are looked at, never compared pixel for pixel (`games-shots.ts` stays in software).
+ */
+const GPU =
+  process.platform === "win32"
+    ? ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"]
+    : [];
+
 export function playwrightSnapshotter(
   options: {
     port?: number;
@@ -117,6 +126,8 @@ export function playwrightSnapshotter(
   return {
     async shoot(bundle: Bundle, shots: readonly Shot[]): Promise<string[]> {
       if (shots.length === 0) return [];
+      // planned before a page is open: a page draws all the time, and that is what keeps a PC busy
+      const plans = shots.map((s) => planPads(bundle, s.level, s.at));
       const dir = mkdtempSync(join(tmpdir(), "forge-shots-"));
       const id = bundle.manifest.id;
       writeFileSync(join(dir, `${id}.forge.json`), JSON.stringify(bundle));
@@ -136,7 +147,7 @@ export function playwrightSnapshotter(
           if (!/already in use/.test(String(e)) || port > first + 31 * 8) throw e;
         }
       }
-      const browser = await chromium.launch({ args: ["--mute-audio"] });
+      const browser = await chromium.launch({ args: ["--mute-audio", ...GPU] });
       const out: string[] = [];
       try {
         const page = await (
@@ -153,8 +164,8 @@ export function playwrightSnapshotter(
           null,
           { timeout: 90000, polling: 500 },
         );
-        for (const shot of shots) {
-          const pads = planPads(bundle, shot.level, shot.at);
+        for (const [i, shot] of shots.entries()) {
+          const pads = plans[i]!;
           await page.evaluate(
             async ([l, batch]) => {
               const f = (globalThis as never as { __forge: Forge }).__forge;
