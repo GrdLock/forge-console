@@ -8,9 +8,11 @@ import {
   createPainter,
   mix,
   over,
+  rgb,
   render,
   rng,
   saturate,
+  toHsl,
   tone,
   type Material,
   type Picture,
@@ -472,7 +474,11 @@ export function paintScenery(job: SceneryJob): Picture {
   const height = tall ? U * 2 : U * 1.1;
   const { art, finish } = createPainter({ width, height, scale: job.scale, seed: job.seed });
   const { fill, edge } = job.tile;
-  const accent = job.tile.accent ?? tone(fill, 0.25);
+  const said = job.tile.accent ?? tone(fill, 0.25);
+  // another colour altogether is its flowers or berries, not its leaves
+  const apart = Math.abs(toHsl(rgb(said))[0] - toHsl(rgb(fill))[0]);
+  const blooms = job.thing !== "boulder" && Math.min(apart, 1 - apart) > 0.12;
+  const accent = blooms ? tone(fill, 0.25) : said;
   const cx = width / 2;
   art.airbrush(cx, height - 4, width * 0.42, { color: "#000000", alpha: 0.4, stretch: 1 });
   const leaves = (x: number, y: number, rx: number, ry: number, n: number) => {
@@ -520,6 +526,16 @@ export function paintScenery(job: SceneryJob): Picture {
         },
       );
     }
+    if (blooms)
+      for (let i = 0; i < n + 2; i++) {
+        const a = (i / (n + 2)) * 6.28 + art.random() * 0.5;
+        const d = 0.35 + art.random() * 0.45;
+        art.shape(art.ellipse(x + Math.cos(a) * d * rx, y + Math.sin(a) * d * ry, 1.7, 1.6), {
+          color: art.vary(said, 0.08),
+          lift: 0.8,
+          line: false,
+        });
+      }
     return back;
   };
   if (job.thing === "boulder") {

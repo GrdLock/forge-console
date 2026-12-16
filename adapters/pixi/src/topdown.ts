@@ -937,7 +937,7 @@ export class TopTileLayer {
       g.rect(px + K - 2.5, py, 2.5, capH).fill({ color: p.edge, alpha: 0.8 });
     if (face) {
       const fy = py + capH;
-      const front = this.painted.texture(code, "#8f8f98");
+      const front = this.painted.texture(code, "#b6b6c2");
       g.rect(px, fy, K, faceH).fill(front ?? p.front);
       g.rect(px, fy, K, 3).fill({ color: darker(p.front, 0.35), alpha: 0.9 });
       // courses of stone on the face

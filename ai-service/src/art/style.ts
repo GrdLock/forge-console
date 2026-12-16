@@ -151,6 +151,7 @@ export function backdropSettings(s: StyleSheet): StyleSettings {
     ...(paper ? { paper } : {}),
     pixel: 1,
     line: 1,
+    calm: 0.8,
   };
 }
 

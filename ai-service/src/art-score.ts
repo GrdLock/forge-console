@@ -163,7 +163,8 @@ async function some<T, R>(list: readonly T[], n: number, f: (x: T) => Promise<R>
 }
 
 if (what === "score") {
-  const loaded = await some(files, 2, (f) =>
+  // one browser at a time: it is what keeps a PC busy
+  const loaded = await some(files, 1, (f) =>
     load(f).catch((e: unknown) => {
       console.log(`${f}: no pictures (${String(e).split("\n")[0]})`);
       return null;
@@ -195,8 +196,8 @@ if (what === "score") {
     files[i * 2]!,
     files[i * 2 + 1]!,
   ]);
-  const results = await some(pairs, 3, async ([a, b]) => {
-    const [old, now] = [await load(a!), await load(b!)];
+  const loaded = await some(pairs, 1, async ([a, b]) => [await load(a!), await load(b!)] as const);
+  const results = await some(loaded, 3, async ([old, now]) => {
     const pick = async (x: Game, y: Game): Promise<{ better: string; why: string }> => {
       let got: { better: string; why: string } | undefined;
       const n = x.pictures.length;
@@ -225,8 +226,9 @@ if (what === "score") {
       if (!got) throw new Error(`${old.id}: no choice`);
       return got;
     };
-    const one = await pick(old, now);
-    const two = await pick(now, old);
+    // a judge that answers nothing is asked once more
+    const one = await pick(old, now).catch(() => pick(old, now));
+    const two = await pick(now, old).catch(() => pick(now, old));
     const wins = (one.better === "b" ? 1 : 0) + (two.better === "a" ? 1 : 0);
     console.log(`${old.title}: new art won ${wins} of 2. ${one.why} / ${two.why}`);
     won += wins === 2 ? 1 : 0;

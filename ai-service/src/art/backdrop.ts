@@ -515,7 +515,7 @@ const DRAW: Partial<Record<string, (b: Brush) => void>> = {
       const y = b.base * (0.35 + art.random() * 1.1);
       const s = 0.7 + art.random() * 0.8;
       const lumps = Array.from({ length: 6 }, () => [art.random(), art.random()] as const);
-      const c = mix(b.l.color, b.air(b.l.color, 0.6), 0.35);
+      const c = mix(b.l.color, b.air(b.l.color, 0.6), 0.15);
       b.put(x, 150 * s, (px) => {
         art.shape(
           art.join(
@@ -530,10 +530,12 @@ const DRAW: Partial<Record<string, (b: Brush) => void>> = {
             ),
           ),
           {
-            color: { from: tone(c, 0.15), to: tone(c, -0.14), at: [0, y - 40 * s, 0, y + 28 * s] },
+            color: { from: tone(c, 0.15), to: tone(c, -0.07), at: [0, y - 40 * s, 0, y + 28 * s] },
             material: "snow",
-            depth: 0.5,
+            depth: 0.3,
             lift: 0,
+            // a cloud has no outline
+            line: false,
             alpha: b.l.alpha ?? 1,
           },
         );
@@ -592,6 +594,7 @@ const DRAW: Partial<Record<string, (b: Brush) => void>> = {
       material: b.night ? "stone" : "plain",
       form: "flat",
       lift: 0,
+      line: false,
     });
     if (b.night)
       for (const [dx, dy, r] of [
@@ -730,7 +733,8 @@ const DRAW: Partial<Record<string, (b: Brush) => void>> = {
       bevel: 4,
       lift: 5,
     });
-    if (b.base < b.h)
+    // a floor in front of it; a wall that ends high up is a ceiling's edge, with the view below it
+    if (b.base > 0.6 * b.h && b.base < b.h)
       art.shape(art.rect(-10, b.base + 12, b.w + 20, b.h), {
         color: tone(c, -0.3),
         material: "ground",

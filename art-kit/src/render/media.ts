@@ -155,11 +155,15 @@ const glowOn = (c: Canvas, i: number, v: Rgb, k = 1): Rgb => {
 /** Warmer and lighter in the light, cooler and richer in the shade: how painters shift colour. */
 function shift(c: Rgb, light: number, strength: number, sun: Rgb, sky: Rgb): Rgb {
   const [h, full, l] = toHsl(c);
-  // a near-white has hardly any colour of its own, whatever its hue says: its shade stays quiet
-  const s = full * smooth(0, 0.3, Math.max(...c) - Math.min(...c));
+  // a near-white has hardly any colour of its own, whatever its hue says: its shade stays quiet.
+  // A dark colour does have one (a night purple, a pine green), and keeps it
+  const quiet = smooth(0, 0.3, Math.max(...c) - Math.min(...c));
+  const s = full * lerp(1, quiet, smooth(0.5, 0.8, l));
   if (light >= 0) {
     const t = light * strength;
-    const v = fromHsl(h, s * (1 - t * 0.12), l + (1 - l) * t * 0.62);
+    // light on a dark thing lifts it a little, not halfway to grey
+    const lift = 0.3 + 0.7 * smooth(0, 0.45, l);
+    const v = fromHsl(h, s * (1 - t * 0.12), l + (1 - l) * t * 0.62 * lift);
     return [
       clamp(v[0] * lerp(1, sun[0], t)),
       clamp(v[1] * lerp(1, sun[1], t)),
@@ -593,13 +597,21 @@ function pixel(c: Canvas, light: Light, o: RenderOptions): Frame {
   const size = Math.max(1, Math.round(o.pixel ?? 4));
   const ref = frame(c.w, c.h);
   const t = tones(c, light, 0.2);
+  // places and ground hold back: flat colour in few shades, no grain and no dots
+  const calm = clamp(o.calm ?? 0);
+  const l = light.from;
+  const facing = clamp((l[2] / (Math.hypot(...l) || 1)) * 0.62 + 0.42);
   each(c, (i) => {
     const v = clamp(t[i]! / Math.max(0.35, c.a[i]!));
-    const tone = (v - 0.58) * 1.5;
+    const tone = (v - lerp(0.58, facing, calm)) * 1.5;
     set(
       ref,
       i,
-      glowOn(c, i, shift(albedo(c, i, 0.5), clamp(tone, -1, 1), 0.75, light.sun, light.sky)),
+      glowOn(
+        c,
+        i,
+        shift(albedo(c, i, 0.5 * (1 - calm)), clamp(tone, -1, 1), 0.75, light.sun, light.sky),
+      ),
       c.a[i]!,
     );
   });
@@ -623,7 +635,7 @@ function pixel(c: Canvas, light: Light, o: RenderOptions): Frame {
         }
       small.push(a / (size * size) > 0.45 ? [r / n, g / n, b / n] : undefined);
     }
-  const colours = reduce(small, o.palette ?? [], 22);
+  const colours = reduce(small, o.palette ?? [], Math.round(22 - calm * 12));
   const ink = rgb(o.ink ?? "#1b1426");
   const f = frame(c.w, c.h);
   for (let y = 0; y < h; y++)
@@ -639,7 +651,7 @@ function pixel(c: Canvas, light: Light, o: RenderOptions): Frame {
         !small[y * w + x + 1] ||
         !small[(y - 1) * w + x] ||
         !small[(y + 1) * w + x];
-      const dither = ((x + y) % 2 ? 0.5 : -0.5) * 0.028;
+      const dither = ((x + y) % 2 ? 0.5 : -0.5) * 0.028 * (calm > 0 ? 0 : 1);
       const q = nearest([v[0] + dither, v[1] + dither, v[2] + dither], colours);
       const col: Rgb = open
         ? [
