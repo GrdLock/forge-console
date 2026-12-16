@@ -8,6 +8,7 @@
     "./host": "./src/host/index.ts",
     "./api": "./src/api.ts",
     "./build": "./src/build/index.ts",
+    "./drawing": "./src/looks/drawing.ts",
     "./worker": "./src/host/worker.ts",
     "./testing": "./src/testing-bundle.ts"
   },

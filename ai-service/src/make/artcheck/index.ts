@@ -19,6 +19,8 @@ export const ART_CHECK = 1;
 export interface ArtStamp {
   readonly checkVersion: number;
   readonly assets: readonly string[];
+  /** Files of a finished game these join; the guard makes sure it passed them before. */
+  readonly with?: readonly string[];
 }
 /** Keeps a stamp where a game can't reach it. Throws when it couldn't be kept. */
 export type StampArt = (stamp: ArtStamp) => Promise<void>;

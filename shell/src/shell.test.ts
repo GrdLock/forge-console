@@ -54,7 +54,7 @@ describe("kid mode is default-deny", () => {
   });
 
   it("covers every request type exactly once", () => {
-    expect(KID_ALLOWED.size + ADULT_ONLY.length).toBe(32);
+    expect(KID_ALLOWED.size + ADULT_ONLY.length).toBe(39);
     for (const t of ADULT_ONLY) expect(KID_ALLOWED.has(t)).toBe(false);
   });
 
@@ -349,7 +349,11 @@ describe("time limits", () => {
 describe("settings", () => {
   it("validates and persists", async () => {
     const t = await testShell();
-    expect(data(await t.call("settings.get"))).toEqual({ kidDailyMinutes: 60, sharing: "off" });
+    expect(data(await t.call("settings.get"))).toEqual({
+      kidDailyMinutes: 60,
+      sharing: "off",
+      kidDrawingsToAi: false,
+    });
     expect(await t.call("settings.set", { kidDailyMinutes: -1 })).toMatchObject({
       code: "invalid",
     });
@@ -363,18 +367,27 @@ describe("settings", () => {
     expect(data(await (await testShell({ platform: t.platform })).call("settings.get"))).toEqual({
       kidDailyMinutes: 30,
       sharing: "approved-devices",
+      kidDrawingsToAi: false,
     });
   });
 
   it("falls back to strict defaults when the data is damaged", async () => {
     const t = await testShell();
     t.platform.stores.adult.data.set("settings", "[1,2");
-    expect(data(await t.call("settings.get"))).toEqual({ kidDailyMinutes: 60, sharing: "off" });
+    expect(data(await t.call("settings.get"))).toEqual({
+      kidDailyMinutes: 60,
+      sharing: "off",
+      kidDrawingsToAi: false,
+    });
     t.platform.stores.adult.data.set(
       "settings",
       JSON.stringify({ kidDailyMinutes: 99999, sharing: "on" }),
     );
-    expect(data(await t.call("settings.get"))).toEqual({ kidDailyMinutes: 60, sharing: "off" });
+    expect(data(await t.call("settings.get"))).toEqual({
+      kidDailyMinutes: 60,
+      sharing: "off",
+      kidDrawingsToAi: false,
+    });
   });
 });
 

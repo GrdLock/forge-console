@@ -11,6 +11,7 @@ import { AiError, type Cost, type Mode, NO_COST } from "../types.ts";
 import type { ArtStamp, StampArt } from "./artcheck/index.ts";
 import type { Design } from "./design.ts";
 import type { MakeEvent } from "./events.ts";
+import type { Hero } from "./hero.ts";
 import type { Shot, Snapshotter } from "./look.ts";
 import type { Maker } from "./maker.ts";
 import type { BuildCheckpoint, BuildResult, Preview } from "./pipeline.ts";
@@ -22,6 +23,7 @@ export interface JobStart {
   readonly profile?: string;
   readonly checkpoint?: BuildCheckpoint;
   readonly others?: readonly Fingerprint[];
+  readonly hero?: Hero;
 }
 
 export type JobState = "running" | "ready" | "failed" | "cancelled";
@@ -164,6 +166,7 @@ export function createJobs(options: { now?: () => number; newId?: () => string }
           ...(start.checkpoint ? { checkpoint: start.checkpoint } : {}),
           ...(start.others ? { others: start.others } : {}),
           ...(start.request ? { request: start.request } : {}),
+          ...(start.hero ? { hero: start.hero } : {}),
           signal: job.abort.signal,
           snapshotter,
           onEvent: (e) => job.events.push(e),

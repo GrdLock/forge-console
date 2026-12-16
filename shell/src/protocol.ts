@@ -4,6 +4,8 @@
  * request: shell main knows it, and every request is checked against it.
  */
 
+import type { Drawing } from "@forge/game-lib";
+
 export type Mode = "adult" | "kid";
 type Empty = Record<never, never>;
 export type ApprovalKind = "games" | "roms" | "apps";
@@ -25,6 +27,8 @@ export interface GameSummary {
   readonly versions: number;
   readonly canRefine: boolean;
   readonly canUndo: boolean;
+  /** Its hero can be changed to one of this mode's drawings. */
+  readonly canDrawHero: boolean;
   readonly updatedAt: number;
   /** A recipe game (game-kit) or a game package (game-lib). */
   readonly kind: "recipe" | "package";
@@ -61,11 +65,30 @@ export interface ShellState {
    * Linux user). The launcher shows a waiting screen until it does.
    */
   readonly switching?: Mode;
+  /** Whether this mode's drawings may be shown to the AI. */
+  readonly drawingsToAi: boolean;
 }
+
+/** One of the player's drawings. */
+export interface DrawingView {
+  readonly id: string;
+  readonly at: number;
+  readonly drawing: Drawing;
+  /** Nobody looked yet, it may be used, or it was stopped. */
+  readonly state: "new" | "ok" | "stopped";
+  /** An adult let it in by hand. */
+  readonly allowed: boolean;
+  /** For a stopped drawing: what to do about it. */
+  readonly message?: string;
+}
+/** The drawing itself as the hero, or made again to match the game. */
+export type HeroWay = "drawn" | "match";
 
 export interface Settings {
   readonly kidDailyMinutes: number;
   readonly sharing: SharingPolicy;
+  /** Kids' drawings may be sent to the AI provider, to be checked and drawn again. */
+  readonly kidDrawingsToAi: boolean;
 }
 
 export interface AccountsView {
@@ -129,11 +152,11 @@ export interface Protocol {
   "make.questions": [{ request: string }, { questions: { question: string; options: string[] }[] }];
   /** The design of a package game, with the player's answers; returns a plan to agree. */
   "make.design": [
-    { request: string; answers?: { question: string; answer: string }[] },
+    { request: string; answers?: { question: string; answer: string }[]; drawingId?: string },
     { designId: string; title: string; summary: string; style: string },
   ];
   /** Starts building an agreed design in the background. */
-  "make.start": [{ designId: string }, { build: BuildView }];
+  "make.start": [{ designId: string; drawingId?: string; how?: HeroWay }, { build: BuildView }];
   /** This mode's builds, with their stage lines. */
   "make.builds": [Empty, { builds: BuildView[] }];
   /** Plays the newest preview of a build (the levels made so far), as a package play. */
@@ -142,6 +165,18 @@ export interface Protocol {
   /** An adult lets in a kid's game whose look nobody could check. */
   "make.approve": [{ id: string }, { build: BuildView }];
   "game.refine": [{ id: string; request: string }, { game: GameSummary }];
+  /** This mode's drawings, newest first. */
+  "drawings.list": [Empty, { drawings: DrawingView[] }];
+  /** Keeps a drawing; with an id, in place of that one. */
+  "drawings.save": [{ drawing: Drawing; id?: string }, { drawing: DrawingView }];
+  "drawings.delete": [{ id: string }, Empty];
+  /** Has the AI look at a drawing, where that is allowed. */
+  "drawings.check": [{ id: string }, { drawing: DrawingView }];
+  /** For an adult: the kids' drawings, and letting one in by hand. */
+  "drawings.kids": [Empty, { drawings: DrawingView[] }];
+  "drawings.allow": [{ id: string; allowed: boolean }, { drawing: DrawingView }];
+  /** A made game gets one of the drawings as its hero; undo takes it back. */
+  "game.hero": [{ id: string; drawingId: string; how: HeroWay }, { game: GameSummary }];
   "game.undo": [{ id: string }, { game: GameSummary }];
   "game.delete": [{ id: string }, Empty];
   "mode.enterKid": [Empty, ShellState];

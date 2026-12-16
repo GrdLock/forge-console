@@ -110,7 +110,11 @@ describe("who may ask the guard for what", () => {
       });
     }
     // None of it happened: the settings, approvals and keys are as the adult left them.
-    expect(await h.guard.settings()).toEqual({ kidDailyMinutes: 60, sharing: "off" });
+    expect(await h.guard.settings()).toEqual({
+      kidDailyMinutes: 60,
+      sharing: "off",
+      kidDrawingsToAi: false,
+    });
     expect(await h.guard.approvals("games")).toEqual(["approved-game"]);
     expect((await h.guard.aiAccess()).keys.anthropic).toBe(KEY);
   });
@@ -142,6 +146,16 @@ describe("who may ask the guard for what", () => {
     for (const bad of [{ ...stamp, checkVersion: 99 }, { ...stamp, assets: ["x"] }, null])
       expect(await h.ask("ai", "art.stamp", { stamp: bad })).toMatchObject({ ok: false });
 
+    // a checked file joins a game whose files one stamp covers, and nothing else comes in with it
+    const [f, g] = ["1".repeat(64), "2".repeat(64)];
+    const join = (assets: string[], files: string[]) =>
+      h.ask("ai", "art.stamp", { stamp: { ...stamp, assets, with: files } });
+    expect(await join([f], [a, b])).toMatchObject({ ok: true });
+    expect(await covers(a, b, f)).toMatchObject({ data: { ok: true } });
+    for (const files of [[g], [a, g], [a, c], [], ["x"]])
+      expect(await join(["3".repeat(64)], files), files.join()).toMatchObject({ ok: false });
+    expect(await covers(g)).toMatchObject({ data: { ok: false } });
+
     // by hand: an adult only, that file only
     const d = "d".repeat(64);
     expect(await h.ask("kid", "art.allow", { hash: d, allowed: true })).toMatchObject({
@@ -150,6 +164,8 @@ describe("who may ask the guard for what", () => {
     await h.ask("adult", "art.allow", { hash: d, allowed: true });
     expect(await covers(d, a)).toMatchObject({ data: { ok: true } });
     expect(await covers(d, "e".repeat(64))).toMatchObject({ data: { ok: false } });
+    // what an adult let in stays theirs to take out: it is not written into a stamp
+    expect(await join(["4".repeat(64)], [a, d])).toMatchObject({ ok: true });
     await h.ask("adult", "art.allow", { hash: d, allowed: false });
     expect(await covers(d)).toMatchObject({ data: { ok: false } });
 
@@ -412,7 +428,11 @@ describe("the adult session", () => {
       expect(await h.ask("adult", "settings.save", { settings })).toMatchObject({
         code: "invalid",
       });
-    expect(await h.guard.settings()).toEqual({ kidDailyMinutes: 60, sharing: "off" });
+    expect(await h.guard.settings()).toEqual({
+      kidDailyMinutes: 60,
+      sharing: "off",
+      kidDrawingsToAi: false,
+    });
     expect(
       await h.ask("adult", "settings.save", { settings: { kidDailyMinutes: 15, sharing: "off" } }),
     ).toMatchObject({ ok: true });

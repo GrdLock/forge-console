@@ -18,6 +18,9 @@ async function fakeMaker(opts: { look?: boolean; wantShots?: boolean; fail?: boo
   >();
   let n = 0;
   const maker: RemoteMaker = {
+    drawn: async () => ({ picture: "", hashes: [] }),
+    drawing: async () => ({ ok: true }),
+    hero: async () => ({}),
     questions: async (_r, mode) => (calls.push(`questions:${String(mode)}`), { questions: [] }),
     design: async (_r, mode) => (
       calls.push(`design:${String(mode)}`),

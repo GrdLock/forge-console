@@ -8,7 +8,9 @@ import {
   type AccountsView,
   type ApprovalKind,
   type BuildView,
+  type DrawingView,
   type GameSummary,
+  type HeroWay,
   type KeyProvider,
   type RomSummary,
   type RequestType,
@@ -21,6 +23,7 @@ import {
 } from "../src/protocol.ts";
 import type { DeviceStatus, HostBridge } from "../src/bridge.ts";
 import { h, toast } from "./dom.ts";
+import { drawScreen, thumb } from "./draw.ts";
 import { startNavigation } from "./nav.ts";
 import { createVoice, isYes } from "./voice.ts";
 
@@ -56,7 +59,10 @@ type Screen =
   | "settings"
   | "approvals"
   | "accounts"
-  | "activity";
+  | "activity"
+  | "drawings"
+  | "draw"
+  | "kiddrawings";
 
 let state: ShellState;
 let screen: Screen = "home";
@@ -70,6 +76,12 @@ let context: {
   /** Why the game window closed, once it has. */
   ended?: string | undefined;
   making?: Making | undefined;
+  /** The drawing being changed. */
+  drawing?: DrawingView | undefined;
+  /** The game that gets a drawing as its hero; none means the next one that is made. */
+  heroFor?: GameSummary | undefined;
+  /** The player's drawing that the next game's hero will be. */
+  hero?: { drawing: DrawingView; how: HeroWay } | undefined;
 } = {};
 let poller: number | undefined;
 
@@ -102,12 +114,21 @@ const TITLES: Record<Screen, string> = {
   approvals: "Approved lists",
   accounts: "AI accounts",
   activity: "Activity",
+  drawings: "My drawings",
+  draw: "Draw your hero",
+  kiddrawings: "Kids' drawings",
 };
 
 function back(): void {
   if (screen === "play") return void stopPlay();
-  if (screen !== "home")
-    void go(screen === "refine" ? "games" : screen === "approvals" ? "settings" : "home");
+  const up: Partial<Record<Screen, Screen>> = {
+    refine: "games",
+    approvals: "settings",
+    kiddrawings: "settings",
+    draw: "drawings",
+    drawings: context.heroFor ? "games" : "make",
+  };
+  if (screen !== "home") void go(up[screen] ?? "home");
 }
 
 async function render(): Promise<void> {
@@ -174,6 +195,12 @@ function build(): Promise<HTMLElement> | HTMLElement {
       return accounts();
     case "activity":
       return activity();
+    case "drawings":
+      return drawingBook();
+    case "draw":
+      return draw();
+    case "kiddrawings":
+      return kidDrawings();
   }
 }
 
@@ -364,6 +391,7 @@ async function make(): Promise<HTMLElement> {
       h("h2", {}, plan.title),
       h("p", {}, plan.summary),
       h("p", { class: "muted" }, `Style: ${plan.style}`),
+      heroLine(),
       h(
         "div",
         { class: "row" },
@@ -406,7 +434,13 @@ async function make(): Promise<HTMLElement> {
         "div",
         { class: "row" },
         h("button", { class: "primary", onclick: () => void askPlan() }, "Plan it"),
+        h(
+          "button",
+          { onclick: () => ((context.heroFor = undefined), void go("drawings")) },
+          context.hero ? "Pick another hero" : "Draw your hero",
+        ),
       ),
+      heroLine(),
       status,
     );
   }
@@ -439,7 +473,11 @@ async function answer(option: string): Promise<void> {
 async function designIt(): Promise<void> {
   const m = context.making;
   if (!m) return;
-  const plan = await ask("make.design", { request: m.request, answers: m.answers });
+  const plan = await ask("make.design", {
+    request: m.request,
+    answers: m.answers,
+    ...(context.hero ? { drawingId: context.hero.drawing.id } : {}),
+  });
   if (!plan) return void (context.making = undefined);
   m.plan = plan;
   await go("make");
@@ -449,8 +487,13 @@ async function designIt(): Promise<void> {
 async function startBuild(): Promise<void> {
   const plan = context.making?.plan;
   if (!plan) return;
-  const out = await ask("make.start", { designId: plan.designId });
+  const { hero } = context;
+  const out = await ask("make.start", {
+    designId: plan.designId,
+    ...(hero ? { drawingId: hero.drawing.id, how: hero.how } : {}),
+  });
   if (!out) return;
+  context.hero = undefined;
   context.making = undefined;
   toast(`Building ${out.build.title}. It takes a while: play something meanwhile.`, true);
   await go("make");
@@ -463,6 +506,163 @@ async function refineGame(game: GameSummary, request: string, thenPlay: boolean)
   context.game = out.game;
   if (thenPlay && bridge) await startPlay(out.game);
   else await go("games");
+}
+
+/** The drawing the next game's hero will be, when one is picked. */
+function heroLine(): HTMLElement {
+  const hero = context.hero;
+  if (!hero) return h("div");
+  return h(
+    "div",
+    { class: "card" },
+    thumb(hero.drawing.drawing, 84),
+    h(
+      "div",
+      { class: "grow" },
+      h("div", {}, "Your hero"),
+      h(
+        "small",
+        { class: "muted" },
+        hero.how === "drawn" ? "Just how you drew it" : "Drawn again to match the game",
+      ),
+    ),
+    h("button", { onclick: () => ((context.hero = undefined), void render()) }, "Leave it out"),
+  );
+}
+
+/** The player's drawings: pick one as a hero, change it, or draw a new one. */
+async function drawingBook(): Promise<HTMLElement> {
+  const list = (await ask("drawings.list"))?.drawings ?? [];
+  const game = context.heroFor;
+  const use = async (d: DrawingView, how: HeroWay): Promise<void> => {
+    if (game) {
+      toast(
+        how === "drawn" ? "Putting your hero in…" : "Painting your hero. It takes a minute or two…",
+        true,
+      );
+      const out = await ask("game.hero", { id: game.id, drawingId: d.id, how });
+      if (!out) return void render();
+      toast("There it is! Undo takes it back.", true);
+      context.heroFor = undefined;
+      return void go("games");
+    }
+    if (state.drawingsToAi && d.state === "new") {
+      toast("Looking at your drawing…", true);
+      const seen = await ask("drawings.check", { id: d.id });
+      if (!seen) return;
+      if (seen.drawing.state === "stopped") {
+        toast(seen.drawing.message ?? "Let's change it a bit and try again.");
+        return void render();
+      }
+    }
+    context.hero = { drawing: d, how };
+    await go("make");
+  };
+  const card = (d: DrawingView) => {
+    const ready = d.allowed || (state.drawingsToAi && d.state !== "stopped");
+    const note = ready ? "" : (d.message ?? "Ask a grown-up to say yes to this one, in Settings.");
+    return h(
+      "div",
+      { class: "card" },
+      thumb(d.drawing, 170),
+      note && h("small", { class: "muted" }, note),
+      h(
+        "button",
+        { class: "primary", disabled: !ready, onclick: () => void use(d, "drawn") },
+        "Just how I drew it",
+      ),
+      state.drawingsToAi &&
+        h(
+          "button",
+          { disabled: d.state === "stopped", onclick: () => void use(d, "match") },
+          "Match the game",
+        ),
+      h(
+        "div",
+        { class: "row" },
+        h("button", { onclick: () => ((context.drawing = d), void go("draw")) }, "Change"),
+        h(
+          "button",
+          {
+            onclick: async () => {
+              if (
+                confirm("Throw this drawing away?") &&
+                (await ask("drawings.delete", { id: d.id }))
+              )
+                void render();
+            },
+          },
+          "Delete",
+        ),
+      ),
+    );
+  };
+  return h(
+    "div",
+    {},
+    h(
+      "div",
+      { class: "row" },
+      h(
+        "button",
+        { class: "primary", onclick: () => ((context.drawing = undefined), void go("draw")) },
+        "Draw a new one",
+      ),
+      game && h("span", { class: "muted" }, `Pick the new hero of ${game.title}`),
+    ),
+    h("div", { class: "book" }, ...list.map(card)),
+  );
+}
+
+function draw(): HTMLElement {
+  const was = context.drawing;
+  return drawScreen({
+    ...(was ? { from: was.drawing } : {}),
+    onSave: async (drawing) => {
+      const out = await ask("drawings.save", { drawing, ...(was ? { id: was.id } : {}) });
+      if (!out) return;
+      // a hero picked before it was changed is picked again
+      if (context.hero?.drawing.id === out.drawing.id) context.hero = undefined;
+      context.drawing = undefined;
+      await go("drawings");
+    },
+  });
+}
+
+/** For an adult: the kids' drawings, let in one by one. */
+async function kidDrawings(): Promise<HTMLElement> {
+  const list = (await ask("drawings.kids"))?.drawings ?? [];
+  if (!list.length) return h("p", { class: "muted" }, "No drawings in kid mode yet.");
+  return h(
+    "div",
+    {},
+    h(
+      "p",
+      { class: "muted" },
+      "A drawing you let in can be a hero in a kid's game, just as it was drawn.",
+    ),
+    h(
+      "div",
+      { class: "book" },
+      ...list.map((d) =>
+        h(
+          "div",
+          { class: "card" },
+          thumb(d.drawing, 170),
+          h(
+            "button",
+            {
+              class: d.allowed ? "" : "primary",
+              onclick: async () => {
+                if (await ask("drawings.allow", { id: d.id, allowed: !d.allowed })) void render();
+              },
+            },
+            d.allowed ? "Take it out again" : "Let it in",
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 async function games(): Promise<HTMLElement> {
@@ -492,6 +692,12 @@ async function games(): Promise<HTMLElement> {
         h("button", { class: "primary", onclick: () => void startPlay(g) }, "Play"),
         g.canRefine &&
           h("button", { onclick: () => ((context.game = g), void go("refine")) }, "Change"),
+        g.canDrawHero &&
+          h(
+            "button",
+            { onclick: () => ((context.heroFor = g), void go("drawings")) },
+            "Draw a hero",
+          ),
         g.canUndo &&
           h(
             "button",
@@ -802,8 +1008,10 @@ async function settings(): Promise<HTMLElement> {
       current = out;
       minutes.textContent = String(out.kidDailyMinutes);
       sharing.textContent = out.sharing === "off" ? "Off" : "Approved devices only";
+      sending.textContent = out.kidDrawingsToAi ? "On" : "Off";
     }
   };
+  const sending = h("strong", {}, current.kidDrawingsToAi ? "On" : "Off");
   const sharing = h("strong", {}, current.sharing === "off" ? "Off" : "Approved devices only");
   root.append(
     h("h3", {}, "Kid time limit"),
@@ -841,6 +1049,23 @@ async function settings(): Promise<HTMLElement> {
         },
         "Change",
       ),
+    ),
+    h("h3", {}, "Kids' drawings"),
+    h(
+      "p",
+      { class: "muted" },
+      "When this is on, a kid's drawing of a hero is sent to your AI provider, as a picture with no name, to be checked and drawn again. When it is off it stays on this device, and you can let a drawing in yourself.",
+    ),
+    h(
+      "div",
+      { class: "row" },
+      sending,
+      h(
+        "button",
+        { onclick: () => void save({ kidDrawingsToAi: !current.kidDrawingsToAi }) },
+        "Change",
+      ),
+      h("button", { onclick: () => void go("kiddrawings") }, "Look at kids' drawings"),
     ),
     h("h3", {}, state.pinSet ? "Change PIN" : "Set a PIN"),
   );

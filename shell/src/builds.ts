@@ -13,7 +13,7 @@
  * finished game joins the kid's library only once its look was checked; a game nobody could look
  * at waits for an adult's approval (`approve`). A kid sees and cancels only kid builds.
  */
-import type { JobPollData, RemoteMaker } from "@forge/ai-service/remote";
+import type { HeroData, JobPollData, RemoteMaker } from "@forge/ai-service/remote";
 import type { KeyValueStore } from "@forge/platform";
 import { type Bundle, checkPackage } from "@forge/game-lib";
 import { ShellError, isRecord } from "./errors.ts";
@@ -73,6 +73,8 @@ interface StoredBuild {
   readonly request: string;
   readonly design: unknown;
   readonly profile?: string;
+  /** The player's drawing, to be the hero. */
+  readonly hero?: HeroData;
   state: BuildState;
   stage: string;
   readonly startedAt: number;
@@ -91,7 +93,7 @@ export interface BuildsDeps {
   readonly stores: Readonly<Record<Mode, KeyValueStore>>;
   readonly now: () => number;
   /** Stores a finished package in the library of the mode; returns the game's id. */
-  readonly keep: (mode: Mode, bundle: unknown, title: string) => Promise<string>;
+  readonly keep: (mode: Mode, bundle: unknown, design: unknown) => Promise<string>;
   /** Pictures of a game for the look check, or null when this host can't take any. */
   readonly snapshot?: (
     mode: Mode,
@@ -159,7 +161,13 @@ export function stageOf(e: Record<string, unknown>): string | undefined {
 export interface Builds {
   start(
     mode: Mode,
-    build: { title: string; request: string; design: unknown; profile?: string },
+    build: {
+      title: string;
+      request: string;
+      design: unknown;
+      profile?: string;
+      hero?: HeroData;
+    },
   ): Promise<BuildView>;
   list(mode: Mode): Promise<BuildView[]>;
   cancel(mode: Mode, id: string): Promise<void>;
@@ -291,7 +299,7 @@ export function createBuilds(deps: BuildsDeps): Builds {
       b.stage = "Waiting for a grown-up to look at it";
       b.bundle = bundle;
     } else {
-      b.gameId = await deps.keep(b.mode, bundle, b.title);
+      b.gameId = await deps.keep(b.mode, bundle, b.design);
       await handOver(b, b.gameId, bundle);
       b.state = "ready";
       b.stage = "Ready to play";
@@ -335,6 +343,7 @@ export function createBuilds(deps: BuildsDeps): Builds {
         request: b.request,
         ...(b.profile ? { profile: b.profile } : {}),
         ...(b.checkpoint ? { checkpoint: b.checkpoint } : {}),
+        ...(b.hero ? { hero: b.hero } : {}),
         others: await prints(b.mode),
       });
       b.job = id;
@@ -432,6 +441,7 @@ export function createBuilds(deps: BuildsDeps): Builds {
         request: build.request,
         design: build.design,
         ...(build.profile ? { profile: build.profile } : {}),
+        ...(build.hero ? { hero: build.hero } : {}),
         state: "queued",
         stage: "Waiting to start",
         startedAt: deps.now(),
@@ -472,7 +482,7 @@ export function createBuilds(deps: BuildsDeps): Builds {
       }
       if (!b || b.state !== "needs-approval" || !b.bundle)
         throw new ShellError("not-found", "No game is waiting for approval.");
-      b.gameId = await deps.keep("kid", b.bundle, b.title);
+      b.gameId = await deps.keep("kid", b.bundle, b.design);
       await handOver(b, b.gameId, b.bundle);
       b.state = "ready";
       b.stage = "Ready to play";

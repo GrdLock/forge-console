@@ -19,6 +19,11 @@ export interface ArtStamp {
   readonly checkVersion: number;
   /** SHA-256 of each file, as a package's manifest gives it. */
   readonly assets: readonly string[];
+  /**
+   * Files of a game these join. The guard adds them only when one stamp of its own already covers
+   * them all, so nothing unchecked gets in this way.
+   */
+  readonly with?: readonly string[];
 }
 
 const STAMPS = "art/stamps";
@@ -43,11 +48,32 @@ export function createArtRecords(store: KeyValueStore, now: () => number): ArtRe
     const raw = parseJson(await store.get(key));
     return Array.isArray(raw) ? raw : [];
   };
+  /** Whether one stamp covers all of these. */
+  const stamped = async (files: readonly string[]): Promise<boolean> => {
+    if (files.length === 0) return true;
+    for (const s of await list(STAMPS)) {
+      if (!isRecord(s) || s.v !== ART_CHECK_VERSION || !hashList(s.assets)) continue;
+      const own = new Set(s.assets);
+      if (files.every((h) => own.has(h))) return true;
+    }
+    return false;
+  };
   return {
     async stamp(s) {
       if (!isRecord(s) || s.checkVersion !== ART_CHECK_VERSION || !hashList(s.assets))
         throw new ShellError("invalid", "That isn't an art-check stamp.");
-      const assets = [...new Set(s.assets)].sort();
+      const joined: string[] = [];
+      if (s.with !== undefined) {
+        if (!hashList(s.with)) throw new ShellError("invalid", "That isn't an art-check stamp.");
+        const byHand = new Set(await list(ALLOWED));
+        // a file let in by hand stays that: it must not outlive the adult's yes in a stamp
+        const rest = s.with.filter((h) => !byHand.has(h));
+        if (!(await stamped(rest)))
+          throw new ShellError("invalid", "That isn't an art-check stamp.");
+        joined.push(...rest);
+      }
+      const assets = [...new Set([...s.assets, ...joined])].sort();
+      if (!hashList(assets)) throw new ShellError("invalid", "That isn't an art-check stamp.");
       const same = JSON.stringify(assets);
       const others = (await list(STAMPS)).filter(
         (o) => !isRecord(o) || JSON.stringify(o.assets) !== same || o.v !== ART_CHECK_VERSION,
@@ -64,13 +90,7 @@ export function createArtRecords(store: KeyValueStore, now: () => number): ArtRe
       if (!hashList(assets)) return false;
       const byHand = new Set(await list(ALLOWED));
       const rest = assets.filter((h) => !byHand.has(h));
-      if (rest.length === 0) return true;
-      for (const s of await list(STAMPS)) {
-        if (!isRecord(s) || s.v !== ART_CHECK_VERSION || !hashList(s.assets)) continue;
-        const own = new Set(s.assets);
-        if (rest.every((h) => own.has(h))) return true;
-      }
-      return false;
+      return stamped(rest);
     },
   };
 }

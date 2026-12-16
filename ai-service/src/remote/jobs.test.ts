@@ -19,6 +19,8 @@ function fakeMaker(opts: { fail?: boolean; wantShots?: boolean; previews?: numbe
   const seen: { pictures?: string[]; aborted?: boolean } = {};
   const maker: Maker = {
     questions: async () => ({ questions: [], cost: NO_COST }),
+    drawing: async () => ({ what: "a dragon", cost: NO_COST }),
+    hero: async () => ({}),
     design: async () => ({
       design: testDesign(),
       plan: { title: "Tower Knight", summary: "s", style: "pixel" },

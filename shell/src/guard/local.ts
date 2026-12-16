@@ -78,6 +78,7 @@ export async function createLocalGuard(options: LocalGuardOptions): Promise<Guar
       return {
         pinSet: (await pin.state()) !== "none",
         pinLockedSeconds: await pin.lockedSeconds(),
+        kidDrawings: (await loadSettings(stores.policy)).kidDrawingsToAi,
       };
     },
     async enterKid() {
@@ -126,6 +127,7 @@ export async function createLocalGuard(options: LocalGuardOptions): Promise<Guar
       return {
         main: choice.main,
         fallback: choice.fallback,
+        kidDrawings: (await loadSettings(stores.policy)).kidDrawingsToAi,
         // Only the keys that exist, so the answer is plain data with no empty fields.
         keys: Object.fromEntries(Object.entries(keys).filter(([, v]) => v !== undefined)),
       };

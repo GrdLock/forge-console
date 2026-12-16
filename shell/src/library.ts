@@ -44,6 +44,7 @@ interface Stored {
 
 const PREFIX = "games/";
 const INFO = "gameinfo/";
+const MAX_PACKAGE_VERSIONS = 5;
 /** A stored package version is `{ kind: "package", bundle }`; anything else is a recipe. */
 const isPackageVersion = (v: unknown): v is { kind: "package"; bundle: unknown } =>
   isRecord(v) && v.kind === "package";
@@ -69,6 +70,8 @@ export interface Library {
   /** Stores a checked package. Only the host or the AI service's build may call this. */
   createPackage(madeIn: Mode, bundle: unknown): Promise<Game>;
   addVersion(id: string, recipe: Recipe): Promise<Game>;
+  /** A package's next version, checked as a new game is. The oldest go, for they are big. */
+  addPackageVersion(id: string, bundle: unknown): Promise<Game>;
   undo(id: string): Promise<Game>;
   remove(id: string): Promise<void>;
 }
@@ -306,6 +309,29 @@ export function createLibrary(
         versions: [...stored.versions.slice(0, stored.head + 1), checked.recipe],
         updatedAt: clock.now(),
         head: stored.head + 1,
+      };
+      return must(await write(store, next));
+    },
+    async addPackageVersion(id, bundle) {
+      notBuiltin(id);
+      const found = await find(id);
+      if (!found) throw new ShellError("not-found", "No such game.");
+      const { stored, store } = found;
+      const checked = await checkPackage(bundle);
+      const was = stored.versions[stored.head];
+      if (!checked.ok || !isPackageVersion(was))
+        throw new ShellError("invalid", "That game package is not valid.");
+      if (stored.madeIn === "kid" && !(await kidMayCarry(checked.bundle, covers)))
+        throw new ShellError("invalid", "Pictures in a kid-made game need the art check.");
+      const versions = [
+        ...stored.versions.slice(0, stored.head + 1),
+        { kind: "package", bundle: checked.bundle },
+      ].slice(-MAX_PACKAGE_VERSIONS);
+      const next: Stored = {
+        ...stored,
+        versions,
+        updatedAt: clock.now(),
+        head: versions.length - 1,
       };
       return must(await write(store, next));
     },

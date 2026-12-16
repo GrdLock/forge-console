@@ -238,6 +238,28 @@ export function seeable(folder: GameFolder, family: string): GameFolder {
   return { ...folder, data } as GameFolder;
 }
 
+/** The entry of a finished model in place of a plain one. */
+export function standIn(old: Model, asset: string, p: Painted): PackageModelsFile[string] {
+  const { clips } = p.model!;
+  const animations = Object.fromEntries(
+    Object.entries(CLIPS).flatMap(([role, of]) => {
+      const clip = of.find((c) => clips.includes(c));
+      return clip ? [[role, clip]] : [];
+    }),
+  );
+  return {
+    gltf: asset,
+    size: old.size,
+    placed: true,
+    ...(old.shadow !== undefined ? { shadow: old.shadow } : {}),
+    ...(old.tint ? { tint: old.tint } : {}),
+    ...(old.tint2 ? { tint2: old.tint2 } : {}),
+    ...(clips.length ? { animations } : {}),
+    ...(old.mounts ? { mounts: old.mounts } : {}),
+    ...(old.mount ? { mount: old.mount } : {}),
+  };
+}
+
 /** Puts finished models over a package's primitive ones; hit boxes and mounts stay as they were. */
 export function dressModels(
   folder: GameFolder,
@@ -256,7 +278,7 @@ export function dressModels(
   for (const [id, p] of made) {
     const old = next[id];
     if (!old || "gltf" in old || !p.model) continue;
-    const { glb, clips } = p.model;
+    const { glb } = p.model;
     if (bytes + glb.length > limits.bytes || triangles + p.model.triangles > limits.triangles) {
       left.push(id);
       continue;
@@ -267,23 +289,7 @@ export function dressModels(
     const asset = `art-${p.id}`;
     assets[asset] = Buffer.from(glb).toString("base64");
     kinds[asset] = { kind: "model" };
-    const animations = Object.fromEntries(
-      Object.entries(CLIPS).flatMap(([role, of]) => {
-        const clip = of.find((c) => clips.includes(c));
-        return clip ? [[role, clip]] : [];
-      }),
-    );
-    next[id] = {
-      gltf: asset,
-      size: old.size,
-      placed: true,
-      ...(old.shadow !== undefined ? { shadow: old.shadow } : {}),
-      ...(old.tint ? { tint: old.tint } : {}),
-      ...(old.tint2 ? { tint2: old.tint2 } : {}),
-      ...(clips.length ? { animations } : {}),
-      ...(old.mounts ? { mounts: old.mounts } : {}),
-      ...(old.mount ? { mount: old.mount } : {}),
-    };
+    next[id] = standIn(old, asset, p);
   }
   return {
     folder: {

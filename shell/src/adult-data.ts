@@ -14,7 +14,11 @@ import {
 } from "./protocol.ts";
 
 export const MAX_KID_MINUTES = 24 * 60;
-export const DEFAULT_SETTINGS: Settings = { kidDailyMinutes: 60, sharing: "off" };
+export const DEFAULT_SETTINGS: Settings = {
+  kidDailyMinutes: 60,
+  sharing: "off",
+  kidDrawingsToAi: false,
+};
 
 const SHARING: readonly SharingPolicy[] = ["off", "approved-devices"];
 
@@ -29,6 +33,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     sharing: SHARING.includes(raw.sharing as SharingPolicy)
       ? (raw.sharing as SharingPolicy)
       : DEFAULT_SETTINGS.sharing,
+    kidDrawingsToAi: raw.kidDrawingsToAi === true,
   };
 }
 
@@ -40,7 +45,9 @@ export function checkSettings(raw: unknown): Settings {
     throw new ShellError("invalid", "Daily minutes must be a whole number from 0 to 1440.");
   if (!SHARING.includes(raw.sharing as SharingPolicy))
     throw new ShellError("invalid", "Sharing is off or approved devices only.");
-  return { kidDailyMinutes: m, sharing: raw.sharing as SharingPolicy };
+  const d = raw.kidDrawingsToAi ?? false;
+  if (typeof d !== "boolean") throw new ShellError("invalid", "Sending drawings is on or off.");
+  return { kidDailyMinutes: m, sharing: raw.sharing as SharingPolicy, kidDrawingsToAi: d };
 }
 
 export const loadSettings = async (store: KeyValueStore): Promise<Settings> =>

@@ -4,6 +4,7 @@
  */
 import type { AiService, AiServiceConfig } from "../service.ts";
 import { AiError, type AiErrorKind, NO_COST } from "../types.ts";
+import type { Drawing, HeroPatch } from "@forge/game-lib";
 import type { AiAccessData, AiSend, AiStatus } from "./protocol.ts";
 
 const KINDS: readonly AiErrorKind[] = [
@@ -65,7 +66,7 @@ export async function remoteAiStatus(send: AiSend): Promise<AiStatus> {
 
 /** Provider choice and keys as plain data, for a parent process to pass to its own AI service. */
 export function accessDataOf(
-  config: Pick<AiServiceConfig, "main" | "fallback" | "keys">,
+  config: Pick<AiServiceConfig, "main" | "fallback" | "keys"> & { readonly kidDrawings?: boolean },
 ): AiAccessData {
   const keys = {
     anthropic: config.keys.anthropic(),
@@ -76,6 +77,7 @@ export function accessDataOf(
   return {
     main: config.main.id,
     fallback: config.fallback?.id ?? null,
+    ...(config.kidDrawings === true ? { kidDrawings: true } : {}),
     keys: Object.fromEntries(Object.entries(keys).filter(([, v]) => v !== undefined)),
   };
 }
@@ -104,6 +106,7 @@ export interface RemoteMaker {
       profile?: string;
       checkpoint?: unknown;
       others?: readonly unknown[];
+      hero?: HeroData;
     },
   ): Promise<{ id: string }>;
   poll(mode: unknown, id: string, after: number): Promise<JobPollData>;
@@ -115,6 +118,39 @@ export interface RemoteMaker {
     pictures: readonly string[] | null,
   ): Promise<void>;
   jobs(mode: unknown): Promise<{ id: string; state: string }[]>;
+  /** A drawing cleaned up, and the files it makes when it is used as drawn. Offline. */
+  drawn(drawing: Drawing): Promise<{ picture: string; hashes: string[] }>;
+  /** Has a drawing looked at (and, for a child, checked). */
+  drawing(mode: unknown, drawing: Drawing): Promise<DrawingAnswer>;
+  /** The hero of a finished game changed to the drawing: only what changes comes back. */
+  hero(
+    mode: unknown,
+    ask: {
+      hero: HeroData;
+      design: unknown;
+      looks?: unknown;
+      models?: unknown;
+      /** Hashes of the picture files the game has already. */
+      others?: readonly string[];
+    },
+  ): Promise<{ patch?: HeroPatch; why?: string; stamps?: JobPollData["stamps"] }>;
+}
+
+/** A drawing on its way to be a hero. */
+export interface HeroData {
+  readonly drawing: Drawing;
+  readonly how: "drawn" | "match";
+  readonly joints?: unknown;
+  readonly what?: string;
+  /** An adult let this drawing in by hand: it is used as drawn, unchecked, and not stamped. */
+  readonly byHand?: boolean;
+}
+export interface DrawingAnswer {
+  readonly ok: boolean;
+  /** For a stopped drawing: kind words that say what to do. */
+  readonly message?: string;
+  readonly what?: string;
+  readonly joints?: unknown;
 }
 
 /** A poll's answer as plain data (`JobPoll` in make/jobs.ts). */
@@ -133,7 +169,11 @@ export interface JobPollData {
    * Files the art check passed in this build, for the guard, where the shell holds the guard
    * itself (a PC). In the OS image the service tells the guard and this isn't here.
    */
-  readonly stamps?: readonly { readonly checkVersion: number; readonly assets: string[] }[];
+  readonly stamps?: readonly {
+    readonly checkVersion: number;
+    readonly assets: string[];
+    readonly with?: readonly string[];
+  }[];
   /** The game so far (session 14b): how many of its levels it holds, and what the look check said. */
   readonly preview?: {
     readonly bundle: unknown;
@@ -225,6 +265,9 @@ export function remoteMaker(send: AiSend, extra?: () => Record<string, unknown>)
     cancel: async (mode, id) => void (await call({ op: "make.cancel", id }, mode)),
     shots: async (mode, id, ticket, pictures) =>
       void (await call({ op: "make.shots", id, ticket, pictures }, mode)),
+    drawn: (drawing) => call({ op: "make.drawn", drawing }, "kid") as never,
+    drawing: (mode, drawing) => call({ op: "make.drawing", drawing }, mode) as never,
+    hero: (mode, ask) => call({ op: "make.hero", ...ask }, mode) as never,
     jobs: async (mode) => ((await call({ op: "make.jobs" }, mode)) as { jobs: [] }).jobs,
   };
 }

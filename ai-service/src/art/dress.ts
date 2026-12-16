@@ -546,7 +546,7 @@ export function painterJob(
 }
 
 /** The look with each part's shapes replaced by its picture; live eyes stay on top. */
-function dressLook(
+export function dressLook(
   look: Look,
   p: Painted,
   key: string,

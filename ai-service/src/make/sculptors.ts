@@ -18,7 +18,7 @@ import {
 } from "../prompts/sculptor.ts";
 import type { ToolDef } from "../types.ts";
 import type { Design } from "./design.ts";
-import { type PainterState, type Subject, castFirst } from "./painters.ts";
+import { type PainterState, type Subject, castFirst, withDrawing } from "./painters.ts";
 import type { ModelStudio } from "./studio3d.ts";
 
 /** Parts another model carries that the game moves itself: these stay as they are. */
@@ -190,6 +190,8 @@ export async function sculptSubject(
     readonly design: Design;
     readonly redraws: number;
     readonly kid: boolean;
+    /** The player's own drawing of it (PNG, base64). */
+    readonly drawn?: string;
     readonly run: (request: Omit<RunRequest, "budget" | "signal">) => Promise<void>;
   },
 ): Promise<string | undefined> {
@@ -197,7 +199,8 @@ export async function sculptSubject(
   try {
     await o.run({
       system: { stable: SCULPTOR_SYSTEM, extra: "" },
-      prompt: sculptorPrompt(s, model, o.sheet, o.studio.medium, o.design),
+      prompt: withDrawing(sculptorPrompt(s, model, o.sheet, o.studio.medium, o.design), o.drawn),
+      ...(o.drawn ? { images: [o.drawn] } : {}),
       tools: sculptorTools(state, {
         model,
         redraws: o.redraws,

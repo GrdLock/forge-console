@@ -4,6 +4,26 @@
  */
 const FOCUSABLE = "button:not(:disabled), select, input";
 
+type Capture = (button: string, pressed: boolean) => void;
+let captured: Capture | undefined;
+/** Hands every button to one listener (drawing with the D-pad) until it is released. */
+export function captureButtons(listener: Capture): () => void {
+  captured = listener;
+  return () => {
+    if (captured === listener) captured = undefined;
+  };
+}
+const KEYS: Readonly<Record<string, string>> = {
+  ArrowLeft: "left",
+  ArrowRight: "right",
+  ArrowUp: "up",
+  ArrowDown: "down",
+  Enter: "a",
+  " ": "a",
+  Escape: "b",
+};
+const PAD_BUTTONS = ["a", "b", ...Array<string>(10).fill(""), "up", "down", "left", "right"];
+
 function focusables(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
     (el) => el.offsetParent !== null,
@@ -46,6 +66,7 @@ export function startNavigation(
   subscribeButtons?: (listener: (button: string, pressed: boolean) => void) => void,
 ): void {
   subscribeButtons?.((button, pressed) => {
+    if (captured) return captured(button, pressed);
     if (!pressed) return;
     const dirs: Record<string, [number, number]> = {
       left: [-1, 0],
@@ -58,7 +79,20 @@ export function startNavigation(
     else if (button === "a") (document.activeElement as HTMLElement | null)?.click();
     else if (button === "b" || button === "select") onBack();
   });
+  document.addEventListener("keyup", (e) => {
+    const b = KEYS[e.key];
+    if (captured && b) {
+      e.preventDefault();
+      captured(b, false);
+    }
+  });
   document.addEventListener("keydown", (e) => {
+    const b = KEYS[e.key];
+    if (captured && b) {
+      e.preventDefault();
+      if (!e.repeat) captured(b, true);
+      return;
+    }
     const target = e.target as HTMLElement;
     const typing = target instanceof HTMLInputElement && target.type !== "button";
     const dir: Record<string, [number, number]> = {
@@ -84,7 +118,8 @@ export function startNavigation(
     if (pad) {
       const press = (i: number, fn: () => void) => {
         const down = pad.buttons[i]?.pressed ?? false;
-        if (down && !held.has(i)) fn();
+        if (captured && down !== held.has(i)) captured(PAD_BUTTONS[i]!, down);
+        else if (down && !held.has(i)) fn();
         if (down) held.add(i);
         else held.delete(i);
       };

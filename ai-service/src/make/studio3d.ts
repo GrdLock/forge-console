@@ -6,20 +6,26 @@
  */
 import { seedOf } from "@forge/art-kit";
 import type { Model, PackageModelsFile } from "@forge/game-lib";
-import { buildBundle } from "@forge/game-lib/build";
 import { checkPainter } from "../art/check.ts";
 import type { Painted } from "../art/core.ts";
 import { keyed } from "../art/dress.ts";
 import { type SculptJob, brushWorld, dressModels, modelBox, seeable } from "../art/sculpt.ts";
 import { type StyleSheet, sheetOf } from "../art/style.ts";
-import { ART_CHECK, NOT_LOOKED, type AskJudge, type StampArt, checkArt } from "./artcheck/index.ts";
+import { NOT_LOOKED, type AskJudge, type StampArt, checkArt } from "./artcheck/index.ts";
 import { withOrderFiles } from "./assemble.ts";
 import type { Design } from "./design.ts";
 import { type Draft, draftFolder } from "./draft.ts";
 import type { FamilyAdapter } from "./families/types.ts";
 import type { Mode } from "../types.ts";
 import type { ProfileId } from "./profiles.ts";
-import { type Artist, type Drawing, type Studio, lookMark } from "./studio.ts";
+import {
+  type Artist,
+  type Drawing,
+  type PutHero,
+  type Studio,
+  finishBundle,
+  lookMark,
+} from "./studio.ts";
 
 export interface ModelStudio {
   readonly medium: SculptJob["style"]["medium"];
@@ -54,6 +60,7 @@ export function studio3dFor(
     readonly drawings?: () => Readonly<Record<string, Drawing>>;
     readonly look?: AskJudge;
     readonly onChecked?: StampArt;
+    readonly hero?: PutHero;
   },
 ): Studio {
   const { painter, store } = artist;
@@ -143,7 +150,15 @@ export function studio3dFor(
   return {
     sheet,
     open: true,
-    models: { medium, make, fault },
+    models: {
+      medium,
+      // what was checked is what is used
+      make: async (model, id, source) => {
+        const p = await make(model, id, source);
+        return passed.get(p.id) ?? p;
+      },
+      fault,
+    },
     plainLook: () => Promise.resolve(undefined),
     paintLook: () => Promise.reject(new Error("a 3D game has models")),
     fault: () => Promise.resolve(NOT_LOOKED),
@@ -169,17 +184,13 @@ export function studio3dFor(
             triangles: limits.all,
           },
         );
-        if (!on.used && on.folder === folder) return undefined;
-        const built = await buildBundle(on.folder);
-        if (!built.bundle) return undefined;
-        if (kid && on.used) {
-          const files = Object.values(built.bundle.manifest.assets);
-          // no stamp kept, no models
-          await o.onChecked!({ checkVersion: ART_CHECK, assets: files.map((a) => a.sha256) });
-        }
+        if (!on.used && on.folder === folder && !o.hero) return undefined;
+        const done = await finishBundle(on.folder, o.hero, kid ? o.onChecked : undefined);
+        if (!done) return undefined;
         return {
-          bundle: built.bundle,
+          ...done,
           warnings: [
+            ...done.warnings,
             ...(on.left.length ? [`left plain to keep the game small: ${on.left.join(", ")}`] : []),
             ...[...stopped.values()].map((why) => `the art check stopped a model: ${why}`),
           ],

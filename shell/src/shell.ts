@@ -5,23 +5,33 @@
  * anything that can't be decided, such as damaged data, ends up as the kid behaviour.
  */
 import type { AiService, KeySource, Plan, ProviderChoice } from "@forge/ai-service";
-import type { RemoteMaker } from "@forge/ai-service/remote";
+import type { HeroData, RemoteMaker } from "@forge/ai-service/remote";
 import { BUILD_BATTERY_PERCENT, type Builds, createBuilds } from "./builds.ts";
 import type { RomCatalog, RomEntry } from "@forge/emulator";
 import { cleanSaveData } from "@forge/game-kit";
-import { type Bundle, checkPackage, cleanPackageSave } from "@forge/game-lib";
+import { type Bundle, checkPackage, cleanPackageSave, heroFile, putHero } from "@forge/game-lib";
 import type { KeyValueStore, Platform } from "@forge/platform";
 import { MAX_KID_MINUTES } from "./adult-data.ts";
-import { ShellError, isRecord } from "./errors.ts";
+import { type StoredDrawing, createDrawings } from "./drawings.ts";
+import { ShellError, isRecord, parseJson } from "./errors.ts";
 import { createLocalGuard, guardStoresOf } from "./guard/local.ts";
 import type { AiAccess, Guard } from "./guard/types.ts";
-import { type Game, type GameInfo, createLibrary, isGameId, kidMayCarry } from "./library.ts";
+import {
+  type Game,
+  type GameInfo,
+  createLibrary,
+  isGameId,
+  kidMayCarry,
+  pictureFiles,
+} from "./library.ts";
 import { isValidPin } from "./pin.ts";
 import {
   APPROVAL_KINDS,
   type ApprovalKind,
   type DataOf,
+  type DrawingView,
   type GameSummary,
+  type HeroWay,
   type HistoryEntry,
   type Mode,
   type RequestType,
@@ -73,6 +83,7 @@ export interface ShellOptions {
     main: ProviderChoice;
     fallback?: ProviderChoice;
     keys: KeySource;
+    kidDrawings: boolean;
   }) => RemoteMaker;
   readonly maker?: RemoteMaker;
   /** Pictures of a made game for the look check (a hidden window); without it there are none. */
@@ -150,6 +161,13 @@ const ACCESS: Record<RequestType, "both" | "adult"> = {
   "make.approve": "adult",
   "game.refine": "both",
   "game.undo": "both",
+  "game.hero": "both",
+  "drawings.list": "both",
+  "drawings.save": "both",
+  "drawings.delete": "both",
+  "drawings.check": "both",
+  "drawings.kids": "adult",
+  "drawings.allow": "adult",
   "mode.enterAdult": "both",
   "game.delete": "adult",
   "mode.enterKid": "adult",
@@ -177,6 +195,9 @@ const randomId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 16);
 
 /** Where a game's save data lives in a mode's store. */
 const saveKey = (gameId: string) => `saves/${gameId}`;
+
+/** The design a package was made from, for changes to it later. */
+const designKey = (gameId: string) => `design/${gameId}`;
 
 /** What a build's previews save under, until the finished game takes over. */
 const buildSave = (buildId: string) => `build-${buildId}`;
@@ -227,6 +248,9 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     (files) => guard.art.covers(files),
   );
 
+  const drawings = createDrawings({ adult: adultStore, kid: kidStore }, () => clock.now());
+  const storeOf = (m: Mode) => (m === "kid" ? kidStore : adultStore);
+
   const plans = new Map<string, { plan: Plan; mode: Mode }>();
   const designs = new Map<
     string,
@@ -270,7 +294,21 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
   const visible = (m: Mode, g: GameInfo, approved: readonly string[]) =>
     m === "adult" || g.madeIn === "kid" || approved.includes(g.id);
 
-  function summary(m: Mode, g: GameInfo, approved: readonly string[]): GameSummary {
+  /** The games of this mode whose design is known, so their hero can be changed. */
+  const designed = async (m: Mode): Promise<ReadonlySet<string>> =>
+    new Set((await storeOf(m).keys(designKey(""))).map((k) => k.slice(designKey("").length)));
+
+  async function summarise(m: Mode, g: GameInfo): Promise<GameSummary> {
+    return summary(m, g, await approvedGames(), await designed(m));
+  }
+
+  function summary(
+    m: Mode,
+    g: GameInfo,
+    approved: readonly string[],
+    known: ReadonlySet<string> = new Set(),
+  ): GameSummary {
+    const own = !g.builtin && g.madeIn === m;
     // Recipes only: refining packages comes with the AI service's package builder.
     const canRefine = g.kind === "recipe" && !g.builtin && (m === "adult" || g.madeIn === "kid");
     return {
@@ -282,7 +320,8 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       approved: approved.includes(g.id),
       versions: g.versions,
       canRefine,
-      canUndo: canRefine && g.head > 0,
+      canUndo: (canRefine || (own && g.kind === "package")) && g.head > 0,
+      canDrawHero: own && g.kind === "package" && known.has(g.id),
       updatedAt: g.updatedAt,
     };
   }
@@ -334,6 +373,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       pinSet: g.pinSet,
       time,
       pinLockedSeconds: g.pinLockedSeconds,
+      drawingsToAi: guard.mode() === "adult" || g.kidDrawings,
       ...(switching ? { switching } : {}),
     };
   }
@@ -358,6 +398,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       main: { id: access.main },
       ...(access.fallback ? { fallback: { id: access.fallback } } : {}),
       keys: keySourceOf(access.keys),
+      kidDrawings: access.kidDrawings,
     });
   }
 
@@ -365,7 +406,11 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     maker,
     stores: { adult: adultStore, kid: kidStore },
     now: () => clock.now(),
-    keep: async (m, bundle) => (await library.createPackage(m, bundle)).id,
+    keep: async (m, bundle, design) => {
+      const { id } = await library.createPackage(m, bundle);
+      await storeOf(m).set(designKey(id), JSON.stringify(design));
+      return id;
+    },
     ...(options.snapshot
       ? {
           snapshot: async (m: Mode, raw: unknown, shots: readonly unknown[]) => {
@@ -403,6 +448,73 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       record(m, { kind: "made", text: title, ok, ...(id ? { gameId: id } : {}) }),
   });
 
+  /** Whether an adult let this drawing in by hand. */
+  async function allowedByHand(d: StoredDrawing): Promise<boolean> {
+    try {
+      return await guard.art.covers((await (await maker()).drawn(d.drawing)).hashes);
+    } catch {
+      return false;
+    }
+  }
+  async function drawingView(d: StoredDrawing, kids: boolean): Promise<DrawingView> {
+    const { id, at, drawing, seen } = d;
+    return {
+      id,
+      at,
+      drawing,
+      state: seen ? (seen.ok ? "ok" : "stopped") : "new",
+      allowed: !kids || (await allowedByHand(d)),
+      ...(seen?.message ? { message: seen.message } : {}),
+    };
+  }
+  const mayBeSent = async (m: Mode) => m === "adult" || (await guard.state()).kidDrawings;
+
+  /** Has the AI look at a drawing it hasn't seen yet. */
+  async function lookedAt(m: Mode, d: StoredDrawing): Promise<StoredDrawing> {
+    if (d.seen) return d;
+    const seen = await aiCall(m, "a drawing", async () => (await maker()).drawing(m, d.drawing));
+    // only that it was stopped: not why, and not the drawing
+    if (!seen.ok) await record(m, { kind: "blocked", text: "a drawing", ok: false });
+    return drawings.saw(m, d.id, {
+      ok: seen.ok,
+      ...(seen.message ? { message: seen.message } : {}),
+      ...(seen.what ? { what: seen.what } : {}),
+      ...(seen.joints ? { joints: seen.joints } : {}),
+    });
+  }
+
+  /**
+   * One of this mode's drawings as a hero. A kid's is checked by the AI where an adult allowed
+   * sending it, or was let in by an adult, and is refused otherwise.
+   */
+  async function heroFrom(m: Mode, id: unknown, how: unknown): Promise<HeroData> {
+    const way: HeroWay = how === "match" ? "match" : "drawn";
+    const d = await drawings.get(m, id);
+    const send = await mayBeSent(m);
+    if (m === "kid" && (!send || d.seen?.ok === false)) {
+      if (way === "drawn" && (await allowedByHand(d)))
+        return { drawing: d.drawing, how: "drawn", byHand: true };
+      throw new ShellError(
+        "forbidden",
+        d.seen?.message ?? "Ask a grown-up to say yes to this drawing first.",
+      );
+    }
+    try {
+      const { seen } = await lookedAt(m, d);
+      if (seen?.ok === false) throw new ShellError("forbidden", seen.message ?? "Let's change it.");
+      return {
+        drawing: d.drawing,
+        how: way,
+        ...(seen?.joints ? { joints: seen.joints } : {}),
+        ...(seen?.what ? { what: seen.what } : {}),
+      };
+    } catch (e) {
+      // an adult's drawing as drawn needs nobody's help
+      if (m === "adult" && way === "drawn") return { drawing: d.drawing, how: way };
+      throw e;
+    }
+  }
+
   async function aiCall<T>(m: Mode, request: string, run: () => Promise<T>): Promise<T> {
     try {
       return await run();
@@ -426,7 +538,8 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     async "games.list"(m) {
       const approved = await approvedGames();
       const games = (await library.all()).filter((g) => visible(m, g, approved));
-      return { games: games.map((g) => summary(m, g, approved)) };
+      const known = await designed(m);
+      return { games: games.map((g) => summary(m, g, approved, known)) };
     },
 
     async "game.play"(m, req) {
@@ -557,8 +670,14 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
             )
         : [];
       await requireTime(m);
+      // the game is planned around the hero the player drew
+      const what =
+        req.drawingId !== undefined && (await mayBeSent(m))
+          ? (await drawings.get(m, req.drawingId)).seen?.what
+          : undefined;
+      const wish = what ? `${request}\n\nI drew the hero myself: ${what}.` : request;
       const out = await aiCall(m, request, async () =>
-        (await maker()).design(request, m, { answers }),
+        (await maker()).design(wish, m, { answers }),
       );
       const designId = randomId();
       designs.set(designId, { design: out.design, title: out.plan.title, request, mode: m });
@@ -572,8 +691,11 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         throw new ShellError("not-found", "That plan has expired.");
       // a kid needs time left to start a build; the build itself doesn't use any
       await requireTime(m);
+      const hero =
+        req.drawingId === undefined ? undefined : await heroFrom(m, req.drawingId, req.how);
       designs.delete(designId);
       const build = await builds.start(m, {
+        ...(hero ? { hero } : {}),
         title: pending.title,
         request: pending.request,
         design: pending.design,
@@ -636,12 +758,79 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       const id = gameId(req);
       await ownGame(m, id);
       const game = await library.undo(id);
-      return { game: summary(m, game, await approvedGames()) };
+      return { game: await summarise(m, game) };
+    },
+
+    async "drawings.list"(m) {
+      const all = await drawings.list(m);
+      return { drawings: await Promise.all(all.map((d) => drawingView(d, m === "kid"))) };
+    },
+    async "drawings.save"(m, req) {
+      return {
+        drawing: await drawingView(await drawings.save(m, req.drawing, req.id), m === "kid"),
+      };
+    },
+    async "drawings.delete"(m, req) {
+      await drawings.remove(m, req.id);
+      return {};
+    },
+    async "drawings.check"(m, req) {
+      const d = await drawings.get(m, req.id);
+      if (!(await mayBeSent(m)))
+        throw new ShellError("forbidden", "Ask a grown-up to say yes to this drawing first.");
+      await requireTime(m);
+      return { drawing: await drawingView(await lookedAt(m, d), m === "kid") };
+    },
+    async "drawings.kids"() {
+      const all = await drawings.list("kid");
+      return { drawings: await Promise.all(all.map((d) => drawingView(d, true))) };
+    },
+    async "drawings.allow"(_m, req) {
+      if (typeof req.allowed !== "boolean") throw new ShellError("invalid", "Say yes or no.");
+      const d = await drawings.get("kid", req.id);
+      const { hashes } = await (await maker()).drawn(d.drawing);
+      for (const h of hashes) await guard.art.allow(h, req.allowed);
+      return { drawing: await drawingView(d, true) };
+    },
+
+    async "game.hero"(m, req) {
+      const id = gameId(req);
+      const { game } = await ownGame(m, id);
+      const design = parseJson(await storeOf(m).get(designKey(id)));
+      if (game.kind !== "package" || game.madeIn !== m || !design)
+        throw new ShellError("forbidden", "This game's hero can't be changed.");
+      await requireTime(m);
+      const hero = await heroFrom(m, req.drawingId, req.how);
+      const looks = heroFile(game.bundle, "looks");
+      const models = heroFile(game.bundle, "models");
+      const out = await aiCall(m, "a new hero", async () =>
+        (await maker()).hero(m, {
+          hero,
+          design,
+          others: pictureFiles(game.bundle),
+          ...(looks ? { looks } : {}),
+          ...(models ? { models } : {}),
+        }),
+      );
+      if (!out.patch) throw new ShellError("invalid", out.why ?? "It didn't work out this time.");
+      for (const s of out.stamps ?? []) await guard.art.stamp(s);
+      const put = await putHero(game.bundle, out.patch);
+      if (!put.ok) throw new ShellError("invalid", "The drawing didn't fit this game.");
+      if (m === "kid" && !(await kidMayCarry(put.bundle, guard.art.covers)))
+        throw new ShellError(
+          "forbidden",
+          "Ask a grown-up to say yes to this drawing first, then it can go in this game.",
+        );
+      const next = await library.addPackageVersion(id, put.bundle);
+      await record(m, { kind: "refined", text: "a new hero", gameId: id, ok: true });
+      return { game: await summarise(m, next) };
     },
 
     async "game.delete"(_m, req) {
       const id = gameId(req);
       await library.remove(id);
+      await adultStore.delete(designKey(id));
+      await kidStore.delete(designKey(id));
       await adultStore.delete(saveKey(id));
       await kidStore.delete(saveKey(id));
       return {};
@@ -686,6 +875,11 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         if (req.sharing !== "off" && req.sharing !== "approved-devices")
           throw new ShellError("invalid", "Sharing is off or approved devices only.");
         next.sharing = req.sharing;
+      }
+      if (req.kidDrawingsToAi !== undefined) {
+        if (typeof req.kidDrawingsToAi !== "boolean")
+          throw new ShellError("invalid", "Sending drawings is on or off.");
+        next.kidDrawingsToAi = req.kidDrawingsToAi;
       }
       await guard.saveSettings(next);
       return next;

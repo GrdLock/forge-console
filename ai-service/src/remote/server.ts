@@ -16,7 +16,10 @@ import { type AiService, type AiServiceConfig, createAiService } from "../servic
 import { AiError, type Mode, normalizeMode } from "../types.ts";
 import type { AiResponse, AiStatus } from "./protocol.ts";
 import { designSchema } from "../make/design.ts";
-import type { StampArt } from "../make/artcheck/index.ts";
+import { checkDrawing } from "@forge/game-lib";
+import type { ArtStamp, StampArt } from "../make/artcheck/index.ts";
+import { drawnFiles, kindWords, readHero } from "../make/hero.ts";
+import { readHeroFiles } from "../make/hero-change.ts";
 import { type Jobs, createJobs } from "../make/jobs.ts";
 import { type Maker, type MakerConfig, createMaker } from "../make/maker.ts";
 import type { BuildCheckpoint } from "../make/pipeline.ts";
@@ -31,6 +34,8 @@ export interface AiSession {
   /** Game packages (session 14): questions, design, and builds as jobs. */
   readonly maker?: Maker;
   readonly mode: Mode;
+  /** Whether this mode's drawings may be shown to the provider (adults', and kids' once allowed). */
+  readonly drawings?: boolean;
   /** Removes this session's keys from a text. */
   scrub(text: string): string;
 }
@@ -76,6 +81,7 @@ export function sessionFor(
     mode,
     service: create(providers),
     maker: createMakerFn(providers),
+    drawings: mode === "adult" || raw.kidDrawings === true,
     scrub: (t) => secrets.reduce((out, s) => out.split(s).join("[key]"), t),
   };
 }
@@ -125,6 +131,8 @@ const MAKE_OPS = new Set([
   "make.cancel",
   "make.shots",
   "make.jobs",
+  "make.drawing",
+  "make.hero",
 ]);
 const shortText = (v: unknown, max: number): v is string =>
   typeof v === "string" && v.length <= max;
@@ -203,8 +211,15 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
         // a checkpoint is the shell's copy of this mode's own build; one from another mode is
         // refused by the pipeline, and its package is checked again in full before it is ready
         if (cp !== undefined && (!isRecord(cp) || cp.v !== 1 || cp.mode !== mode)) return null;
+        // a drawing that isn't one is refused rather than left out, so nobody waits for nothing
+        const hero =
+          message.hero === undefined
+            ? undefined
+            : readHero(message.hero, mode, session.drawings === true);
+        if (message.hero !== undefined && !hero) return null;
         const job = {
           design: design.data,
+          ...(hero ? { hero } : {}),
           ...(text(message.request) ? { request: message.request } : {}),
           ...(profile ? { profile } : {}),
           ...(cp ? { checkpoint: cp as unknown as BuildCheckpoint } : {}),
@@ -234,6 +249,35 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
         jobs.shots(message.id, mode, message.ticket, pictures);
         return { received: true };
       }
+      case "make.drawing": {
+        const drawing = checkDrawing(message.drawing);
+        if (!drawing) return null;
+        if (!session.drawings)
+          throw new AiError("blocked", "A grown-up can turn this on in the settings.");
+        const seen = await maker.drawing(drawing, mode);
+        return {
+          ok: seen.fault === undefined,
+          ...(seen.fault === undefined ? {} : { message: kindWords(seen.fault) }),
+          ...(seen.what ? { what: seen.what } : {}),
+          ...(seen.joints ? { joints: seen.joints } : {}),
+        };
+      }
+      case "make.hero": {
+        const hero = readHero(message.hero, mode, session.drawings === true);
+        const design = designSchema.safeParse(message.design);
+        const files = readHeroFiles(message);
+        if (!hero || !design.success || !files) return null;
+        const others = Array.isArray(message.others) ? message.others.slice(0, 300) : [];
+        if (!others.every(isHash)) return null;
+        const stamps: ArtStamp[] = [];
+        const out = await maker.hero(hero, mode, {
+          design: design.data,
+          files,
+          others,
+          onChecked: options.stampArt ?? (async (s) => void stamps.push(s)),
+        });
+        return { ...out, ...(stamps.length ? { stamps } : {}) };
+      }
       case "make.jobs":
         return { jobs: jobs.list(mode) };
     }
@@ -243,6 +287,15 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
   async function run(message: Message): Promise<AiResponse> {
     if (message.op === "status")
       return { ok: true, result: options.status?.() ?? { online: true } };
+    // our own code and no account: what a drawing looks like cleaned up, and its files' names
+    if (message.op === "make.drawn") {
+      const drawing = checkDrawing(message.drawing);
+      try {
+        return drawing ? { ok: true, result: await drawnFiles(drawing) } : bad();
+      } catch {
+        return bad();
+      }
+    }
     const isMake = typeof message.op === "string" && MAKE_OPS.has(message.op);
     if (!isMake && message.op !== "plan" && message.op !== "build" && message.op !== "refine")
       return bad();

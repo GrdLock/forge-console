@@ -25,10 +25,13 @@ import {
 } from "./pipeline.ts";
 import type { MakeEvent } from "./events.ts";
 import type { Fingerprint } from "./variety.ts";
+import type { Drawing } from "@forge/game-lib";
+import { type DrawingSeen, type Hero, drawingFault, lookAtDrawing } from "./hero.ts";
+import { type HeroChange, type HeroFiles, changeHero } from "./hero-change.ts";
 import type { Snapshotter } from "./look.ts";
 import { painterPool } from "../art/runner.ts";
 import { pictureStore } from "../art/store.ts";
-import type { StampArt } from "./artcheck/index.ts";
+import type { AskJudge, StampArt } from "./artcheck/index.ts";
 import type { Artist } from "./studio.ts";
 import { CLAUDE_IDS, type Profile, type Step, profileFor } from "./profiles.ts";
 
@@ -101,8 +104,30 @@ export interface Maker {
       readonly onChecked?: StampArt;
       /** Called with the game so far each time more of it can be played. */
       readonly onPreview?: (preview: Preview) => void;
+      /** The player's own drawing, to be the hero. */
+      readonly hero?: Hero;
     },
   ): Promise<BuildResult>;
+  /**
+   * Looks at a player's drawing: what it shows and where its parts are, and for a child whether
+   * it may be used. `fault` is for the log; the player is told `kindWords`.
+   */
+  drawing(
+    drawing: Drawing,
+    mode: Mode | undefined,
+  ): Promise<DrawingSeen & { readonly fault?: string; readonly cost: Cost }>;
+  /** A game made earlier gets the drawing as its hero: the part of it that changes. */
+  hero(
+    hero: Hero,
+    mode: Mode | undefined,
+    options: {
+      readonly design: Design;
+      readonly files: HeroFiles;
+      readonly others?: readonly string[];
+      readonly onChecked?: StampArt;
+      readonly signal?: AbortSignal;
+    },
+  ): Promise<HeroChange>;
 }
 
 export function createMaker(config: MakerConfig): Maker {
@@ -210,7 +235,38 @@ export function createMaker(config: MakerConfig): Maker {
         ...(options.request ? { request: options.request } : {}),
         ...(options.onPreview ? { onPreview: options.onPreview } : {}),
         ...(options.onChecked ? { onChecked: options.onChecked } : {}),
+        ...(options.hero ? { hero: options.hero } : {}),
       });
+    },
+
+    async drawing(drawing, rawMode) {
+      const mode = normalizeMode(rawMode);
+      const profile = profileFor(undefined, mode);
+      const deps = depsFor(profile);
+      let cost = NO_COST;
+      const look: AskJudge = async (r) => {
+        const { run } = await deps.runTask("look", false, {
+          system: { stable: r.system, extra: "" },
+          prompt: r.prompt,
+          images: r.images,
+          tools: r.tools,
+          budget: profile.budgets.look,
+        });
+        cost = addCost(cost, run.cost);
+      };
+      const seen = await lookAtDrawing(drawing, mode, look);
+      const fault = mode === "adult" ? undefined : await drawingFault(drawing, seen.joints, look);
+      // what a stopped drawing shows is not said either
+      return fault ? { fault, cost } : { ...seen, cost };
+    },
+
+    async hero(hero, rawMode, options) {
+      const mode = normalizeMode(rawMode);
+      const profile = profileFor(undefined, mode);
+      return changeHero(
+        { ...depsFor(profile), ...(artist ? { artist } : {}) },
+        { ...options, hero, mode, profile },
+      );
     },
   };
 }

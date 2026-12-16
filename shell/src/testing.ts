@@ -1,6 +1,7 @@
 /** Test and dev helpers: a shell on an in-memory platform with a fake AI service. */
 import type { AiService } from "@forge/ai-service";
 import type { JobPollData, RemoteMaker } from "@forge/ai-service/remote";
+import { sha256Hex } from "@forge/game-lib";
 import { tinyBundle } from "@forge/game-lib/testing";
 import type { RomCatalog, RomEntry } from "@forge/emulator";
 import { type Recipe, SAMPLES, validateRecipe } from "@forge/game-kit";
@@ -89,6 +90,12 @@ export function fakeMaker(): RemoteMaker {
   const jobs = new Map<string, { polls: number; cancelled: boolean; mode: unknown }>();
   let n = 0;
   return {
+    drawn: async (d) => ({
+      picture: "",
+      hashes: [await sha256Hex(d.runs), await sha256Hex(`3d ${d.runs}`)],
+    }),
+    drawing: async () => ({ ok: true, what: "a friendly dragon" }),
+    hero: async () => ({ why: "The canned AI can't change a hero." }),
     questions: async () => ({
       questions: [{ question: "How should it look?", options: ["Pixel art", "Painted"] }],
     }),

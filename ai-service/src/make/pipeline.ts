@@ -8,7 +8,13 @@
  * art are then made side by side, and the player can play that first level while the others are
  * made, several at once. Each time the game gains a level it is handed out as a preview.
  */
-import type { Bundle, Look, LooksFile, Model, PackageModelsFile } from "@forge/game-lib";
+import {
+  type Bundle,
+  type Look,
+  type LooksFile,
+  type Model,
+  type PackageModelsFile,
+} from "@forge/game-lib";
 import type { RunRequest, RunResult } from "../loop/runner.ts";
 import { blockingFindings, type LevelReport } from "../playtest/core.ts";
 import type { Playtester } from "../playtest/runner.ts";
@@ -57,6 +63,8 @@ import {
   subjectsOf,
 } from "./painters.ts";
 import { modelsToSculpt, sculptSubject } from "./sculptors.ts";
+import { drawingForAi } from "../art/drawn.ts";
+import { type Hero, drawingAsHero, heroLookIds, heroModelId } from "./hero.ts";
 import { type Artist, type Drawing, type Dressed, lookMark, studioFor } from "./studio.ts";
 import { type Profile, type Step } from "./profiles.ts";
 import REFERENCE_PRINTS from "../examples/fingerprints.json" with { type: "json" };
@@ -197,6 +205,8 @@ export interface BuildOptions {
   readonly others?: readonly Fingerprint[];
   /** The player's request, for the look check (the design's premise when left out). */
   readonly request?: string;
+  /** The player's own drawing, to be the hero. */
+  readonly hero?: Hero;
 }
 
 const stamp = (deps: MakeDeps) => (deps.now ?? Date.now)();
@@ -508,8 +518,29 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     return { verdict: state.verdict ?? null, pictures: taken };
   };
   const canLook = deps.snapshotter !== undefined && deps.vision !== false;
+  const artCheck: AskJudge = async (r) => {
+    const { record: done } = await task(deps, "art check", "look", false, {
+      system: { stable: r.system, extra: "" },
+      prompt: r.prompt,
+      images: r.images,
+      tools: r.tools,
+      budget: profile.budgets.look,
+      signal: stop,
+    });
+    record(done);
+  };
   const studio = studioFor(deps.artist, {
     design,
+    ...(options.hero?.how === "drawn"
+      ? {
+          hero: drawingAsHero(
+            options.hero,
+            design,
+            mode !== "adult",
+            deps.vision !== false ? artCheck : undefined,
+          ),
+        }
+      : {}),
     family,
     mode,
     profile: profile.id,
@@ -518,17 +549,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     ...(deps.vision !== false && options.onChecked
       ? {
           onChecked: options.onChecked,
-          look: async (r: Parameters<AskJudge>[0]) => {
-            const { record: done } = await task(deps, "art check", "look", false, {
-              system: { stable: r.system, extra: "" },
-              prompt: r.prompt,
-              images: r.images,
-              tools: r.tools,
-              budget: profile.budgets.look,
-              signal: stop,
-            });
-            record(done);
-          },
+          look: artCheck,
         }
       : {}),
   });
@@ -584,9 +605,17 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     const schema = studio.models ? "models" : "looks";
     const looks = (Object.values(draft.files).find((f) => f.schema === schema)?.value ??
       {}) as Record<string, Look | Model>;
-    const left = studio.models
-      ? modelsToSculpt(design, looks as PackageModelsFile, plan.drawings)
-      : subjectsOf(design, looks as LooksFile, plan.drawings);
+    const { hero } = options;
+    const heroId =
+      hero &&
+      (studio.models
+        ? heroModelId(design, looks as PackageModelsFile)
+        : heroLookIds(design, looks as LooksFile)[0]);
+    const left = (
+      studio.models
+        ? modelsToSculpt(design, looks as PackageModelsFile, plan.drawings)
+        : subjectsOf(design, looks as LooksFile, plan.drawings)
+    ).filter((s) => hero?.how !== "drawn" || s.id !== heroId);
     const have = (id: string) => {
       const d = cp.drawings?.[id];
       return d?.of === lookMark(looks[id]!) ? d.source : undefined;
@@ -595,7 +624,11 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     const over = () => closed || enough.signal.aborted || cancelledNow() || overTime();
     const draw = async (s: Subject, like?: string): Promise<string | undefined> => {
       if (over()) return undefined;
-      const source = await drawOne(s, looks[s.id]!, plan.redraws, like).catch(() => undefined);
+      const drawn =
+        hero?.how === "match" && s.id === heroId ? drawingForAi(hero.drawing) : undefined;
+      const source = await drawOne(s, looks[s.id]!, plan.redraws, like, drawn).catch(
+        () => undefined,
+      );
       if (!source || closed || cancelledNow()) return undefined;
       made++;
       save({ drawings: { ...cp.drawings, [s.id]: { source, of: lookMark(looks[s.id]!) } } });
@@ -618,6 +651,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     look: Look | Model,
     redraws: number,
     like?: string,
+    drawn?: string,
   ): Promise<string | undefined> => {
     emit({ kind: "painting", name: s.name });
     const run = async (request: Omit<RunRequest, "budget" | "signal">) => {
@@ -636,6 +670,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
         design,
         redraws,
         kid,
+        ...(drawn ? { drawn } : {}),
         run,
       });
     return drawSubject(s, look as Look, {
@@ -648,6 +683,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
       ),
       kid,
       ...(like ? { like } : {}),
+      ...(drawn ? { drawn } : {}),
       run,
     });
   };
@@ -923,7 +959,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
       emit({ kind: "looking" });
       const levels = levelFiles(cp.draft!, family.levelSchema).map(([p]) => levelIdOf(p));
       const seen = await judge(
-        dressed?.bundle ?? checked.bundle,
+        dressed?.shown ?? dressed?.bundle ?? checked.bundle,
         levels,
         profile.shots,
         checked.reports[0]?.facts ?? {},

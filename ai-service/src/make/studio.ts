@@ -8,7 +8,7 @@
  * stands for as it was.
  */
 import type { Bundle, Look, LooksFile, Model } from "@forge/game-lib";
-import { buildBundle } from "@forge/game-lib/build";
+import { type GameFolder, buildBundle } from "@forge/game-lib/build";
 import { createHash } from "node:crypto";
 import { checkPainter } from "../art/check.ts";
 import {
@@ -70,9 +70,47 @@ export interface Drawing {
 /** Marks the look a drawing belongs to: once its parts change, the drawing no longer fits. */
 export const lookMark = (look: Look | Model): string =>
   createHash("sha256").update(JSON.stringify(look)).digest("hex").slice(0, 16);
+/**
+ * The game with the player's drawing as its hero, or undefined when it can't be. A `secret`
+ * drawing is one no provider may see: the caller shows a judge the game without it, and the
+ * guard, not this build's stamp, lets its file in.
+ */
+export type PutHero = (
+  bundle: Bundle,
+) => Promise<
+  { readonly bundle: Bundle; readonly secret: readonly string[] } | { readonly why: string }
+>;
 export interface Dressed {
+  /** The same game as a judge may see it, when that isn't `bundle` itself. */
+  readonly shown?: Bundle;
   readonly bundle: Bundle;
   readonly warnings: readonly string[];
+}
+
+/**
+ * A dressed folder as a package, the player's drawing in it, and in kid mode the stamp for its
+ * files: exactly those that were checked, so a drawing nobody could check isn't in it.
+ */
+export async function finishBundle(
+  folder: GameFolder,
+  hero: PutHero | undefined,
+  stamp: StampArt | undefined,
+): Promise<Dressed | undefined> {
+  const built = await buildBundle(folder);
+  if (!built.bundle) return undefined;
+  const put = await hero?.(built.bundle).catch(() => ({ why: "it didn't fit the game" }));
+  const on = put && "bundle" in put ? put : undefined;
+  const bundle = on?.bundle ?? built.bundle;
+  const checked = Object.values(bundle.manifest.assets)
+    .map((a) => a.sha256)
+    .filter((h) => !on?.secret.includes(h));
+  // no stamp kept, no pictures
+  if (stamp && checked.length) await stamp({ checkVersion: ART_CHECK, assets: checked });
+  return {
+    bundle,
+    ...(on?.secret.length ? { shown: built.bundle } : {}),
+    warnings: put && "why" in put ? [`the drawing isn't the hero: ${put.why}`] : [],
+  };
 }
 
 /** Pictures sent to a painter at once: few, so the first ones are ready early. */
@@ -93,6 +131,8 @@ export function studioFor(
     /** Kid mode: the judge for the art check, and who keeps its stamps. Without both, no pictures. */
     readonly look?: AskJudge;
     readonly onChecked?: StampArt;
+    /** The player's own drawing as the hero: puts it in the finished bundle. */
+    readonly hero?: PutHero;
   },
 ): Studio {
   // a kid's game carries only pictures that were checked one by one (session 15, section 7)
@@ -100,7 +140,15 @@ export function studioFor(
   if (!artist || (kid && !(o.look && o.onChecked)))
     return {
       begin: () => undefined,
-      dress: () => Promise.resolve(undefined),
+      // the player's drawing needs no painter
+      dress: async (draft) =>
+        o.hero
+          ? finishBundle(
+              draftFolder(withOrderFiles(draft, o.design, o.family)),
+              o.hero,
+              kid ? o.onChecked : undefined,
+            ).catch(() => undefined)
+          : undefined,
       open: false,
       sheet: sheetOf(o.design, o.request),
       plainLook: () => Promise.resolve(undefined),
@@ -229,7 +277,9 @@ export function studioFor(
       return p;
     },
     async paintLook(look, id, source) {
-      return (await one(look, id, source))[1];
+      const [key, p] = await one(look, id, source);
+      // what was checked is what is used
+      return passed.get(key) ?? p;
     },
     async fault(look, id, source) {
       if (!kid) return undefined;
@@ -264,19 +314,16 @@ export function studioFor(
         clearTimeout(timer);
         const plan = planFor(draft);
         const on = plan.dress(folderOf(draft), (k) => (kid ? passed.get(k) : store.get(k)));
-        if (on.used === 0) return undefined;
-        const built = await buildBundle(on.folder);
-        if (!built.bundle) return undefined;
-        if (kid) {
-          const files = Object.values(built.bundle.manifest.assets);
-          // no stamp kept, no pictures
-          await o.onChecked!({ checkVersion: ART_CHECK, assets: files.map((a) => a.sha256) });
-        }
+        if (on.used === 0 && !o.hero) return undefined;
+        const done = await finishBundle(on.folder, o.hero, kid ? o.onChecked : undefined);
+        if (!done) return undefined;
         const not = plan.jobs.filter((j) => stopped.has(j.key));
         const bad = plan.jobs.filter((j) => failed.has(j.key)).map((j) => j.use);
         return {
-          bundle: built.bundle,
+          bundle: done.bundle,
+          ...(done.shown ? { shown: done.shown } : {}),
           warnings: [
+            ...done.warnings,
             ...(on.left.length
               ? [`left unpainted to keep the game small: ${on.left.join(", ")}`]
               : []),

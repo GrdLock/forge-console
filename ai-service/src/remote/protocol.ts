@@ -14,6 +14,8 @@ export interface AiAccessData {
     readonly xai?: string;
     readonly ollamaHost?: string;
   };
+  /** An adult allowed kids' drawings to be sent to the provider. Anything but true is no. */
+  readonly kidDrawings?: boolean;
 }
 
 export type AiRequest =

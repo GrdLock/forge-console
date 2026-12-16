@@ -24,6 +24,8 @@ export interface GuardState {
   readonly pinSet: boolean;
   /** Seconds until the PIN can be tried again (0 when not locked). */
   readonly pinLockedSeconds: number;
+  /** An adult lets kids' drawings be shown to the AI provider. */
+  readonly kidDrawings: boolean;
 }
 
 /** What the AI service needs: which providers, and their keys. Never sent to a launcher. */
@@ -36,6 +38,8 @@ export interface AiAccess {
     readonly xai?: string;
     readonly ollamaHost?: string;
   };
+  /** Kids' drawings may be shown to the provider. */
+  readonly kidDrawings: boolean;
 }
 
 export interface Guard {
