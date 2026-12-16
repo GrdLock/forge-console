@@ -3,7 +3,9 @@
  * the runtime turns what was drawn into one frame of the scene protocol, which the page checks
  * like every frame. Over a cap is dropped and noted, so the bot can say "too many sprites".
  */
+import type { Solid } from "./body3d.ts";
 import type { Camera3D } from "./camera.ts";
+import { clearView } from "./clear-view.ts";
 import {
   type BulletGroup,
   type EffectName,
@@ -73,10 +75,27 @@ export interface BarOptions {
   readonly world?: boolean;
 }
 
+/**
+ * Places kept for the HUD. Lines put in one go under each other, so two never meet; the bottom
+ * ones build upwards.
+ */
+export const HUD_SLOTS = [
+  "top-left",
+  "top",
+  "top-right",
+  "bottom-left",
+  "bottom",
+  "bottom-right",
+] as const;
+export type HudSlot = (typeof HUD_SLOTS)[number];
+export type SlotOptions = Omit<TextOptions, "anchor" | "world" | "wrap">;
+
 /** What drawing on any frame offers (2D and 3D). */
 interface DrawCommon {
   /** Text by key from `text.json`, at screen pixels (1280 x 720) unless `world`. */
   text(key: string, x: number, y: number, o?: TextOptions): void;
+  /** A HUD line in a kept place: the next one in the same place goes under it. */
+  slot(where: HudSlot, key: string, o?: SlotOptions): void;
   /** A look as a HUD icon at screen pixels. */
   hud(look: string, x: number, y: number, scale?: number, alpha?: number): void;
   /** A filled rectangle: x, y its top-left corner. */
@@ -154,7 +173,27 @@ function common(problems: string[]) {
   const over = (what: string) => {
     if (!problems.includes(`too many ${what}`)) problems.push(`too many ${what}`);
   };
+  const used = new Map<HudSlot, number>();
   const api: DrawCommon = {
+    slot(where, key, o = {}) {
+      if (quiet.on) return;
+      const size = o.size ?? 28;
+      const at = used.get(where) ?? 18;
+      used.set(where, at + size * 1.3);
+      const mid = at + size * 0.65;
+      const side = where.endsWith("left") ? "l" : where.endsWith("right") ? "r" : "c";
+      api.text(
+        key,
+        side === "l" ? 24 : side === "r" ? 1256 : 640,
+        where.startsWith("top") ? mid : 720 - mid,
+        {
+          role: "hud",
+          ...o,
+          anchor: side,
+          wrap: 400,
+        },
+      );
+    },
     text(key, x, y, o = {}) {
       if (quiet.on && !o.world) return;
       if (texts.length >= SCENE_CAPS.texts) return over("texts");
@@ -366,7 +405,7 @@ export interface Builder3D {
   finish(tick: number, shake: number, extra?: Partial<FrameScene3D>): FrameScene3D;
 }
 
-export function builder3d(problems: string[]): Builder3D {
+export function builder3d(problems: string[], solids: readonly Solid[] = []): Builder3D {
   const c = common(problems);
   const objects: Object3D[] = [];
   const effects: SceneEffect3D[] = [];
@@ -374,7 +413,9 @@ export function builder3d(problems: string[]): Builder3D {
   const d: Draw3D = {
     ...c.api,
     camera(cam) {
-      camera = { ...cam };
+      const { on: _on, ...seen } = clearView(cam, solids);
+      void _on;
+      camera = seen;
     },
     object(model, x, y, z, o = {}) {
       if (objects.length >= SCENE3D_CAPS.objects) return c.over("objects");

@@ -1,4 +1,5 @@
 /** The Forge game library (docs/plans/session-10.md, docs/plans/session-11.md). */
+export { GLB_LIMITS, type GlbFacts, checkGlb } from "./package/glb.ts";
 export { base64Bytes, readPng } from "./package/png.ts";
 export * from "./core/math.ts";
 export * from "./core/random.ts";
@@ -7,6 +8,7 @@ export * from "./looks/schema.ts";
 export * from "./looks/images.ts";
 export * from "./looks/style.ts";
 export * from "./scene/check.ts";
+export * from "./scene/text-boxes.ts";
 export * from "./scene/protocol.ts";
 export * from "./text/table.ts";
 export * from "./package/data-schemas.ts";

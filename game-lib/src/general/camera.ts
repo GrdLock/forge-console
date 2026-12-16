@@ -54,6 +54,8 @@ export interface Camera3D {
   tz: number;
   fov: number;
   roll: number;
+  /** Whom it is about: the camera comes nearer when a block would hide them. */
+  on?: readonly [number, number, number];
 }
 
 /** Behind and above a thing facing `yaw` (radians, 0 looks along +z). */
@@ -78,6 +80,7 @@ export function chase(
     tz: z + fz * ahead,
     fov,
     roll: 0,
+    on: [x, y + 1, z],
   };
 }
 
@@ -123,6 +126,7 @@ export function orbit(
     tz,
     fov,
     roll: 0,
+    on: [tx, ty + 0.5, tz],
   };
 }
 
@@ -141,4 +145,6 @@ export function blendCamera(c: Camera3D, to: Camera3D, k: number): void {
   c.tz += (to.tz - c.tz) * k;
   c.fov += (to.fov - c.fov) * k;
   c.roll += (to.roll - c.roll) * k;
+  if (to.on) c.on = to.on;
+  else delete c.on;
 }

@@ -135,6 +135,18 @@ export const gltfModelSchema = z
     /** Which of the file's clips plays for each role. */
     animations: z.partialRecord(z.enum(ANIMATION_ROLES), z.string().min(1).max(64)).optional(),
     mounts: z.partialRecord(z.enum(MOUNTS), vec3).optional(),
+    mount: z.enum(MOUNT_KINDS).optional(),
+    /** It already stands where it should round the origin: it is not centred or put on the ground. */
+    placed: z.literal(true).optional(),
+    /** What its `tint` and `tint2` materials show when an object gives no colour. */
+    tint: z
+      .string()
+      .regex(/^#[0-9a-fA-F]{6}$/)
+      .optional(),
+    tint2: z
+      .string()
+      .regex(/^#[0-9a-fA-F]{6}$/)
+      .optional(),
   })
   .strict();
 export type GltfModel = z.infer<typeof gltfModelSchema>;

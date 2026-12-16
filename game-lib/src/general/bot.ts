@@ -8,6 +8,8 @@
 import { BUTTONS, type Button, NO_BUTTONS, type PadState } from "../core/input.ts";
 import type { GameInstance } from "../core/runtime.ts";
 import type { FrameScene } from "../scene/protocol.ts";
+import type { FrameScene3D, LevelScene3D } from "../scene/protocol3d.ts";
+import { ViewWatch } from "./clear-view.ts";
 import type { GeneralUnderTest, Goal } from "./runtime.ts";
 
 export const GENERAL_FINDINGS = [
@@ -25,6 +27,8 @@ export const GENERAL_FINDINGS = [
   "missing-fact",
   "short",
   "curve",
+  "text",
+  "camera",
 ] as const;
 export type GeneralFindingKind = (typeof GENERAL_FINDINGS)[number];
 
@@ -63,6 +67,8 @@ export interface GeneralPlaytestOptions {
   readonly maxSeconds?: number;
   /** Checks a scene as the page would; returns its faults. */
   readonly faultsOf: (scene: unknown, level: boolean) => readonly string[];
+  /** What is wrong with where a frame's words are (`textProblems`). */
+  readonly textOf?: (scene: FrameScene | FrameScene3D) => readonly string[];
   /** A clock in milliseconds (the host's `performance.now`); without one, speed is not measured. */
   readonly now?: () => number;
   /** Facts the design expects the game to report. */
@@ -245,6 +251,9 @@ function playOneGeneral(
     let sameFor = 0;
     let looked = 0;
     let covered = 0;
+    const words = new Map<string, number>();
+    const level3d = t.levelScene() as LevelScene3D;
+    const watch = level3d.type === "level3d" ? new ViewWatch(level3d.blocks ?? [], 10) : null;
     for (let i = 0; i < frames; i++) {
       const pad = t.pilot();
       inputs.push(bitsOf(pad));
@@ -254,12 +263,15 @@ function playOneGeneral(
       if (o.now && i >= 10) times.push(o.now() - before);
       if (i % 30 === 0) {
         sceneFaults(scene, false);
+        for (const p of o.textOf?.(scene as FrameScene | FrameScene3D) ?? [])
+          words.set(p, (words.get(p) ?? 0) + 1);
         const part = coveredPart(scene);
         if (part !== null) {
           looked++;
           if (part > 0.5) covered++;
         }
       }
+      if (watch && i % 10 === 0) watch.look(scene as FrameScene3D);
       const st = t.status();
       seconds = (i + 1) / 60;
       score = t.score();
@@ -286,6 +298,11 @@ function playOneGeneral(
       }
     }
     drawProblems();
+    // words that pass over each other for a moment are life; ones that stay are a mistake
+    const looks = Math.ceil(inputs.length / 30);
+    for (const [p, n] of [...words].sort((a, b) => b[1] - a[1]))
+      if (n >= 2) add("text", p, n > looks * 0.2);
+    for (const p of watch?.problems() ?? []) add("camera", p.detail, p.blocks);
     if (looked > 0 && covered > looked / 2)
       add(
         "scene",

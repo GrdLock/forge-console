@@ -605,6 +605,8 @@ export function createCustomRuntime(ctx: RuntimeContext): GameInstance {
 
   // ---- scenes ----------------------------------------------------------------------------------
   let needLevel = true;
+  /** The blocks of the level as it was last sent: what a camera keeps clear of. */
+  let solids: readonly SceneBlock[] = [];
   const levelScene = (): LevelScene | LevelScene3D => {
     const raw = (spec.world ? (spec.world(cur(), g) as unknown) : {}) as Record<string, unknown>;
     const w = typeof raw === "object" && raw !== null ? raw : {};
@@ -612,6 +614,7 @@ export function createCustomRuntime(ctx: RuntimeContext): GameInstance {
       w.music === null || typeof w.music === "string" ? (w.music as string | null) : null;
     if (dim3) {
       const blocks = Array.isArray(w.blocks) ? (w.blocks as readonly SceneBlock[]) : undefined;
+      solids = blocks ?? [];
       return {
         type: "level3d",
         environment: typeof w.environment === "string" ? w.environment : firstOf("environments"),
@@ -651,7 +654,7 @@ export function createCustomRuntime(ctx: RuntimeContext): GameInstance {
   const gameFrame = (overlay?: (b: Builder2D | Builder3D) => void): Scene | Scene3D => {
     const s = cur();
     const f = fx();
-    const b = dim3 ? builder3d(problems) : builder2d(problems);
+    const b = dim3 ? builder3d(problems, solids) : builder2d(problems);
     // behind the title, pause and result screens the game's own HUD is left out
     b.quiet(overlay !== undefined && !screens.playing());
     spec.draw(s, b.d as Draw2D & Draw3D, g);

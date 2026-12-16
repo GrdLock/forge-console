@@ -29,6 +29,24 @@ export const ROAD_SURFACE_NAMES = [
 ] as const;
 export type RoadSurfaceName = (typeof ROAD_SURFACE_NAMES)[number];
 
+/**
+ * What a world's surfaces are drawn with (session 15). None: the surfaces as they are in life.
+ */
+export const BRUSHES = [
+  "cel",
+  "flat",
+  "lowpoly",
+  "papercut",
+  "gouache",
+  "oil",
+  "watercolour",
+  "ink",
+  "pencil",
+  "pixel",
+  "neon",
+] as const;
+export type Brush = (typeof BRUSHES)[number];
+
 /** What an environment says about its look. Every field is optional: the defaults below apply. */
 export const worldLookSchema = z
   .object({
@@ -55,6 +73,8 @@ export const worldLookSchema = z
     grain: z.number().min(0).max(1.5).optional(),
     /** Grime, scuffs and streaks over every surface (0 clean, 1 filthy). Session 13d. */
     wear: unit.optional(),
+    /** What the surfaces are drawn with; absent, they look as in life. Session 15. */
+    brush: z.enum(BRUSHES).optional(),
     /** Colour strength (0 grey, 1 as painted, 1.5 vivid). Session 13d. */
     saturation: z.number().min(0).max(1.5).optional(),
     /** The feel of the light (`world3d/mood.ts`); the look's own fields win over it. Session 13d. */

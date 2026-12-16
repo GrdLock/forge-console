@@ -10,6 +10,7 @@ import {
   checkLevelScene,
   checkLevelScene3d,
   playtestGeneral,
+  textProblems,
 } from "@forge/game-lib";
 import { buildBundle } from "@forge/game-lib/build";
 import { vocabularyFor } from "@forge/game-lib/host";
@@ -33,6 +34,7 @@ describe.each(samples)("sample %s", (name) => {
         : (level ? checkLevelScene : checkFrameScene)(scene, vocab).faults;
     const report = playtestGeneral(instanceForTest(bundle)(false), {
       faultsOf,
+      textOf: (scene) => textProblems(scene, bundle.text),
       now: () => performance.now(),
       slowMax: 200,
       slowP95: 4,

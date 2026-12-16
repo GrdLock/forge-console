@@ -16,7 +16,9 @@ import {
   checkLevelScene3d,
   playLevel,
   playWithDepth,
+  type Style2d,
   playtestGeneral,
+  textProblems,
 } from "@forge/game-lib";
 import { vocabularyFor } from "@forge/game-lib/host";
 
@@ -134,8 +136,12 @@ function playOwn(
   } catch (e) {
     return { levels: [], reports: [], error: `the game did not start: ${message(e)}` };
   }
+  const { bundle } = request;
+  const style = Object.entries(bundle.manifest.data).find(([, d]) => d.schema === "style2d")?.[0];
   const report = playtestGeneral(game, {
     faultsOf,
+    textOf: (scene) =>
+      textProblems(scene, bundle.text, (style && (bundle.data[style] as Style2d)) || null),
     now: () => performance.now(),
     slowP95: SLOW_P95_MS,
     slowMax: SLOW_MAX_MS,
