@@ -123,6 +123,22 @@ describe("building a game package", () => {
     expect(result.report.warnings.filter((w) => /stand-in/.test(w))).toEqual([]);
   }, 120000);
 
+  it("keeps a game that plays but has less than its plan promised, once no fix round is left", async () => {
+    const deps = scriptedDeps(
+      { art: artScript, foundation: foundationScript(), level: levelScript(), fix: fixScript },
+      inProcessPlaytester(),
+    );
+    const result = await buildGame(deps, {
+      design: testDesign({ expect: [{ fact: "levels", op: ">=", value: 9 }] }),
+      mode: "adult",
+      profile,
+    });
+    // it was asked to mend it first
+    expect(deps.runs.filter((r) => r.step === "fix")).toHaveLength(profile.fixRounds);
+    expect(result.report.warnings.join()).toContain("the request implies levels >= 9");
+    expect(result.report.levels).toHaveLength(3);
+  }, 120000);
+
   it("has artists draw the cast beside the levels, and keeps their code for a resume", async () => {
     const here: PainterPool = {
       paint: async (jobs) =>

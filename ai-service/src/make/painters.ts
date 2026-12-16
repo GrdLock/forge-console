@@ -16,6 +16,7 @@ import type { Painted } from "../art/core.ts";
 import { lookScale, paintsEyes } from "../art/dress.ts";
 import type { RunRequest } from "../loop/runner.ts";
 import { PAD, PAINTER_PAD, UNITS, bounds, painterOrigin } from "../art/looks.ts";
+import { PLACE_UNITS, isPlace } from "../art/places.ts";
 import { readPicture } from "../art/png.ts";
 import { type StyleSheet } from "../art/style.ts";
 import { MEDIUM_NOTES, PAINTER_CRAFT, PAINTER_EXAMPLE, PAINTER_TOOLS } from "../prompts/painter.ts";
@@ -24,14 +25,19 @@ import type { Design } from "./design.ts";
 import type { ProfileId } from "./profiles.ts";
 import type { Studio } from "./studio.ts";
 
-/** How many drawings a build gets, and how often each may be drawn again after it was seen. */
-export const PAINTER_PLAN: Readonly<Record<ProfileId, { drawings: number; redraws: number }>> = {
-  quick: { drawings: 4, redraws: 1 },
-  standard: { drawings: 8, redraws: 2 },
-  deep: { drawings: 12, redraws: 3 },
+/**
+ * How many drawings a build gets, how many places besides (a game that stays on one screen), and
+ * how often each may be drawn again after it was seen.
+ */
+export const PAINTER_PLAN: Readonly<
+  Record<ProfileId, { drawings: number; places: number; redraws: number }>
+> = {
+  quick: { drawings: 4, places: 2, redraws: 1 },
+  standard: { drawings: 8, places: 6, redraws: 2 },
+  deep: { drawings: 12, places: 8, redraws: 3 },
 };
 /** Drawings made at once. */
-export const PAINTERS_AT_ONCE = 4;
+export const PAINTERS_AT_ONCE = 6;
 
 export interface Subject {
   readonly id: string;
@@ -150,6 +156,39 @@ ${like}
 }Your own design, always: never a known character from a game, film, show or toy, and no brand or logo.`;
 }
 
+/** The places worth painting, in the order they are played. */
+export function placeSubjects(design: Design, places: LooksFile, most: number): Subject[] {
+  const what = new Map((design.sheet?.backgrounds ?? []).map((b) => [b.id, b.what]));
+  return Object.keys(places)
+    .slice(0, most)
+    .map((id) => {
+      const own = id.slice(id.indexOf(".") + 1);
+      return {
+        id,
+        name: "the places",
+        what: what.get(own) ?? own.replace(/[-_.]/g, " "),
+      };
+    });
+}
+
+export function placePrompt(s: Subject, look: Look, sheet: StyleSheet, design: Design): string {
+  const [w, h] = PLACE_UNITS;
+  return `Paint the place behind a game, the whole screen of it. The game is "${design.title}" (${design.premise}) and this is: ${s.what}.
+World: ${design.world.setting}. Tone: ${design.world.tone}.
+Medium: ${sheet.medium}. ${MEDIUM_NOTES[sheet.medium] ?? ""}. The game's style: ${design.style.style}, ${design.style.note}. Its colours: ${design.style.palette.join(" ")}.
+
+Canvas: ${w} x ${h} units, filled to every edge and a little beyond: this is a whole scene, with nothing left clear. What the game plays with (${design.custom?.camera ?? "a board or a table"}) is drawn on top, mostly in the middle.
+
+So:
+- A real place with depth: a back wall or a far view, a middle (counters, shelves, arches, windows, trees, whatever belongs there), a floor or a near edge. The player must know at once where this is.
+- The interest is at the sides and along the top. The middle (x ${Math.round(w * 0.25)} to ${Math.round(w * 0.75)}) is calm: large quiet shapes, little contrast.
+- Everything holds back: middle tones, nothing near white or black in large areas, softer and greyer than the things the player looks at. Its base is near ${(look.parts[0]!.shapes[0] as { fill: string }).fill}.
+- One light source that belongs there, and its glow on things.
+- No people, no animals, no letters, numbers, signs, brands or logos. Not a known place from a film, game or show.
+
+Draw without parts.`;
+}
+
 export const PAINTER_SYSTEM = `You are a skilled illustrator who draws game art by writing JavaScript against a painting kit.\n\n${PAINTER_TOOLS}\n\n${PAINTER_CRAFT}\n\n${PAINTER_EXAMPLE}`;
 
 const b64 = (p: Picture) =>
@@ -228,7 +267,8 @@ export interface PainterDeps {
 
 export function painterTools(state: PainterState, d: PainterDeps): ToolDef[] {
   const eyes = paintsEyes(d.sheet.medium);
-  const wanted = partsOf(d.look, eyes).map((i) => `p${i}`);
+  const place = isPlace(d.look);
+  const wanted = place ? ["main"] : partsOf(d.look, eyes).map((i) => `p${i}`);
   let refused = 0;
   return [
     {
@@ -252,6 +292,15 @@ export function painterTools(state: PainterState, d: PainterDeps): ToolDef[] {
           };
         state.source = source;
         state.tries++;
+        if (place)
+          return {
+            content: `Painting ${state.tries}. ${
+              state.tries <= d.redraws
+                ? "Look hard: is it plainly that place? Does it have depth, true perspective and real things in it? Any empty wall, floating or muddled shape, bare edge? Is the middle calm enough to play on? Then paint a better one."
+                : "Call finish, or paint once more only if something is plainly broken."
+            }`,
+            images: [b64(readPicture(p.png))],
+          };
         const shown = assembled(d.look, p, PAINTER_PAD, d.scale, !eyes);
         return {
           content: `Drawing ${state.tries}. Left: large. Right: as small as the player sees it. ${
@@ -327,11 +376,14 @@ export async function drawSubject(
   const { studio, ground } = o;
   const state: PainterState = { tries: 0 };
   const scale = lookScale(look, studio.sheet) / UNITS;
-  const plain = await studio.plainLook(look, s.id, s.what);
+  const place = isPlace(look);
+  const plain = place ? undefined : await studio.plainLook(look, s.id, s.what);
   try {
     await o.run({
       system: { stable: PAINTER_SYSTEM, extra: "" },
-      prompt: withDrawing(painterPrompt(s, look, studio.sheet, o.design, o.like), o.drawn),
+      prompt: place
+        ? placePrompt(s, look, studio.sheet, o.design)
+        : withDrawing(painterPrompt(s, look, studio.sheet, o.design, o.like), o.drawn),
       images: [
         ...(o.drawn ? [o.drawn] : []),
         ...(plain ? [onShow(assembled(look, plain, PAD, scale, true), ground)] : []),

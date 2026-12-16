@@ -21,7 +21,15 @@ import { pictureStore } from "./art/store.ts";
 import { type StyleSheet, sheetOf, wordsOf } from "./art/style.ts";
 import { agentSdkRunner } from "./loop/agent-sdk-runner.ts";
 import { modelsToSculpt, sculptSubject } from "./make/sculptors.ts";
-import { type Subject, drawSubject, drawWithViews, groundOf, subjectsOf } from "./make/painters.ts";
+import { placesOf } from "./art/places.ts";
+import {
+  type Subject,
+  placeSubjects,
+  drawSubject,
+  drawWithViews,
+  groundOf,
+  subjectsOf,
+} from "./make/painters.ts";
 import { familyOf } from "./make/pipeline.ts";
 import { lookMark, studioFor } from "./make/studio.ts";
 import { type Design, dimensionOf } from "./make/design.ts";
@@ -33,6 +41,8 @@ const { values, positionals } = parseArgs({
     medium: { type: "string" },
     full: { type: "boolean", default: false },
     artists: { type: "string", default: "0" },
+    /** Places painted whole, in a game that stays on one screen. */
+    places: { type: "string", default: "2" },
     redraws: { type: "string", default: "1" },
     model: { type: "string", default: "opus" },
   },
@@ -121,7 +131,14 @@ async function drawings(
     ([, d]) => d.schema === "looks",
   )?.[0];
   if (!most || !path) return got;
-  const looks = folder.data[path] as LooksFile;
+  const places = placesOf(
+    design.family,
+    folder.sources,
+    Object.entries(folder.manifest.data as Record<string, { schema: string }>).map(
+      ([p, { schema }]) => ({ schema, value: folder.data[p] }),
+    ),
+  );
+  const looks = { ...(folder.data[path] as LooksFile), ...places };
   const studio = studioFor(
     { painter: pool, store },
     {
@@ -135,7 +152,10 @@ async function drawings(
   const keep = join(out, folder.manifest.id as string, "drawings");
   mkdirSync(keep, { recursive: true });
   await Promise.all(
-    subjectsOf(design, looks, most).map((subject) => {
+    [
+      ...subjectsOf(design, looks, most),
+      ...placeSubjects(design, places, Number(values.places)),
+    ].map((subject) => {
       const draw = async (s: Subject, like?: string): Promise<string | undefined> => {
         const look = looks[s.id]!;
         const file = join(keep, `${s.id}-${sheet.medium}-${lookMark(look)}.js`);

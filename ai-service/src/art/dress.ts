@@ -17,6 +17,7 @@ import {
   type TilesFile,
 } from "@forge/game-lib";
 import type { GameFolder } from "@forge/game-lib/build";
+import { PLACE_UNITS, isPlace, onOneScreen, placeId } from "./places.ts";
 import { BACK_W, PAINTED_LAYERS, type BackLayer } from "./backdrop.ts";
 import type { Job, Painted } from "./core.ts";
 import { TEXTURE_TILES, type GroundJob, type SceneryJob } from "./ground.ts";
@@ -300,12 +301,20 @@ export function planPictures(folder: GameFolder, o: PlanOptions): DressPlan {
     }
 
   // backdrops: only a view from the side has one
-  const backs = new Map<string, { layer: number | "sky"; key: string }[]>();
+  const backs = new Map<string, { layer: number | "sky" | "place"; key: string }[]>();
+  const still = onOneScreen(o.family, folder.sources);
   if (view === "side" || view === "flat")
     for (const [, file] of filesOf(folder, "backgrounds"))
       for (const [id, bg] of Object.entries((file ?? {}) as BackgroundsFile)) {
-        const list: { layer: number | "sky"; key: string }[] = [];
-        const still = bg.layers.filter((l) => SKY_KINDS.has(l.kind));
+        const list: { layer: number | "sky" | "place"; key: string }[] = [];
+        // an artist painted the whole place
+        const own = still ? o.painters?.get(placeId(id)) : undefined;
+        if (own !== undefined) {
+          const key = add(`backgrounds/${id}`, placeJob(own, seed(placeId(id)), sheet));
+          backs.set(id, [{ layer: "place", key }]);
+          continue;
+        }
+        const skies = bg.layers.filter((l) => SKY_KINDS.has(l.kind));
         const factors = bg.layers.map((l) => l.factor);
         const near = Math.max(0.05, ...factors);
         const scale = pixelArt ? 1 / (sheet.pixel ?? 3) : 0.5;
@@ -321,7 +330,7 @@ export function planPictures(folder: GameFolder, o: PlanOptions): DressPlan {
           layer: "sky",
           key: add(`backgrounds/${id}`, {
             ...common,
-            layers: still.map(steady),
+            layers: skies.map(steady),
             part: "sky" as const,
             far: 1,
             scale,
@@ -419,7 +428,13 @@ export function planPictures(folder: GameFolder, o: PlanOptions): DressPlan {
             const name = `back-${key}`;
             images[name] = { asset: asset(key), scale: 40, smooth: !pixelArt, repeat: true };
             const [, top, , tall] = p.parts[0]!.box;
-            if (layer === "sky") {
+            if (layer === "place") {
+              sky = { kind: "image", color: bg.sky[0], factor: 0, image: name, y: 1, height: 1 };
+              // only weather stays in front of it
+              bg.layers.forEach((l, i) => {
+                if (l.kind !== "rain" && l.kind !== "snow") layers[i] = null;
+              });
+            } else if (layer === "sky") {
               sky = { kind: "image", color: bg.sky[0], factor: 0, image: name, y: 1, height: 1 };
               bg.layers.forEach((l, i) => {
                 if (SKY_KINDS.has(l.kind)) layers[i] = null;
@@ -523,6 +538,20 @@ export function vectorJob(
 }
 
 /** The job for an AI's own drawing of a look, the same wherever it is asked for. */
+function placeJob(source: string, seed: number, sheet: StyleSheet): Job {
+  const scale = sheet.medium === "pixel" ? 1280 / (sheet.pixel ?? 3) / PLACE_UNITS[0] : 2.5;
+  return {
+    kind: "paint",
+    id: "",
+    source,
+    width: PLACE_UNITS[0],
+    height: PLACE_UNITS[1],
+    scale,
+    seed,
+    style: backdropSettings(sheet),
+  };
+}
+
 export function painterJob(
   look: Look,
   source: string,
@@ -530,6 +559,7 @@ export function painterJob(
   seed: number,
   sheet: StyleSheet,
 ): Job {
+  if (isPlace(look)) return placeJob(source, seed, sheet);
   const b = bounds(look);
   const tall = Math.max(b.x1 - b.x0, b.y1 - b.y0);
   return {

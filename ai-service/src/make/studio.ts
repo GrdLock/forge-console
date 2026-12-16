@@ -24,6 +24,7 @@ import {
 } from "../art/dress.ts";
 import type { Painted } from "../art/core.ts";
 import type { PainterPool } from "../art/runner.ts";
+import { placesOf } from "../art/places.ts";
 import type { PictureStore } from "../art/store.ts";
 import { type StyleSheet, sheetOf, wordsOf } from "../art/style.ts";
 import { ART_CHECK, type AskJudge, NOT_LOOKED, type StampArt, checkArt } from "./artcheck/index.ts";
@@ -113,6 +114,12 @@ export async function finishBundle(
   };
 }
 
+/** What an artist may draw of a draft: its looks, and its places when it stays on one screen. */
+export const looksToDraw = (draft: Draft, family: string): LooksFile => ({
+  ...((Object.values(draft.files).find((f) => f.schema === "looks")?.value ?? {}) as LooksFile),
+  ...placesOf(family, draft.sources, Object.values(draft.files)),
+});
+
 /** Pictures sent to a painter at once: few, so the first ones are ready early. */
 const BATCH = 12;
 
@@ -172,8 +179,7 @@ export function studioFor(
   /** Drawings that still fit their look and whose picture is not known to be bad. */
   const drawingsFor = (draft: Draft): ReadonlyMap<string, string> => {
     const out = new Map<string, string>();
-    const looks = (Object.values(draft.files).find((f) => f.schema === "looks")?.value ??
-      {}) as LooksFile;
+    const looks = looksToDraw(draft, family.family);
     for (const [id, d] of Object.entries(o.drawings?.() ?? {})) {
       const look = looks[id];
       // a checkpoint comes from outside, so its code is checked again

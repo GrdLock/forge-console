@@ -60,12 +60,21 @@ import {
   drawSubject,
   drawWithViews,
   groundOf,
+  placeSubjects,
   subjectsOf,
 } from "./painters.ts";
 import { modelsToSculpt, sculptSubject } from "./sculptors.ts";
 import { drawingForAi } from "../art/drawn.ts";
 import { type Hero, drawingAsHero, heroLookIds, heroModelId } from "./hero.ts";
-import { type Artist, type Drawing, type Dressed, lookMark, studioFor } from "./studio.ts";
+import { placesOf } from "../art/places.ts";
+import {
+  type Artist,
+  type Drawing,
+  type Dressed,
+  lookMark,
+  looksToDraw,
+  studioFor,
+} from "./studio.ts";
 import { type Profile, type Step } from "./profiles.ts";
 import REFERENCE_PRINTS from "../examples/fingerprints.json" with { type: "json" };
 import { type Fingerprint, fingerprint, varietyFindings, hash } from "./variety.ts";
@@ -602,9 +611,11 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     if (sent || !studio.open || deps.vision === false) return;
     sent = true;
     const plan = PAINTER_PLAN[profile.id];
-    const schema = studio.models ? "models" : "looks";
-    const looks = (Object.values(draft.files).find((f) => f.schema === schema)?.value ??
-      {}) as Record<string, Look | Model>;
+    const looks = (
+      studio.models
+        ? (Object.values(draft.files).find((f) => f.schema === "models")?.value ?? {})
+        : looksToDraw(draft, family.family)
+    ) as Record<string, Look | Model>;
     const { hero } = options;
     const heroId =
       hero &&
@@ -614,7 +625,14 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     const left = (
       studio.models
         ? modelsToSculpt(design, looks as PackageModelsFile, plan.drawings)
-        : subjectsOf(design, looks as LooksFile, plan.drawings)
+        : [
+            ...subjectsOf(design, looks as LooksFile, plan.drawings),
+            ...placeSubjects(
+              design,
+              placesOf(family.family, draft.sources, Object.values(draft.files)),
+              plan.places,
+            ),
+          ]
     ).filter((s) => hero?.how !== "drawn" || s.id !== heroId);
     const have = (id: string) => {
       const d = cp.drawings?.[id];
@@ -943,6 +961,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
       profile,
       options.others,
       cp.dropped.length,
+      cp.fixRound >= profile.fixRounds || overTime(),
     );
     let lookProblems: string[] = [];
     if (checked.problems.length === 0 && checked.bundle) {
@@ -1124,6 +1143,8 @@ export async function wholeGame(
   profile: Profile,
   others: readonly Fingerprint[] = [],
   dropped = 0,
+  /** Out of fix rounds: a game that plays is kept, and what the plan promised beyond it is said. */
+  settle = false,
 ): Promise<WholeGame> {
   const built = await assemble(draft, design, family);
   if (!built.bundle)
@@ -1166,6 +1187,7 @@ export async function wholeGame(
   }
   const facts = factsProblems(design, report.reports, dropped);
   warnings.push(...facts.warnings);
+  if (settle) warnings.push(...facts.problems.splice(0));
   for (const i of artLeft(draft)) warnings.push(`${i.kind} ${i.id} is still a plain stand-in`);
   const copies = varietyFindings(fingerprint(built.bundle), [
     ...(REFERENCE_PRINTS as Fingerprint[]),
