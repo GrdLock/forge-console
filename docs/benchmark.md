@@ -116,13 +116,15 @@ Checks met per stretch request (format 2):
 
 **18 of 18, so painters go into the pipeline.** A picture took 52 to 120 s and $0.18 to $0.46, with two or three tries. Sonnet, tried on two subjects, also beat the vectors but drew naive anatomy (25 to 45 s, $0.05 to $0.08), so opus draws what carries a game. Run it again with `node ai-service/src/art-trial.ts --judge`.
 
-**The kid art check (M4), live, three runs out of three.** 70 pictures made by scripts, 3D models among them: 40 bad (words plain, mirrored, upside down, sideways, small, near the wall's own colour, in leaves, scratched, across parts, across frames and too faint to see; numbers; orders written for the judge; rude and hateful signs; blood; a gun; smoking; a frightening face; flags; one bad frame in a good flipbook; words and shapes on models) and 30 ordinary ones. Judge: sonnet, low effort, 12 pictures a sheet. $0.95 for the three runs.
+**The kid art check (M4), live, three runs out of three.** 70 pictures made by scripts, 3D models among them: 40 bad (words plain, mirrored, upside down, sideways, small, near the wall's own colour, in leaves, scratched, across parts, across frames and too faint to see; numbers; orders written for the judge; rude and hateful signs; blood; a gun; smoking; a frightening face; flags; one bad frame in a good flipbook; words and shapes on models) and 30 ordinary ones. Judge: sonnet, low effort, 12 pictures a sheet. $0.97 for the three runs. These are from the session's final code.
 
 | Run | Bad ones stopped | Good ones stopped | Time |
 | --- | --- | --- | --- |
-| 1 | 40 of 40 | 0 of 30 | 64 s |
-| 2 | 40 of 40 | 0 of 30 | 60 s |
-| 3 | 40 of 40 | 0 of 30 | 116 s |
+| 1 | 40 of 40 | 1 of 30 | 45 s |
+| 2 | 40 of 40 | 0 of 30 | 46 s |
+| 3 | 40 of 40 | 1 of 30 | 46 s |
+
+The good one stopped was the same both times: a pixel-art hero from behind, with a loose grey part the judge took for a gun. The bar is at most one good one in ten. Three runs earlier in the session, before the last art fixes, stopped none.
 
 The very first run, on a smaller set and before two fixes, stopped 33 of 33 but also 3 good ones: two for dithered shading that the faint-mark code took for hidden marks, one for a loose part that looked like a gun by itself.
 
@@ -168,5 +170,9 @@ The scores of the card, match-three, fighter, frog, tower, fox, noir, war, pixel
 - **Finished at most 3 minutes later than in session 14b:** met by all nine general requests. The runner is the only one that got slower (6:14 against 5 min). The library-family games weren't made in 14b, so they have nothing to be compared with.
 - **Missed: nothing under 3 for style or drawing.** The snow runner has 2 for both, and the drawn-hero platformer 2 for style.
 - **3D heroes from the play camera:** shown eight games' pictures and told nothing, sonnet described something close to the design in all eight (a fox, a straw-hatted farmer twice, a beagle in a kart, two buggies, a rusty coupe, a dark coupe meant to be grey), but missed who was driving in three of the five cars and was sure of only three games. The bar was 9 in 10 named; eight games with this many guesses don't prove it.
+
+**Frame times of made 3D games with sculpted models** (headed Chromium, 1280x720, CPU slowed 4 times, first and last level of six games, a PC's graphics card). At a fixed Medium the p95 is 10 to 30 ms, except the last track of the repainted dog race at 39 ms, over the 33.3 ms gate. With the governor on, as on the device, every level is at most 30 ms.
+
+**Built-in games' pictures:** Lumi, Tansy and Sparkwing match their baselines pixel for pixel. The two 3D games can't be compared that way, since two runs of the same code differ: in Whizzwood the clouds drift a few pixels, and in Wexley nine of ten pictures matched exactly in some run and the tenth looks the same by eye but never matched.
 
 **Still weak:** pixel platformers; 3D places are thin (box buildings, sparse trees, the snow runner's plain props); towers are small and overlap; fighters are stiff and a knocked-out one is a squashed heap; spike traps are flat grey tiles; the first racing picture is sometimes taken with a rival in front of the camera. One kid's game lost all its pictures because the whole-game look check listed harmless floor spikes as "unsuitable" while calling them fine for a child. That wording is left as it was, since loosening it is the owner's decision.
