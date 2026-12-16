@@ -606,10 +606,23 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
   let sent = false;
   /** Set once the game is being finished: no drawing joins it after that. */
   let closed = false;
-  const enough = new AbortController();
+  let enough = new AbortController();
+  let again = false;
+  /** A fix round gave someone another shape, so their drawing no longer fits: once more. */
+  const sendAgain = (draft: Draft): boolean => {
+    if (again || !sent || overTime() || cancelledNow() || !lostDrawings(draft)) return false;
+    again = true;
+    sent = false;
+    closed = false;
+    enough = new AbortController();
+    sendArtists(draft);
+    return true;
+  };
   const sendArtists = (draft: Draft): void => {
     if (sent || !studio.open || deps.vision === false) return;
     sent = true;
+    const mine = enough;
+    const gone = () => closed || mine !== enough;
     const plan = PAINTER_PLAN[profile.id];
     const looks = (
       studio.models
@@ -639,7 +652,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
       return d?.of === lookMark(looks[id]!) ? d.source : undefined;
     };
     let made = 0;
-    const over = () => closed || enough.signal.aborted || cancelledNow() || overTime();
+    const over = () => gone() || mine.signal.aborted || cancelledNow() || overTime();
     const draw = async (s: Subject, like?: string): Promise<string | undefined> => {
       if (over()) return undefined;
       const drawn =
@@ -647,7 +660,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
       const source = await drawOne(s, looks[s.id]!, plan.redraws, like, drawn).catch(
         () => undefined,
       );
-      if (!source || closed || cancelledNow()) return undefined;
+      if (!source || gone() || cancelledNow()) return undefined;
       made++;
       save({ drawings: { ...cp.drawings, [s.id]: { source, of: lookMark(looks[s.id]!) } } });
       if (!like) emit({ kind: "painted", name: s.name });
@@ -663,6 +676,17 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
         return preview().catch(() => undefined);
       return undefined;
     });
+  };
+  const lostDrawings = (draft: Draft): boolean => {
+    const looks: Record<string, Look | Model> = studio.models
+      ? ((Object.values(draft.files).find((f) => f.schema === "models")?.value ?? {}) as Record<
+          string,
+          Model
+        >)
+      : looksToDraw(draft, family.family);
+    return Object.entries(cp.drawings ?? {}).some(
+      ([id, d]) => looks[id] !== undefined && lookMark(looks[id]) !== d.of,
+    );
   };
   const drawOne = async (
     s: Subject,
@@ -967,6 +991,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     if (checked.problems.length === 0 && checked.bundle) {
       sendArtists(cp.draft!);
       await finishArtists();
+      if (sendAgain(cp.draft!)) await finishArtists();
       cancelled();
     }
     if (checked.problems.length === 0 && checked.bundle)

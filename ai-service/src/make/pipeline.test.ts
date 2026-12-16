@@ -1,3 +1,4 @@
+import type { LooksFile } from "@forge/game-lib";
 import { describe, expect, it } from "vitest";
 import { deflateSync } from "node:zlib";
 import { paintOne } from "../art/core.ts";
@@ -162,14 +163,18 @@ describe("building a game package", () => {
         ["finish", {}],
       ];
     };
-    const build = async (checkpoint?: BuildCheckpoint) => {
+    const build = async (
+      checkpoint?: BuildCheckpoint,
+      fix: TaskScript = fixScript,
+      design = testDesign(),
+    ) => {
       const deps = {
         ...scriptedDeps(
           {
             art: artScript,
             foundation: foundationScript(),
             level: levelScript(),
-            fix: fixScript,
+            fix,
             paint,
           },
           inProcessPlaytester(),
@@ -179,7 +184,7 @@ describe("building a game package", () => {
       const events: MakeEvent[] = [];
       const checkpoints: BuildCheckpoint[] = [];
       const result = await buildGame(deps, {
-        design: testDesign(),
+        design,
         mode: "adult",
         profile,
         ...(checkpoint ? { checkpoint } : {}),
@@ -198,6 +203,42 @@ describe("building a game package", () => {
     const again = await build({ ...first.checkpoints.at(-1)!, stage: "checks" });
     expect(again.deps.runs.filter((r) => r.step === "paint")).toHaveLength(0);
     expect(again.result.bundle.assets).toEqual(first.result.bundle.assets);
+
+    // a fix round that makes the hero another shape gets it drawn again, and only it
+    const wants = testDesign({ expect: [{ fact: "levels", op: ">=", value: 9 }] });
+    const path = "data/looks.json";
+    const looks = first.checkpoints.at(-1)!.draft!.files[path]!.value as LooksFile;
+    const hero = Object.keys(first.checkpoints.at(-1)!.drawings!)[0]!;
+    const changed =
+      (how: (look: LooksFile[string]) => unknown): TaskScript =>
+      () => [
+        [
+          "patch_data",
+          {
+            path,
+            ops: [{ op: "replace", path: `/${hero}`, value: how(structuredClone(looks[hero]!)) }],
+          },
+        ],
+        ["submit_fix", {}],
+      ];
+    const taller = await build(
+      undefined,
+      changed((l) => ({
+        ...l,
+        parts: [...l.parts, { shapes: [{ t: "circle", x: 0, y: -3, r: 0.5, fill: "#ff0000" }] }],
+      })),
+      wants,
+    );
+    expect(taller.deps.runs.filter((r) => r.step === "paint")).toHaveLength(drawn + 1);
+    // another colour only, and the drawing still fits
+    const red = await build(
+      undefined,
+      changed((l) =>
+        JSON.parse(JSON.stringify(l).replace(/"fill":"#[0-9a-f]{6}"/g, '"fill":"#ff0000"')),
+      ),
+      wants,
+    );
+    expect(red.deps.runs.filter((r) => r.step === "paint")).toHaveLength(drawn);
   }, 120000);
 
   it("resumes from a checkpoint without redoing what was done", async () => {

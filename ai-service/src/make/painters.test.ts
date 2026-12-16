@@ -187,6 +187,9 @@ describe("an artist's own drawings", () => {
     expect(dressed.parts.map((p) => [p.pivot, p.anim])).toEqual(
       look.parts.map((p) => [p.pivot, p.anim]),
     );
-    expect(lookMark({ ...look, float: 0.5 })).not.toBe(drawings[subject!.id]!.of);
+    // how it moves makes no difference to a drawing; where its parts are does
+    expect(lookMark({ ...look, float: 0.5 })).toBe(drawings[subject!.id]!.of);
+    const moved = look.parts.map((p, i) => (i ? p : { ...p, pivot: [3, 3] as [number, number] }));
+    expect(lookMark({ ...look, parts: moved })).not.toBe(drawings[subject!.id]!.of);
   }, 60_000);
 });

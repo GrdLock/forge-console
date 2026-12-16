@@ -24,7 +24,8 @@ import {
 } from "../art/dress.ts";
 import type { Painted } from "../art/core.ts";
 import type { PainterPool } from "../art/runner.ts";
-import { placesOf } from "../art/places.ts";
+import { bounds } from "../art/looks.ts";
+import { isPlace, placesOf } from "../art/places.ts";
 import type { PictureStore } from "../art/store.ts";
 import { type StyleSheet, sheetOf, wordsOf } from "../art/style.ts";
 import { ART_CHECK, type AskJudge, NOT_LOOKED, type StampArt, checkArt } from "./artcheck/index.ts";
@@ -68,9 +69,29 @@ export interface Drawing {
   readonly source: string;
   readonly of: string;
 }
-/** Marks the look a drawing belongs to: once its parts change, the drawing no longer fits. */
-export const lookMark = (look: Look | Model): string =>
-  createHash("sha256").update(JSON.stringify(look)).digest("hex").slice(0, 16);
+/**
+ * Marks the look a drawing belongs to: once its parts are elsewhere or of another size, the
+ * drawing no longer fits. How a part moves and what colour it was make no difference to that.
+ */
+export const lookMark = (look: Look | Model): string => {
+  const tenth = (v: number) => Math.round(v * 10) / 10;
+  const fits = isLook(look)
+    ? look.parts.map((p) => {
+        const b = bounds({ ...look, parts: [p] });
+        return [
+          [b.x0, b.y0, b.x1, b.y1].map(tenth),
+          (p.pivot ?? [0, 0]).map(tenth),
+          p.z ?? 0,
+          p.shapes.flatMap((s) => (s.t === "eye" ? [[s.x, s.y, s.r].map(tenth)] : [])),
+          isPlace(look) ? (look as { was?: string }).was : 0,
+        ];
+      })
+    : look;
+  return createHash("sha256").update(JSON.stringify(fits)).digest("hex").slice(0, 16);
+};
+/** A look's parts are made of shapes; a model's part is one. */
+const isLook = (look: Look | Model): look is Look =>
+  look.parts.every((p) => "shapes" in (p as object));
 /**
  * The game with the player's drawing as its hero, or undefined when it can't be. A `secret`
  * drawing is one no provider may see: the caller shows a judge the game without it, and the
