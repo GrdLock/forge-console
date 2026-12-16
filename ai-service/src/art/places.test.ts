@@ -44,6 +44,43 @@ describe("places", () => {
     expect(later["place.attic"]).toEqual(places["place.attic"]);
   });
 
+  it("leave an adventure's trees to the painter even when a theme doesn't mention them", () => {
+    const style = { fill: "#6fbf5a", edge: "#5aa84a" };
+    const folder = {
+      manifest: { data: { "data/tiles.json": { schema: "tiles" } } },
+      text: {},
+      data: {
+        "data/tiles.json": { glade: { styles: { 1: style } }, pond: { styles: { 1: style } } },
+      },
+      sources: {},
+      assets: {},
+    } as unknown as GameFolder;
+    const of = (family: string) =>
+      planPictures(folder, {
+        sheet: sheetOf(testDesign()),
+        family,
+        limits: QUICK_ART,
+        words: new Map(),
+      });
+    const plan = of("adventure");
+    const things = plan.jobs.filter((j) => j.job.kind === "scenery");
+    // a tree, a hedge, a bush and a boulder, once for both themes
+    expect(things).toHaveLength(4);
+    const on = plan.dress(folder, (id) => ({
+      id,
+      w: 10,
+      h: 10,
+      png: new Uint8Array([1]),
+      parts: [],
+    }));
+    const tiles = on.folder.data["data/tiles.json"] as Record<
+      string,
+      { styles: Record<string, { image?: string }> }
+    >;
+    expect(tiles.pond!.styles[9]!.image).toBe(tiles.glade!.styles[9]!.image);
+    expect(of("platformer").jobs.some((j) => j.job.kind === "scenery")).toBe(false);
+  });
+
   it("take the place of everything but the weather, and the other places are painted by code", () => {
     const folder = {
       manifest: { data: { "data/backgrounds.json": { schema: "backgrounds" } } },

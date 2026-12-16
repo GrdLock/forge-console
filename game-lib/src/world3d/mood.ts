@@ -58,9 +58,10 @@ const SPECS: Readonly<Record<Mood, MoodSpec>> = {
     skyMix: 0.85,
     sunColor: "#8fa6d8",
     sunMix: 0.8,
-    sunScale: 0.25,
-    ambient: "#1c2740",
-    ambientMix: 0.7,
+    // moonlight: dark, and a player still sees the road and what stands beside it
+    sunScale: 0.6,
+    ambient: "#56689a",
+    ambientMix: 0.6,
     fogColor: "#0b1020",
     fogMix: 0.8,
     look: { exposure: 1.35, saturation: 0.8, vignette: 0.3, lights: 4 },

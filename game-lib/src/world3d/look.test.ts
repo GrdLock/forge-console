@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { applyMood } from "./mood.ts";
 import { environmentSchema } from "./schema.ts";
 import { modelSchema } from "../models/schema.ts";
 import {
@@ -76,6 +77,10 @@ describe("defaults", () => {
 
   it("give lamp lights to dark worlds only, unless the look says", () => {
     expect(defaultLights(env())).toBe(0);
+    // a night is dark, and not so dark that a road can't be seen in it
+    const moonlit = applyMood(env({ look: { mood: "night" } }));
+    expect(darkness(moonlit)).toBeGreaterThan(darkness(env()));
+    expect(parseInt(moonlit.ambient.slice(1, 3), 16)).toBeGreaterThan(0x50);
     const night = env({ sky: ["#14103a", "#6a4ac8"], ambient: "#8a80d0" });
     expect(darkness(night)).toBeGreaterThan(darkness(env()));
     expect(defaultLights(night)).toBeGreaterThan(0);

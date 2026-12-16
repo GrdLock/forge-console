@@ -114,7 +114,7 @@ export function paintBackdrop(job: BackdropJob): BackdropPicture {
   const painting = finish();
   let pic: Picture | undefined;
   for (const p of painting.parts) {
-    const one = render(p.canvas, { ...job.style, seed: job.seed });
+    const one = render(p.canvas, { ...job.style, seed: job.seed, clean: sky });
     if (!pic) pic = blank(one.w, one.h);
     over(pic, one, 0, 0);
   }

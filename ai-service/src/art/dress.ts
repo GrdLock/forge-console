@@ -123,6 +123,13 @@ const TOP_THINGS: Readonly<Record<number, SceneryJob["thing"]>> = {
   12: "bush",
   13: "boulder",
 };
+/** What the page paints these with when a theme doesn't say: painted too, they match the rest. */
+const PLAIN_THINGS: Readonly<Record<string, TileStyle>> = {
+  9: { fill: "#2f8a47", edge: "#256c38", accent: "#4fae62" },
+  10: { fill: "#3f9a4d", edge: "#2c7a3a", accent: "#5cb868" },
+  12: { fill: "#3fae55", edge: "#2c8a40", accent: "#66cc78" },
+  13: { fill: "#8c8f9a", edge: "#6a6d78", accent: "#adb0bb" },
+};
 const AIR: Readonly<Record<number, TileUse>> = {
   1: ["floor", "water"],
   2: ["floor", "water"],
@@ -254,14 +261,16 @@ export function planPictures(folder: GameFolder, o: PlanOptions): DressPlan {
   for (const [, file] of filesOf(folder, "tiles"))
     for (const [theme, t] of Object.entries((file ?? {}) as TilesFile)) {
       const place = words.get(`themes/${theme}`) ?? theme.replace(/[-_.]/g, " ");
-      for (const [code, tile] of coded(t.styles)) {
+      const unsaid = o.family === "adventure" ? PLAIN_THINGS : {};
+      for (const [code, tile] of coded({ ...unsaid, ...t.styles })) {
         if (tile.texture || tile.image) continue;
         const thing = view === "top" ? TOP_THINGS[code] : undefined;
         const style = settingsOf(sheet, px);
         if (thing) {
           const key = add(`themes/${theme}`, {
             kind: "scenery",
-            id: theme,
+            // the same tree in every theme is one picture
+            id: tile === unsaid[code] ? "any" : theme,
             thing,
             tile,
             scale: px / UNITS,
@@ -402,8 +411,12 @@ export function planPictures(folder: GameFolder, o: PlanOptions): DressPlan {
         const next = structuredClone(file) as TilesFile;
         for (const t of tiles) {
           const p = ready.get(t.key);
-          const st = next[t.theme]?.styles[t.code];
-          if (!p || !st) continue;
+          const styles = next[t.theme]?.styles;
+          const st =
+            styles?.[t.code] ??
+            (PLAIN_THINGS[t.code] ? structuredClone(PLAIN_THINGS[t.code]) : undefined);
+          if (!p || !styles || !st) continue;
+          styles[t.code] = st;
           const name = `${t.slot}-${t.key}`;
           images[name] = {
             asset: asset(t.key),

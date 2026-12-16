@@ -42,6 +42,8 @@ export interface RenderOptions {
    * the thing's own light and dark and draw few strokes.
    */
   readonly calm?: number;
+  /** Nothing to get dirty (air, a sky): the gritty medium leaves it unsoiled. */
+  readonly clean?: boolean;
   /** No line round the whole: it is laid side by side with more of itself. */
   readonly open?: boolean;
 }
@@ -64,7 +66,11 @@ export function paint(c: Canvas, o: RenderOptions): Frame {
     case "realistic":
       return realistic(c, light, { wear: 0, seed: o.seed, texture: 1 });
     case "gritty": {
-      const f = realistic(c, light, { wear: 1, seed: o.seed, texture: 1.35 });
+      const f = realistic(c, light, {
+        wear: o.clean ? 0 : 1,
+        seed: o.seed,
+        texture: 1.35,
+      });
       return grade(f, 0.78, 1.12);
     }
     case "oil": {
