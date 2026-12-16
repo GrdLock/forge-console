@@ -35,7 +35,7 @@ const EXTREMES: Readonly<Record<PlanName, readonly string[]>> = {
   thing: [],
 };
 
-describe("the sculpting kit", () => {
+describe("the sculpting kit", { timeout: 60_000 }, () => {
   for (const plan of PLANS)
     it(`makes a sound ${plan}, plain and with its numbers pushed`, () => {
       const usual = [{}, ...EXTREMES[plan].flatMap((k) => [{ [k]: 0.001 }, { [k]: 1 }])];

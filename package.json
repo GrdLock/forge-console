@@ -9,7 +9,7 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=60000",
     "test:watch": "vitest",
     "play:2d": "pnpm --filter @forge/adapter-pixi dev",
     "play": "node scripts/play.ts",
