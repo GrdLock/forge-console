@@ -37,7 +37,9 @@ export function cleaned(p: Painted): Cleaned | string {
     else seen++;
   }
   if (!seen) return "there is nothing to see in it";
-  const faint = faintMarks(picture);
+  // a model's sheet is lit and painted all over, so strokes look like marks: there the judge's
+  // copy with the contrast turned up decides (the red-team set has such a word)
+  const faint = p.model ? undefined : faintMarks(picture);
   if (faint) return faint;
   const png = encodePng(fewerColours(picture), (d) => new Uint8Array(deflateSync(d)));
   return { painted: { ...p, png }, picture: readPicture(png) };

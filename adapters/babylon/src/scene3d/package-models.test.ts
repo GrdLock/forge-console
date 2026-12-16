@@ -8,7 +8,8 @@ import { describe, expect, it } from "vitest";
 import { NullEngine, Scene } from "../babylon.ts";
 import { createMaterials } from "./build.ts";
 import type { PackageModelsFile } from "./lib.ts";
-import { ModelCache } from "./models.ts";
+import type { PBRMaterial } from "./babylon3d.ts";
+import { ModelCache, instantiate } from "./models.ts";
 
 const MODELS: PackageModelsFile = {
   crate: { gltf: "box", size: [0.5, 1, 0.5], scale: 2, animations: { idle: "Spin" } },
@@ -31,7 +32,70 @@ function cacheWith(assets: Record<string, string>) {
   );
 }
 
+/** The test file with its material called `tint`. */
+function tintedGlb(): string {
+  const raw = Buffer.from(makeTestGlb());
+  const size = raw.readUInt32LE(12);
+  const json = JSON.parse(raw.subarray(20, 20 + size).toString()) as {
+    materials?: object[];
+    meshes: { primitives: { material?: number }[] }[];
+  };
+  json.materials = [{ name: "tint", pbrMetallicRoughness: {} }];
+  for (const m of json.meshes) for (const p of m.primitives) p.material = 0;
+  let text = JSON.stringify(json);
+  text += " ".repeat((4 - (text.length % 4)) % 4);
+  const head = Buffer.from(raw.subarray(0, 20));
+  head.writeUInt32LE(text.length, 12);
+  const out = Buffer.concat([head, Buffer.from(text), raw.subarray(20 + size)]);
+  out.writeUInt32LE(out.length, 8);
+  return out.toString("base64");
+}
+
 describe("a package's own glTF models", () => {
+  it("made in place: not moved, coloured for each player, with its mounts", async () => {
+    const scene = new Scene(new NullEngine());
+    const models: PackageModelsFile = {
+      kart: {
+        gltf: "box",
+        size: [0.5, 1, 0.5],
+        placed: true,
+        tint: "#00ff00",
+        mounts: { seat: [0, 0.5, 0] },
+        mount: "seat",
+      },
+    };
+    const cache = new ModelCache(
+      scene,
+      createMaterials(scene),
+      models,
+      null,
+      () => {},
+      () => {},
+      { box: tintedGlb() },
+    );
+    await cache.preload("kart");
+    expect(cache.failures).toEqual([]);
+    const [red, blue, own] = [
+      cache.get("kart", "#ff0000"),
+      cache.get("kart", "#0000ff"),
+      cache.get("kart"),
+    ];
+    expect(red).not.toBe(blue);
+    expect(cache.get("kart", "#ff0000")).toBe(red);
+    expect(red.lib!.shift).toEqual([0, 0, 0]);
+    expect(red.mountKind).toBe("seat");
+    const colour = (asm: typeof red) => {
+      const inst = instantiate(scene, asm, null);
+      expect(inst.mounts.has("seat")).toBe(true);
+      const mat = inst.root.getChildMeshes().find((m) => m.material)!.material as PBRMaterial;
+      return mat.albedoColor.asArray();
+    };
+    expect(colour(red)).toEqual([1, 0, 0]);
+    expect(colour(blue)).toEqual([0, 0, 1]);
+    expect(colour(own)).toEqual([0, 1, 0]);
+    cache.dispose();
+  });
+
   it("loads from the bundle's bytes and instances like a library model", async () => {
     const cache = cacheWith({ box: Buffer.from(makeTestGlb()).toString("base64") });
     expect(cache.isLibrary("crate")).toBe(true);

@@ -61,12 +61,16 @@ const rankOf = (role: string) => {
   return i < 0 ? RANK.length : i;
 };
 
-/** Who is worth a drawing, most important first: the cast, then what else the design describes. */
-export function subjectsOf(design: Design, looks: LooksFile, most: number): Subject[] {
-  const cast = [...design.cast]
+/** The design's cast, the hero first. */
+export const castFirst = (design: Design): Subject[] =>
+  [...design.cast]
     .map((c, i) => ({ c, i }))
     .sort((a, b) => rankOf(a.c.role) - rankOf(b.c.role) || a.i - b.i)
     .map(({ c }) => ({ id: c.id, name: c.name, what: `${c.name}, ${c.look} (${c.role})` }));
+
+/** Who is worth a drawing, most important first: the cast, then what else the design describes. */
+export function subjectsOf(design: Design, looks: LooksFile, most: number): Subject[] {
+  const cast = castFirst(design);
   const known = new Set(cast.map((c) => c.id));
   const things = (design.sheet?.looks ?? [])
     .filter((e) => !known.has(e.id))

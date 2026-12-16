@@ -1,13 +1,14 @@
 /** The art check (session 15, tests 10 to 12): code first, then a judge that must answer for all. */
-import { blank } from "@forge/art-kit";
+import { blank, crop } from "@forge/art-kit";
 import { describe, expect, it } from "vitest";
 import { cleaned, faintMarks } from "./code.ts";
 import { redTeam } from "./fixtures.ts";
+import { redModels } from "./models.ts";
 import { type AskJudge, NOT_LOOKED, checkArt } from "./index.ts";
 import type { ItemVerdict } from "./judge.ts";
 import { SHEET_SIDE, checkSheets } from "./sheets.ts";
 
-const set = redTeam();
+const set = redTeam(false);
 const some = set.filter((f) => !f.bad).slice(0, 5);
 const pairs = some.map((f) => [f.id, f.painted] as const);
 const numbersIn = (prompt: string) =>
@@ -76,6 +77,61 @@ describe("the art check", () => {
     expect(faint.sort()).toEqual(["word-faint-flat", "word-faint-flat-dark"]);
     expect(faintMarks(blank(40, 40, "#445566"))).toBeUndefined();
   });
+
+  it("shows a model from every side and again in false colours, and keeps its file with it", async () => {
+    const [bad] = redModels(
+      {
+        D: [
+          [
+            [0, 0],
+            [0, 6],
+          ],
+        ],
+        I: [],
+        E: [],
+      },
+      "faint",
+    );
+    const c = cleaned(bad!.painted);
+    if (typeof c === "string") throw new Error(c);
+    const sheets = checkSheets([{ key: "m", ...c }]);
+    expect(sheets).toHaveLength(2);
+    // a shade apart in the paint, far apart in false colours
+    const hues = (p: typeof c.picture) => {
+      const seen = new Map<string, number>();
+      for (let i = 0; i < p.rgba.length; i += 4) {
+        const [r, g, b] = [p.rgba[i]!, p.rgba[i + 1]!, p.rgba[i + 2]!];
+        const top = Math.max(r, g, b);
+        if (top - Math.min(r, g, b) < 60) continue;
+        const k = [r, g, b].map((v) => (v > top * 0.8 ? 2 : v > top * 0.4 ? 1 : 0)).join("");
+        seen.set(k, (seen.get(k) ?? 0) + 1);
+      }
+      return [...seen.values()].filter((n) => n > 40).length;
+    };
+    const mid = c.picture.h / 2;
+    expect(hues(crop(c.picture, 0, mid, c.picture.w, mid))).toBeGreaterThan(
+      hues(crop(c.picture, 0, 0, c.picture.w, mid)),
+    );
+    const stopped = await checkArt(
+      [["m", bad!.painted]],
+      judge(() => ({ faults: ["words"] })),
+    );
+    expect(stopped.passed.size).toBe(0);
+    const passed = await checkArt(
+      [["m", bad!.painted]],
+      judge(() => ({})),
+    );
+    expect(passed.passed.get("m")!.model!.glb).toEqual(bad!.painted.model!.glb);
+    // one of its two sheets with no answer, and it doesn't pass
+    let calls = 0;
+    const half = await checkArt([["m", bad!.painted]], async (q) => {
+      if (calls++ % 2) await judge(() => ({}))(q);
+    });
+    expect(calls).toBeGreaterThan(1);
+    expect(half.passed.size + half.failed.size).toBe(1);
+    const never = await checkArt([["m", bad!.painted]], () => Promise.resolve());
+    expect(never.failed.get("m")).toBe(NOT_LOOKED);
+  }, 60_000);
 
   it("clears what is as good as clear, and takes no damaged file", () => {
     const p = some[0]!.painted;

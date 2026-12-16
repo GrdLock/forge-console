@@ -30,6 +30,8 @@ export { ImageProcessingConfiguration } from "@babylonjs/core/Materials/imagePro
 export { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial.js";
 export { Mesh } from "@babylonjs/core/Meshes/mesh.js";
 export { SubMesh } from "@babylonjs/core/Meshes/subMesh.js";
+export { type Material } from "@babylonjs/core/Materials/material.js";
+export { type PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial.js";
 export { MultiMaterial } from "@babylonjs/core/Materials/multiMaterial.js";
 export { Texture } from "@babylonjs/core/Materials/Textures/texture.js";
 export { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture.js";

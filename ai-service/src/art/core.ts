@@ -31,6 +31,7 @@ import {
   type SceneryJob,
 } from "./ground.ts";
 import { paintLookParts } from "./looks.ts";
+import { type SculptJob, paintSculpture } from "./sculpt.ts";
 
 export interface StyleSettings {
   readonly medium: Medium;
@@ -80,6 +81,16 @@ export interface Painted {
   readonly w: number;
   readonly h: number;
   readonly parts: readonly PaintedPart[];
+  /** A 3D model (session 15, M6): then `png` is the sheet that shows it from all round. */
+  readonly model?: PaintedModel;
+}
+export interface PaintedModel {
+  readonly glb: Uint8Array;
+  readonly triangles: number;
+  readonly clips: readonly string[];
+  /** Half width, height and half length. */
+  readonly size: readonly [number, number, number];
+  readonly foot: number;
 }
 /** A look drawn as vector data, repainted in the game's medium. */
 export interface LookJob {
@@ -99,7 +110,8 @@ export type Job =
   | GroundJob
   | CapJob
   | SceneryJob
-  | BackdropJob;
+  | BackdropJob
+  | SculptJob;
 
 export type Evaluate = (source: string) => (art: unknown) => unknown;
 
@@ -130,6 +142,8 @@ export function paintOne(
           deflate,
           job.scale,
         );
+      case "sculpt":
+        return paintSculpture(job, evaluate, deflate, harden);
       case "backdrop": {
         const b = paintBackdrop(job);
         const one = single(job.id, b.picture, job.scale, deflate);

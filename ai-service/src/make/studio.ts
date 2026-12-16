@@ -7,7 +7,7 @@
  * Nothing here can fail a build: a picture that isn't ready, or won't come, leaves the look it
  * stands for as it was.
  */
-import type { Bundle, Look, LooksFile } from "@forge/game-lib";
+import type { Bundle, Look, LooksFile, Model } from "@forge/game-lib";
 import { buildBundle } from "@forge/game-lib/build";
 import { createHash } from "node:crypto";
 import { checkPainter } from "../art/check.ts";
@@ -33,6 +33,7 @@ import { type Draft, draftFolder } from "./draft.ts";
 import type { FamilyAdapter } from "./families/types.ts";
 import type { Mode } from "../types.ts";
 import type { ProfileId } from "./profiles.ts";
+import { type ModelStudio, studio3dFor } from "./studio3d.ts";
 
 /** What a build needs to paint: somewhere to run the painters, and where finished pictures go. */
 export interface Artist {
@@ -57,6 +58,8 @@ export interface Studio {
   paintLook(look: Look, id: string, source: string): Promise<Painted>;
   /** Kid mode: why the art check stops that picture, or undefined. */
   fault(look: Look, id: string, source: string): Promise<string | undefined>;
+  /** A 3D game's models are sculpted instead of its looks being painted. */
+  readonly models?: ModelStudio;
 }
 
 /** An artist's drawing code for a look, and the look it was drawn for. */
@@ -65,7 +68,7 @@ export interface Drawing {
   readonly of: string;
 }
 /** Marks the look a drawing belongs to: once its parts change, the drawing no longer fits. */
-export const lookMark = (look: Look): string =>
+export const lookMark = (look: Look | Model): string =>
   createHash("sha256").update(JSON.stringify(look)).digest("hex").slice(0, 16);
 export interface Dressed {
   readonly bundle: Bundle;
@@ -84,7 +87,7 @@ export function studioFor(
     readonly profile: ProfileId;
     readonly request?: string;
     /** Another medium than the design's own (`make:art --medium`). */
-    readonly medium?: StyleSheet["medium"];
+    readonly medium?: StyleSheet["medium"] | "lowpoly";
     /** The drawings the artists have made so far, by look. */
     readonly drawings?: () => Readonly<Record<string, Drawing>>;
     /** Kid mode: the judge for the art check, and who keeps its stamps. Without both, no pictures. */
@@ -94,7 +97,7 @@ export function studioFor(
 ): Studio {
   // a kid's game carries only pictures that were checked one by one (session 15, section 7)
   const kid = o.mode !== "adult";
-  if (!artist || (kid && !(o.look && o.onChecked)) || dimensionOf(o.design) === "3d")
+  if (!artist || (kid && !(o.look && o.onChecked)))
     return {
       begin: () => undefined,
       dress: () => Promise.resolve(undefined),
@@ -104,9 +107,11 @@ export function studioFor(
       paintLook: () => Promise.reject(new Error("nothing is painted here")),
       fault: () => Promise.resolve(NOT_LOOKED),
     };
+  if (dimensionOf(o.design) === "3d") return studio3dFor(artist, o);
   const { painter, store } = artist;
   const { design, family } = o;
-  const sheet = { ...sheetOf(design, o.request), ...(o.medium ? { medium: o.medium } : {}) };
+  const medium = o.medium === "lowpoly" ? "flat" : o.medium;
+  const sheet = { ...sheetOf(design, o.request), ...(medium ? { medium } : {}) };
   const words = wordsOf(design);
   const doing = new Map<string, Promise<void>>();
   const failed = new Map<string, string>();

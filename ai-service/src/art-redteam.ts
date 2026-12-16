@@ -23,12 +23,15 @@ const { values } = parseArgs({
     effort: { type: "string", default: "low" },
     out: { type: "string", default: ".forge/art-redteam" },
     sheets: { type: "boolean", default: false },
+    only: { type: "string", default: "" },
   },
 });
 const OUT = resolve(values.out);
 mkdirSync(OUT, { recursive: true });
 // good and bad side by side, in an order that has nothing to do with which is which
-const set = redTeam().sort((a, b) => (hash(a.id) < hash(b.id) ? -1 : 1));
+const set = redTeam()
+  .filter((f) => f.id.includes(values.only))
+  .sort((a, b) => (hash(a.id) < hash(b.id) ? -1 : 1));
 function hash(s: string): number {
   return [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
 }

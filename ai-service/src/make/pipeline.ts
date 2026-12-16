@@ -8,7 +8,7 @@
  * art are then made side by side, and the player can play that first level while the others are
  * made, several at once. Each time the game gains a level it is handed out as a preview.
  */
-import type { Bundle, Look, LooksFile } from "@forge/game-lib";
+import type { Bundle, Look, LooksFile, Model, PackageModelsFile } from "@forge/game-lib";
 import type { RunRequest, RunResult } from "../loop/runner.ts";
 import { blockingFindings, type LevelReport } from "../playtest/core.ts";
 import type { Playtester } from "../playtest/runner.ts";
@@ -56,6 +56,7 @@ import {
   groundOf,
   subjectsOf,
 } from "./painters.ts";
+import { modelsToSculpt, sculptSubject } from "./sculptors.ts";
 import { type Artist, type Drawing, type Dressed, lookMark, studioFor } from "./studio.ts";
 import { type Profile, type Step } from "./profiles.ts";
 import REFERENCE_PRINTS from "../examples/fingerprints.json" with { type: "json" };
@@ -579,10 +580,13 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
   const sendArtists = (draft: Draft): void => {
     if (sent || !studio.open || deps.vision === false) return;
     sent = true;
-    const looks = (Object.values(draft.files).find((f) => f.schema === "looks")?.value ??
-      {}) as LooksFile;
     const plan = PAINTER_PLAN[profile.id];
-    const left = subjectsOf(design, looks, plan.drawings);
+    const schema = studio.models ? "models" : "looks";
+    const looks = (Object.values(draft.files).find((f) => f.schema === schema)?.value ??
+      {}) as Record<string, Look | Model>;
+    const left = studio.models
+      ? modelsToSculpt(design, looks as PackageModelsFile, plan.drawings)
+      : subjectsOf(design, looks as LooksFile, plan.drawings);
     const have = (id: string) => {
       const d = cp.drawings?.[id];
       return d?.of === lookMark(looks[id]!) ? d.source : undefined;
@@ -611,12 +615,30 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
   };
   const drawOne = async (
     s: Subject,
-    look: Look,
+    look: Look | Model,
     redraws: number,
     like?: string,
   ): Promise<string | undefined> => {
     emit({ kind: "painting", name: s.name });
-    return drawSubject(s, look, {
+    const run = async (request: Omit<RunRequest, "budget" | "signal">) => {
+      const { record: done } = await task(deps, `painting ${s.id}`, "paint", false, {
+        ...request,
+        budget: profile.budgets.paint,
+        signal: AbortSignal.any([stop, enough.signal]),
+      });
+      record(done);
+    };
+    const kid = mode !== "adult";
+    if (studio.models)
+      return sculptSubject(s, look as Model, {
+        studio: studio.models,
+        sheet: studio.sheet,
+        design,
+        redraws,
+        kid,
+        run,
+      });
+    return drawSubject(s, look as Look, {
       studio,
       design,
       redraws,
@@ -624,16 +646,9 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
         Object.values(cp.draft?.files ?? {}).map((f) => f.value),
         studio.sheet,
       ),
-      kid: mode !== "adult",
+      kid,
       ...(like ? { like } : {}),
-      run: async (request) => {
-        const { record: done } = await task(deps, `painting ${s.id}`, "paint", false, {
-          ...request,
-          budget: profile.budgets.paint,
-          signal: AbortSignal.any([stop, enough.signal]),
-        });
-        record(done);
-      },
+      run,
     });
   };
   /** Waits a while for the artists, then stops those still at work. */

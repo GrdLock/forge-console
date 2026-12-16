@@ -104,6 +104,11 @@ function pieces(p: Picture): Picture[] {
   return out;
 }
 
+const halves = (p: Picture): Picture[] => [
+  crop(p, 0, 0, p.w, p.h / 2),
+  crop(p, 0, p.h / 2, p.w, p.h / 2),
+];
+
 /** Small pictures are enlarged by whole pixels: a hand can be ten pixels wide. */
 const grown = (p: Picture): Picture => {
   const k = Math.min(4, Math.floor(200 / Math.max(p.w, p.h)));
@@ -128,7 +133,10 @@ export function checkSheets(items: readonly SheetItem[], perSheet = 12): CheckSh
   items.forEach((it, i) => {
     const whole = together(it.painted, it.picture);
     const views = [it.picture, ...(whole ? [whole] : [])];
-    const all = [...views, ...views.map(stretched)].flatMap(pieces).map(grown);
+    // a model's sheet has its own second half in false colours, which shows more than contrast can
+    const all = (
+      it.painted.model ? halves(it.picture) : [...views, ...views.map(stretched)].flatMap(pieces)
+    ).map(grown);
     if (on.size >= perSheet) turn();
     for (const v of all) {
       const [w, h] = [Math.max(v.w, LABEL * 2), v.h + LABEL];

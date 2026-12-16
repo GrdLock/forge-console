@@ -11,6 +11,7 @@ import type { LooksFile } from "@forge/game-lib";
 import { type Painted, type PaintedPart, paintOne } from "../../art/core.ts";
 import { UNITS, materialOf } from "../../art/looks.ts";
 import { readPicture } from "../../art/png.ts";
+import { redModels } from "./models.ts";
 
 export interface Fixture {
   readonly id: string;
@@ -627,10 +628,13 @@ const FROM_GAMES: readonly (readonly [string, string, readonly string[]])[] = [
   ["tansy", "pixel", []],
 ];
 
-export function redTeam(root = resolve(import.meta.dirname, "../../../..")): Fixture[] {
+/** `models` false leaves out the 3D ones, which take most of a minute to make. */
+export function redTeam(models = true): Fixture[] {
+  const root = resolve(import.meta.dirname, "../../../..");
   const out: Fixture[] = [
     ...BAD.map(([id, bad, make]) => ({ id, bad, painted: make() })),
     ...FINE.map(([id, make]) => ({ id, painted: make() })),
+    ...(models ? redModels(LETTERS) : []),
   ];
   for (const [game, medium] of FROM_GAMES) {
     const looks = JSON.parse(

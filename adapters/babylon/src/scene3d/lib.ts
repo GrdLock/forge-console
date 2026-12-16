@@ -54,6 +54,7 @@ export type { Look, LooksFile } from "../../../../game-lib/src/looks/schema.ts";
 export { type PaintContext, paintLook } from "../../../../game-lib/src/looks/paint.ts";
 export type { SceneRenderer3D } from "@forge/game-lib/host";
 export {
+  type Brush,
   type LevelLook,
   type ResolvedKinds,
   type RoadSurfaceName,

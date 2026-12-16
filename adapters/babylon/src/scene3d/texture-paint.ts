@@ -6,7 +6,8 @@
  * (plain arrays, a seeded generator, no engine or canvas), so it runs and is tested in Node, and
  * the same seed always paints the same pixels.
  */
-import { SURFACE_KINDS, type SurfaceKind } from "./lib.ts";
+import { brushOver } from "./brush.ts";
+import { type Brush, SURFACE_KINDS, type SurfaceKind } from "./lib.ts";
 import { clamp, rng as makeRng } from "./vec.ts";
 
 type Rng = () => number;
@@ -702,7 +703,7 @@ function hash(s: string): number {
 export function paintSurface(
   kind: SurfaceKind,
   size: number,
-  options: { seed?: number; bump?: boolean; grain?: number; wear?: number } = {},
+  options: { seed?: number; bump?: boolean; grain?: number; wear?: number; brush?: Brush } = {},
 ): PaintedSurface {
   if (!(TEXTURE_SIZES as readonly number[]).includes(size))
     throw new Error(`texture size ${size} is not one of ${TEXTURE_SIZES.join(", ")}`);
@@ -712,6 +713,7 @@ export function paintSurface(
   // a world's wear (session 13d): grime, scuffs and streaks over any kind; 0 paints as before
   if (options.wear)
     wearOver(L, size, makeRng(hash(`wear:${kind}`) ^ (options.seed ?? 0)), options.wear);
+  if (options.brush) return brushed(kind, size, L, options.brush, options.bump !== false);
   const strength = options.grain ?? 1;
   const color = new Uint8Array(size * size * 4);
   for (let i = 0; i < L.length; i++) {
@@ -728,6 +730,32 @@ export function paintSurface(
     size,
     color,
     normal: options.bump === false ? null : bake(L, size, spec.bump * strength),
+  };
+}
+
+/** The surface in a world's own medium: every kind keeps its pattern, none keeps its photo look. */
+function brushed(
+  kind: SurfaceKind,
+  size: number,
+  from: Float32Array,
+  brush: Brush,
+  bump: boolean,
+): PaintedSurface {
+  const b = brushOver(from, size, brush, makeRng(hash(`${brush}:${kind}`)));
+  const color = new Uint8Array(size * size * 4);
+  for (let i = 0; i < from.length; i++) {
+    const v = clamp(0.9 + (b.L[i]! - 0.5) * b.amp, 0.12, 1);
+    const heat = (b.warm?.[i] ?? 0) * 0.045;
+    color[i * 4] = Math.round(clamp(v * (1 + heat), 0, 1) * 255);
+    color[i * 4 + 1] = Math.round(v * 255);
+    color[i * 4 + 2] = Math.round(clamp(v * (1 - heat), 0, 1) * 255);
+    color[i * 4 + 3] = 255;
+  }
+  return {
+    kind,
+    size,
+    color,
+    normal: bump ? bake(b.L, size, KIND_SPECS[kind].bump * b.bump) : null,
   };
 }
 

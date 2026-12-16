@@ -7,7 +7,7 @@
  * the session, so a kind a second level wants costs nothing.
  */
 import { RawTexture, Texture, type Scene } from "./babylon3d.ts";
-import type { SurfaceKind } from "./lib.ts";
+import type { Brush, SurfaceKind } from "./lib.ts";
 import { type PaintedSurface, paintSurface } from "./texture-paint.ts";
 
 const cache = new Map<string, PaintedSurface>();
@@ -19,12 +19,18 @@ export function paintCached(
   bump: boolean,
   grain: number,
   wear = 0,
+  brush?: Brush,
 ): PaintedSurface {
-  const key = `${kind}:${size}:${grain}:${wear}`;
+  const key = `${kind}:${size}:${grain}:${wear}:${brush ?? ""}`;
   let hit = cache.get(key);
   // a cached image painted without bumps cannot serve a request for them
   if (!hit || (bump && !hit.normal)) {
-    hit = paintSurface(kind, size, { bump, grain, ...(wear ? { wear } : {}) });
+    hit = paintSurface(kind, size, {
+      bump,
+      grain,
+      ...(wear ? { wear } : {}),
+      ...(brush ? { brush } : {}),
+    });
     cache.set(key, hit);
   }
   return hit;
@@ -86,10 +92,12 @@ export class SurfaceTextures {
   }
 
   private wear = 0;
-  /** A world's wear (session 13d): every kind painted so far is painted again with it. */
-  setWear(wear: number): void {
-    if (wear === this.wear) return;
+  private brush: Brush | undefined;
+  /** A world's wear and brush: every kind painted so far is painted again with them. */
+  setLook(wear: number, brush?: Brush): void {
+    if (wear === this.wear && brush === this.brush) return;
     this.wear = wear;
+    this.brush = brush;
     for (const slot of this.slots.values()) if (!this.queue.includes(slot)) this.queue.push(slot);
   }
 
@@ -119,7 +127,7 @@ export class SurfaceTextures {
     const slot = this.queue.shift();
     if (!slot) return false;
     const t0 = performance.now();
-    const img = paintCached(slot.kind, this.size, this.bump, this.grain, this.wear);
+    const img = paintCached(slot.kind, this.size, this.bump, this.grain, this.wear, this.brush);
     slot.diffuse.update(img.color);
     if (slot.normal && img.normal) slot.normal.update(img.normal);
     slot.painted = true;

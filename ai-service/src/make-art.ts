@@ -11,17 +11,20 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { MEDIA, type Medium } from "@forge/art-kit";
-import type { Bundle, LooksFile } from "@forge/game-lib";
+import type { Bundle, LooksFile, Model, PackageModelsFile } from "@forge/game-lib";
 import { type GameFolder, buildBundle } from "@forge/game-lib/build";
 import { FULL_ART, QUICK_ART, planPictures } from "./art/dress.ts";
+import type { Painted } from "./art/core.ts";
 import { painterPool } from "./art/runner.ts";
+import { brushWorld, dressModels, modelsPath, seeable } from "./art/sculpt.ts";
 import { pictureStore } from "./art/store.ts";
 import { type StyleSheet, sheetOf, wordsOf } from "./art/style.ts";
 import { agentSdkRunner } from "./loop/agent-sdk-runner.ts";
+import { modelsToSculpt, sculptSubject } from "./make/sculptors.ts";
 import { type Subject, drawSubject, drawWithViews, groundOf, subjectsOf } from "./make/painters.ts";
 import { familyOf } from "./make/pipeline.ts";
 import { lookMark, studioFor } from "./make/studio.ts";
-import type { Design } from "./make/design.ts";
+import { type Design, dimensionOf } from "./make/design.ts";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -35,12 +38,76 @@ const { values, positionals } = parseArgs({
   },
 });
 if (!positionals.length) throw new Error("say which game: pnpm make:art <game.forge.json>");
-if (values.medium && !(MEDIA as readonly string[]).includes(values.medium))
+if (values.medium && ![...MEDIA, "lowpoly"].includes(values.medium))
   throw new Error(`--medium is one of ${MEDIA.join(", ")}`);
 const out = resolve(values.out);
 mkdirSync(out, { recursive: true });
 const store = pictureStore(resolve(".forge/art-cache"));
 const pool = painterPool();
+
+/** A 3D game: the AI's own models of its cast (and what they ride in), over the plain ones. */
+async function sculpted(design: Design, folder: GameFolder, id: string, most: number) {
+  const studio = studioFor(
+    { painter: pool, store },
+    {
+      design,
+      family: familyOf(design),
+      mode: "adult",
+      profile: "quick",
+      ...(values.medium ? { medium: values.medium as Medium | "lowpoly" } : {}),
+    },
+  );
+  const { medium, make } = studio.models!;
+  const models = folder.data[modelsPath(folder) ?? ""] as PackageModelsFile;
+  const keep = join(out, id, "drawings");
+  mkdirSync(keep, { recursive: true });
+  const made = new Map<string, Painted>();
+  const left = modelsToSculpt(design, models, most);
+  const order = left.map((s) => s.id);
+  const worker = async () => {
+    for (let s = left.shift(); s; s = left.shift()) {
+      const model = models[s.id] as Model;
+      const file = join(keep, `${s.id}-${medium}-${lookMark(model)}.js`);
+      const t0 = Date.now();
+      let usd = 0;
+      const source = existsSync(file)
+        ? readFileSync(file, "utf8")
+        : await sculptSubject(s, model, {
+            studio: studio.models!,
+            sheet: studio.sheet,
+            design,
+            redraws: Number(values.redraws),
+            kid: false,
+            run: async (request) => {
+              const r = await agentSdkRunner({ model: values.model }).run({
+                ...request,
+                effort: "medium",
+                budget: { maxUsd: 2, maxSeconds: 480, maxTurns: 12 },
+              });
+              usd = r.cost.usd;
+            },
+          });
+      const p = source ? await make(model, s.id, source) : undefined;
+      const how = p?.error ?? (p ? `${p.model!.triangles} triangles` : "kept plain");
+      console.log(
+        `  ${s.id}: ${how}, ${((Date.now() - t0) / 1000).toFixed(0)} s, $${usd.toFixed(2)}`,
+      );
+      if (!source || !p || p.error) continue;
+      writeFileSync(file, source);
+      writeFileSync(join(keep, `${s.id}-${medium}.png`), p.png!);
+      made.set(s.id, p);
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, worker));
+  const sorted = new Map([...made].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])));
+  return {
+    medium,
+    ...dressModels(seeable(brushWorld(folder, medium), design.family), sorted, {
+      bytes: 9e6,
+      triangles: 130_000,
+    }),
+  };
+}
 
 /** The AI's own drawings, kept beside the result so a second run doesn't pay for them again. */
 async function drawings(
@@ -129,6 +196,23 @@ for (const name of positionals) {
     sources: bundle.sources,
     assets: bundle.assets,
   } as GameFolder;
+  if (dimensionOf(design) === "3d") {
+    const on = await sculpted(design, folder, id, Number(values.artists));
+    const built = await buildBundle(on.folder);
+    if (!built.bundle) {
+      console.log(`${id}: ${built.errors.join("; ")}`);
+      continue;
+    }
+    const text = JSON.stringify(built.bundle);
+    writeFileSync(join(out, `${id}.forge.json`), text);
+    mkdirSync(join(out, id), { recursive: true });
+    writeFileSync(join(out, id, "make-report.json"), readFileSync(report));
+    const mb = (text.length / 1e6).toFixed(1);
+    console.log(
+      `${id}: ${on.medium}, ${on.used} models in, ${mb} MB${on.left.length ? `; left out: ${on.left.join(", ")}` : ""}`,
+    );
+    continue;
+  }
   const painters = await drawings(design, sheet, folder, Number(values.artists));
   const plan = planPictures(folder, {
     painters,

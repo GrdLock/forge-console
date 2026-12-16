@@ -22,3 +22,4 @@ export { DAY, type Light } from "./render/light.ts";
 export { MEDIA, render, type Medium, type Picture, type RenderOptions } from "./render/media.ts";
 export { fewerColours } from "./render/reduce.ts";
 export * from "./picture.ts";
+export * from "./sculpt/index.ts";

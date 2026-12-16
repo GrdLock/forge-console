@@ -20,8 +20,9 @@ process.once("message", (raw: unknown) => {
       const painted = paintOne(
         job,
         (source) => {
-          const run = new Compartment({}).evaluate(`(() => {\n${source}\n;return paint;})()`);
-          if (typeof run !== "function") throw new Error("there is no function paint(art)");
+          const name = job.kind === "sculpt" ? "sculpt" : "paint";
+          const run = new Compartment({}).evaluate(`(() => {\n${source}\n;return ${name};})()`);
+          if (typeof run !== "function") throw new Error(`there is no function ${name}(art)`);
           return run as (art: unknown) => unknown;
         },
         (data) => deflateSync(data, { level: 9 }),

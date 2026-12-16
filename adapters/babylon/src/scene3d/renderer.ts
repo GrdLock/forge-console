@@ -291,7 +291,7 @@ export function createSceneRenderer3d(options: SceneRenderer3dOptions): SceneRen
     effects.clear();
     thaw();
     env = applyMood(environments[level.environment] ?? DEFAULT_ENVIRONMENT);
-    textures.setWear(env.look?.wear ?? 0);
+    textures.setLook(env.look?.wear ?? 0, env.look?.brush);
     const far = Math.max(600, env.fog.far * 1.35);
     camera.maxZ = far;
     cullDistance = env.fog.far * settings.reach + 30;

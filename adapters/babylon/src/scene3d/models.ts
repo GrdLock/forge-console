@@ -11,9 +11,12 @@ import {
   type AbstractMesh,
   type AnimationGroup,
   type AssetContainer,
+  Color3,
   LoadAssetContainerAsync,
+  type Material,
   Matrix,
   Mesh,
+  type PBRMaterial,
   Quaternion,
   type Scene,
   TransformNode,
@@ -62,6 +65,8 @@ export interface Assembly {
   readonly lit: Mesh | null;
   readonly glow: Mesh | null;
   readonly movers: readonly { readonly part: MovingPart; readonly mesh: Mesh }[];
+  /** The file model's own `tint` and `tint2` materials in these colours. */
+  readonly tinted?: ReadonlyMap<string, Material>;
   /** A library glTF model (loaded), instead of the meshes above. */
   readonly lib: LibModel | null;
   /** True while a library model is still loading and this is a stand-in. */
@@ -76,6 +81,8 @@ export interface LibModel {
   readonly scale: number;
   readonly shift: readonly [number, number, number];
   readonly clips: Readonly<Record<string, string>>;
+  /** A package model made in place: still copies are instances, and it takes the player's colour. */
+  readonly placed?: boolean;
 }
 
 export interface Mover {
@@ -205,11 +212,14 @@ export class ModelCache {
     const loaded = lib ? this.loaded.get(this.fileKey(id)) : undefined;
     const pending = lib && loaded === undefined;
     if (pending) void this.preload(id);
-    const key = lib ? (loaded ? id : `${id}#pending`) : `${id}|${tint ?? ""}|${tint2 ?? ""}`;
+    const colours = `${id}|${tint ?? ""}|${tint2 ?? ""}`;
+    const key = lib && !loaded ? `${id}#pending` : lib && !loaded?.placed ? id : colours;
     let asm = this.built.get(key);
     if (!asm) {
       asm =
-        lib && loaded ? this.libAssembly(id, loaded) : this.procAssembly(id, tint, tint2, pending);
+        lib && loaded
+          ? this.libAssembly(id, loaded, tint, tint2)
+          : this.procAssembly(id, tint, tint2, pending);
       this.built.set(key, asm);
     }
     return asm;
@@ -254,13 +264,26 @@ export class ModelCache {
     };
   }
 
-  private libAssembly(id: string, lib: LibModel): Assembly {
+  private libAssembly(id: string, lib: LibModel, tint?: string, tint2?: string): Assembly {
     const own = this.gltf(id);
+    const tinted = new Map<string, Material>();
+    if (lib.placed)
+      for (const [name, colour] of [
+        ["tint", tint ?? own?.tint],
+        ["tint2", tint2 ?? own?.tint2],
+      ] as const) {
+        const plain = colour && lib.container.materials.find((m) => m.name === name);
+        const made = plain && plain.clone(`${id}-${name}-${colour}`);
+        if (!made) continue;
+        (made as PBRMaterial).albedoColor = Color3.FromHexString(colour).toLinearSpace();
+        tinted.set(name, made);
+      }
     return {
+      tinted,
       id,
       size: own?.size ?? [1, 1, 1],
       shadow: own ? (own.shadow ?? Math.max(own.size[0], own.size[2]) * 0.95) : 0,
-      mountKind: undefined,
+      mountKind: own?.mount,
       mounts: own?.mounts ?? {},
       lit: null,
       glow: null,
@@ -347,8 +370,11 @@ export class ModelCache {
         container,
         entry,
         scale,
-        shift: [(-(min.x + max.x) / 2) * scale, -min.y * scale, (-(min.z + max.z) / 2) * scale],
+        shift: own.placed
+          ? [0, 0, 0]
+          : [(-(min.x + max.x) / 2) * scale, -min.y * scale, (-(min.z + max.z) / 2) * scale],
         clips: own.animations ?? {},
+        ...(own.placed ? { placed: true } : {}),
       };
     } catch (e) {
       this.failures.push(
@@ -363,6 +389,7 @@ export class ModelCache {
       a.lit?.dispose();
       a.glow?.dispose();
       for (const m of a.movers) m.mesh.dispose();
+      for (const m of a.tinted?.values() ?? []) m.dispose();
     }
     this.built.clear();
     for (const l of this.loaded.values()) l?.container.dispose();
@@ -448,8 +475,19 @@ export function instantiate(scene: Scene, asm: Assembly, parent: TransformNode |
     const facing = new TransformNode(`${lib.name}-facing`, scene);
     facing.parent = holder;
     facing.rotation.y = ((lib.entry.yaw ?? 0) * Math.PI) / 180;
-    const copy = lib.container.instantiateModelsToScene((s) => `${lib.name}#${serial}:${s}`, false);
+    // a still model in one colour is drawn as instances: a wood of them costs one tree
+    const still = lib.placed && !asm.tinted?.size && lib.container.skeletons.length === 0;
+    const copy = lib.container.instantiateModelsToScene(
+      (s) => `${lib.name}#${serial}:${s}`,
+      false,
+      still ? { doNotInstantiate: false } : {},
+    );
     for (const n of copy.rootNodes) n.parent = facing;
+    if (asm.tinted?.size)
+      for (const m of facing.getChildMeshes()) {
+        const own = m.material && asm.tinted.get(m.material.name);
+        if (own) m.material = own;
+      }
     for (const m of facing.getChildMeshes()) (m as AbstractMesh).isPickable = false;
     clips = new Map();
     const byClip = new Map(lib.container.animationGroups.map((g, i) => [g.name, i]));
@@ -477,14 +515,14 @@ export function instantiate(scene: Scene, asm: Assembly, parent: TransformNode |
       attach(m.mesh, node);
       movers.push({ node, part: m.part, angle: 0 });
     }
-    for (const name of MOUNT_NAMES) {
-      const p = asm.mounts[name];
-      if (!p) continue;
-      const node = new TransformNode(`${asm.id}-${name}`, scene);
-      node.parent = root;
-      node.position.set(p[0], p[1], p[2]);
-      mounts.set(name, node);
-    }
+  }
+  for (const name of MOUNT_NAMES) {
+    const p = asm.mounts[name];
+    if (!p) continue;
+    const node = new TransformNode(`${asm.id}-${name}`, scene);
+    node.parent = root;
+    node.position.set(p[0], p[1], p[2]);
+    mounts.set(name, node);
   }
   return {
     root,

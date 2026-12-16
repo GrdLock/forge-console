@@ -1,6 +1,6 @@
 /** Runs painter jobs in the sandboxed child and checks what comes back. */
 import { resolve } from "node:path";
-import { readPng } from "@forge/game-lib";
+import { checkGlb, readPng } from "@forge/game-lib";
 import { type SandboxChild, startSandbox } from "../sandbox/launch.ts";
 import type { Painted, Job } from "./core.ts";
 
@@ -95,5 +95,9 @@ function sound(p: Painted): Painted {
   for (const { cell } of p.parts)
     if (cell[0] + cell[2] > p.w || cell[1] + cell[3] > p.h || cell.some((v) => !(v >= 0)))
       return bad("the picture is damaged");
+  if (p.model) {
+    const m = p.model.glb instanceof Uint8Array ? checkGlb(p.model.glb) : "missing";
+    if (typeof m === "string") return bad(`the model is damaged: ${m}`);
+  }
   return p;
 }

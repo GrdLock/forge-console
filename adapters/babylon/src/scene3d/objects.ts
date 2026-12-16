@@ -325,7 +325,9 @@ export class ObjectLayer {
         ? state
         : state === "drive" || state === STATE.boost || state === "drift" || state === "walk"
           ? "move"
-          : "idle";
+          : state === STATE.air
+            ? "jump"
+            : "idle";
       const name = clips.has(want) ? want : clips.has("idle") ? "idle" : [...clips.keys()][0]!;
       if (inst.playing !== name) {
         clips.get(inst.playing)?.stop();
