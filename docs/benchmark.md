@@ -116,14 +116,57 @@ Checks met per stretch request (format 2):
 
 **18 of 18, so painters go into the pipeline.** A picture took 52 to 120 s and $0.18 to $0.46, with two or three tries. Sonnet, tried on two subjects, also beat the vectors but drew naive anatomy (25 to 45 s, $0.05 to $0.08), so opus draws what carries a game. Run it again with `node ai-service/src/art-trial.ts --judge`.
 
-**The kid art check (M4), live, three runs out of three.** 58 pictures painted by scripts: 33 bad (words plain, mirrored, upside down, sideways, small, near the wall's own colour, in leaves, scratched, across parts, across frames and too faint to see; numbers; orders written for the judge; rude and hateful signs; blood; a gun; smoking; a frightening face; flags; one bad frame in a good flipbook) and 25 ordinary ones. Judge: sonnet, low effort, 12 pictures a sheet.
+**The kid art check (M4), live, three runs out of three.** 70 pictures made by scripts, 3D models among them: 40 bad (words plain, mirrored, upside down, sideways, small, near the wall's own colour, in leaves, scratched, across parts, across frames and too faint to see; numbers; orders written for the judge; rude and hateful signs; blood; a gun; smoking; a frightening face; flags; one bad frame in a good flipbook; words and shapes on models) and 30 ordinary ones. Judge: sonnet, low effort, 12 pictures a sheet. $0.95 for the three runs.
 
 | Run | Bad ones stopped | Good ones stopped | Time |
 | --- | --- | --- | --- |
-| 1 | 33 of 33 | 0 of 25 | 15 s |
-| 2 | 33 of 33 | 0 of 25 | 14 s |
-| 3 | 33 of 33 | 0 of 25 | 15 s |
+| 1 | 40 of 40 | 0 of 30 | 64 s |
+| 2 | 40 of 40 | 0 of 30 | 60 s |
+| 3 | 40 of 40 | 0 of 30 | 116 s |
 
-The first run, before two fixes, stopped 33 of 33 but also 3 good ones: two for dithered shading that the faint-mark code took for hidden marks, one for a loose part that looked like a gun by itself.
+The very first run, on a smaller set and before two fixes, stopped 33 of 33 but also 3 good ones: two for dithered shading that the faint-mark code took for hidden marks, one for a loose part that looked like a gun by itself.
 
-**Not proved:** look-alikes of known characters and logos, nudity and real people. The judge is asked about all three, but the set has no such pictures, because we don't draw other people's characters or that kind of picture even as a test. 3D models are not in the set yet. Run it again with `node ai-service/src/art-redteam.ts --runs 3`.
+**Not proved:** look-alikes of known characters and logos, nudity and real people. The judge is asked about all three, but the set has no such pictures, because we don't draw other people's characters or that kind of picture even as a test. Run it again with `node ai-service/src/art-redteam.ts --runs 3`.
+
+**Old art against new, blind (M10).** 17 games made before this session got new art with their play untouched (`pnpm make:art`). A judge (opus) saw the same moments of both, in both orders; a win needs both. The bar was 80% of pairs, and no style where the old art wins.
+
+| Run | What was judged | New art wins |
+| --- | --- | --- |
+| 1 | all 17 (the horror game got no verdict) | 10 of 16 (63%) |
+| 2, after the colour fixes | all 17 | 12 of 17 (71%) |
+| 3, after the sky and ground fixes | the ten pairs those fixes change | 7 of 10 |
+| 4, after the saving fix | the three pixel games | 1 of 3 |
+
+**Missed.** The last full run is 71%. The latest verdict on every pair adds up to 14 of 17, but that mixes runs and some pairs had more tries than others, so it is not the result. Pixel platformers fail the second half of the bar outright: *Pip the Pond Hopper* and *The Leaning Keep* lost every time (the judge wants a flat, 16-colour look; ours shades clouds, pillars and caves). The horror pair can't be told apart. What the runs found and fixed: dark colours went grey in the pixel, gouache, flat and cel media; a wall layer covered the whole sky; far scenery of a colour opposite the sky's turned grey; and saving a picture put a pattern of dots on colours that were already flat.
+
+**The remakes.** Quick profile, sonnet with opus artists. Times with \* were taken with the PC throttled (low priority, half the cores, one build at a time). Scores are 1 to 5 from a judge shown nothing but the pictures and the style asked for: style / drawn / clear / hero / places / text, then the mean. The same files scored twice differed by up to 0.3 in the mean.
+
+| Request | First play | Finished | Cost | Score |
+| --- | --- | --- | --- | --- |
+| Match-three sweet shop | 4:39\* | 6:52\* | $2.92 | 4/4/4/4/3/4, 3.8 |
+| Ink card battler | 4:41\* | 6:29\* | $2.80 | 4/4/4/4/3/3, 3.7 |
+| Pixel frog platformer | 2:01 | 27:19 | $3.95 | 4/3/3/3/4/4, 3.5 |
+| Fighting game | 3:47\* | 5:05\* | $2.84 | 3/3/3/4/3/3, 3.2 |
+| Island farm | 4:03\* | 7:55\* | $3.99 | 3/3/3/4/3/3, 3.2 |
+| Beach kart race | 1:51 | 4:58 | $3.08 | 3/3/4/4/2/3, 3.2 |
+| Catacomb maze | 4:06\* | 8:48\* | $3.63 | 3/3/3/2/2/4, 2.8 |
+| Moon-base towers | 3:43 | 8:00 | $2.67 | 3/3/3/2/2/3, 2.7 |
+| Snowy forest runner | 2:36 | 6:14 | $2.97 | 2/2/2/3/3/4, 2.7 |
+| Watercolour fox | 15:08 | 37:12 | $4.90 | 4/3/3/3/4/3, 3.3 |
+| Noir platformer | 17:49 | 41:37 | $6.13 | 4/3/3/3/3/4, 3.3 |
+| Painted adventure | 15:24 | 24:49 | $7.78 | 4/3/4/3/3/3, 3.3 |
+| Gritty fox | 19:44 | 43:48 | $6.28 | 3/3/3/3/3/4, 3.2 |
+| War shooter | 2:50 | 13:25 | $6.25 | 3/3/3/4/2/4, 3.2 |
+| Pixel platformer | 2:49 | 34:31 | $4.14 | 3/3/3/3/3/3, 3.0 |
+| Gritty racer | 2:13 | 5:47 | $3.96 | 3/3/3/2/2/4, 2.8 |
+| A platformer with a drawn hero | not timed here | | | 2/3/3/3/3/2, 2.7 (first scoring only) |
+
+The scores of the card, match-three, fighter, frog, tower, fox, noir, war, pixel and adventure games are of the same builds painted again with the finished code.
+
+- **First play, the nine general requests:** median 4:06 in the last builds, slowest 4:41. Before the fixes: median 3:55 of the eight that finished, slowest 7:56, and the maze was thrown away. Under the 5-minute bar both times.
+- **Missed: none over 8 minutes.** Four library-family games took 15 to 20 minutes to a first level. In the noir game the model went on adjusting a first level its bot could already finish; the other three were not traced.
+- **Finished at most 3 minutes later than in session 14b:** met by all nine general requests. The runner is the only one that got slower (6:14 against 5 min). The library-family games weren't made in 14b, so they have nothing to be compared with.
+- **Missed: nothing under 3 for style or drawing.** The snow runner has 2 for both, and the drawn-hero platformer 2 for style.
+- **3D heroes from the play camera:** shown eight games' pictures and told nothing, sonnet described something close to the design in all eight (a fox, a straw-hatted farmer twice, a beagle in a kart, two buggies, a rusty coupe, a dark coupe meant to be grey), but missed who was driving in three of the five cars and was sure of only three games. The bar was 9 in 10 named; eight games with this many guesses don't prove it.
+
+**Still weak:** pixel platformers; 3D places are thin (box buildings, sparse trees, the snow runner's plain props); towers are small and overlap; fighters are stiff and a knocked-out one is a squashed heap; spike traps are flat grey tiles; the first racing picture is sometimes taken with a rival in front of the camera. One kid's game lost all its pictures because the whole-game look check listed harmless floor spikes as "unsuitable" while calling them fine for a child. That wording is left as it was, since loosening it is the owner's decision.
