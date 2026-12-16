@@ -973,6 +973,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
   let dressed: Dressed | undefined;
   /** Set when a kid's game looked wrong with its pictures on: it goes on without them. */
   let plain = false;
+  let plainWhy: string[] = [];
   for (;;) {
     cancelled();
     emit({ kind: "checking", what: "package" });
@@ -1015,6 +1016,13 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
       // pictures that pass one by one can still add up to something else
       if (mode === "kid" && dressed && !(verdict && kidMayPreview(verdict))) {
         plain = true;
+        plainWhy = [
+          `its pictures were left off: ${
+            verdict
+              ? verdict.unsuitable.join("; ")
+              : "nobody could look at the whole game with them"
+          }`,
+        ];
         continue;
       }
       if (verdict) {
@@ -1050,7 +1058,12 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
           design,
           levels: checked.reports,
           dropped: cp.dropped.map((i) => design.levels[i]!.id),
-          warnings: [...checked.warnings, ...lookWarnings, ...(dressed?.warnings ?? [])],
+          warnings: [
+            ...checked.warnings,
+            ...lookWarnings,
+            ...plainWhy,
+            ...(dressed?.warnings ?? []),
+          ],
           steps: cp.steps,
           cost: cp.cost,
           fingerprint: fingerprint(checked.bundle),
