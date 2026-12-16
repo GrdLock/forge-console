@@ -709,7 +709,7 @@ export function reduce(
     boxes = [...boxes.slice(0, at), b.slice(0, mid), b.slice(mid), ...boxes.slice(at + 1)];
   }
   const wanted = palette.map(rgb);
-  return boxes.map((b) => {
+  const out = boxes.map((b): Rgb => {
     const m: Rgb = [
       b.reduce((n, p) => n + p[0], 0) / b.length,
       b.reduce((n, p) => n + p[1], 0) / b.length,
@@ -720,6 +720,13 @@ export function reduce(
     const k = near(m, q) < 0.03 ? 0.6 : 0;
     return [lerp(m[0], q[0], k), lerp(m[1], q[1], k), lerp(m[2], q[2], k)];
   });
+  // two shades nobody can tell apart are one: a patch of the other would be a hidden mark
+  const kept: Rgb[] = [];
+  for (const c of out)
+    if (!kept.some((v) => v.every((x, i) => Math.abs(x - c[i]!) < SAME))) kept.push(c);
+  return kept;
 }
+/** Steps smaller than this between two colours of a pixel picture don't show. */
+const SAME = 8 / 255;
 
 export { soften };

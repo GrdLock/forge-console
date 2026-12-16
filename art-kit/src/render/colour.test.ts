@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { createPainter, fewerColours, render, rgb, type Medium } from "../index.ts";
 import { toHsl } from "../core/color.ts";
+import { reduce } from "./media.ts";
 
 const plain = (colour: string, medium: Medium): [number, number, number] => {
   const { art, finish } = createPainter({ width: 40, height: 40, scale: 1, seed: 3 });
@@ -25,6 +26,20 @@ describe("a medium and the colours of a game", () => {
       expect(l2 - l).toBeLessThan(0.08);
     },
   );
+  it("a pixel picture never uses two shades nobody can tell apart", () => {
+    const shades = Array.from({ length: 60 }, (_, i): [number, number, number] => [
+      0.4 + i * 0.002,
+      0.3,
+      0.2 + i * 0.001,
+    ]);
+    const got = reduce(shades, [], 22);
+    expect(got.length).toBeGreaterThan(1);
+    got.forEach((a, i) =>
+      got.slice(i + 1).forEach((b) => {
+        expect(Math.max(...a.map((x, k) => Math.abs(x - b[k]!)))).toBeGreaterThanOrEqual(8 / 255);
+      }),
+    );
+  });
   it("saving a picture of few colours changes nothing in it", () => {
     const few = { w: 8, h: 8, rgba: new Uint8Array(256) };
     for (let i = 0; i < 64; i++)

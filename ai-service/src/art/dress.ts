@@ -25,7 +25,7 @@ import { PAINTER_PAD, UNITS, bounds, materialOf, originOf, painterOrigin } from 
 import { type StyleSheet, backdropSettings, settingsOf } from "./style.ts";
 
 /** Changes whenever the kit's output does, so old pictures are not mistaken for new ones. */
-export const ART_VERSION = 5;
+export const ART_VERSION = 6;
 
 export interface ArtLimits {
   readonly bytes: number;
