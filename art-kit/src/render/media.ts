@@ -655,9 +655,9 @@ function pixel(c: Canvas, light: Light, o: RenderOptions): Frame {
       const q = nearest([v[0] + dither, v[1] + dither, v[2] + dither], colours);
       const col: Rgb = open
         ? [
-            lerp(ink[0], q[0] * 0.35, 0.45),
-            lerp(ink[1], q[1] * 0.35, 0.45),
-            lerp(ink[2], q[2] * 0.4, 0.45),
+            lerp(lerp(ink[0], q[0] * 0.35, 0.45), q[0] * 0.8, calm),
+            lerp(lerp(ink[1], q[1] * 0.35, 0.45), q[1] * 0.8, calm),
+            lerp(lerp(ink[2], q[2] * 0.4, 0.45), q[2] * 0.85, calm),
           ]
         : q;
       for (let j = 0; j < size; j++)

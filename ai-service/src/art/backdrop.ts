@@ -7,12 +7,15 @@
 import {
   blank,
   createPainter,
+  fromHsl,
+  hex,
   lightness,
   mix,
   over,
   render,
   rgb,
   saturate,
+  toHsl,
   tone,
   type Art,
   type Picture,
@@ -131,6 +134,10 @@ export function paintBackdrop(job: BackdropJob): BackdropPicture {
 function airy(c: string, sky: readonly [string, string], far: number, night: boolean): string {
   const haze = mix(sky[0], sky[1], 0.65);
   let v = saturate(mix(c, haze, 0.12 + far * 0.4), 0.95 - far * 0.15);
+  // blue trees under a green sky would meet in the middle as grey: they keep their own hue instead
+  const [own, got] = [toHsl(rgb(c)), toHsl(rgb(v))];
+  const least = own[1] * (0.6 - far * 0.2);
+  if (got[1] < least) v = hex(fromHsl(own[0], least, got[2]));
   // a night scene never goes to black: shapes must still read against each other
   if (night && lightness(rgb(v)) < 0.09) v = tone(v, 0.1);
   return v;
@@ -170,8 +177,8 @@ function paintSky(art: Art, job: BackdropJob, put: Put, w: number): void {
     line: false,
     lift: 0,
   });
-  // broad soft clouds of the sky's own colours
-  for (let i = 0; i < 16; i++) {
+  // broad soft clouds of the sky's own colours; a pixel sky is clean bands
+  for (let i = 0; i < (job.style.medium === "pixel" ? 0 : 16); i++) {
     const y = art.random() * H;
     const c = mix(a, b, y / H);
     const t = art.random();

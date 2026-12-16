@@ -212,8 +212,9 @@ export function paintGround(job: GroundJob): Picture {
     }
   };
   // big soft patches of another tone: no floor is one flat colour
+  // (pixel art is: a soft patch there is only noise)
   some(
-    9,
+    job.style.medium === "pixel" ? 0 : 9,
     (x, y, k) =>
       art.airbrush(x, y, 22 + k * 24, {
         color: k > 0.5 ? mix(fill, accent, 0.2) : tone(fill, -0.22),

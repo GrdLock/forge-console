@@ -91,7 +91,9 @@ export class TileLayer {
       this.waterChunks.push(w);
       this.dirty.add(i);
     }
-    if (Object.values(styles).some((s) => s.texture) && art.bank)
+    // pixel art stays flat: a smooth shade over it would be a blur
+    const { bank } = art;
+    if (bank && Object.values(styles).some((s) => s.texture && bank.entry(s.texture)?.smooth))
       this.solid.addChild(this.depths());
   }
 
