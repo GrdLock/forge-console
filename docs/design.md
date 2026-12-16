@@ -14,7 +14,7 @@ The closest existing device is the Anbernic RG DDS, a dual-screen Android handhe
 | Adult and kid modes | Adult mode has everything unlocked; kid mode is PIN-locked with content filters and time limits |
 | Games that actually work | A tested game kit the AI builds from, so output is playable far more often than raw generated code |
 | Talk to refine | "Make the jump higher", "add a boss" edits the game in place, with undo |
-| Make it yours | Draw textures on the touchscreen, record sound effects with the mic |
+| Make it yours | Draw your own hero on the touchscreen or with the D-pad and play as it (session 15), draw textures, record sound effects with the mic |
 | Plays existing games too | RetroArch for your own retro game backups; Android games through Waydroid |
 | Budget | Personal hobby build: aim for under about $400 in parts for the finished unit (approximate) |
 
@@ -266,7 +266,7 @@ More detail: [claude-workflow.md](claude-workflow.md).
 
 ## Open decisions
 
-- **AI build profiles:** settled in session 14 as quick, standard and deep, with quick the default since session 14b (see [decisions.md](decisions.md)); art generation and Blender join with session 15.
+- **AI build profiles:** settled in session 14 as quick, standard and deep, with quick the default since session 14b (see [decisions.md](decisions.md)); session 15 gave every made game its own painted pictures or sculpted models, drawn by code the AI writes (no Blender and no paid picture service).
 
 Settled decisions are logged in [decisions.md](decisions.md).
 
