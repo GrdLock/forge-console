@@ -2,7 +2,8 @@
 import { inflateSync } from "node:zlib";
 import type { Picture } from "@forge/art-kit";
 
-export function readPicture(png: Uint8Array): Picture {
+/** `most`: bytes its pixels may unpack to, for a file from outside. */
+export function readPicture(png: Uint8Array, most?: number): Picture {
   const v = new DataView(png.buffer, png.byteOffset, png.byteLength);
   const w = v.getUint32(16);
   const h = v.getUint32(20);
@@ -18,9 +19,10 @@ export function readPicture(png: Uint8Array): Picture {
     if (type === "IDAT") idat.push(data);
     at += 12 + n;
   }
-  const raw = inflateSync(Buffer.concat(idat));
+  const raw = inflateSync(Buffer.concat(idat), most ? { maxOutputLength: most } : {});
   const bpp = indexed ? 1 : png[25] === 2 ? 3 : 4;
   const row = w * bpp;
+  if (most !== undefined && raw.length !== (row + 1) * h) throw new Error("a broken PNG");
   const px = new Uint8Array(row * h);
   for (let y = 0; y < h; y++) {
     const f = raw[y * (row + 1)]!;
