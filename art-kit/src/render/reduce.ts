@@ -18,6 +18,7 @@ const binOf = (r: number, g: number, b: number, a: number): number =>
 
 export function fewerColours(p: Picture, colours = 256): Picture {
   const n = p.w * p.h;
+  if (within(p, colours - 1)) return p;
   const count = new Float64Array(SIZE ** 4);
   const sums = new Float64Array(SIZE ** 4 * 4);
   const seen: number[] = [];
@@ -103,4 +104,16 @@ export function fewerColours(p: Picture, colours = 256): Picture {
     }
   return { w: p.w, h: p.h, rgba };
 }
+/** Whether a picture has so few colours already (pixel art): then it is left alone. */
+function within(p: Picture, most: number): boolean {
+  const seen = new Set<number>();
+  for (let i = 0; i < p.rgba.length; i += 4) {
+    if (!p.rgba[i + 3]) continue;
+    const [r, g, b, a] = p.rgba.subarray(i, i + 4);
+    seen.add(((r! << 24) | (g! << 16) | (b! << 8) | a!) >>> 0);
+    if (seen.size > most) return false;
+  }
+  return true;
+}
+
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v - 7.5) * 0.5);

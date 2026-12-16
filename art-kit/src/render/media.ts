@@ -610,7 +610,7 @@ function pixel(c: Canvas, light: Light, o: RenderOptions): Frame {
       glowOn(
         c,
         i,
-        shift(albedo(c, i, 0.5 * (1 - calm)), clamp(tone, -1, 1), 0.75, light.sun, light.sky),
+        shift(albedo(c, i, calm > 0 ? 0 : 0.5), clamp(tone, -1, 1), 0.75, light.sun, light.sky),
       ),
       c.a[i]!,
     );

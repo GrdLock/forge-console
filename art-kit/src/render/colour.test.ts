@@ -1,6 +1,6 @@
 /** Every calm medium keeps the colours it is given, dark ones too (session 15). */
 import { describe, expect, it } from "vitest";
-import { createPainter, render, rgb, type Medium } from "../index.ts";
+import { createPainter, fewerColours, render, rgb, type Medium } from "../index.ts";
 import { toHsl } from "../core/color.ts";
 
 const plain = (colour: string, medium: Medium): [number, number, number] => {
@@ -25,6 +25,12 @@ describe("a medium and the colours of a game", () => {
       expect(l2 - l).toBeLessThan(0.08);
     },
   );
+  it("saving a picture of few colours changes nothing in it", () => {
+    const few = { w: 8, h: 8, rgba: new Uint8Array(256) };
+    for (let i = 0; i < 64; i++)
+      few.rgba.set(i % 8 < 4 ? [90, 60, 80, 255] : [93, 62, 83, 255], i * 4);
+    expect(fewerColours(few).rgba).toEqual(few.rgba);
+  });
   it("pixel art lays a calm colour flat, in few shades", () => {
     const { art, finish } = createPainter({ width: 80, height: 80, scale: 1, seed: 3 });
     const all = art.shape(art.rect(-5, -5, 90, 90), {
