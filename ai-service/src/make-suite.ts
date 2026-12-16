@@ -3,7 +3,7 @@
  * folder each, and a report of what came out (development only):
  *
  *   pnpm make:suite [--provider claude-subscription] [--profile standard] [--only a,b]
- *                   [--set families|general] [--concurrency 2] [--out .forge/make-runs/<date>] [--report-only]
+ *                   [--set families|general|art] [--concurrency 2] [--out .forge/make-runs/<date>] [--report-only]
  *
  * Questions are answered with each first option (as a player who just presses A would).
  * `space-b` waits for `space-a`, so the variety check can compare the two. The report
@@ -122,6 +122,22 @@ export const GENERAL_SUITE: readonly SuiteEntry[] = [
     mode: "adult",
     expect: "racing",
     want: "racing",
+  },
+];
+
+/** Session 15's own: the same request in two media, and a kid's game with a hero they drew. */
+export const ART_SUITE: readonly SuiteEntry[] = [
+  {
+    id: "fox-watercolour",
+    request: "A watercolour platformer about a fox in the woods",
+    mode: "adult",
+    expect: "platformer, watercolour",
+  },
+  {
+    id: "fox-gritty",
+    request: "A gritty platformer about a fox in the woods",
+    mode: "adult",
+    expect: "platformer, gritty",
   },
 ];
 
@@ -395,7 +411,7 @@ async function main(): Promise<void> {
     },
   });
   const general = values.set === "general";
-  const suite = general ? GENERAL_SUITE : SUITE;
+  const suite = general ? GENERAL_SUITE : values.set === "art" ? ART_SUITE : SUITE;
   const day = new Date().toISOString().slice(0, 10);
   const runDir = resolve(
     process.env.INIT_CWD ?? ROOT,

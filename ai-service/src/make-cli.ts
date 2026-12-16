@@ -21,6 +21,8 @@ import type { MakeEvent } from "./make/events.ts";
 import type { Fingerprint } from "./make/variety.ts";
 import type { Snapshotter } from "./make/look.ts";
 import { pathToFileURL } from "node:url";
+import { checkDrawing } from "@forge/game-lib";
+import type { Hero } from "./make/hero.ts";
 import { painterPool } from "./art/runner.ts";
 import { pictureStore } from "./art/store.ts";
 import { createMaker } from "./make/maker.ts";
@@ -123,6 +125,9 @@ async function main(): Promise<void> {
       "no-look": { type: "boolean", default: false },
       /** Keeps the vector looks (no painted pictures). */
       "no-art": { type: "boolean", default: false },
+      /** A drawing (the JSON the launcher keeps) that is the hero, "drawn" as it is or to "match". */
+      hero: { type: "string" },
+      "hero-how": { type: "string", default: "drawn" },
       /** Where the package goes (default .forge/games); the suite gives each game its own. */
       out: { type: "string" },
       /** More folders of made games for the variety check, comma separated. */
@@ -195,6 +200,23 @@ async function main(): Promise<void> {
     `Mode: ${mode}. Profile: ${profile}. Provider: ${main.id}${fallback ? ` (fallback ${fallback.id})` : ""}`,
   );
 
+  let hero: Hero | undefined;
+  if (values.hero) {
+    const file = resolve(process.env.INIT_CWD ?? process.cwd(), values.hero);
+    const drawing = checkDrawing(JSON.parse(readFileSync(file, "utf8")));
+    if (!drawing) throw new Error(`${values.hero} is not a drawing`);
+    const seen = await maker.drawing(drawing, mode);
+    if (seen.fault) throw new Error(`the drawing was stopped: ${seen.fault}`);
+    console.log(`Hero: ${seen.what ?? "the drawing"} (${money(seen.cost)})`);
+    hero = {
+      drawing,
+      how: values["hero-how"] === "match" ? "match" : "drawn",
+      secret: false,
+      ...(seen.what ? { what: seen.what } : {}),
+      ...(seen.joints ? { joints: seen.joints } : {}),
+    };
+  }
+
   let design = checkpoint?.design;
   if (!design) {
     const answers: { question: string; answer: string }[] = [];
@@ -220,7 +242,8 @@ async function main(): Promise<void> {
       if (tty) asking = Date.now() - thinking;
       if (asked.questions.length === 0) console.log("  (no questions: the request is clear)");
     }
-    const designed = await maker.design(request, mode, { answers, profile });
+    const wish = hero?.what ? `${request}\n\nI drew the hero myself: ${hero.what}.` : request;
+    const designed = await maker.design(wish, mode, { answers, profile });
     design = designed.design;
     console.log(`\nPlan (${designed.provider}, ${money(designed.cost)}):`);
     console.log(`  ${designed.plan.title}: ${designed.plan.summary}`);
@@ -247,7 +270,10 @@ async function main(): Promise<void> {
     others,
     ...(request ? { request } : {}),
     ...(checkpoint ? { checkpoint } : {}),
+    ...(hero ? { hero } : {}),
     onEvent,
+    // a device's guard keeps these; here they are only said
+    onChecked: async (s) => console.log(`  art check passed ${s.assets.length} files`),
     onPreview: (p) => {
       const dir = join(outDir, p.bundle.manifest.id, "preview");
       rmSync(dir, { recursive: true, force: true });
