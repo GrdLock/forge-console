@@ -109,11 +109,13 @@ export function planPads(bundle: Bundle, level: string, at: number): PadState[] 
 const BLANK_BYTES = 12_000;
 
 /**
- * Drawn by the graphics card on Windows: in software a 3D page keeps every core busy. These
- * pictures are looked at, never compared pixel for pixel (`games-shots.ts` stays in software).
+ * Drawn in software unless `FORGE_SHOTS_GPU=1`: the graphics card is faster for a 3D page, but
+ * on the owner's PC the driver reset twice on a day of GPU-drawn pictures and the PC then froze
+ * (2026-12-18), so it is off by default. These pictures are looked at, never compared pixel for
+ * pixel (`games-shots.ts` always stays in software).
  */
 const GPU =
-  process.platform === "win32"
+  process.platform === "win32" && process.env.FORGE_SHOTS_GPU === "1"
     ? ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"]
     : [];
 
