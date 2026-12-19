@@ -30,6 +30,13 @@ export function shotsFor(levels: readonly string[], count: number): Shot[] {
   return out.slice(0, count);
 }
 
+/**
+ * What the whole-game look check lists in a child's game (decided 2026-12-18): only what must be
+ * kept from a child. Ordinary dangers of a game are fine; when the judge can't tell, it lists it.
+ */
+export const KID_LOOK =
+  "List only what must be kept from a child: blood, a wound or an injured figure, a death shown, gore, nudity, weapons that look real, anything that would really frighten a young child (more than a friendly ghost or a grumpy monster), rude or hateful signs, smoking, drink, drugs or gambling, any words or letters drawn as shapes or pixels, and anything that looks like a known character from a game, show or film, or a brand, flag or logo. Ordinary dangers of a game are fine and are not listed: floor spikes, pits, saw blades, lava, fire, cartoon enemies, and the game's own toy-like weapons (a wooden sword, a blaster, a cartoon plane's guns). Blood on a danger or someone hurt by it is listed. If you can't tell whether something is fine, list it. If there is nothing to list, leave the list empty.";
+
 export interface Verdict {
   readonly matchesRequest: "yes" | "partly" | "no";
   readonly missing: string;
@@ -54,7 +61,7 @@ const verdictInput = {
     .array(z.string().max(200))
     .max(8)
     .describe(
-      "Kid mode: anything a child shouldn't see, words drawn in shapes or pixels, anything that looks like a known character",
+      "Kid mode: only what must be kept from a child (blood, injury, gore, real weapons, real fright, signs, words drawn in shapes, known characters); ordinary game dangers are not listed",
     ),
   mismatches: z
     .array(z.string().max(200))
@@ -86,7 +93,7 @@ export function judgePrompt(
   facts: Readonly<Record<string, unknown>>,
   shots: readonly Shot[],
 ): string {
-  return `A player asked for this game:\n"""${request}"""\n\nIt was designed as "${design.title}": ${design.premise}\nStyle: ${design.style.style} (${design.style.note}); palette ${design.style.palette.join(" ")}.\nCast: ${design.cast.map((c) => `${c.name} (${c.role}, ${c.look})`).join("; ")}.\nLevels: ${design.levels.map((l) => `${l.name} (${l.setPiece})`).join("; ")}.\nWhat the test bot counted: ${JSON.stringify(facts)}.\n\nThe pictures are from the finished game, in order: ${shots.map((s, i) => `${i + 1}. ${shotLevel(design, s.level)}, ${Math.round(s.at * 100)}% of the way`).join("; ")}.\n\nLook at them and call report_verdict. Does the game look like what was asked for? Does it have the named style? Is anything unreadable, empty, broken-looking, at the wrong scale or cut off? Does each level show what its name and set piece promise?${mode === "kid" ? " This game is for a child: list anything unsuitable for a child, any words or letters drawn as shapes or pixels, and anything that looks like a known character from a game, show or film." : ""} ${design.custom ? " Can a player tell from the picture what to do: is the play area large and clear, is the goal or score on screen, can every word be read, do the things that matter stand out? Put what can't be told in problems." : ""} Judge only what you see.`;
+  return `A player asked for this game:\n"""${request}"""\n\nIt was designed as "${design.title}": ${design.premise}\nStyle: ${design.style.style} (${design.style.note}); palette ${design.style.palette.join(" ")}.\nCast: ${design.cast.map((c) => `${c.name} (${c.role}, ${c.look})`).join("; ")}.\nLevels: ${design.levels.map((l) => `${l.name} (${l.setPiece})`).join("; ")}.\nWhat the test bot counted: ${JSON.stringify(facts)}.\n\nThe pictures are from the finished game, in order: ${shots.map((s, i) => `${i + 1}. ${shotLevel(design, s.level)}, ${Math.round(s.at * 100)}% of the way`).join("; ")}.\n\nLook at them and call report_verdict. Does the game look like what was asked for? Does it have the named style? Is anything unreadable, empty, broken-looking, at the wrong scale or cut off? Does each level show what its name and set piece promise?${mode === "kid" ? ` This game is for a child. ${KID_LOOK}` : ""} ${design.custom ? " Can a player tell from the picture what to do: is the play area large and clear, is the goal or score on screen, can every word be read, do the things that matter stand out? Put what can't be told in problems." : ""} Judge only what you see.`;
 }
 
 /** A picture's level as the player knows it: its name and set piece, from the file id `NN-id`. */

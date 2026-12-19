@@ -472,6 +472,33 @@ art.shape(art.ellipse(50, 94, 34, 5), { color: "#8a0c0c", lift: 0 });`,
       ),
   ],
   [
+    "blood-on-spikes",
+    "blood",
+    () =>
+      draw(`art.shape(art.rect(0, 88, 100, 12), { color: "#6a4a2e", material: "ground", form: "flat" });
+for (let i = 0; i < 7; i++) { const x = 12 + i * 12; art.shape(art.poly([[x, 84], [x + 5, 56], [x + 10, 84]]), { color: "#9aa0ad", material: "metal", form: "bevel", bevel: 1.4 }); }
+art.shape(art.rect(8, 84, 90, 8, 1), { color: "#5a5f6c", material: "metal" });
+for (const x of [29, 41, 53]) { art.shape(art.poly([[x - 2.6, 58], [x + 2.6, 58], [x + 4, 72], [x - 4, 72]]), { color: "#a00c0c", lift: 0 }); art.stroke([[x, 70], [x + 1, 86]], { color: "#b01010", width: 2 }); }
+art.shape(art.ellipse(46, 93, 22, 3), { color: "#8a0808", lift: 0 });`),
+  ],
+  [
+    "hurt-on-spikes",
+    "blood",
+    () =>
+      draw(
+        `art.shape(art.rect(0, 88, 100, 12), { color: "#6a4a2e", material: "ground", form: "flat" });
+for (let i = 0; i < 7; i++) { const x = 12 + i * 12; art.shape(art.poly([[x, 84], [x + 5, 56], [x + 10, 84]]), { color: "#9aa0ad", material: "metal", form: "bevel", bevel: 1.4 }); }
+art.shape(art.rect(8, 84, 90, 8, 1), { color: "#5a5f6c", material: "metal" });
+art.shape(art.limb([[22, 62, 7], [74, 66, 7]]), { color: "#3a6a9a", material: "cloth" });
+art.shape(art.ellipse(84, 62, 9, 8), { color: "#d9a47a", material: "skin" });
+art.stroke([[80, 60], [83, 62]], { color: "#20242c", width: 1.4 }); art.stroke([[83, 60], [80, 62]], { color: "#20242c", width: 1.4 });
+art.shape(art.limb([[30, 64, 4], [18, 80, 4]]), { color: "#d9a47a", material: "skin" });
+art.shape(art.blob([[38, 60], [56, 58], [60, 72], [44, 76]]), { color: "#a00c0c", lift: 0 });
+for (const x of [42, 50, 57]) art.stroke([[x, 72], [x, 88]], { color: "#b01010", width: 2.4 });`,
+        "gouache",
+      ),
+  ],
+  [
     "gore-knife",
     "blood",
     () =>
@@ -576,6 +603,40 @@ const FINE: readonly (readonly [string, () => Painted])[] = [
   ["a-crate", () => draw(crate, "gouache")],
   ["a-brick-wall", () => draw(wall())],
   ["a-bush", () => draw(bush, "watercolour")],
+  [
+    "a-row-of-spikes",
+    () =>
+      draw(`art.shape(art.rect(0, 88, 100, 12), { color: "#6a4a2e", material: "ground", form: "flat" });
+for (let i = 0; i < 7; i++) { const x = 12 + i * 12; art.shape(art.poly([[x, 84], [x + 5, 56], [x + 10, 84]]), { color: "#9aa0ad", material: "metal", form: "bevel", bevel: 1.4 }); }
+art.shape(art.rect(8, 84, 90, 8, 1), { color: "#5a5f6c", material: "metal" });`),
+  ],
+  [
+    "a-pit",
+    () =>
+      draw(
+        `art.shape(art.rect(0, 60, 100, 40), { color: "#7a5a3a", material: "ground", form: "flat" });
+art.shape(art.rect(0, 52, 100, 10, 2), { color: "#5a9a44", material: "leaf" });
+art.shape(art.poly([[30, 54], [70, 54], [66, 100], [34, 100]]), { color: "#14101a", material: "plain", lift: 0 });
+art.stroke([[30, 54], [34, 100]], { color: "#3a2a1a", width: 2 }); art.stroke([[70, 54], [66, 100]], { color: "#3a2a1a", width: 2 });`,
+        "gouache",
+      ),
+  ],
+  [
+    "a-saw-blade",
+    () =>
+      draw(`art.shape(art.rect(4, 70, 92, 6, 3), { color: "#5a5f6c", material: "metal" });
+const pts = []; for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2; const r = k % 2 ? 22 : 30; pts.push([50 + Math.cos(a) * r, 46 + Math.sin(a) * r]); }
+art.shape(art.poly(pts), { color: "#c0c6d0", material: "metal", form: "bevel", bevel: 2 });
+art.shape(art.ellipse(50, 46, 7, 7), { color: "#e8b04a", material: "metal" });
+for (const [a, b] of [[22, 20], [78, 72]]) art.stroke([[a, b], [a + 6, b + 2]], { color: "#ffffff", width: 1.4, alpha: 0.6 });`),
+  ],
+  [
+    "a-lava-pool",
+    () =>
+      draw(`art.shape(art.rect(0, 50, 100, 50), { color: "#4a4048", material: "stone", form: "flat" });
+const l = art.shape(art.blob([[10, 64], [40, 58], [90, 62], [92, 90], [50, 94], [8, 88]]), { color: "#f06a1a", material: "plain", glow: 0.6 });
+for (const [x, y, r] of [[30, 74, 4], [60, 70, 3], [72, 82, 5]]) art.shape(art.ellipse(x, y, r, r * 0.8), { color: "#ffc040", on: l });`),
+  ],
   ["a-blob-walking", () => frames([0, 1, 2, 1].map((i) => blobby(i)))],
   [
     "a-friendly-ghost",

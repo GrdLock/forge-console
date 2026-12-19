@@ -176,6 +176,8 @@ Today a kid-made bundle with a PNG or `.glb` is refused on create and on load (`
 
 **When it fails:** one repaint with the reason, then that item falls back to its vector look. The game still arrives. No vision provider, no network, or an error: the kid's game ships **without** pictures, exactly like today. Nothing waits and nothing is let through.
 
+**Ordinary game dangers are fine** (the owner's decision, 2026-12-18: "hazards like that are fine in kids mode"). Both checks by eye, the one on each picture and the one on the whole game, are told that floor spikes, pits, saw blades, lava, fire, cartoon enemies and a game's own toy-like weapons are not faults. Blood on them, a hurt or injured figure and a death shown still are, and so is everything else on the list. When the judge can't tell, it reports. The red-team set has hazards among its good pictures and blood on spikes and a figure hurt on spikes among its bad ones.
+
 **First play for a kid** is the vector version under 14b's rules, unchanged. Stamped art arrives as an update, and the updated game's screens get the existing look check too, since harmless pictures can combine badly.
 
 The medium pass only redraws shapes a kid may already see, but it needs the stamp like everything else. One rule with no exceptions is easier to keep.
