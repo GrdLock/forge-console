@@ -13,7 +13,7 @@
 import { spawn } from "node:child_process";
 import {
   createWriteStream,
-  rmSync,
+  renameSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -22,6 +22,7 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { QUALITY_SUITE } from "./quality-set.ts";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 
@@ -34,7 +35,21 @@ export interface SuiteEntry {
   /** Another entry that must be made first (the variety check compares them). */
   readonly after?: string;
   /** The kind of game it should be routed to (the general set). */
-  readonly want?: "custom" | "platformer" | "racing";
+  readonly want?: "custom" | "platformer" | "racing" | "shooter" | "adventure" | "horror";
+  /** The quality tier's group (session 16). */
+  readonly group?: "style" | "unstyled" | "trap" | "pair" | "matrix";
+  /** The profile this entry is made on (else the run's). */
+  readonly profile?: string;
+  /** Only the design step runs (the unstyled set); `--full` builds it anyway. */
+  readonly designOnly?: boolean;
+  /** The style the request names, for the blind style judge. */
+  readonly asked?: string;
+  /** Both games of a pair carry its id. */
+  readonly pair?: string;
+  /** The style game this is another profile's run of. */
+  readonly matrixOf?: string;
+  /** A built-in game whose premise the request echoes. */
+  readonly reference?: string;
 }
 
 /** The general set (session 14b): ten requests no family fits, and two that a family does. */
@@ -240,6 +255,16 @@ export interface SuiteRow {
   readonly firstPlaySeconds?: number | null;
   /** The slowest level's 95th percentile step, in ms (games of their own). */
   readonly stepMs?: number;
+  /** Attempts that were cut off or failed before this one: their cost and minutes. */
+  readonly attempts?: readonly {
+    readonly usd: number;
+    readonly minutes: number;
+    readonly why: string;
+  }[];
+  readonly group?: string;
+  readonly profile?: string;
+  /** Design step only (the unstyled set). */
+  readonly design?: { readonly style: string; readonly why: string; readonly family: string };
 }
 
 /** One finished (or failed) game's row, from what `pnpm make` left in its folder. */
@@ -347,14 +372,119 @@ export function reportMd(
   return `${lines.join("\n")}\n`;
 }
 
+/** What an earlier attempt left in `dir` that did not finish (cut off, or failed), or null. */
+export function partialOf(dir: string): { usd: number; minutes: number; why: string } | null {
+  if (!existsSync(dir)) return null;
+  const entries = readdirSync(dir, { withFileTypes: true });
+  if (entries.some((d) => d.isDirectory() && existsSync(join(dir, d.name, "make-report.json"))))
+    return null;
+  const failed = join(dir, "failed.json");
+  if (existsSync(failed)) {
+    const f = JSON.parse(readFileSync(failed, "utf8")) as {
+      kind: string;
+      cost: { usd: number; seconds?: number } | null;
+    };
+    return { usd: f.cost?.usd ?? 0, minutes: (f.cost?.seconds ?? 0) / 60, why: f.kind };
+  }
+  const cps = join(dir, "checkpoints");
+  const file = existsSync(cps) ? readdirSync(cps).find((n) => n.endsWith(".json")) : undefined;
+  if (file) {
+    try {
+      const cp = JSON.parse(readFileSync(join(cps, file), "utf8")) as {
+        cost?: { usd: number; seconds: number };
+      };
+      return { usd: cp.cost?.usd ?? 0, minutes: (cp.cost?.seconds ?? 0) / 60, why: "cut off" };
+    } catch {
+      return { usd: 0, minutes: 0, why: "cut off (checkpoint unreadable)" };
+    }
+  }
+  return entries.length ? { usd: 0, minutes: 0, why: "cut off before a checkpoint" } : null;
+}
+
+/** Sets an unfinished earlier attempt aside and keeps its cost, so a rerun starts clean. */
+function setAside(
+  entry: SuiteEntry,
+  runDir: string,
+): readonly { usd: number; minutes: number; why: string }[] {
+  const file = join(runDir, `${entry.id}.attempts.json`);
+  const before = existsSync(file)
+    ? (JSON.parse(readFileSync(file, "utf8")) as { usd: number; minutes: number; why: string }[])
+    : [];
+  const dir = join(runDir, entry.id);
+  const part = partialOf(dir);
+  if (!part) return before;
+  const spots = join(runDir, "attempts");
+  mkdirSync(spots, { recursive: true });
+  renameSync(dir, join(spots, `${entry.id}-${before.length + 1}`));
+  const all = [...before, part];
+  writeFileSync(file, JSON.stringify(all));
+  return all;
+}
+
+/** The design step alone (the unstyled set): the style it picked and why. */
+async function designOnly(
+  entry: SuiteEntry,
+  runDir: string,
+  args: { provider: string; profile: string },
+): Promise<SuiteRow> {
+  const { createMaker } = await import("./make/maker.ts");
+  const { envKeys } = await import("./keys.ts");
+  const { isProviderId } = await import("./providers/index.ts");
+  if (!isProviderId(args.provider)) throw new Error("no such provider");
+  const t0 = Date.now();
+  const base = {
+    id: entry.id,
+    request: entry.request,
+    mode: entry.mode,
+    expect: entry.expect,
+    ...(entry.group ? { group: entry.group } : {}),
+  };
+  const maker = createMaker({ main: { id: args.provider }, keys: envKeys() });
+  try {
+    const { design, cost } = await maker.design(entry.request, entry.mode, {
+      profile: entry.profile ?? args.profile,
+    });
+    mkdirSync(join(runDir, entry.id), { recursive: true });
+    writeFileSync(join(runDir, entry.id, "design.json"), JSON.stringify(design, null, 2));
+    return {
+      ...base,
+      ok: true,
+      minutes: (Date.now() - t0) / 60000,
+      usd: cost.usd,
+      title: design.title,
+      family: design.family,
+      style: design.style.style,
+      design: { style: design.style.style, why: design.style.why, family: design.family },
+    };
+  } catch (error) {
+    return {
+      ...base,
+      ok: false,
+      minutes: (Date.now() - t0) / 60000,
+      usd: 0,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
 async function runOne(
   entry: SuiteEntry,
   runDir: string,
-  args: { provider: string; profile: string; port: number },
+  args: { provider: string; profile: string; port: number; full: boolean },
 ): Promise<SuiteRow> {
+  const profile = entry.profile ?? args.profile;
+  if (entry.designOnly && !args.full) {
+    const row = await designOnly(entry, runDir, args);
+    writeFileSync(join(runDir, `${entry.id}.row.json`), JSON.stringify(row));
+    console.log(
+      `${entry.id}: ${row.ok ? `designed "${row.title}" (${row.style})` : row.error} (${row.usd.toFixed(2)})`,
+    );
+    return row;
+  }
+  // a game cut off by a sleep or a crash is made again from the start; what it cost is kept
+  const attempts = setAside(entry, runDir);
   const dir = join(runDir, entry.id);
   mkdirSync(dir, { recursive: true });
-  rmSync(join(dir, "failed.json"), { force: true }); // a rerun's own result counts
   const log = createWriteStream(join(runDir, `${entry.id}.log`));
   const t0 = Date.now();
   await new Promise<void>((done) => {
@@ -366,7 +496,7 @@ async function runOne(
         "--mode",
         entry.mode,
         "--profile",
-        args.profile,
+        profile,
         "--provider",
         args.provider,
         "--out",
@@ -390,10 +520,15 @@ async function runOne(
     child.on("close", () => done());
   });
   log.end();
-  const row = rowOf(entry, dir, (Date.now() - t0) / 60000);
+  const row: SuiteRow = {
+    ...rowOf(entry, dir, (Date.now() - t0) / 60000),
+    profile,
+    ...(entry.group ? { group: entry.group } : {}),
+    ...(attempts.length ? { attempts } : {}),
+  };
   writeFileSync(join(runDir, `${entry.id}.row.json`), JSON.stringify(row));
   console.log(
-    `${entry.id}: ${row.ok ? `made "${row.title}"` : row.error} ($${row.usd.toFixed(2)}, ${row.minutes.toFixed(0)} min)`,
+    `${entry.id}: ${row.ok ? `made "${row.title}"` : row.error} (${row.usd.toFixed(2)}, ${row.minutes.toFixed(0)} min)`,
   );
   return row;
 }
@@ -408,21 +543,36 @@ async function main(): Promise<void> {
       concurrency: { type: "string", default: "2" },
       out: { type: "string" },
       "report-only": { type: "boolean", default: false },
+      /** Makes again a game that already has a finished row. */
+      again: { type: "boolean", default: false },
+      /** Builds design-only entries in full too. */
+      full: { type: "boolean", default: false },
+      /** Stops after this many games have been started (a batch); run again for the next. */
+      batch: { type: "string" },
     },
   });
   const general = values.set === "general";
-  const suite = general ? GENERAL_SUITE : values.set === "art" ? ART_SUITE : SUITE;
+  const quality = values.set === "quality";
+  const suite = general
+    ? GENERAL_SUITE
+    : quality
+      ? QUALITY_SUITE
+      : values.set === "art"
+        ? ART_SUITE
+        : SUITE;
   const day = new Date().toISOString().slice(0, 10);
   const runDir = resolve(
     process.env.INIT_CWD ?? ROOT,
-    values.out ?? join(".forge", "make-runs", general ? `${day}-general` : day),
+    values.out ??
+      join(".forge", "make-runs", general ? `${day}-general` : quality ? `${day}-quality` : day),
   );
   mkdirSync(runDir, { recursive: true });
   const only = values.only?.split(",").map((s) => s.trim());
   const entries = suite.filter((e) => !only || only.includes(e.id));
   const args = {
     provider: values.provider,
-    profile: values.profile ?? (general ? "quick" : "standard"),
+    profile: values.profile ?? (general || quality ? "quick" : "standard"),
+    full: values.full,
   };
 
   const rows = new Map<string, SuiteRow>();
@@ -433,26 +583,43 @@ async function main(): Promise<void> {
         rows.set(e.id, rowOf(e, join(runDir, e.id), 0));
   } else {
     console.log(`Making ${entries.length} games into ${runDir}`);
-    const waiting = [...entries];
+    // a game with a finished row is not made again (a rerun after a sleep carries on), except with --again
+    const waiting: SuiteEntry[] = [];
+    for (const e of entries) {
+      const saved = join(runDir, `${e.id}.row.json`);
+      const done = existsSync(saved)
+        ? (JSON.parse(readFileSync(saved, "utf8")) as SuiteRow)
+        : undefined;
+      // a design-only row is finished unless --full asks for the build
+      const finished =
+        done?.ok === true && (!e.designOnly || values.full ? done.design === undefined : true);
+      if (finished && !values.again) rows.set(e.id, done!);
+      else waiting.push(e);
+    }
+    let started = 0;
+    const most = values.batch ? Math.max(1, Number(values.batch)) : Infinity;
     const running = new Map<string, Promise<void>>();
     const limit = Math.max(1, Number(values.concurrency) || 1);
     while (waiting.length || running.size) {
       const next = waiting.findIndex(
         (e) => !e.after || rows.has(e.after) || !entries.some((x) => x.id === e.after),
       );
-      if (next >= 0 && running.size < limit) {
+      if (next >= 0 && running.size < limit && started < most) {
         const e = waiting.splice(next, 1)[0]!;
+        started++;
         running.set(
           e.id,
-          runOne(e, runDir, { ...args, port: (general ? 5290 : 5190) + suite.indexOf(e) }).then(
-            (row) => {
-              rows.set(e.id, row);
-              running.delete(e.id);
-            },
-          ),
+          runOne(e, runDir, {
+            ...args,
+            port: (general ? 5290 : quality ? 5390 : 5190) + suite.indexOf(e),
+          }).then((row) => {
+            rows.set(e.id, row);
+            running.delete(e.id);
+          }),
         );
         continue;
       }
+      if (!running.size) break; // a batch is done, or what is left waits on a game not in this run
       await Promise.race(running.values());
     }
   }
