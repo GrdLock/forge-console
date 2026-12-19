@@ -772,6 +772,8 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     );
     // the first level is played as soon as the bot finishes it, while its task makes it richer
     if (i === 0) ctx.onFinished = (d) => void preview(d);
+    // a first try that keeps failing the bot holds up first play: the stronger model starts afresh
+    if (i === 0 && attempt === 0) ctx.stuckAfter = STUCK_AFTER;
     await runIn(
       `level ${i + 1}`,
       "level",
@@ -1135,6 +1137,9 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     );
   }
 }
+
+/** Playtests in a row the bot fails on the first level's first try before it is made afresh. */
+export const STUCK_AFTER = 3;
 
 /** How long a game handed out waits for pictures still being painted: first play comes first. */
 const PREVIEW_WAIT_MS = 6_000;

@@ -11,7 +11,14 @@ import { type Call, type TaskScript, scriptedDeps } from "../testing/scripted-ta
 import { AiError, type Mode } from "../types.ts";
 import type { Design } from "./design.ts";
 import type { MakeEvent } from "./events.ts";
-import { type BuildCheckpoint, buildGame, designGame, factsProblems, planOf } from "./pipeline.ts";
+import {
+  type BuildCheckpoint,
+  STUCK_AFTER,
+  buildGame,
+  designGame,
+  factsProblems,
+  planOf,
+} from "./pipeline.ts";
 import { PROFILES } from "./profiles.ts";
 import { designTools, type DesignState } from "./design-tools.ts";
 
@@ -365,6 +372,43 @@ describe("building a game package", () => {
     // handed out twice with one level: the version the bot finished, then the accepted one
     expect(levelsPlayed.filter((n) => n === 1).length).toBe(2);
     expect(events.filter((e) => e.kind === "first-level-playable")).toHaveLength(1);
+  }, 120000);
+
+  it("gives the first level to the stronger model once its first try fails the bot three times in a row", async () => {
+    // a pit too wide to jump: the bot can't reach the goal
+    const pit = LEVEL_ROWS.map((r, y) =>
+      y >= 5 ? `${r.slice(0, 12)}${" ".repeat(20)}${r.slice(32)}` : r,
+    );
+    const deps = scriptedDeps(
+      {
+        art: artScript,
+        foundation: foundationScript(),
+        level: (prompt, stronger) => {
+          const calls = levelScript()(prompt, stronger);
+          if (stronger || !prompt.includes("01-gate")) return calls;
+          const path = "data/levels/01-gate.json";
+          return [
+            ["write_text", { entries: { "level.01-gate.title": "Floor 01-gate" } }],
+            ["write_data", { path, json: levelFile("level.01-gate.title", pit) }],
+            ["playtest_level", {}],
+            ["playtest_level", {}],
+            ["playtest_level", {}],
+            ["playtest_level", {}],
+          ];
+        },
+        fix: fixScript,
+      },
+      inProcessPlaytester(),
+    );
+    const result = await buildGame(deps, { design: testDesign(), mode: "adult", profile });
+    const [first, second] = deps.runs.filter((r) => r.step === "level");
+    expect(first!.stronger).toBe(false);
+    // the third playtest ends the try; the fourth is never made
+    expect(first!.results.filter((r) => r.startsWith("playtest_level"))).toHaveLength(STUCK_AFTER);
+    expect(first!.results.at(-1)).toMatch(/has not finished this level in 3 playtests in a row/);
+    expect(second!.stronger).toBe(true);
+    expect(second!.prompt).toContain("01-gate");
+    expect(result.report.levels.find((l) => l.level === "01-gate")?.won).toBe(true);
   }, 120000);
 
   it("a near copy of an earlier game goes to the fix rounds, and fails the build if it stays", async () => {

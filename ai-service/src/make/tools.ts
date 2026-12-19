@@ -12,7 +12,7 @@ import { blockingFindings, type LevelReport, type PlaytestReport } from "../play
 import type { Playtester } from "../playtest/runner.ts";
 import { guideLookup, guideTitles } from "../prompts/guide.ts";
 import { screenText } from "../safety/filter.ts";
-import type { Mode, ToolDef } from "../types.ts";
+import type { Mode, ToolDef, ToolOutcome } from "../types.ts";
 import { assemble, missingFor } from "./assemble.ts";
 import type { Design } from "./design.ts";
 import {
@@ -64,6 +64,13 @@ export interface BuildContext {
   onFinished?: (draft: Draft) => void;
   /** Set once `onFinished` has been called. */
   finished?: boolean;
+  /**
+   * Playtests in a row the bot may fail to finish before the task gives up and the level is tried
+   * afresh on the stronger model (the first level's first try: first play waits on it).
+   */
+  stuckAfter?: number;
+  /** Playtests in a row the bot did not finish. */
+  unfinished?: number;
 }
 
 const ok = (content: string) => ({ content });
@@ -564,6 +571,26 @@ async function checkAndPlay(
   return { text, ok, reports: [...report.reports] };
 }
 
+/**
+ * Counts playtests the bot did not finish; once there are `stuckAfter` in a row, ends the task
+ * unaccepted so the level is tried afresh. The bot's bar is not changed, only who meets it.
+ */
+function stuck(
+  ctx: BuildContext,
+  r: { text: string; reports: readonly LevelReport[] },
+): ToolOutcome | undefined {
+  // a package that doesn't build is not a playtest: it neither counts nor resets
+  if (r.reports.length === 0) return undefined;
+  ctx.unfinished = r.reports.every((x) => x.won) ? 0 : (ctx.unfinished ?? 0) + 1;
+  if (ctx.stuckAfter === undefined || ctx.unfinished < ctx.stuckAfter) return undefined;
+  ctx.lastFailure = r.text;
+  return {
+    content: `The bot has not finished this level in ${ctx.unfinished} playtests in a row, so it will be made afresh. Stop here.\n${r.text}`,
+    isError: true,
+    done: true,
+  };
+}
+
 /** `playtest_level` and `submit_level` for one level's task (`path` is its file). */
 export function levelTools(ctx: BuildContext, path: string): ToolDef[] {
   const id = levelIdOf(path);
@@ -577,7 +604,7 @@ export function levelTools(ctx: BuildContext, path: string): ToolDef[] {
       async run() {
         if (!exists()) return err(`Write ${path} first.`);
         const r = await checkAndPlay(ctx, [id], strictFlat());
-        return r.ok ? ok(r.text) : err(r.text);
+        return r.ok ? ok(r.text) : (stuck(ctx, r) ?? err(r.text));
       },
     },
     {
@@ -589,6 +616,8 @@ export function levelTools(ctx: BuildContext, path: string): ToolDef[] {
         const strict = strictFlat();
         ctx.submits = (ctx.submits ?? 0) + 1;
         const r = await checkAndPlay(ctx, [id], strict);
+        const given = r.ok ? undefined : stuck(ctx, r);
+        if (given) return given;
         if (!r.ok)
           return err(
             `Not accepted.${strict && !ctx.flatBlocks ? " A flat level is refused for now: make it longer, taller and richer as the findings say." : ""}\n${r.text}`,
