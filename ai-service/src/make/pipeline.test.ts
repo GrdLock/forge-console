@@ -450,6 +450,37 @@ describe("building a game package", () => {
     expect(gate[0]!.results.at(-1)).toMatch(/^submit_level: Accepted/);
   }, 120000);
 
+  it("plays again a level a fix round edits, so a fix for something else can't break it", async () => {
+    const pit = LEVEL_ROWS.map((r, y) =>
+      y >= 5 ? `${r.slice(0, 12)}${" ".repeat(20)}${r.slice(32)}` : r,
+    );
+    const path = "data/levels/01-gate.json";
+    const deps = scriptedDeps(
+      {
+        art: artScript,
+        foundation: foundationScript(),
+        level: levelScript(),
+        // the problem is a fact no level is named for; the fix breaks the first level anyway
+        fix: () => [
+          ["write_data", { path, json: levelFile("level.01-gate.title", pit) }],
+          ["submit_fix", {}],
+        ],
+      },
+      inProcessPlaytester(),
+    );
+    const result = await buildGame(deps, {
+      design: testDesign({ expect: [{ fact: "levels", op: ">=", value: 9 }] }),
+      mode: "adult",
+      profile,
+    });
+    const fix = deps.runs.find((r) => r.step === "fix")!;
+    expect(fix.results.at(-1)).toMatch(
+      /^submit_fix: ERROR Not accepted\.\nLevel 01-gate: the bot did not finish it/,
+    );
+    // the broken edit was never kept: the first level is still there and still won
+    expect(result.report.levels.find((l) => l.level === "01-gate")?.won).toBe(true);
+  }, 120000);
+
   it("a near copy of an earlier game goes to the fix rounds, and fails the build if it stays", async () => {
     const scripts = {
       art: artScript,

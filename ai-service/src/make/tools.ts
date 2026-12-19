@@ -26,7 +26,7 @@ import {
 } from "./art.ts";
 import { type Draft, ENTRY, cloneDraft } from "./draft.ts";
 import type { FamilyAdapter } from "./families/types.ts";
-import { levelIdOf } from "./families/types.ts";
+import { levelFiles, levelIdOf } from "./families/types.ts";
 
 /** What a build task's tools share. */
 export interface BuildContext {
@@ -677,6 +677,17 @@ export function foundationTools(ctx: BuildContext): ToolDef[] {
 
 /** `submit_fix`: the whole package builds and the named levels pass. */
 export function fixTools(ctx: BuildContext, levels: readonly string[]): ToolDef[] {
+  // a level the fix edits is played again too, even when the problems named none (a look round)
+  const files = () => levelFiles(ctx.draft, ctx.family.levelSchema);
+  const before = new Map(files().map(([p, f]) => [p, JSON.stringify(f.value)]));
+  const toPlay = () => [
+    ...new Set([
+      ...levels,
+      ...files()
+        .filter(([p, f]) => before.get(p) !== JSON.stringify(f.value))
+        .map(([p]) => levelIdOf(p)),
+    ]),
+  ];
   return [
     {
       name: "playtest_level",
@@ -690,10 +701,10 @@ export function fixTools(ctx: BuildContext, levels: readonly string[]): ToolDef[
     {
       name: "submit_fix",
       description:
-        "Submit the fix. The package is built and checked and the levels named in the problems are played again; if nothing blocks, the task is done.",
+        "Submit the fix. The package is built and checked, and the levels named in the problems and every level you changed are played again; if nothing blocks, the task is done.",
       input: {},
       async run() {
-        const r = await checkAndPlay(ctx, levels);
+        const r = await checkAndPlay(ctx, toPlay());
         if (!r.ok) return err(`Not accepted.\n${r.text}`);
         ctx.accepted = true;
         return { content: `Accepted.\n${r.text}\nYou are done; reply with "done".`, done: true };
