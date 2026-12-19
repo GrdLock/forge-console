@@ -24,7 +24,7 @@ import {
   settleArt,
   storeArt,
 } from "./art.ts";
-import { type Draft, ENTRY } from "./draft.ts";
+import { type Draft, ENTRY, cloneDraft } from "./draft.ts";
 import type { FamilyAdapter } from "./families/types.ts";
 import { levelIdOf } from "./families/types.ts";
 
@@ -57,6 +57,13 @@ export interface BuildContext {
   readonly expectFacts?: readonly string[];
   /** What a level needs from the code that the code can't do (`needs_code`). */
   needsCode?: string;
+  /**
+   * Called once, the first time the bot finishes the task's levels with nothing left that would
+   * stop them but `flat` findings: a version good enough to play while the task makes it richer.
+   */
+  onFinished?: (draft: Draft) => void;
+  /** Set once `onFinished` has been called. */
+  finished?: boolean;
 }
 
 const ok = (content: string) => ({ content });
@@ -539,7 +546,20 @@ async function checkAndPlay(
       const r = report.reports.find((x) => x.level === l);
       return r !== undefined && r.won && blockingFindings(r, flatBlocks).length === 0;
     });
-  const text = playtestText(report, flatBlocks);
+  // finished by the bot with only flat findings left: playable now, richer later
+  const playable =
+    !report.error &&
+    levels.every((l) => {
+      const r = report.reports.find((x) => x.level === l);
+      return r !== undefined && r.won && blockingFindings(r, false).length === 0;
+    });
+  if (playable && !ctx.finished && ctx.onFinished) {
+    ctx.finished = true;
+    ctx.onFinished(cloneDraft(ctx.draft));
+  }
+  let text = playtestText(report, flatBlocks);
+  if (playable && !ok && !ctx.flatBlocks)
+    text += `\n\nThe bot finishes this level and only flat findings are left. Fix what you can in a few edits, then submit: after ${ctx.flatSubmits} refused submits a flat finding is only a warning.`;
   if (!ok) ctx.lastFailure = text;
   return { text, ok, reports: [...report.reports] };
 }

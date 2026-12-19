@@ -566,12 +566,14 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
   /**
    * Hands out the game so far. In kid mode the first level is looked at first, once; with no
    * verdict, or one that found something unsuitable, the preview says so and waits for an adult.
+   * `early` is a first level the bot has finished but its task is still making richer: it is
+   * handed out under the same rules, and the finished one replaces it.
    */
   let handedOut = false;
   let previews: Promise<void> = Promise.resolve();
-  const preview = (): Promise<void> => {
+  const preview = (early?: Draft): Promise<void> => {
     previews = previews.then(async () => {
-      const draft = cp.draft;
+      const draft = early ?? cp.draft;
       if (!draft || cancelledNow()) return;
       const ready = await assemble(draft, design, family);
       if (!ready.bundle) return;
@@ -768,6 +770,8 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
           ((family.linksPrevious === true && p === previous) ||
             family.foundation.some((f) => f.path === p && f.schema !== "style2d"))),
     );
+    // the first level is played as soon as the bot finishes it, while its task makes it richer
+    if (i === 0) ctx.onFinished = (d) => void preview(d);
     await runIn(
       `level ${i + 1}`,
       "level",

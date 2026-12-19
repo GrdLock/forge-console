@@ -337,6 +337,36 @@ describe("building a game package", () => {
     expect(result.report.warnings.some((w) => /flat/.test(w))).toBe(true);
   }, 120000);
 
+  it("hands out the first level once the bot finishes it, while its task still makes it richer", async () => {
+    const deps = scriptedDeps(
+      {
+        art: artScript,
+        foundation: foundationScript(),
+        level: (prompt) => [...levelScript()(prompt, false), ["submit_level", {}]],
+        fix: fixScript,
+      },
+      inProcessPlaytester(),
+    );
+    const events: MakeEvent[] = [];
+    const levelsPlayed: number[] = [];
+    await buildGame(deps, {
+      design: testDesign(),
+      mode: "adult",
+      profile: { ...profile, flatSubmits: 1 },
+      onEvent: (e) => events.push(e),
+      onPreview: (p) => levelsPlayed.push(p.levels.length),
+    });
+    const first = deps.runs.find((r) => r.step === "level")!;
+    // the first playtest already finds it finished: the model is told to submit, not to polish
+    expect(first.results[first.results.findIndex((r) => r.startsWith("playtest_level"))]).toMatch(
+      /only flat findings are left\. Fix what you can in a few edits, then submit/,
+    );
+    expect(first.results.find((r) => r.startsWith("submit_level"))).toMatch(/ERROR Not accepted/);
+    // handed out twice with one level: the version the bot finished, then the accepted one
+    expect(levelsPlayed.filter((n) => n === 1).length).toBe(2);
+    expect(events.filter((e) => e.kind === "first-level-playable")).toHaveLength(1);
+  }, 120000);
+
   it("a near copy of an earlier game goes to the fix rounds, and fails the build if it stays", async () => {
     const scripts = {
       art: artScript,
