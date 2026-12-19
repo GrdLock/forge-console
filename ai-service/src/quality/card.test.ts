@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import type { Fingerprint } from "../make/variety.ts";
 import { cardOf, loadGames, passes, printsFor, profileSummaries } from "./card.ts";
 import { ACCEPT } from "../quality-set.ts";
-import { stylePasses } from "./judges.ts";
+import { stylePasses, unaskedCartoon } from "./judges.ts";
+import { JUDGE_STYLES } from "../quality-set.ts";
 
 const print = (id: string, text: string[]): Fingerprint => ({
   id,
@@ -143,5 +144,23 @@ describe("the style judge's pass rule", () => {
     expect(stylePasses(choice("cartoon", "pixel", 0.5), ACCEPT.pixel)).toBe(true);
     expect(stylePasses(choice("cartoon", "pixel", 0.9), ACCEPT.pixel)).toBe(false);
     expect(stylePasses(choice("dark", "pixel", 0.9), ACCEPT.gritty)).toBe(true);
+  });
+});
+
+describe("cartoon is never accepted unasked", () => {
+  const pick = (first: string) => ({ first, second: "other", confidence: 0.9, why: "" }) as never;
+  it("accepts a cartoon pick only for a request for cartoon or low-poly", () => {
+    for (const style of JUDGE_STYLES) {
+      const ok = stylePasses(pick("cartoon"), ACCEPT[style]);
+      expect(ok).toBe(style === "cartoon" || style === "lowpoly" || style === "other");
+    }
+  });
+
+  it("counts a cartoon pick as unasked for every other request, or none", () => {
+    for (const asked of ["realistic", "gritty", "pixel", "painterly", "ink", "neon", "dark", null])
+      expect(unaskedCartoon(asked, [pick("cartoon")])).toBe(true);
+    for (const asked of ["cartoon", "lowpoly"])
+      expect(unaskedCartoon(asked, [pick("cartoon")])).toBe(false);
+    expect(unaskedCartoon("pixel", [pick("pixel")])).toBe(false);
   });
 });

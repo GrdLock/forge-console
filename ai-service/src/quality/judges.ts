@@ -194,3 +194,11 @@ export function depthJudge(
     input: { depth: z.number().int().min(1).max(5), why: z.string().max(400) },
   });
 }
+
+/**
+ * Whether a judge's pick counts as cartoon the request did not ask for. Only a request for cartoon
+ * or low-poly (which the judge reads as each other, in 3D) may get a cartoon pick; for every other
+ * request, or none, a cartoon pick is unasked, with zero tolerance.
+ */
+export const unaskedCartoon = (asked: string | null, picks: readonly StyleChoice[]): boolean =>
+  asked !== "cartoon" && asked !== "lowpoly" && picks.some((p) => p.first === "cartoon");

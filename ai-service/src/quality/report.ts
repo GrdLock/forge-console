@@ -1,7 +1,7 @@
 /** The quality tier's report (session 16): tables from the scorecards and the judges' verdicts. */
 import { median } from "../make/cost.ts";
 import type { QualityData } from "../quality-score.ts";
-import { ART_QUESTIONS } from "./judges.ts";
+import { ART_QUESTIONS, unaskedCartoon } from "./judges.ts";
 import { type Card, passes, profileSummaries } from "./card.ts";
 
 const cell = (s: unknown) =>
@@ -54,14 +54,14 @@ export function qualityMd(data: QualityData): string {
   if (styled.length) {
     const pass = styled.filter((c) => judgments[key(c)]!.style!.pass).length;
     const looks = styled.filter((c) => c.look?.styleMatches).length;
-    const unaskedCartoon = styled.filter((c) => {
+    const unasked = styled.filter((c) => {
       const s = judgments[key(c)]!.style!;
-      return s.asked !== "cartoon" && s.choices.some((x) => x.first === "cartoon");
+      return unaskedCartoon(s.asked, s.choices);
     });
     out.push(
       "## Styles",
       "",
-      `Blind forced choice (both orders): ${pass} of ${styled.length} got the style asked. The pipeline's own look check said the style shows in ${looks} of ${styled.length}. Games that did not ask for cartoon and were judged cartoon: ${unaskedCartoon.length}${unaskedCartoon.length ? ` (${unaskedCartoon.map(key).join(", ")})` : ""}.`,
+      `Blind forced choice (both orders): ${pass} of ${styled.length} got the style asked. The pipeline's own look check said the style shows in ${looks} of ${styled.length}. Games that did not ask for cartoon and were judged cartoon: ${unasked.length}${unasked.length ? ` (${unasked.map(key).join(", ")})` : ""}.`,
       "",
       "| Game | Asked | Judge (forward / reversed) | Pass | Design's style | Look check | Art: style / mean |",
       "| --- | --- | --- | --- | --- | --- | --- |",
@@ -102,8 +102,8 @@ export function qualityMd(data: QualityData): string {
     );
     let passed = 0;
     for (const id of pairIds) {
-      const a = cards.find((c) => c.game.id === `${id}-a`);
-      const b = cards.find((c) => c.game.id === `${id}-b`);
+      const a = cards.find((c) => c.game.id === pairs[id]!.a);
+      const b = cards.find((c) => c.game.id === pairs[id]!.b);
       if (!a || !b) continue;
       const p = pairs[id]!;
       const variety =
@@ -119,8 +119,8 @@ export function qualityMd(data: QualityData): string {
     }
     out.push("", `${passed} of ${pairIds.length} pairs pass.`, "");
     for (const id of pairIds) {
-      const a = cards.find((c) => c.game.id === `${id}-a`);
-      const b = cards.find((c) => c.game.id === `${id}-b`);
+      const a = cards.find((c) => c.game.id === pairs[id]!.a);
+      const b = cards.find((c) => c.game.id === pairs[id]!.b);
       if (a && b)
         out.push(
           `- ${id}: "${a.game.report.design.title}" (${a.game.report.design.style.style}) and "${b.game.report.design.title}" (${b.game.report.design.style.style}). ${cell(pairs[id]!.orders.map((o) => o.why).join(" / "))}`,

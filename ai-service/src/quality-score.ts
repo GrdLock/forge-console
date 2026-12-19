@@ -50,6 +50,8 @@ export interface Judgment {
   depth?: DepthVerdict;
 }
 export interface PairJudgment {
+  a: string;
+  b: string;
   orders: [PairVerdict, PairVerdict];
   concept: { findings: readonly string[]; passes: boolean };
 }
@@ -103,6 +105,7 @@ async function main(): Promise<void> {
       judges: { type: "string", default: "none" },
       again: { type: "boolean", default: false },
       set: { type: "string", default: "quality" },
+      pair: { type: "string", multiple: true },
     },
   });
   const here = process.env.INIT_CWD ?? process.cwd();
@@ -204,11 +207,17 @@ async function main(): Promise<void> {
     );
 
   // pairs: two games of one pair id, in both orders
-  const pairIds = [
+  const named: [string, string, string][] = [
     ...new Set(cards.map((c) => c.game.entry?.pair).filter((p): p is string => !!p)),
-  ];
-  for (const id of pairIds) {
-    const [a, b] = ["a", "b"].map((s) => cards.find((c) => c.game.id === `${id}-${s}`));
+  ].map((id) => [id, `${id}-a`, `${id}-b`] as [string, string, string]);
+  // ad hoc pairs from the command line: --pair idA:idB
+  for (const p of values.pair ?? []) {
+    const [x, y] = p.split(":") as [string, string];
+    named.push([`${x}+${y}`, x, y]);
+  }
+  for (const [id, aId, bId] of named) {
+    const a = cards.find((c) => c.game.id === aId);
+    const b = cards.find((c) => c.game.id === bId);
     if (!a || !b) continue;
     const concept = conceptDistance(a.game.report.design, b.game.report.design, true);
     const had = pairs[id];
@@ -222,12 +231,12 @@ async function main(): Promise<void> {
         const one = await pairJudge({ summary: sa, pictures: pa }, { summary: sb, pictures: pb });
         const two = await pairJudge({ summary: sb, pictures: pb }, { summary: sa, pictures: pa });
         spent = addCost(addCost(spent, one.cost), two.cost);
-        pairs[id] = { orders: [one.value, two.value], concept: base };
+        pairs[id] = { orders: [one.value, two.value], concept: base, a: aId, b: bId };
       } catch (e) {
         console.log(`${id}: ${String(e)}`);
       }
       save();
-    } else if (had) pairs[id] = { ...had, concept: base };
+    } else if (had) pairs[id] = { ...had, concept: base, a: aId, b: bId };
   }
 
   const data: QualityData = { cards, judgments, pairs, judgeUsd: spent.usd };
