@@ -14,7 +14,7 @@ What the 14b remakes show (twelve Quick games, from their `make-report.json` fil
 | The request is matched | 7 yes, 5 partly (cards, fighter, towers, beach, farm) |
 | Art task on Quick | 31 to 120 s, $0.08 to $0.35, beside a core task of 63 to 333 s. **The art has spare time that costs the first play nothing** |
 | Art task on Standard | 170 to 668 s |
-| First play on Quick | median 3:32 over twelve, slowest 6:26; finished in 4 to 12 min (frog 28) |
+| First play on Quick | median 3:32 over twelve, slowest 6:26; finished in 4 to 12 min (frog 28). The four library-family games that took 15 to 20 min now take 1:12 to 5:55 (2026-12-19, `docs/benchmark.md`) |
 
 What the look check and the pictures keep saying: flat vector shapes whatever the style; blank grey circles for card art; a hero that is a blob (the runner's fox from behind is "a big red blob with a rock-like grey ball"); the same background in every level; the greenhouse filling the farm's camera; HUD text running into other text. The judge is also lenient: it called flat fighters realistic.
 

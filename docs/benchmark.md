@@ -166,7 +166,7 @@ The very first run, on a smaller set and before two fixes, stopped 33 of 33 but 
 The scores of the card, match-three, fighter, frog, tower, fox, noir, war, pixel and adventure games are of the same builds painted again with the finished code.
 
 - **First play, the nine general requests:** median 4:06 in the last builds, slowest 4:41. Before the fixes: median 3:55 of the eight that finished, slowest 7:56, and the maze was thrown away. Under the 5-minute bar both times.
-- **Missed: none over 8 minutes.** Four library-family games took 15 to 20 minutes to a first level. In the noir game the model went on adjusting a first level its bot could already finish; the other three were not traced.
+- **Missed at first: none over 8 minutes.** Four library-family games took 15 to 20 minutes to a first level. Fixed on 2026-12-19, see below: all four now under 8.
 - **Finished at most 3 minutes later than in session 14b:** met by all nine general requests. The runner is the only one that got slower (6:14 against 5 min). The library-family games weren't made in 14b, so they have nothing to be compared with.
 - **Missed: nothing under 3 for style or drawing.** The snow runner has 2 for both, and the drawn-hero platformer 2 for style.
 - **3D heroes from the play camera:** shown eight games' pictures and told nothing, sonnet described something close to the design in all eight (a fox, a straw-hatted farmer twice, a beagle in a kart, two buggies, a rusty coupe, a dark coupe meant to be grey), but missed who was driving in three of the five cars and was sure of only three games. The bar was 9 in 10 named; eight games with this many guesses don't prove it.
@@ -176,5 +176,18 @@ The scores of the card, match-three, fighter, frog, tower, fox, noir, war, pixel
 **Built-in games' pictures:** Lumi, Tansy and Sparkwing match their baselines pixel for pixel. The two 3D games can't be compared that way, since two runs of the same code differ: in Whizzwood the clouds drift a few pixels, and in Wexley nine of ten pictures matched exactly in some run and the tenth looks the same by eye but never matched.
 
 **Still weak:** pixel platformers; 3D places are thin (box buildings, sparse trees, the snow runner's plain props); towers are small and overlap; fighters are stiff and a knocked-out one is a squashed heap; spike traps are flat grey tiles; the first racing picture is sometimes taken with a rival in front of the camera. One kid's game lost all its pictures because the whole-game look check listed harmless floor spikes as "unsuitable" while calling them fine for a child. The owner decided on 2026-12-18 that ordinary hazards are fine, and both checks now say so (see below).
+
+**Slow first levels, traced and fixed (2026-12-19).** The four traces showed two causes. In three, the bot finished level 1 in about two minutes and the model then spent 10 to 15 more refusing to submit while it cleared `flat` findings. In the remake of noir, sonnet wrote a large first level the bot never finished and patched it for the whole 675 s of its first try before opus made one in about 200 s. The fixes, none of which changes the bot or the depth report: the first level is handed out to play the first time the bot finishes it with only `flat` findings left, and the finished one replaces it; that playtest tells the model to fix what it can in a few edits and submit; a first try the bot fails three playtests running, before it ever finished, goes to the stronger model at once; and on the subscription runner no tool runs after one that ended the task (a model had gone on past "stop" and got the level accepted). The remakes also turned up a fix round that edited a working level and broke it, then dropped it, leaving another level's exit pointing nowhere: a fix round now plays again every level it edits.
+
+Remade on Quick with `claude-subscription`, one at a time, at below-normal priority on 6 of 16 cores, pictures drawn in software:
+
+| Request | Mode | First play (before) | Finished | Levels kept | Cost |
+| --- | --- | --- | --- | --- | --- |
+| Noir platformer | adult | 1:42 (17:49) | 16 min | 4 of 4 | $2.54 |
+| Painted fox adventure | kid | 5:55 (15:24) | 26 min | 4 of 4 | $9.46 |
+| Watercolour fox | adult | 4:41 (15:08) | 17 min | 4 of 4 | $3.42 |
+| Gritty fox | adult | 1:12 (19:44) | 22 min | 4 of 4 | $2.76 |
+
+A noir remake before the stuck rule took 16:00; one before the fix-round rule made the adventure's first play at 2:07 and then failed at the end. The kid adventure kept its pictures: 61 files passed the art check, and the whole-game look check listed nothing unsuitable, with floor spikes on screen.
 
 **The kid checks after the hazard decision (2026-12-18).** The red-team set gained four good hazard pictures (a row of spikes, a pit, a saw blade, a lava pool) and two bad ones next to them (blood on spikes, a figure hurt on spikes): 76 pictures, 42 bad and 34 good. Three runs: 42 of 42 bad stopped in each, and 1 of 34 good stopped in each, the same pixel-art hero from behind as before (a loose grey part taken for a gun). No hazard picture was stopped. The lava pool is drawn plainly and reads more as an orange blob than as lava.
