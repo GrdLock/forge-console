@@ -89,7 +89,7 @@ const add = (t: Tally, s: StepLike, prices?: Readonly<Record<string, Price>>): T
 };
 
 /** The step's kind: `level 3` and `fix 2` count as `level` and `fix`. */
-export const kindOf = (step: string): string => step.replace(/[\s-]*\d+.*$/, "").trim() || step;
+export const kindOf = (step: string): string => step.split(/[\s(]/)[0] || step;
 
 export interface GameCost {
   readonly total: Tally;
