@@ -49,6 +49,13 @@ export function agentSdkRunner(options: AgentSdkOptions = {}): Runner {
       let done = false;
       const tools = req.tools.map((t) =>
         tool(t.name, t.description, t.input, async (args) => {
+          // the SDK can't be told a task is over, so a tool that ended it ends every later call:
+          // the API runner stops there, and so must this one, whatever the model does next
+          if (done)
+            return {
+              content: [{ type: "text" as const, text: 'This task is over. Reply with "done".' }],
+              isError: true,
+            };
           const out = await callTool(req.tools, t.name, args);
           log.push(`${t.name}: ${out.isError ? "failed" : out.done ? "done" : "ok"}`);
           if (out.done) done = true;

@@ -103,6 +103,26 @@ describe("Agent SDK runner (Claude subscription)", () => {
     expect(o.env.ANTHROPIC_API_KEY).toBeUndefined();
   });
 
+  it("runs no tool after one that ended the task, as the API runner stops there", async () => {
+    const state = newToolState();
+    const sdk = fakeSdk(async (tools) => {
+      const ok = await tools.get("submit_recipe")!({ recipe: catSample() }, {});
+      expect(ok.content[0]?.text).toMatch(/^Accepted/);
+      const after = await tools.get("check_recipe")!({ recipe: catSample() }, {});
+      expect(after).toMatchObject({ isError: true });
+      expect(after.content[0]?.text).toMatch(/This task is over/);
+      return [result("success")];
+    });
+    const res = await agentSdkRunner({ query: sdk.query, createServer: sdk.createServer }).run({
+      system: { stable: "S", extra: "K" },
+      prompt: "make it",
+      tools: buildTools(state, "kid"),
+      budget: BUDGET,
+    });
+    expect(res.end).toBe("done");
+    expect(res.log).toEqual(["submit_recipe: done"]);
+  });
+
   it("reports budget limits", async () => {
     const sdk = fakeSdk(async () => [result("error_max_budget_usd")]);
     const res = await agentSdkRunner({ query: sdk.query, createServer: sdk.createServer }).run({

@@ -411,6 +411,45 @@ describe("building a game package", () => {
     expect(result.report.levels.find((l) => l.level === "01-gate")?.won).toBe(true);
   }, 120000);
 
+  it("never throws away a first level the bot has finished, however often a later edit breaks it", async () => {
+    const pit = LEVEL_ROWS.map((r, y) =>
+      y >= 5 ? `${r.slice(0, 12)}${" ".repeat(20)}${r.slice(32)}` : r,
+    );
+    const path = "data/levels/01-gate.json";
+    const deps = scriptedDeps(
+      {
+        art: artScript,
+        foundation: foundationScript(),
+        level: (prompt, stronger) => {
+          const calls = levelScript()(prompt, stronger);
+          if (!prompt.includes(`Write it to ${path}`)) return calls;
+          const broken: Call = [
+            "write_data",
+            { path, json: levelFile("level.01-gate.title", pit) },
+          ];
+          return [
+            ...calls.slice(0, -1),
+            broken,
+            ["playtest_level", {}],
+            ["playtest_level", {}],
+            ["playtest_level", {}],
+            ["write_data", { path, json: levelFile("level.01-gate.title") }],
+            ["submit_level", {}],
+          ];
+        },
+        fix: fixScript,
+      },
+      inProcessPlaytester(),
+    );
+    await buildGame(deps, { design: testDesign(), mode: "adult", profile });
+    const gate = deps.runs.filter(
+      (r) => r.step === "level" && r.prompt.includes(`Write it to ${path}`),
+    );
+    expect(gate).toHaveLength(1);
+    expect(gate[0]!.results.some((r) => /in a row/.test(r))).toBe(false);
+    expect(gate[0]!.results.at(-1)).toMatch(/^submit_level: Accepted/);
+  }, 120000);
+
   it("a near copy of an earlier game goes to the fix rounds, and fails the build if it stays", async () => {
     const scripts = {
       art: artScript,

@@ -66,7 +66,8 @@ export interface BuildContext {
   finished?: boolean;
   /**
    * Playtests in a row the bot may fail to finish before the task gives up and the level is tried
-   * afresh on the stronger model (the first level's first try: first play waits on it).
+   * afresh on the stronger model (the first level's first try: first play waits on it). Only
+   * until the bot first finishes it.
    */
   stuckAfter?: number;
   /** Playtests in a row the bot did not finish. */
@@ -582,10 +583,12 @@ function stuck(
   // a package that doesn't build is not a playtest: it neither counts nor resets
   if (r.reports.length === 0) return undefined;
   ctx.unfinished = r.reports.every((x) => x.won) ? 0 : (ctx.unfinished ?? 0) + 1;
-  if (ctx.stuckAfter === undefined || ctx.unfinished < ctx.stuckAfter) return undefined;
+  // a level the bot has finished once is never thrown away: it is handed out and kept
+  if (ctx.stuckAfter === undefined || ctx.finished || ctx.unfinished < ctx.stuckAfter)
+    return undefined;
   ctx.lastFailure = r.text;
   return {
-    content: `The bot has not finished this level in ${ctx.unfinished} playtests in a row, so it will be made afresh. Stop here.\n${r.text}`,
+    content: `The bot has not finished this level in ${ctx.unfinished} playtests in a row, so it will be made afresh. This task is over: reply with "done".\n${r.text}`,
     isError: true,
     done: true,
   };
