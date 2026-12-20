@@ -50,6 +50,16 @@ describe("the built-in examples as never-copy entries", () => {
     };
     const out = madeBeforeProblems(horror, [w]).join(" ");
     expect(out).toMatch(/built-in example "The Keeper of Wexley Hall"/);
+    // the same run of three, shifted along, is a copy too (the variety check looks for runs)
+    const shifted = {
+      ...horror,
+      levels: ["x", "watch", "quiet", "dark", "y"].map((signature, i) => ({
+        ...d.levels[0]!,
+        id: `s${i}`,
+        signature,
+      })),
+    };
+    expect(madeBeforeProblems(shifted, [w]).join(" ")).toMatch(/3 levels in a row/);
     // its own order, or a different family, is let through; sharing a title word is too
     const own = { ...horror, levels: horror.levels.map((l) => ({ ...l, signature: "other" })) };
     expect(madeBeforeProblems(own, [w])).toEqual([]);

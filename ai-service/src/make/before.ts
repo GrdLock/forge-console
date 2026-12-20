@@ -13,6 +13,7 @@ import { screenText } from "../safety/filter.ts";
 import type { Mode } from "../types.ts";
 import { words } from "./concept.ts";
 import type { Design } from "./design.ts";
+import { VARIETY_LIMITS, longestCommonRun } from "./variety.ts";
 
 export const MAX_BEFORE = 12;
 
@@ -65,11 +66,13 @@ export function madeBeforeNote(list: readonly MadeBefore[]): string {
 /** A built-in example is held to the same ideas-in-order rule the variety check holds (not its title or setting). */
 function refProblems(design: Design, b: MadeBefore, out: string[]): void {
   if (design.family === "custom" || design.family !== b.family) return;
-  const sigs = design.levels.map((l) => l.signature);
-  const same = sigs.filter((s, i) => b.signatures[i] === s).length;
-  if (sigs.length >= 3 && same >= 3)
+  const run = longestCommonRun(
+    design.levels.map((l) => l.signature),
+    b.signatures,
+  );
+  if (run >= VARIETY_LIMITS.signatureRun)
     out.push(
-      `${same} levels use the same ideas in the same order as the built-in example "${b.title}"; change the arc`,
+      `${run} levels in a row use the same ideas in the same order as the built-in example "${b.title}"; change the arc`,
     );
 }
 
@@ -100,10 +103,10 @@ export function madeBeforeProblems(design: Design, before: readonly MadeBefore[]
       out.push(`the setting reads like the one in "${b.title}"; set it somewhere else`);
     // a family's ideas repeating in the same order is how a copy shows (custom games have their own)
     if (design.family !== "custom" && design.family === b.family) {
-      const same = sigs.filter((s, i) => b.signatures[i] === s).length;
-      if (sigs.length >= 3 && same >= 3)
+      const run = longestCommonRun(sigs, b.signatures);
+      if (run >= VARIETY_LIMITS.signatureRun)
         out.push(
-          `${same} levels use the same ideas in the same order as "${b.title}"; change the arc`,
+          `${run} levels in a row use the same ideas in the same order as "${b.title}"; change the arc`,
         );
     }
   }

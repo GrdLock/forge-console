@@ -200,7 +200,7 @@ function share(a: readonly string[], b: ReadonlySet<string>): number | null {
   return n / a.length;
 }
 
-function longestCommonRun(a: readonly string[], b: readonly string[]): number {
+export function longestCommonRun(a: readonly string[], b: readonly string[]): number {
   let best = 0;
   for (let i = 0; i < a.length; i++)
     for (let j = 0; j < b.length; j++) {
