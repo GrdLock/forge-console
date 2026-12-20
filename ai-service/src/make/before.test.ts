@@ -15,6 +15,7 @@ import {
 } from "./before.ts";
 import { designProblems } from "./design.ts";
 import { createMaker } from "./maker.ts";
+import { nearNames } from "./before.ts";
 import { referenceEntries } from "./references.ts";
 
 const earlier = (o: Partial<MadeBefore> = {}): MadeBefore => ({
@@ -70,6 +71,54 @@ describe("the built-in examples as never-copy entries", () => {
   });
 });
 
+describe("a second game gets a cast, twist and ending of its own", () => {
+  it("catches near-names and same companions, not unrelated names", () => {
+    expect(nearNames("Coral", "Coralie")).toBe(true);
+    expect(nearNames("Scrapjaw", "Rockjaw")).toBe(true);
+    expect(nearNames("Hob", "Hob")).toBe(true);
+    expect(nearNames("Wren", "Wrens")).toBe(true);
+    expect(nearNames("Pip", "Marmalade")).toBe(false);
+    expect(nearNames("Sir Ashby", "Lady Mara")).toBe(false);
+    expect(nearNames("Bramble the Fox", "Biscuit")).toBe(false);
+  });
+
+  it("sends back a design that reuses a name or an ending, and shows the cast to the model", () => {
+    const d = {
+      ...testDesign(),
+      finale: "The old bell rings again over the quiet valley at dawn",
+    };
+    const hero = d.cast[0]!;
+    const b = earlier({
+      title: "Quite Other",
+      hero: "Nobody",
+      setting: "somewhere else entirely",
+      family: "none",
+      signatures: [],
+      cast: [{ name: `${hero.name}ie`, role: "the old miller" }],
+      finale: d.finale,
+      twists: ["a rolling climb"],
+    });
+    const out = madeBeforeProblems(d, [b]).join(" ");
+    expect(out).toMatch(/too like/);
+    expect(out).toMatch(/the ending is the one in/);
+    const note = madeBeforeNote([b]);
+    expect(note).toMatch(/cast: .*\(the old miller\)/);
+    expect(note).toMatch(/twists: a rolling climb/);
+    expect(note).toMatch(/different cast/);
+    // a clean entry gives no such problem
+    const clean = earlier({ family: "none", signatures: [], cast: [{ name: "Zed", role: "x" }] });
+    expect(madeBeforeProblems(d, [clean]).join(" ")).not.toMatch(/too like|ending/);
+  });
+
+  it("screens the cast, twists and ending in kid mode too", () => {
+    const bad = earlier({ cast: [{ name: "Fine", role: "what the fuck" }] });
+    const good = earlier({ title: "Fine Game", cast: [{ name: "Bram", role: "a fox" }] });
+    expect(screenedBefore([bad, good], "kid")).toEqual([good]);
+    const badEnding = earlier({ finale: "what the fuck" });
+    expect(screenedBefore([badEnding], "kid")).toEqual([]);
+  });
+});
+
 describe("what you made before", () => {
   it("keeps a design's title, hero, setting, style and signature order, and nothing else", () => {
     const d = testDesign();
@@ -77,7 +126,17 @@ describe("what you made before", () => {
     expect(b).toMatchObject({ title: d.title, family: d.family, style: d.style.style });
     expect(b.signatures).toEqual(d.levels.map((l) => l.signature));
     expect(Object.keys(b).sort()).toEqual(
-      ["family", "hero", "setting", "signatures", "style", "title"].sort(),
+      [
+        "cast",
+        "family",
+        "finale",
+        "hero",
+        "setting",
+        "signatures",
+        "style",
+        "title",
+        "twists",
+      ].sort(),
     );
     expect(madeBeforeFromUnknown(JSON.parse(JSON.stringify(d)))).toEqual(b);
     expect(madeBeforeFromUnknown({ nonsense: true })).toBeNull();
