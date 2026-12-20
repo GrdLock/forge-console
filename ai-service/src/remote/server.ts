@@ -16,6 +16,7 @@ import { type AiService, type AiServiceConfig, createAiService } from "../servic
 import { AiError, type Mode, normalizeMode } from "../types.ts";
 import type { AiResponse, AiStatus } from "./protocol.ts";
 import { designSchema } from "../make/design.ts";
+import { madeBeforeListSchema } from "../make/before.ts";
 import { checkDrawing } from "@forge/game-lib";
 import type { ArtStamp, StampArt } from "../make/artcheck/index.ts";
 import { drawnFiles, kindWords, readHero } from "../make/hero.ts";
@@ -198,10 +199,16 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
         const previous =
           message.previous === undefined ? undefined : designSchema.safeParse(message.previous);
         if (previous && !previous.success) return null;
+        const before =
+          message.madeBefore === undefined
+            ? undefined
+            : madeBeforeListSchema.safeParse(message.madeBefore);
+        if (before && !before.success) return null;
         return maker.design(message.request, mode, {
           answers,
           ...(profile ? { profile } : {}),
           ...(previous?.success ? { previous: previous.data } : {}),
+          ...(before?.success ? { madeBefore: before.data } : {}),
         });
       }
       case "make.start": {

@@ -503,7 +503,9 @@ describe("building a game package", () => {
       }),
     ).rejects.toThrow(/older/);
     expect(deps.runs.filter((r) => r.step === "fix").length).toBe(profile.fixRounds);
-    expect(deps.runs.find((r) => r.step === "fix")!.prompt).toMatch(/identical to older/);
+    expect(deps.runs.find((r) => r.step === "fix")!.prompt).toMatch(
+      /same signatures in the same order as older/,
+    );
   }, 180000);
 
   describe("the look check", () => {

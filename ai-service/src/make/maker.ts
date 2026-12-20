@@ -25,6 +25,7 @@ import {
 } from "./pipeline.ts";
 import type { MakeEvent } from "./events.ts";
 import type { Fingerprint } from "./variety.ts";
+import { type MadeBefore, screenedBefore } from "./before.ts";
 import type { Drawing } from "@forge/game-lib";
 import { type DrawingSeen, type Hero, drawingFault, lookAtDrawing } from "./hero.ts";
 import { type HeroChange, type HeroFiles, changeHero } from "./hero-change.ts";
@@ -85,6 +86,8 @@ export interface Maker {
       readonly answers?: readonly { readonly question: string; readonly answer: string }[];
       readonly profile?: string;
       readonly previous?: Design;
+      /** Games already made here in this mode (session 16); screened again here. */
+      readonly madeBefore?: readonly MadeBefore[];
     },
   ): Promise<{ design: Design; plan: Plan; cost: Cost; provider: string }>;
   build(
@@ -203,12 +206,15 @@ export function createMaker(config: MakerConfig): Maker {
       for (const a of options.answers ?? []) screen(`${a.question} ${a.answer}`, mode);
       const profile = profileFor(options.profile, mode);
       const deps = depsFor(profile);
+      // only this mode's own games, screened again in this mode, reach the model
+      const before = screenedBefore(options.madeBefore ?? [], mode);
       const out = await designGame(deps, {
         request,
         mode,
         profile,
         ...(options.answers ? { answers: options.answers } : {}),
         ...(options.previous ? { previous: options.previous } : {}),
+        ...(before.length ? { madeBefore: before } : {}),
       });
       return {
         design: out.design,

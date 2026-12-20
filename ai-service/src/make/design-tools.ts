@@ -62,6 +62,8 @@ export interface DesignRules {
   /** Facts the family's bot reports (besides `levels`); an empty list allows any. */
   readonly facts?: (family: string) => readonly string[];
   readonly levelRange: readonly [number, number];
+  /** Games already made here, screened for this mode (session 16). */
+  readonly madeBefore?: readonly import("./before.ts").MadeBefore[];
 }
 
 export function designTools(state: DesignState, rules: DesignRules): ToolDef[] {
@@ -89,6 +91,7 @@ export function designTools(state: DesignState, rules: DesignRules): ToolDef[] {
             families: rules.families,
             signatures: rules.signatures(d.family),
             levelRange: rules.levelRange,
+            ...(rules.madeBefore ? { madeBefore: rules.madeBefore } : {}),
           }),
           ...d.expect
             .filter((e) => facts.length > 0 && e.fact !== "levels" && !facts.includes(e.fact))

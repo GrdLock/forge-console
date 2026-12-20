@@ -677,7 +677,11 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
           : undefined;
       const wish = what ? `${request}\n\nI drew the hero myself: ${what}.` : request;
       const out = await aiCall(m, request, async () =>
-        (await maker()).design(wish, m, { answers }),
+        (await maker()).design(wish, m, {
+          answers,
+          // this mode's own earlier games, so a second game is not a copy of the first
+          madeBefore: await builds.madeBefore(m),
+        }),
       );
       const designId = randomId();
       designs.set(designId, { design: out.design, title: out.plan.title, request, mode: m });

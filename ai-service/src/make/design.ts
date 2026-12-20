@@ -7,6 +7,7 @@ import { BUILTIN_MUSIC, BUTTONS, FONT_NAMES, GOALS, MOODS, SURFACE_KINDS } from 
 import { z } from "zod";
 import { PLAN_STYLES } from "../style.ts";
 import type { Mode } from "../types.ts";
+import { type MadeBefore, madeBeforeProblems } from "./before.ts";
 
 /**
  * The kinds of game the AI can make: the five families, and `custom`, a game of its own on the
@@ -244,6 +245,8 @@ export function designProblems(
     readonly families: readonly string[];
     readonly signatures: readonly string[];
     readonly levelRange: readonly [number, number];
+    /** Games already made here: a design that repeats one is sent back (session 16). */
+    readonly madeBefore?: readonly MadeBefore[];
   },
 ): string[] {
   const out: string[] = [];
@@ -280,6 +283,7 @@ export function designProblems(
   if (!custom && design.cast.length === 0) out.push("give the game a cast (at least its hero)");
   if (!custom && design.music.length === 0) out.push("pick at least one built-in song for music");
   out.push(...customProblems(design, ids));
+  if (options.madeBefore?.length) out.push(...madeBeforeProblems(design, options.madeBefore));
   const is3d = dimensionOf(design) === "3d";
   if (is3d && !design.style.look3d) out.push("a 3D game needs style.look3d (mood, surfaces, wear)");
   if (!is3d && !design.style.look2d)

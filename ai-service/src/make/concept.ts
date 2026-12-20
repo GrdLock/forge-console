@@ -42,7 +42,7 @@ const STOP = new Set([
   "kart",
 ]);
 
-const words = (s: string): string[] =>
+export const words = (s: string): string[] =>
   s
     .toLowerCase()
     .replace(/[^a-z0-9' ]+/g, " ")

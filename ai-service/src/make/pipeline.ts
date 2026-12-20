@@ -78,6 +78,7 @@ import {
 import { type Profile, type Step } from "./profiles.ts";
 import REFERENCE_PRINTS from "../examples/fingerprints.json" with { type: "json" };
 import { type Fingerprint, fingerprint, varietyFindings, hash } from "./variety.ts";
+import type { MadeBefore } from "./before.ts";
 import {
   type Snapshotter,
   type Verdict,
@@ -271,6 +272,8 @@ export async function designGame(
     readonly mode: Mode;
     readonly profile: Profile;
     readonly previous?: Design;
+    /** Games already made here in this mode (screened by the caller). */
+    readonly madeBefore?: readonly MadeBefore[];
   },
 ): Promise<{ design: Design; cost: Cost; record: StepRecord }> {
   const { mode, profile } = options;
@@ -284,6 +287,7 @@ export async function designGame(
       signatures: (f) => FAMILY_ADAPTERS[f]?.signatures ?? [],
       facts: (f) => FAMILY_ADAPTERS[f]?.facts ?? [],
       levelRange: profile.levels,
+      ...(options.madeBefore?.length ? { madeBefore: options.madeBefore } : {}),
     });
     const { run, record } = await task(deps, "design", "design", stronger, {
       system: { stable: designInstructions(), extra: modeNote(mode) },
@@ -294,6 +298,7 @@ export async function designGame(
         families,
         levelRange: profile.levels,
         ...(options.previous ? { previous: options.previous } : {}),
+        ...(options.madeBefore?.length ? { madeBefore: options.madeBefore } : {}),
       }),
       tools,
       budget: profile.budgets.design,

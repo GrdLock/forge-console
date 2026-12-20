@@ -96,6 +96,8 @@ export interface RemoteMaker {
       answers?: readonly { question: string; answer: string }[];
       profile?: string;
       previous?: unknown;
+      /** Games already made in this mode (session 16). */
+      madeBefore?: readonly unknown[];
     },
   ): Promise<{ design: unknown; plan: { title: string; summary: string; style: string } }>;
   start(

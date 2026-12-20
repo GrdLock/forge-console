@@ -6,6 +6,7 @@
 import { BUILTIN_MUSIC, BUILTIN_SOUNDS, dataJsonSchemas } from "@forge/game-lib";
 import { type ArtItem, ART_FILES, ART_KINDS, ART_SCHEMAS, artLeft } from "../make/art.ts";
 import { type Design, type DesignLevel, designJsonSchema } from "../make/design.ts";
+import { type MadeBefore, madeBeforeNote } from "../make/before.ts";
 import type { Draft } from "../make/draft.ts";
 import { FAMILY_ADAPTERS, type FamilyAdapter } from "../make/families/index.ts";
 import { controlKeys, customLevelIds } from "../make/families/custom.ts";
@@ -189,6 +190,8 @@ export function designPrompt(options: {
   readonly families: readonly string[];
   readonly levelRange: readonly [number, number];
   readonly previous?: Design;
+  /** Games already made on this console in this mode, screened (session 16). */
+  readonly madeBefore?: readonly MadeBefore[];
 }): string {
   const answers = options.answers.length
     ? `\n\nThe player's answers:\n${options.answers.map((a) => `- ${a.question} ${a.answer}`).join("\n")}`
@@ -196,7 +199,7 @@ export function designPrompt(options: {
   const previous = options.previous
     ? `\n\nThe player did not want the last design and asked for the change above. The last design was:\n${JSON.stringify(options.previous)}`
     : "";
-  return `The player asked for this game:\n"""${options.request}"""${answers}${previous}
+  return `The player asked for this game:\n"""${options.request}"""${answers}${previous}${madeBeforeNote(options.madeBefore ?? [])}
 
 Design it and call propose_design. Kinds of game you can make now: ${options.families.join(", ")}. Make ${options.levelRange[0]} to ${options.levelRange[1]} levels. Take the art style from the request${options.hint ? ` (it suggests ${options.hint.style}: ${options.hint.note})` : "; it names none, so choose one that suits the subject and say why (cartoon only if it really fits)"}. The summary is one or two short sentences in plain words, ending with a question like "Want that?". Don't look for examples: this design is your own.`;
 }

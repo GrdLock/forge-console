@@ -214,6 +214,27 @@ describe("package builds", () => {
       expect(games.some((g: { id: string }) => g.id === approved.gameId)).toBe(true);
     });
 
+    it("the design step hears of earlier games, kept for each mode on its own", async () => {
+      const f = await fakeMaker();
+      const seen: Array<{ mode: unknown; before: unknown }> = [];
+      const design = f.maker.design;
+      f.maker.design = async (r, mode, opts) => {
+        seen.push({ mode, before: opts?.madeBefore });
+        return design(r, mode, opts);
+      };
+      const t = await kidShell(f);
+      const plan = await t.ok("make.design", { request: "a cat game" });
+      await t.ok("make.start", { designId: plan.designId });
+      await t.shell.buildsIdle();
+      await t.ok("make.design", { request: "another cat game" });
+      expect(seen[0]!.before).toEqual([]);
+      expect(JSON.stringify(seen[1]!.before)).toContain("Tower Knight");
+      await t.ok("mode.enterAdult", { pin: "1234" });
+      await t.ok("make.design", { request: "an adult game" });
+      expect(seen[2]!.mode).toBe("adult");
+      expect(seen[2]!.before).toEqual([]);
+    });
+
     it("a game whose look was checked goes straight to the kid's library", async () => {
       const f = await fakeMaker();
       const t = await kidShell(f);

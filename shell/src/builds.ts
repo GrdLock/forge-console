@@ -13,6 +13,7 @@
  * finished game joins the kid's library only once its look was checked; a game nobody could look
  * at waits for an adult's approval (`approve`). A kid sees and cancels only kid builds.
  */
+import { type MadeBefore, madeBeforeFromUnknown, madeBeforeListSchema } from "@forge/ai-service";
 import type { HeroData, JobPollData, RemoteMaker } from "@forge/ai-service/remote";
 import type { KeyValueStore } from "@forge/platform";
 import { type Bundle, checkPackage } from "@forge/game-lib";
@@ -125,6 +126,9 @@ export const BUILD_BATTERY_PERCENT = 15;
 const PREFIX = "build:";
 const PREVIEWS = "preview:";
 const PRINTS = "make:prints";
+/** What each finished game leaves for the next design (title, hero, setting...), per mode. */
+const BEFORE = "make:before";
+const MAX_BEFORE_KEPT = 30;
 const MAX_PRINTS = 50;
 const MODES: Mode[] = ["adult", "kid"];
 
@@ -170,6 +174,8 @@ export interface Builds {
     },
   ): Promise<BuildView>;
   list(mode: Mode): Promise<BuildView[]>;
+  /** The games this mode has made, for the design step (only this mode's own, never the other's). */
+  madeBefore(mode: Mode): Promise<MadeBefore[]>;
   cancel(mode: Mode, id: string): Promise<void>;
   /** An adult lets a kid's game in that had no look check. */
   approve(id: string): Promise<BuildView>;
@@ -227,6 +233,17 @@ export function createBuilds(deps: BuildsDeps): Builds {
     try {
       const p = JSON.parse((await deps.stores[mode].get(PRINTS)) ?? "[]") as unknown;
       return Array.isArray(p) ? p : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async function madeBefore(mode: Mode): Promise<MadeBefore[]> {
+    try {
+      const p = madeBeforeListSchema.safeParse(
+        JSON.parse((await deps.stores[mode].get(BEFORE)) ?? "[]"),
+      );
+      return p.success ? p.data : [];
     } catch {
       return [];
     }
@@ -294,6 +311,12 @@ export function createBuilds(deps: BuildsDeps): Builds {
   async function finish(b: StoredBuild, bundle: unknown, report: Record<string, unknown>) {
     const kept = [...(await prints(b.mode)), report.fingerprint].filter(Boolean).slice(-MAX_PRINTS);
     await deps.stores[b.mode].set(PRINTS, JSON.stringify(kept));
+    const mine = madeBeforeFromUnknown(report.design);
+    if (mine)
+      await deps.stores[b.mode].set(
+        BEFORE,
+        JSON.stringify([...(await madeBefore(b.mode)), mine].slice(-MAX_BEFORE_KEPT)),
+      );
     if (b.mode === "kid" && !report.look) {
       b.state = "needs-approval";
       b.stage = "Waiting for a grown-up to look at it";
@@ -433,6 +456,7 @@ export function createBuilds(deps: BuildsDeps): Builds {
   }
 
   return {
+    madeBefore,
     async start(mode, build) {
       const b: StoredBuild = {
         id: `b${deps.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,

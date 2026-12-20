@@ -1,0 +1,120 @@
+/**
+ * "What you made before" (session 16): the design step is told the games already made on this
+ * console in this mode (title, hero, setting, style, signature order), so a second game from the
+ * same or a like request is a game of its own, instead of being found a copy by the variety check
+ * after three fix rounds have been paid for.
+ *
+ * Kid mode: the list is the kid's own games only (the shell keeps one per mode, and the AI service
+ * is told which mode it serves), and every entry is screened again in the mode before it is shown
+ * to a model, so no adult word can reach a kid's job and a kid's text stays screened.
+ */
+import { z } from "zod";
+import { screenText } from "../safety/filter.ts";
+import type { Mode } from "../types.ts";
+import { words } from "./concept.ts";
+import type { Design } from "./design.ts";
+
+export const MAX_BEFORE = 12;
+
+export const madeBeforeSchema = z
+  .object({
+    title: z.string().max(80),
+    family: z.string().max(20),
+    hero: z.string().max(80),
+    setting: z.string().max(200),
+    style: z.string().max(20),
+    signatures: z.array(z.string().max(30)).max(10),
+  })
+  .strict();
+export type MadeBefore = z.infer<typeof madeBeforeSchema>;
+export const madeBeforeListSchema = z.array(madeBeforeSchema).max(60);
+
+/** What a finished design leaves for the next ones. */
+export function madeBeforeOf(design: Design): MadeBefore {
+  const hero = design.cast[0];
+  return {
+    title: design.title.slice(0, 80),
+    family: design.family,
+    hero: (hero ? hero.name : "").slice(0, 80),
+    setting: design.world.setting.slice(0, 200),
+    style: design.style.style,
+    signatures: design.levels.map((l) => l.signature.slice(0, 30)).slice(0, 10),
+  };
+}
+
+/** The entries a mode may show a model: screened again in that mode, the latest few. */
+export function screenedBefore(list: readonly MadeBefore[], mode: Mode): MadeBefore[] {
+  return list
+    .filter((b) => screenText(`${b.title} ${b.hero} ${b.setting}`, mode).allowed)
+    .slice(-MAX_BEFORE);
+}
+
+/** The paragraph the design prompt carries. */
+export function madeBeforeNote(list: readonly MadeBefore[]): string {
+  if (!list.length) return "";
+  return `\n\nGames already made on this console (this game must be clearly different from each of them: no title word in common, a different hero and setting, and its own order of ideas; the same kind of game and the same style are fine when the request asks for them):\n${list
+    .map(
+      (b) =>
+        `- "${b.title}": ${b.family}, ${b.style}, hero ${b.hero || "none"}, ${b.setting}; ideas in order: ${b.signatures.join(", ") || "none"}`,
+    )
+    .join("\n")}`;
+}
+
+/** Plain problems for the design to fix when it repeats an earlier game (empty when it doesn't). */
+export function madeBeforeProblems(design: Design, before: readonly MadeBefore[]): string[] {
+  const out: string[] = [];
+  const title = new Set(words(design.title));
+  const hero = design.cast[0]?.name.toLowerCase() ?? "";
+  const setting = new Set(words(design.world.setting));
+  const sigs = design.levels.map((l) => l.signature);
+  for (const b of before) {
+    const shared = words(b.title).filter((w) => title.has(w));
+    if (shared.length)
+      out.push(
+        `the title shares "${shared.join(" ")}" with "${b.title}", a game already made here; choose a title with none of its words`,
+      );
+    if (hero && b.hero && hero === b.hero.toLowerCase())
+      out.push(
+        `the hero's name "${b.hero}" is the hero of "${b.title}"; give this game its own hero`,
+      );
+    const theirs = words(b.setting);
+    const alike = theirs.filter((w) => setting.has(w)).length;
+    if (theirs.length > 2 && alike / Math.min(theirs.length, setting.size || 1) >= 0.5)
+      out.push(`the setting reads like the one in "${b.title}"; set it somewhere else`);
+    // a family's ideas repeating in the same order is how a copy shows (custom games have their own)
+    if (design.family !== "custom" && design.family === b.family) {
+      const same = sigs.filter((s, i) => b.signatures[i] === s).length;
+      if (sigs.length >= 3 && same >= 3)
+        out.push(
+          `${same} levels use the same ideas in the same order as "${b.title}"; change the arc`,
+        );
+    }
+  }
+  return [...new Set(out)];
+}
+
+const str = (v: unknown): string => (typeof v === "string" ? v : "");
+
+/** The same from a stored report's design, read defensively (null when it isn't a design). */
+export function madeBeforeFromUnknown(design: unknown): MadeBefore | null {
+  if (typeof design !== "object" || design === null) return null;
+  const d = design as Record<string, unknown>;
+  const title = str(d.title);
+  if (!title || !Array.isArray(d.levels)) return null;
+  const cast = Array.isArray(d.cast)
+    ? (d.cast[0] as Record<string, unknown> | undefined)
+    : undefined;
+  const world = (d.world ?? {}) as Record<string, unknown>;
+  const style = (d.style ?? {}) as Record<string, unknown>;
+  return {
+    title: title.slice(0, 80),
+    family: str(d.family).slice(0, 20),
+    hero: str(cast?.name).slice(0, 80),
+    setting: str(world.setting).slice(0, 200),
+    style: str(style.style).slice(0, 20),
+    signatures: (d.levels as unknown[])
+      .map((l) => str((l as Record<string, unknown> | null)?.signature).slice(0, 30))
+      .filter(Boolean)
+      .slice(0, 10),
+  };
+}

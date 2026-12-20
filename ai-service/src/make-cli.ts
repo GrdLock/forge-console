@@ -19,6 +19,7 @@ import { parseArgs } from "node:util";
 import { envKeys } from "./keys.ts";
 import type { MakeEvent } from "./make/events.ts";
 import type { Fingerprint } from "./make/variety.ts";
+import { type MadeBefore, madeBeforeFromUnknown } from "./make/before.ts";
 import type { Snapshotter } from "./make/look.ts";
 import { pathToFileURL } from "node:url";
 import { checkDrawing } from "@forge/game-lib";
@@ -243,7 +244,14 @@ async function main(): Promise<void> {
       if (asked.questions.length === 0) console.log("  (no questions: the request is clear)");
     }
     const wish = hero?.what ? `${request}\n\nI drew the hero myself: ${hero.what}.` : request;
-    const designed = await maker.design(wish, mode, { answers, profile });
+    // the games made here before, in this mode, so a second game is not a copy of the first
+    const before = [
+      PACKAGES_DIR,
+      ...(values.compare
+        ?.split(",")
+        .map((d) => resolve(process.env.INIT_CWD ?? process.cwd(), d.trim())) ?? []),
+    ].flatMap((f) => beforeIn(f, mode));
+    const designed = await maker.design(wish, mode, { answers, profile, madeBefore: before });
     design = designed.design;
     console.log(`\nPlan (${designed.provider}, ${money(designed.cost)}):`);
     console.log(`  ${designed.plan.title}: ${designed.plan.summary}`);
@@ -288,7 +296,7 @@ async function main(): Promise<void> {
   writeFileSync(join(outDir, `${id}.forge.json`), JSON.stringify(result.bundle));
   writeFileSync(
     join(dir, "make-report.json"),
-    `${JSON.stringify({ ...result.report, firstPlaySeconds: firstPlay === undefined ? null : Math.round(firstPlay / 1000), totalSeconds: Math.round((Date.now() - started - asking) / 1000), steps: result.report.steps.map((s) => ({ ...s, log: undefined })) }, null, 2)}\n`,
+    `${JSON.stringify({ ...result.report, mode, firstPlaySeconds: firstPlay === undefined ? null : Math.round(firstPlay / 1000), totalSeconds: Math.round((Date.now() - started - asking) / 1000), steps: result.report.steps.map((s) => ({ ...s, log: undefined })) }, null, 2)}\n`,
   );
   console.log(
     `\nFirst play at ${firstPlay === undefined ? "never" : minutes(firstPlay)}, finished at ${minutes(Date.now() - started - asking)}`,
@@ -315,6 +323,24 @@ async function main(): Promise<void> {
     writeFileSync(join(dir, "shots", `look-${i + 1}.png`), Buffer.from(png, "base64"));
   });
   console.log(`\nSaved ${dir}`);
+}
+
+/** What the games made in a folder (of this mode) leave for the next design. */
+function beforeIn(folder: string, mode: string, depth = 2): MadeBefore[] {
+  if (!existsSync(folder)) return [];
+  const out: MadeBefore[] = [];
+  for (const name of readdirSync(folder, { withFileTypes: true })) {
+    if (!name.isDirectory()) continue;
+    const report = join(folder, name.name, "make-report.json");
+    if (existsSync(report)) {
+      const r = JSON.parse(readFileSync(report, "utf8")) as { design?: unknown; mode?: string };
+      // a report with no mode is an adult game (they were all made so before the mode was kept)
+      if ((r.mode ?? "adult") !== mode) continue;
+      const b = madeBeforeFromUnknown(r.design);
+      if (b) out.push(b);
+    } else if (depth > 1) out.push(...beforeIn(join(folder, name.name), mode, depth - 1));
+  }
+  return out;
 }
 
 /** Fingerprints of the games made in a folder (each `<id>/make-report.json`, a folder deep or two). */
