@@ -67,6 +67,7 @@ async function fakeMaker(opts: { look?: boolean; wantShots?: boolean; fail?: boo
           report: {
             look: opts.look === false ? null : { matchesRequest: "yes" },
             fingerprint: { id: "x" },
+            design: DESIGN,
           },
         },
       };

@@ -24,6 +24,8 @@ export const madeBeforeSchema = z
     setting: z.string().max(200),
     style: z.string().max(20),
     signatures: z.array(z.string().max(30)).max(10),
+    /** A reference game that ships with Forge, not one made on this console. */
+    reference: z.boolean().optional(),
   })
   .strict();
 export type MadeBefore = z.infer<typeof madeBeforeSchema>;
@@ -52,12 +54,23 @@ export function screenedBefore(list: readonly MadeBefore[], mode: Mode): MadeBef
 /** The paragraph the design prompt carries. */
 export function madeBeforeNote(list: readonly MadeBefore[]): string {
   if (!list.length) return "";
-  return `\n\nGames already made on this console (this game must be clearly different from each of them: no title word in common, a different hero and setting, and its own order of ideas; the same kind of game and the same style are fine when the request asks for them):\n${list
+  return `\n\nGames already made on this console, or built in as examples (this game must be clearly different from each of them: a different hero and setting and its own order of ideas, so never repeat the ideas of any of them in the same order, built-in examples included; for the games made here also no title word in common; the same kind of game and the same style are fine when the request asks for them):\n${list
     .map(
       (b) =>
         `- "${b.title}": ${b.family}, ${b.style}, hero ${b.hero || "none"}, ${b.setting}; ideas in order: ${b.signatures.join(", ") || "none"}`,
     )
     .join("\n")}`;
+}
+
+/** A built-in example is held to the same ideas-in-order rule the variety check holds (not its title or setting). */
+function refProblems(design: Design, b: MadeBefore, out: string[]): void {
+  if (design.family === "custom" || design.family !== b.family) return;
+  const sigs = design.levels.map((l) => l.signature);
+  const same = sigs.filter((s, i) => b.signatures[i] === s).length;
+  if (sigs.length >= 3 && same >= 3)
+    out.push(
+      `${same} levels use the same ideas in the same order as the built-in example "${b.title}"; change the arc`,
+    );
 }
 
 /** Plain problems for the design to fix when it repeats an earlier game (empty when it doesn't). */
@@ -68,6 +81,10 @@ export function madeBeforeProblems(design: Design, before: readonly MadeBefore[]
   const setting = new Set(words(design.world.setting));
   const sigs = design.levels.map((l) => l.signature);
   for (const b of before) {
+    if (b.reference) {
+      refProblems(design, b, out);
+      continue;
+    }
     const shared = words(b.title).filter((w) => title.has(w));
     if (shared.length)
       out.push(

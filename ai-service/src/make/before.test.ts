@@ -15,6 +15,7 @@ import {
 } from "./before.ts";
 import { designProblems } from "./design.ts";
 import { createMaker } from "./maker.ts";
+import { referenceEntries } from "./references.ts";
 
 const earlier = (o: Partial<MadeBefore> = {}): MadeBefore => ({
   title: "Starlance Drift",
@@ -24,6 +25,39 @@ const earlier = (o: Partial<MadeBefore> = {}): MadeBefore => ({
   style: "pixel",
   signatures: ["a", "b", "c"],
   ...o,
+});
+
+describe("the built-in examples as never-copy entries", () => {
+  it("lists every reference game, wexley with the order the variety check holds", () => {
+    const refs = referenceEntries();
+    expect(refs.map((r) => r.family)).toEqual(
+      expect.arrayContaining(["platformer", "racing", "adventure", "shooter", "horror", "custom"]),
+    );
+    const w = refs.find((r) => r.title.includes("Wexley"))!;
+    expect(w.signatures).toEqual(["watch", "quiet", "dark", "hide", "power", "remix"]);
+    expect(refs.every((r) => r.reference)).toBe(true);
+    // screening in kid mode keeps them clean and never drops the schema
+    expect(screenedBefore(refs, "kid").length).toBeGreaterThan(0);
+  });
+
+  it("sends a horror design that repeats wexley's order back at the design stage", () => {
+    const d = testDesign();
+    const w = referenceEntries().find((r) => r.family === "horror")!;
+    const horror = {
+      ...d,
+      family: "horror" as const,
+      levels: w.signatures.map((signature, i) => ({ ...d.levels[0]!, id: `n${i}`, signature })),
+    };
+    const out = madeBeforeProblems(horror, [w]).join(" ");
+    expect(out).toMatch(/built-in example "The Keeper of Wexley Hall"/);
+    // its own order, or a different family, is let through; sharing a title word is too
+    const own = { ...horror, levels: horror.levels.map((l) => ({ ...l, signature: "other" })) };
+    expect(madeBeforeProblems(own, [w])).toEqual([]);
+    expect(madeBeforeProblems({ ...horror, family: "platformer" as const }, [w])).toEqual([]);
+    expect(
+      madeBeforeProblems({ ...horror, title: "The Keeper of Wexley Hall 2" }, [w]),
+    ).toHaveLength(1);
+  });
 });
 
 describe("what you made before", () => {
@@ -110,8 +144,14 @@ describe("kid mode's list", () => {
     await maker.design("A cat platformer", "kid", { madeBefore: [fine, rude] });
     expect(prompts[0]).toMatch(/Bramble Finds Home/);
     expect(prompts[0]).not.toMatch(/what the fuck/);
-    // with nothing before, the prompt has no list at all
+    // with nothing made here, only the built-in examples are listed
     await maker.design("A cat platformer", "kid", {});
-    expect(prompts[1]).not.toMatch(/already made on this console/);
+    expect(prompts[1]).not.toMatch(/Bramble/);
+    expect(prompts[1]).toMatch(/Lumi and the Lost Lanterns/);
+
+    // a horror museum request is told about Wexley, with its ideas in order
+    await maker.design("A horror game in a museum at night", "adult", {});
+    expect(prompts[2]).toMatch(/The Keeper of Wexley Hall/);
+    expect(prompts[2]).toMatch(/watch, quiet, dark, hide, power, remix/);
   });
 });

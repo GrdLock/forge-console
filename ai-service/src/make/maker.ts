@@ -26,6 +26,7 @@ import {
 import type { MakeEvent } from "./events.ts";
 import type { Fingerprint } from "./variety.ts";
 import { type MadeBefore, screenedBefore } from "./before.ts";
+import { referenceEntries } from "./references.ts";
 import type { Drawing } from "@forge/game-lib";
 import { type DrawingSeen, type Hero, drawingFault, lookAtDrawing } from "./hero.ts";
 import { type HeroChange, type HeroFiles, changeHero } from "./hero-change.ts";
@@ -207,7 +208,10 @@ export function createMaker(config: MakerConfig): Maker {
       const profile = profileFor(options.profile, mode);
       const deps = depsFor(profile);
       // only this mode's own games, screened again in this mode, reach the model
-      const before = screenedBefore(options.madeBefore ?? [], mode);
+      const before = [
+        ...screenedBefore(referenceEntries(), mode),
+        ...screenedBefore(options.madeBefore ?? [], mode),
+      ];
       const out = await designGame(deps, {
         request,
         mode,
