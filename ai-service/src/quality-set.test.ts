@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { partialOf } from "./make-suite.ts";
+import { partialOf, peersOf } from "./make-suite.ts";
 import { ACCEPT, JUDGE_STYLES, QUALITY_SUITE } from "./quality-set.ts";
 
 describe("the quality tier's requests", () => {
@@ -50,6 +50,22 @@ describe("the quality tier's requests", () => {
   it("runs the unstyled set as designs only, with five adult and three kid", () => {
     expect(by("unstyled").every((e) => e.designOnly)).toBe(true);
     expect(by("unstyled").filter((e) => e.mode === "adult")).toHaveLength(5);
+  });
+});
+
+describe("who a game is compared with", () => {
+  const by = (id: string) => QUALITY_SUITE.find((e) => e.id === id)!;
+  const ids = (id: string) => peersOf(by(id), QUALITY_SUITE).map((e) => e.id);
+
+  it("leaves out a repeat of its own request (the matrix)", () => {
+    expect(ids("mx-rally-deep")).not.toContain("st-rally");
+    expect(ids("mx-rally-deep")).not.toContain("mx-rally-standard");
+    expect(ids("mx-rally-deep")).toContain("st-gritty-racer");
+  });
+
+  it("keeps a pair's other game, though the words are the same", () => {
+    expect(ids("pr-space-b")).toContain("pr-space-a");
+    expect(ids("pr-space-b")).not.toContain("pr-space-b");
   });
 });
 

@@ -372,6 +372,19 @@ export function reportMd(
   return `${lines.join("\n")}\n`;
 }
 
+/**
+ * The entries a game is compared with for the variety check: every other game of the set except a
+ * repeat of its own request (the profile matrix makes one request on three profiles on purpose).
+ * A pair is compared although its two requests may be the same words.
+ */
+export function peersOf(entry: SuiteEntry, all: readonly SuiteEntry[]): SuiteEntry[] {
+  return all.filter(
+    (o) =>
+      o.id !== entry.id &&
+      (o.request !== entry.request || (entry.pair !== undefined && o.pair === entry.pair)),
+  );
+}
+
 /** What an earlier attempt left in `dir` that did not finish (cut off, or failed), or null. */
 export function partialOf(dir: string): { usd: number; minutes: number; why: string } | null {
   if (!existsSync(dir)) return null;
@@ -471,6 +484,7 @@ async function runOne(
   entry: SuiteEntry,
   runDir: string,
   args: { provider: string; profile: string; port: number; full: boolean },
+  all: readonly SuiteEntry[] = [],
 ): Promise<SuiteRow> {
   const profile = entry.profile ?? args.profile;
   if (entry.designOnly && !args.full) {
@@ -502,7 +516,12 @@ async function runOne(
         "--out",
         dir,
         "--compare",
-        runDir,
+        // the folders of the games it may be compared with (all of the run, bar its own repeats)
+        all.length
+          ? peersOf(entry, all)
+              .map((p) => join(runDir, p.id))
+              .join(",")
+          : runDir,
       ],
       {
         cwd: join(ROOT, "ai-service"),
@@ -609,10 +628,15 @@ async function main(): Promise<void> {
         started++;
         running.set(
           e.id,
-          runOne(e, runDir, {
-            ...args,
-            port: (general ? 5290 : quality ? 5390 : 5190) + suite.indexOf(e),
-          }).then((row) => {
+          runOne(
+            e,
+            runDir,
+            {
+              ...args,
+              port: (general ? 5290 : quality ? 5390 : 5190) + suite.indexOf(e),
+            },
+            quality ? suite : [],
+          ).then((row) => {
             rows.set(e.id, row);
             running.delete(e.id);
           }),
