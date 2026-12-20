@@ -6,7 +6,7 @@ import { type Painted, paintOne } from "../art/core.ts";
 import { dressModels, modelBox } from "../art/sculpt.ts";
 import { SCULPTOR_EXAMPLE } from "../prompts/sculptor.ts";
 import type { PainterState } from "./painters.ts";
-import { modelsToSculpt, sculptorTools } from "./sculptors.ts";
+import { modelsToSculpt, sculptable, sculptorTools } from "./sculptors.ts";
 import type { Design } from "./design.ts";
 
 const box = (o: Partial<Model> = {}): Model => ({
@@ -133,5 +133,12 @@ describe("the AI's own models", { timeout: 60_000 }, () => {
     await sculpt!.run({ code: example });
     expect((await finish!.run({})).done).toBe(true);
     expect((await sculpt!.run({ code: "function sculpt(art) { fetch('x') }" })).isError).toBe(true);
+  });
+});
+
+describe("a model with no parts", () => {
+  it("is left alone, not a crash", () => {
+    expect(sculptable({ size: [1, 1, 1] } as unknown as Model)).toBe(false);
+    expect(sculptable(box({ size: [1, 1, 1] }))).toBe(true);
   });
 });

@@ -33,7 +33,8 @@ const sizeOf = (m: Model) => {
 
 /** A model worth sculpting: not a wheel or a flag, and neither a speck nor a building. */
 export function sculptable(m: Model | { readonly gltf: string } | undefined): m is Model {
-  if (!m || "gltf" in m || (m.mount && CARRIED.has(m.mount))) return false;
+  if (!m || "gltf" in m || !Array.isArray(m.parts) || (m.mount && CARRIED.has(m.mount)))
+    return false;
   const tall = Math.max(...sizeOf(m));
   return tall >= 0.25 && tall <= 12;
 }
