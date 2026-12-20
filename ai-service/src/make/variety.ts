@@ -16,7 +16,7 @@ export interface Fingerprint {
   readonly levels: Readonly<Record<string, readonly string[]>>;
   /** The level signatures in play order. */
   readonly signatures: readonly string[];
-  /** Hashes of looks, themes, backgrounds and models with real detail, and of style.json. */
+  /** Hashes of looks, themes, backgrounds and models with real detail. */
   readonly entries: readonly string[];
   /** A game of its own: hashed runs of its code (session 14b; older prints have none). */
   readonly code?: readonly string[];
@@ -178,7 +178,9 @@ export function fingerprint(bundle: Bundle): Fingerprint {
         const c = canonical(entry);
         if (c.length >= 200) entries.add(hash(c)); // only entries with real detail
       }
-    } else if (schema === "style2d") entries.add(hash(canonical(value)));
+    }
+    // style.json (style2d) is a handful of enumerated choices (outline, eye, pixel scale): two pixel
+    // games share it by design, so it is no sign of a copy and is not fingerprinted (session 16).
   });
   return {
     id: bundle.manifest.id,

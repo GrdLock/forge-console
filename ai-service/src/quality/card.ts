@@ -8,7 +8,8 @@ import type { Design } from "../make/design.ts";
 import { type GameCost, gameCost, median, percentile, type StepLike } from "../make/cost.ts";
 import type { Verdict } from "../make/look.ts";
 import { PROFILES, isProfileId } from "../make/profiles.ts";
-import { type Fingerprint, varietyFindings } from "../make/variety.ts";
+import type { Bundle } from "@forge/game-lib";
+import { type Fingerprint, fingerprint, varietyFindings } from "../make/variety.ts";
 import type { SuiteEntry, SuiteRow } from "../make-suite.ts";
 
 export interface LevelRecord {
@@ -84,6 +85,12 @@ export function loadGames(
     const id = basename(dirname(dir));
     const runDir = dirname(dirname(dir));
     const report = readJson<ReportFile>(file);
+    // the print is worked out again from the bundle when there is one, by today's rules
+    const bundleFile = join(dirname(dir), `${basename(dir)}.forge.json`);
+    if (existsSync(bundleFile))
+      (report as { fingerprint: Fingerprint }).fingerprint = fingerprint(
+        readJson<Bundle>(bundleFile),
+      );
     const rowFile = join(runDir, `${id}.row.json`);
     const row = existsSync(rowFile) ? readJson<SuiteRow>(rowFile) : undefined;
     const entry = suite.find((e) => e.id === id);

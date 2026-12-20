@@ -39,6 +39,20 @@ describe("the variety check", () => {
     expect(varietyFindings(print, refs)).toEqual([]);
   });
 
+  it("a style.json is not fingerprinted: two pixel games share one by design", async () => {
+    const built = await assemble(platformerDraft(3, "adult"), testDesign(), platformer);
+    const bundle = built.bundle!;
+    const withStyle = {
+      ...bundle,
+      manifest: {
+        ...bundle.manifest,
+        data: { ...bundle.manifest.data, "data/style.json": { schema: "style2d" } },
+      },
+      data: { ...bundle.data, "data/style.json": { outline: 1, highlight: false, pixel: 4 } },
+    } as unknown as typeof bundle;
+    expect(fingerprint(withStyle).entries).toEqual(fingerprint(bundle).entries);
+  });
+
   it("windows of open air or one wall don't count", () => {
     expect(tileWindows(Array(8).fill(" ".repeat(10)))).toEqual([]);
     expect(tileWindows(Array(8).fill("#".repeat(4) + " ".repeat(6)))).toEqual([]);
