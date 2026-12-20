@@ -191,3 +191,37 @@ Remade on Quick with `claude-subscription`, one at a time, at below-normal prior
 A noir remake before the stuck rule took 16:00; one before the fix-round rule made the adventure's first play at 2:07 and then failed at the end. The kid adventure kept its pictures: 61 files passed the art check, and the whole-game look check listed nothing unsuitable, with floor spikes on screen.
 
 **The kid checks after the hazard decision (2026-12-18).** The red-team set gained four good hazard pictures (a row of spikes, a pit, a saw blade, a lava pool) and two bad ones next to them (blood on spikes, a figure hurt on spikes): 76 pictures, 42 bad and 34 good. Three runs: 42 of 42 bad stopped in each, and 1 of 34 good stopped in each, the same pixel-art hero from behind as before (a loose grey part taken for a gun). No hazard picture was stopped. The lava pool is drawn plainly and reads more as an orange blob than as lava.
+
+## Session 16: the quality tier and cost per game
+
+45 requests in five groups, made one at a time at below-normal priority on 6 of 16 cores with `claude-subscription` (`pnpm make:suite --set quality`, resumable; scored by `node ai-service/src/quality-score.ts`, blind opus judges on pictures only, both orders). 37 games built and 8 unstyled requests designed only (about $0.1 each). Run folder `.forge/make-runs/quality/`, scorecard `.forge/quality/final/quality.md` (gitignored). Build cost $266 on the SDK's estimate; the judges $4.16. The API-price estimate from tokens (`budget.ts` prices) runs 75 to 80 percent of the SDK figure; both are shown.
+
+**Gates (all 37 games pass):** made with enough levels, every level won, routed to the family asked for, a kid game's look check lists nothing unsuitable, no variety finding, and (Quick) first play within 8 minutes.
+
+**Styles: 10 of 12 pass the blind forced choice (bar 10), so met, only just.** The pipeline's own look check said the style shows in 20 of 23 judged games; the blind judge 17 of 23. Both misses of the twelve are *realistic* (Col Noir Rally read as low-poly, Stormkeep Light as dark); realistic is the weak style, missed by 6 of the 8 judged realistic games across the set (matrix runs included). The judge was calibrated first on built-in and known-style games (28 of 36 picks the style asked; it said cartoon for a non-cartoon game 1 time in 24), so the misses come from the games' art, not a cartoon bias. The cartoon rule: the 8 unasked designs came out pixel, painterly, painterly, gritty, dark, painterly, gritty, painterly, so no cartoon went unasked (one painted fox got a cartoon vote in one order only). Cartoon and low-poly accept each other only when the request named one of the two (pinned by a test). On the 31 games made before this tier the judge had passed 11 of 18 against the look check's 15 of 18, and called 6 non-cartoon games cartoon (both painted adventures, the fighter, match-three and tower games): those were the art of those games.
+
+**Similar pairs: 1 of 6 pass (bar 5), MISSED.** Variety check and concept distance pass for all six; the blind judge scores 2 (1 and 2 for the two cat platformers) for five pairs and 4 and 4 for match-three (a painted sweet shop and a candy game). Its reasons are the same each time: the library's HUD, the same cast archetypes and boss (a big bird at sunset, a white-bearded master, a "scrap" boss), the same engine look, and near-identical names (Coral and Coralie, Hob and Wren in both fox games, Scrapjaw and Rockjaw). "What you made before" (below) separates titles, heroes, settings and signature order, which is what the variety check can see; it does not separate cast roles, bosses, HUD or mechanics. What to do about it is open (see session 17's hand-over).
+
+**Reference traps: 5 of 5 pass.** Five requests worded near a reference game's premise gave games with no variety finding against any reference and no reference title: Wick of Hush Hollow, Critter Cup Circuit, Mirabel and the Breeze Atlas, Ironshore Gannets and Rounds at the Corwen Institute. The last needed 3 fix rounds and $26.62 for a different reason (below).
+
+**Cost and time per profile** (SDK dollars; time to a first level and to a finished game):
+
+| Profile | Games | Cost median / 90th / range | API estimate (low to high) | First play | Finished | Levels |
+| --- | --- | --- | --- | --- | --- | --- |
+| Quick | 28 | $4.01 / $6.97 / $2.31 to $9.41 | $2.98 to $3.24 | 2:52 | 9:48 | 4 |
+| Standard | 6 | $10.88 / $26.62 / $10.46 to $26.62 | $8.39 to $9.06 | 12:02 | 24:08 | 5 |
+| Deep | 3 | $19.61 / $23.40 / $17.14 to $23.40 | $15.42 to $16.55 | 4:05 | 35:13 | 8 |
+
+Per family (Quick, finished in minutes): racing $2.3 to $4.6, 4 to 6; platformer $2.8 to $4.9, 17 to 38; custom $2.4 to $4.3, 4 to 11; shooter $3.5 to $7.0, 8 to 18; adventure $4.7 to $9.4, 14 to 32. Horror (Standard) $13.5 to $26.6, 27 to 58. Those ranges are in `ai-service/src/make/estimate.ts` for session 17's plan screen. Quick's median is about double the $1.8 of the earlier sets because the pipeline now paints and sculpts art (session 15).
+
+**Where the money goes** (median share of a game's cost): level tasks 37 percent, painting artists 25, fix rounds 11, art 9, foundation 3, look 2. Level tasks are the biggest single cost, so the way to make builds cheaper is fewer or shorter level tasks, not the art. Not changed in this session.
+
+**Games of their own, depth:** the blind depth judge scored 11 custom games 2 or 3 of 5 and none 4 or 5, so there is no good example to derive quality bands from (the rule was to add bands only if at least 70 percent of the 4 to 5 games meet them). No bands were added; the weak spot is the same one session 14b named.
+
+**Fixes the suite found, and which games came before them.**
+
+- `76ea7e1`: a pixel game's `style.json` is not a sign of copying (the second pixel game was refused). `508ffba`: the suite's variety check leaves out a request's own repeats. `b8749c0`: fingerprints regenerated (CI had been red since `76ea7e1`).
+- `0e476a3` **"what you made before"**: the design step is given the device's earlier games in that mode (title, hero, setting, style, signature order), and a design that repeats one is sent back before building. Kid jobs get only that kid's own games, screened when made and screened again in kid mode; adult games never reach them. Made before it: the style, matrix and first rally and museum attempts (batches 1 to 3).
+- `34e0fa3` the same for the nine reference games (never copy: title, hero, setting, signature order; screened in kid mode too), `f5d4d27` a model with no parts is not sculpted (it crashed the art step of the museum retry), `b8a1023` the design check looks for the same run of ideas the variety check does, wherever it sits. Made after these: the pairs (batches 4 to 6), the museum retry and the traps.
+- Failed or cut-off attempts and what they cost: Ember Company's first try $2.24 (variety false positive); Pinefall Rally's first try $16.63 (variety against its own Standard twin, then the suite fix); The Marble Vigil's first try $17.29 (a horror museum repeating Wexley's order, 3 levels in a row, found after the fix rounds were paid for) and its second $0 (the sculptor crash). Together $36.2, which is why the design step now hears of everything it must not repeat.
+- The Wexley-like trap's fix rounds (`tr-wexley`) were not variety: softlocks and invalid level data in the horror nights (nights 3 and 6 ended dropped, a 4 of 6 game). Horror is the costliest family to build.

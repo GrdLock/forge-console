@@ -266,7 +266,7 @@ More detail: [claude-workflow.md](claude-workflow.md).
 
 ## Open decisions
 
-- **AI build profiles:** settled in session 14 as quick, standard and deep, with quick the default since session 14b (see [decisions.md](decisions.md)); session 15 gave every made game its own painted pictures or sculpted models, drawn by code the AI writes (no Blender and no paid picture service).
+- **AI build profiles:** settled in session 14 as quick, standard and deep, with quick the default since session 14b (confirmed by session 16's measured costs: Quick about $4 and 10 minutes, Standard about $11 and 24, Deep about $20 and 35) (see [decisions.md](decisions.md)); session 15 gave every made game its own painted pictures or sculpted models, drawn by code the AI writes (no Blender and no paid picture service).
 
 Settled decisions are logged in [decisions.md](decisions.md).
 

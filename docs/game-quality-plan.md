@@ -180,7 +180,9 @@ From what a profile allows, Forge picks the pipeline for each request:
 - every profile makes a playable game; better profiles add depth, art and polish, not basic function
 - the benchmark records quality, time and cost per profile, so the defaults come from data
 
-**Still to settle:** the default profile for a new device; how to estimate a game's cost before building, so the plan screen can show it; whether kids see cost and time at all, or only the adult; and how a Claude plan's usage limits map onto a dollar budget.
+**Settled by session 16's numbers (2026-12-20):** the default for a new device is **Quick** (the cheapest profile meeting the gates and the style bar on about 90 percent of games: gates 28 of 28, style 14 of 16 judged, the misses being realistic). Cost per game, SDK estimate: Quick median $4.01 (90th $6.97, range $2.31 to $9.41, about 10 minutes to finish and 3 to a first level), Standard $10.88 ($26.62, 24 minutes), Deep $19.61 ($23.40, 35 minutes); the API-price estimate is 75 to 80 percent. Per-game cap from a monthly cap: monthly cap divided by the games the adult expects, never under the profile's 90th percentile; so $5 a month cannot pay for a Quick game at the 90th percentile ($7) and falls back to offline and cached art, $20 pays for about 5 median Quick games or 2 to 3 Standard, $50 for about 12 Quick or 4 Standard. The estimate before building is `ai-service/src/make/estimate.ts` (low and high dollars and minutes per profile and family, with a flag for families never measured), for session 17's plan screen.
+
+**Still to settle:** whether kids see cost and time at all, or only the adult; whether kids see cost and time at all, or only the adult; and how a Claude plan's usage limits map onto a dollar budget.
 
 ## Brand
 
