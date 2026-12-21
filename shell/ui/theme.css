@@ -971,3 +971,6 @@ header.bar3d {
   min-width: 260px;
   text-align: right;
 }
+header h1 {
+  white-space: nowrap;
+}
