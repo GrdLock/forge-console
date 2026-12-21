@@ -97,6 +97,26 @@ const ART_KIT = {
   message:
     "Only ai-service (and dev scripts) paint pictures: everything else gets finished, checked files.",
 };
+const HOME_LINK_BANNED = {
+  group: ["@forge/*"],
+  message:
+    "home-link is the shared helper protocol: plain TypeScript on Node's crypto and sockets, no Forge imports.",
+};
+const PC_HELPER_BANNED = {
+  group: [
+    "@forge/*",
+    "!@forge/home-link",
+    "!@forge/home-link/*",
+    "!@forge/platform",
+    "!@forge/platform/*",
+  ],
+  message:
+    "The PC helper (Forge Home) may import only @forge/home-link and @forge/platform until Forge Studio (session 24).",
+};
+const PC_HELPER = {
+  group: ["@forge/pc-helper", "@forge/pc-helper/*"],
+  message: "The PC helper is its own app on the home PC: nothing in Forge imports it.",
+};
 const SPIKES = {
   group: ["@forge/spike-*"],
   message: "Spikes are throwaway experiments: nothing imports them.",
@@ -142,6 +162,8 @@ const GAME_CODE_BANNED = {
 const BASE_AREAS = [
   { dir: null, banned: [ENGINE, SIMULATOR, PROVIDER_SDKS] },
   { dir: "art-kit", banned: [ENGINE, SIMULATOR, NODE_BUILTINS, ANY_FORGE, PROVIDER_SDKS] },
+  { dir: "home-link", banned: [ENGINE, SIMULATOR, HOME_LINK_BANNED, PROVIDER_SDKS] },
+  { dir: "pc-helper", banned: [ENGINE, SIMULATOR, PC_HELPER_BANNED, PROVIDER_SDKS] },
   { dir: "game-kit", banned: [ENGINE, SIMULATOR, NODE_BUILTINS, ANY_FORGE, PROVIDER_SDKS] },
   { dir: "ai-service", banned: [ENGINE, SIMULATOR, AI_SERVICE_BANNED] },
   { dir: "shell", banned: [ENGINE, SIMULATOR, SHELL_BANNED, ART_KIT, PROVIDER_SDKS] },
@@ -168,7 +190,7 @@ const SPIKE_AREAS = [
   { dir: "spikes/*/render", banned: [SIMULATOR, SPIKE_BANNED, PROVIDER_SDKS] },
 ];
 
-const AREAS = [...BASE_AREAS.map((a) => ({ ...a, banned: [...a.banned, SPIKES] })), ...SPIKE_AREAS];
+const AREAS = [...BASE_AREAS.map((a) => ({ ...a, banned: [...a.banned, SPIKES, ...(a.dir === "pc-helper" ? [] : [PC_HELPER])] })), ...SPIKE_AREAS];
 
 // The one program that runs as root in the OS image, and the file that does its work.
 const ROOT_HELPER_FILES = ["device/helper/guard.ts", "device/src/guard-host.ts"];
@@ -225,6 +247,7 @@ export default defineConfig(
         PROVIDER_SDKS,
         ROOT_HELPER_BANNED,
         SPIKES,
+        PC_HELPER,
       ]),
     },
   },

@@ -12,6 +12,7 @@ export default defineConfig({
       "adapters/*",
       "ai-service",
       "art-kit",
+      "home-link",
       "benchmark",
       "emulator",
       "platform",

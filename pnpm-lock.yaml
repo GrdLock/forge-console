@@ -368,6 +368,8 @@ importers:
         specifier: workspace:*
         version: link:../game-lib
 
+  home-link: {}
+
   platform: {}
 
   shell:

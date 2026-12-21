@@ -17,6 +17,61 @@ async function boundaryErrors(filePath: string, code: string): Promise<string[]>
 }
 
 const cases: { file: string; code: string; allowed: boolean; why: string }[] = [
+  // The home PC helper and its protocol (session 19)
+  {
+    file: "home-link/src/client.ts",
+    code: 'import "node:tls";',
+    allowed: true,
+    why: "home-link talks TLS and UDP with Node's own modules",
+  },
+  {
+    file: "home-link/src/client.ts",
+    code: 'import "@forge/platform";',
+    allowed: false,
+    why: "home-link imports nothing from Forge",
+  },
+  {
+    file: "pc-helper/src/server/server.ts",
+    code: 'import "@forge/home-link";',
+    allowed: true,
+    why: "the helper serves the shared protocol",
+  },
+  {
+    file: "pc-helper/src/server/server.ts",
+    code: 'import "@forge/ai-service";',
+    allowed: false,
+    why: "the helper proxies to Ollama; it doesn't run the make pipeline until Studio (session 24)",
+  },
+  {
+    file: "pc-helper/electron/main.ts",
+    code: 'import "@forge/shell";',
+    allowed: false,
+    why: "the helper is not the handheld's app",
+  },
+  {
+    file: "pc-helper/src/ollama/manager.ts",
+    code: 'import "openai";',
+    allowed: false,
+    why: "the helper forwards bytes to Ollama; it has no provider SDK",
+  },
+  {
+    file: "ai-service/src/providers/home.ts",
+    code: 'import "@forge/home-link";',
+    allowed: true,
+    why: "the AI service is the handheld's one program with a network: it pairs and fetches",
+  },
+  {
+    file: "ai-service/src/providers/home.ts",
+    code: 'import "@forge/pc-helper";',
+    allowed: false,
+    why: "nothing in Forge imports the helper app",
+  },
+  {
+    file: "device/helper/guard.ts",
+    code: 'import "@forge/pc-helper";',
+    allowed: false,
+    why: "nothing in Forge imports the helper app",
+  },
   // The painting kit (session 15)
   {
     file: "art-kit/src/kit.ts",
