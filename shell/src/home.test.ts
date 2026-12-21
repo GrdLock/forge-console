@@ -329,6 +329,43 @@ describe("the route", () => {
   });
 });
 
+describe("kinds the home PC can't make", () => {
+  it("are marked 'needs the internet' only while the home PC is the route", async () => {
+    const t = await setUp();
+    const marked = async () =>
+      ((await t.ok("make.types")).types as { id: string; needsInternet?: true }[])
+        .filter((x) => x.needsInternet)
+        .map((x) => x.id);
+    expect(await marked()).toEqual([]);
+    await t.pair();
+    expect(await marked()).toEqual([]); // the cloud is up and covers it
+    t.w.cloud = false;
+    const online = await marked();
+    expect(online).toContain("2d-adventure");
+    expect(online.some((id) => id.startsWith("3d-"))).toBe(true);
+    expect(online).not.toContain("2d-platformer");
+  });
+
+  it("an adult may still try one; a kid is told it needs the internet", async () => {
+    const t = await setUp({ cloud: false });
+    await t.pair();
+    const pick = { type: "2d-adventure", style: "auto" };
+    expect(await t.call("make.design", { request: "a knight game", pick })).toMatchObject({
+      ok: true,
+    });
+    await t.toKid();
+    const r = await t.call("make.design", { request: "a knight game", pick });
+    expect(r).toMatchObject({ ok: false });
+    expect(JSON.stringify(r)).toContain("needs the internet");
+    expect(
+      await t.call("make.design", {
+        request: "a knight game",
+        pick: { type: "2d-platformer", style: "auto" },
+      }),
+    ).toMatchObject({ ok: true });
+  });
+});
+
 describe("a build whose home PC went away", () => {
   it("waits at its checkpoint, carries on from it, and a kid can't move it to the cloud", async () => {
     const t = await setUp({ dropAt: 3 });

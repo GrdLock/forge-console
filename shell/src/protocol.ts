@@ -279,7 +279,16 @@ export interface Protocol {
   /** The kinds of game this mode may choose from (session 17b); a kid's follow the child's levels. */
   "make.types": [
     Empty,
-    { types: { id: string; dimension: "2d" | "3d"; label: string; dot: string }[] },
+    {
+      types: {
+        id: string;
+        dimension: "2d" | "3d";
+        label: string;
+        dot: string;
+        /** Only the cloud makes it, and the cloud isn't the route now (session 19). */
+        needsInternet?: true;
+      }[];
+    },
   ];
   "make.questions": [
     { request: string; pick?: GamePickRequest },

@@ -95,3 +95,31 @@ export function coverage(
   const leftUsd = Math.max(0, Math.round((monthlyUsd - spentUsd) * 100) / 100);
   return { perGameUsd, leftUsd, covered: perGameUsd <= leftUsd };
 }
+
+/**
+ * The kinds of game the home PC route offers (session 19), as family and dimension. A small local
+ * model is offered only what the end-to-end run saw it finish; the launcher greys the rest with
+ * "Needs the internet" while the home PC is the route. A game of its own counts per dimension.
+ */
+export const LOCAL_FAMILIES: Readonly<Record<"2d" | "3d", readonly string[]>> = {
+  "2d": ["platformer", "shooter", "custom"],
+  "3d": [],
+};
+
+export const madeLocally = (family: string, dimension: "2d" | "3d"): boolean =>
+  LOCAL_FAMILIES[dimension].includes(family);
+
+/** Minutes a local build took in the end-to-end run, per family (low, high); unmeasured: none. */
+export const LOCAL_MINUTES: Readonly<Record<string, readonly [number, number]>> = {};
+
+/** "About N minutes" for a local build: measured where it was, else a cautious hour. */
+export function localEstimate(family: string): Estimate {
+  const m = LOCAL_MINUTES[family];
+  return {
+    usdLow: 0,
+    usdHigh: 0,
+    minutesLow: m?.[0] ?? 30,
+    minutesHigh: m?.[1] ?? 90,
+    measured: m !== undefined,
+  };
+}

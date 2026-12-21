@@ -18,7 +18,7 @@ import type { RomCatalog, RomEntry } from "@forge/emulator";
 import { cleanSaveData } from "@forge/game-kit";
 import { type Bundle, checkPackage, cleanPackageSave, heroFile, putHero } from "@forge/game-lib";
 import type { KeyValueStore, Platform } from "@forge/platform";
-import { coverage, estimateBuild, roughMinutes } from "@forge/ai-service/estimate";
+import { coverage, estimateBuild, madeLocally, roughMinutes } from "@forge/ai-service/estimate";
 import {
   GAME_TYPES,
   type GameType,
@@ -660,6 +660,28 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     );
   }
 
+  /** Whether a build started now would be made on the home PC (no route at all counts as not). */
+  async function localOnly(m: Mode): Promise<boolean> {
+    try {
+      return (await tierFor(m, await coveredNow())) === "home";
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * A kind the home PC can't make, while the home PC is the route: an adult may try it anyway
+   * (the launcher asks first), a kid is told it needs the internet.
+   */
+  function refuseNotLocal(m: Mode, pick: ResolvedPick | undefined, tier: "cloud" | "home"): void {
+    if (m !== "kid" || tier !== "home" || !pick) return;
+    if (!madeLocally(pick.family, pick.dimension))
+      throw new ShellError(
+        "invalid",
+        "That kind of game needs the internet. Try a different kind, or ask a grown-up.",
+      );
+  }
+
   /** The home PC for an adult's screen. */
   async function homeView() {
     const [paired, settings] = await Promise.all([guard.home.view(), guard.settings()]);
@@ -994,12 +1016,14 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     },
 
     async "make.types"(m) {
+      const local = await localOnly(m);
       return {
         types: GAME_TYPES.filter((t) => typeAllowed(m, t)).map((t) => ({
           id: t.id,
           dimension: t.dimension,
           label: t.label,
           dot: t.dot,
+          ...(local && !madeLocally(t.family, t.dimension) ? { needsInternet: true as const } : {}),
         })),
       };
     },
@@ -1010,6 +1034,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       await requireTime(m);
       await record(m, { kind: "request", text: request, ok: true });
       const tier = await tierFor(m, await coveredNow());
+      refuseNotLocal(m, pick, tier);
       const out = await aiCall(m, request, async () =>
         (await maker()).questions(request, m, undefined, pick, tier),
       );
@@ -1036,6 +1061,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
           : undefined;
       const wish = what ? `${request}\n\nI drew the hero myself: ${what}.` : request;
       const tier = await tierFor(m, await coveredNow());
+      refuseNotLocal(m, pick, tier);
       const out = await aiCall(m, request, async () =>
         (await maker()).design(wish, m, {
           tier,

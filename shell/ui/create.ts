@@ -13,7 +13,7 @@ import {
 import { STYLE_CHOICES, typesFor } from "../src/game-types.ts";
 import { minutesText, planAdvice } from "../src/ui-logic.ts";
 import { faceSvg } from "./cover.ts";
-import { h, hideToast } from "./dom.ts";
+import { h, hideToast, toast } from "./dom.ts";
 import { type Hint, hintRow } from "./hints.ts";
 
 type Ask = <T extends RequestType>(
@@ -65,6 +65,10 @@ interface Flow {
   style: string;
   idea: string;
   allowed: Set<string> | undefined;
+  /** Kinds only the cloud makes, while the home PC is the route (session 19). */
+  online: Set<string>;
+  /** The kind an adult was warned about once; a second press tries it anyway. */
+  warned?: string | undefined;
 }
 
 const EXAMPLES = [
@@ -87,7 +91,14 @@ function put(parent: HTMLElement, ...kids: (Node | string | false | null | undef
 }
 
 export function createMake(d: CreateDeps) {
-  const flow: Flow = { step: "type", dim: "2d", style: "auto", idea: "", allowed: undefined };
+  const flow: Flow = {
+    step: "type",
+    dim: "2d",
+    style: "auto",
+    idea: "",
+    allowed: undefined,
+    online: new Set(),
+  };
 
   /** Start again from the type step (a new game). */
   function reset(idea = ""): void {
@@ -127,6 +138,7 @@ export function createMake(d: CreateDeps) {
     if (!flow.allowed) {
       const r = await d.ask("make.types");
       flow.allowed = new Set((r?.types ?? []).map((t) => t.id));
+      flow.online = new Set((r?.types ?? []).filter((t) => t.needsInternet).map((t) => t.id));
     }
     const allowed = flow.allowed;
     const list = typesFor(flow.dim).filter((t) => allowed.has(t.id));
@@ -146,14 +158,22 @@ export function createMake(d: CreateDeps) {
         h("span", { class: "big3" }, dim === "2d" ? "2D" : "3D"),
         h("span", { class: "pillnote" }, pill),
       );
-    const chips = list.map((t) =>
-      h(
+    const chips = list.map((t) => {
+      const online = flow.online.has(t.id);
+      return h(
         "button",
         {
-          class: `genre ${flow.type === t.id ? "picked" : ""} ${t.dot ? "" : "other"}`,
+          class: `genre ${flow.type === t.id ? "picked" : ""} ${t.dot ? "" : "other"} ${online ? "online" : ""}`,
           "data-key": `genre-${t.id}`,
+          // a kid can't pick a kind only the internet makes; an adult is told once, then may try
+          ...(online && !d.isAdult() ? { disabled: true } : {}),
           // A on the picked kind goes on, as "A Next" says
           onclick: () => {
+            if (online && flow.warned !== t.id) {
+              flow.warned = t.id;
+              toast("Your home PC can't make this kind well yet. Press it again to try anyway.");
+              return;
+            }
             if (flow.type === t.id) return stepTo("style")();
             flow.type = t.id;
             void d.render();
@@ -161,8 +181,9 @@ export function createMake(d: CreateDeps) {
         },
         t.dot ? h("i", { style: `background:${t.dot}` }) : false,
         t.label,
-      ),
-    );
+        online ? h("small", {}, "Needs the internet") : false,
+      );
+    });
     return h(
       "div",
       { class: "mkscreen" },
