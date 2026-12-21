@@ -28,6 +28,7 @@ const estimate = (over: Partial<BuildEstimate> = {}): BuildEstimate => ({
   usdHigh: 4.6,
   minutesLow: 4,
   minutesHigh: 6,
+  minutes: 5,
   measured: true,
   perGameUsd: 6.97,
   leftUsd: 14,

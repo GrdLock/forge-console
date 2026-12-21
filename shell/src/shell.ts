@@ -727,6 +727,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         usdHigh: e.usdHigh,
         minutesLow: e.minutesLow,
         minutesHigh: e.minutesHigh,
+        minutes: roughMinutes(e),
         measured: e.measured,
         perGameUsd: c.perGameUsd,
         leftUsd: c.leftUsd,

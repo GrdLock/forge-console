@@ -141,6 +141,8 @@ export interface BuildEstimate {
   readonly usdHigh: number;
   readonly minutesLow: number;
   readonly minutesHigh: number;
+  /** The one rough figure ("about N minutes") every screen shows for this profile and family. */
+  readonly minutes: number;
   /** False when no game of this family was measured in this profile: the range is the whole profile's. */
   readonly measured: boolean;
   /** The most a game may cost: the monthly limit over the games expected, never under the 90th percentile. */

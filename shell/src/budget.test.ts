@@ -1,4 +1,5 @@
 /** Session 17: the month's AI limit, what builds cost, and what a kid may and may not see of it. */
+import { estimateBuild, roughMinutes } from "@forge/ai-service/estimate";
 import type { JobPollData, RemoteMaker } from "@forge/ai-service/remote";
 import { tinyBundle } from "@forge/game-lib/testing";
 import { memoryPlatform } from "@forge/platform";
@@ -153,6 +154,26 @@ describe("the month's AI limit (adult)", () => {
     await t.ok("make.start", { designId: plan.designId, profile: "standard", anyway: true });
     await t.shell.buildsIdle();
     expect(f.started[0]!.profile).toBe("standard");
+  });
+
+  it("gives one rough time everywhere: the plan, the estimate and the progress screen agree", async () => {
+    const f = await costlyMaker(3);
+    const t = await shellWith(f.maker);
+    const plan = await designFor(t);
+    const quick = await t.ok("make.estimate", { designId: plan.designId });
+    const std = await t.ok("make.estimate", { designId: plan.designId, profile: "standard" });
+    // the plan's figure is the adult's profile (quick); another profile changes it
+    expect(plan.minutes).toBe(quick.minutes);
+    expect(std.minutes).toBeGreaterThan(quick.minutes);
+    expect(std.minutes).toBe(roughMinutes(estimateBuild("standard", "platformer")));
+    const started = await t.ok("make.start", {
+      designId: plan.designId,
+      profile: "standard",
+      anyway: true,
+    });
+    expect(started.build.minutes).toBe(std.minutes);
+    const listed = await t.ok("make.builds", {});
+    expect(listed.builds[0]!.minutes).toBe(std.minutes);
   });
 
   it("counts what a build cost against the month, and leaves less for the next", async () => {

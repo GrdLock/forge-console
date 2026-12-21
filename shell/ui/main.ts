@@ -36,7 +36,7 @@ import {
   stepOf,
 } from "../src/ui-logic.ts";
 import { LOGO_SVG, MARK_SVG, WORDMARK_SVG } from "./brand.generated.ts";
-import { h, toast } from "./dom.ts";
+import { h, hideToast, toast } from "./dom.ts";
 import { drawScreen, thumb } from "./draw.ts";
 import { startNavigation } from "./nav.ts";
 import { createVoice, isYes } from "./voice.ts";
@@ -608,12 +608,17 @@ function questionScreen(m: Making, q: { question: string; options: string[] }): 
 /** The plan to agree. An adult also sees the profile and what it costs; a kid sees neither. */
 async function planScreen(m: Making, plan: NonNullable<Making["plan"]>): Promise<HTMLElement> {
   const adult = state.mode === "adult";
+  const styleLine = h(
+    "p",
+    { class: "muted" },
+    `Style: ${plan.style}  ·  ${minutesText(plan.minutes)} to make`,
+  );
   const root = h(
     "div",
     { class: "make-screen" },
     h("h2", {}, plan.title),
     h("p", {}, plan.summary),
-    h("p", { class: "muted" }, `Style: ${plan.style}  ·  ${minutesText(plan.minutes)} to make`),
+    styleLine,
     heroLine(),
   );
   const row = h("div", { class: "row" });
@@ -640,6 +645,8 @@ async function planScreen(m: Making, plan: NonNullable<Making["plan"]>): Promise
     return root;
   }
   m.profile = est.profile;
+  // the same rough time the progress screen will give for the profile picked here
+  styleLine.textContent = `Style: ${plan.style}  ·  ${minutesText(est.minutes)} to make`;
   const advice = planAdvice(est);
   const pick = (p: BuildProfile, label: string) =>
     h(
@@ -715,6 +722,7 @@ async function designIt(): Promise<void> {
     answers: m.answers,
     ...(context.hero ? { drawingId: context.hero.drawing.id } : {}),
   });
+  hideToast();
   if (!plan) return void (context.making = undefined);
   m.plan = plan;
   await go("make");
@@ -996,6 +1004,7 @@ async function drawingBook(): Promise<HTMLElement> {
     if (state.drawingsToAi && d.state === "new") {
       toast("Looking at your drawing…", true);
       const seen = await ask("drawings.check", { id: d.id });
+      hideToast();
       if (!seen) return;
       if (seen.drawing.state === "stopped") {
         toast(seen.drawing.message ?? "Let's change it a bit and try again.");

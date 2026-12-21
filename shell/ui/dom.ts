@@ -29,3 +29,9 @@ export function toast(message: string, ok = false): void {
     4000,
   );
 }
+
+/** Takes a "working on it" toast away once the thing it announced has happened. */
+export function hideToast(): void {
+  const el = document.getElementById("toast");
+  if (el) el.style.display = "none";
+}
