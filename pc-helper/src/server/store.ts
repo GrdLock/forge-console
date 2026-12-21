@@ -106,7 +106,24 @@ export function fileStore(
   }
   return {
     get: () => data!,
-    key: () => crypto.unprotect(data!.key),
+    key() {
+      try {
+        return crypto.unprotect(data!.key);
+      } catch {
+        // the key can't be read back (another Windows user, a reset store): a new identity,
+        // and every handheld pairs again
+        const c = makeCertSync("Forge Home");
+        data = {
+          ...data!,
+          cert: c.cert,
+          fingerprint: c.fingerprint,
+          key: crypto.protect(c.key),
+          devices: [],
+        };
+        save(data);
+        return c.key;
+      }
+    },
     update(change) {
       data = change(data!);
       save(data);

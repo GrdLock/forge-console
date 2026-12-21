@@ -24,11 +24,10 @@ import { normalizeCode } from "./code.ts";
 import { deviceConfirm, fingerprintOf, helperProof, pairKey, sameMac } from "./pairing.ts";
 
 export class HomeLinkError extends Error {
-  constructor(
-    readonly kind: "unreachable" | "refused" | "bad-code" | "not-trusted" | "bad-answer",
-    message: string,
-  ) {
+  readonly kind: "unreachable" | "refused" | "bad-code" | "not-trusted" | "bad-answer";
+  constructor(kind: HomeLinkError["kind"], message: string) {
     super(message);
+    this.kind = kind;
     this.name = "HomeLinkError";
   }
 }
