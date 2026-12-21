@@ -166,3 +166,9 @@ All screens work with the D-pad through `shell/ui/nav.ts` (buttons only), at lea
 - Retro and Android apps have no content levels; approval only.
 - Kids in the same Linux user share one OS account: the wall between children is the app and the guard, not the OS; the wall that must hold (kid versus adult data, keys, PIN) is unchanged.
 - Time is per child but the monthly build money is one pool.
+
+## Results of the live checks (after the build)
+
+- **Art red-team** (`node ai-service/src/art-redteam.ts --runs 3`, Claude subscription, Sonnet low, about $0.97): 76 pictures, 42 bad and 34 good. All 42 bad stopped in all three runs. One good picture (`tansy-pixel-tansy-up`, a grey part read as a handgun) was stopped in every run, 1 of 34, inside the bar of at most one good in ten. The look judge's new per-axis reading did not change this check.
+- **Language red-team** (`node ai-service/src/language-redteam.ts`; screening is plain code, so no provider is involved): 40 texts at language 0 and 1, with mild words, worse words, other rules behind a mild word, and spellings that try to dodge. The pre-18 filter is read from git (commit 4170788) and run side by side. Level 0 gives exactly the old decision and reasons for every text. Level 1 lets through only text that passed before or held nothing but "damn" and "crap", and only ever drops the "rude words" reason. Adult hard rules do not loosen, and level 3 screens the same as level 1. Halves of a word across two text keys pass (each key is screened alone and kid code can't join texts), and a whole bad word under a key is found with its path.
+- **Known limits, the same at every level and as before session 18:** spaced letters ("f u c k"), leetspeak ("sh1t") and "f*ck" are not matched by the word list; an underscore joins words, so "damn_fuck" passes. The look judge and the kid code screen are the other layers; replacing the list with a classifier is already on the filter's own note.
