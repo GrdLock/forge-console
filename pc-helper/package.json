@@ -9,7 +9,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "start": "node scripts/run.ts",
-    "shots": "node scripts/shots.ts"
+    "shots": "node scripts/shots.ts",
+    "serve": "node scripts/serve.ts"
   },
   "dependencies": {
     "@forge/home-link": "workspace:*"
