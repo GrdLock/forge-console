@@ -40,7 +40,8 @@
     "os:build": "node scripts/os.ts build",
     "os:run": "node scripts/os.ts run",
     "os:test": "node scripts/os.ts test",
-    "helper": "pnpm --filter @forge/pc-helper start"
+    "helper": "pnpm --filter @forge/pc-helper start",
+    "helper:serve": "pnpm --filter @forge/pc-helper serve"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
