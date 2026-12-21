@@ -88,7 +88,7 @@ One session per row, in order. When a session is done and checked, its ⬜ becom
 | ✅ | 15 | Asset pipeline: style sheet, sprites, tiles, backgrounds, cache, draw your own character. The style sheet follows the art style chosen from the request (session 14), and image and 3D model generation covers every style in the art style rule, not only cartoon | Opus to plan, then Sonnet to build |
 | ✅ | 16 | Quality benchmark tier and cost per game; pairs of similar requests that must give clearly different games, scored by the variety check; requests that name a style (a realistic WWII shooter, a gritty racer, a pixel-art platformer) must get that style, scored by the vision check | Sonnet |
 | ✅ | 17 | Launcher: new home screen, guided creation, questions and plan, progress screen, playing another game while one builds (see Building in the background), and the new logo (see Brand below) | Sonnet |
-| ⬜ | 18 | Kid mode content settings per child | Sonnet, plan mode |
+| ✅ | 18 | Kid mode content settings per child | Sonnet, plan mode |
 | ⬜ | 19 | Offline AI on a home PC: a small Forge PC helper (installs Ollama and a model, shows up on the home network), a pairing screen on the device, and the fallback order cloud, then home PC, then on-device. The helper is a proper app, branded and themed to match the handheld (the new logo, the launcher's colours, type and style). It reads the PC's specs (GPU and its memory, RAM, CPU, disk space) and recommends the best local model and size to download for that machine, explaining why, with the choice left to the user. Done when games are made end to end from the simulator through the helper's local model, with no cloud AI: several benchmark requests from the game families, played and checked, with quality, time and failures recorded in `docs/benchmark.md` | Opus, plan mode |
 | ⬜ | 20 | Getting games and ROMs onto the device: import from microSD, and from the PC helper over Wi-Fi (its screens in the same branded design as session 19's). The device fetches from the helper; nothing on the device accepts connections (see os-image.md). Imports land unapproved for kid mode | Sonnet, plan mode |
 | ⬜ | 21 | Updates screen: check, download, verify the signature, install to the other slot, restart. Never during play; the adult chooses when | Sonnet |
@@ -118,7 +118,7 @@ One session per row, in order. When a session is done and checked, its ⬜ becom
 - [x] 15. Asset pipeline (built; the art bars it missed are in `docs/benchmark.md`, to return to after the console test)
 - [x] 16. Quality benchmark tier and cost per game (built; similar-request pairs missed their bar, 1 of 6 clearly different against 5, because games share the library's HUD, menus and family parts; realistic style, custom-game depth and horror reliability are weak too; all in `docs/benchmark.md`, to revisit after the console test if it matters)
 - [x] 17. Launcher, guided creation and the new logo
-- [ ] 18. Kid mode content settings per child
+- [x] 18. Kid mode content settings per child
 - [ ] 19. Offline AI on a home PC
 - [ ] 20. Games and ROMs onto the device
 - [ ] 21. Updates screen
