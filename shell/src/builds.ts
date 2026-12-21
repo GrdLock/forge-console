@@ -60,6 +60,8 @@ export interface BuildView {
   readonly phase?: BuildPhase;
   /** What has been drawn so far, newest last, and what is being drawn now. */
   readonly art?: readonly string[];
+  /** A small picture per drawn thing (a data URL), adult builds only. */
+  readonly artPics?: Readonly<Record<string, string>>;
   readonly drawing?: string;
   /** The game so far: how many levels, and whether this mode may play it now. */
   readonly preview?: { readonly levels: number; readonly of: number; readonly playable: boolean };
@@ -121,6 +123,7 @@ interface StoredBuild {
   levelsDone?: number;
   phase?: BuildPhase;
   art?: string[];
+  artPics?: Record<string, string>;
   drawing?: string;
 }
 
@@ -214,9 +217,14 @@ function levelNamesOf(design: unknown): { levelNames?: string[] } {
 }
 
 /** What an event changes in the picture of how far the build is (the Making screen reads it). */
+/** A picture the AI service sent with a "painted" event: a small image, as a data URL. */
+const PICTURE = /^data:image\/(png|jpeg|svg\+xml);base64,[A-Za-z0-9+/=]{1,40000}$/;
+
 export function noteEvent(
-  b: Pick<StoredBuild, "phase" | "levelsDone" | "art" | "drawing">,
+  b: Pick<StoredBuild, "phase" | "levelsDone" | "art" | "artPics" | "drawing">,
   e: Record<string, unknown>,
+  /** Pictures only for adult builds: a kid's pictures wait for the art check's stamp. */
+  pictures = false,
 ): void {
   switch (e.kind) {
     case "foundation":
@@ -236,6 +244,12 @@ export function noteEvent(
     case "painted": {
       const name = String(e.name).slice(0, 40);
       b.art = [...(b.art ?? []).filter((x) => x !== name), name].slice(-MAX_ART);
+      if (pictures && typeof e.picture === "string" && PICTURE.test(e.picture))
+        b.artPics = Object.fromEntries(
+          [...Object.entries(b.artPics ?? {}), [name, e.picture]].filter(([k]) =>
+            b.art!.includes(k as string),
+          ),
+        );
       if (b.drawing === name) delete b.drawing;
       break;
     }
@@ -342,6 +356,7 @@ export function createBuilds(deps: BuildsDeps): Builds {
     ...(b.levelsDone ? { levelsDone: b.levelsDone } : {}),
     ...(b.phase ? { phase: b.phase } : {}),
     ...(b.art?.length ? { art: b.art } : {}),
+    ...(b.artPics && Object.keys(b.artPics).length ? { artPics: b.artPics } : {}),
     ...(b.drawing ? { drawing: b.drawing } : {}),
     ...(b.preview && (b.state === "running" || b.state === "queued") ? { preview: b.preview } : {}),
     ...(b.gameId ? { gameId: b.gameId } : {}),
@@ -524,7 +539,7 @@ export function createBuilds(deps: BuildsDeps): Builds {
       b.next = poll.next;
       for (const e of poll.events) {
         b.stage = stageOf(e) ?? b.stage;
-        noteEvent(b, e);
+        noteEvent(b, e, b.mode === "adult");
       }
       if (poll.checkpoint) b.checkpoint = poll.checkpoint;
       // before anything that carries the files; one that can't be kept leaves them refused

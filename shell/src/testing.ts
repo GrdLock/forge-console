@@ -86,6 +86,19 @@ export function fakeAi(opts: { failWith?: { kind: string; message: string } } = 
  * A canned package maker (`FORGE_FAKE_AI=1`, and tests): one question, a plan, and a build that
  * goes through its stages one poll at a time and ends with a small game.
  */
+/** A small stand-in picture for the canned build's art tiles (an SVG as a data URL). */
+function tinyPicture(colour: string, kind: "hero" | "enemy" | "pickup" | "background"): string {
+  const shape = {
+    hero: `<circle cx="50" cy="56" r="26" fill="${colour}"/><circle cx="41" cy="52" r="4" fill="#0e1220"/><circle cx="59" cy="52" r="4" fill="#0e1220"/>`,
+    enemy: `<path d="M20 74 Q50 14 80 74Z" fill="${colour}"/><circle cx="42" cy="58" r="4" fill="#fff"/><circle cx="58" cy="58" r="4" fill="#fff"/>`,
+    pickup: `<path d="M50 18 L61 42 L88 45 L68 63 L74 90 L50 76 L26 90 L32 63 L12 45 L39 42Z" fill="${colour}"/>`,
+    background: `<rect y="62" width="100" height="38" fill="#5be3a1"/><ellipse cx="30" cy="30" rx="18" ry="8" fill="#fff"/><ellipse cx="68" cy="42" rx="22" ry="8" fill="#fff"/>`,
+  }[kind];
+  const bg = kind === "background" ? colour : "#26345a";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="${bg}"/>${shape}</svg>`;
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+}
+
 export function fakeMaker(): RemoteMaker {
   const stages = [
     { kind: "foundation" },
@@ -93,6 +106,13 @@ export function fakeMaker(): RemoteMaker {
     { kind: "level-ready", n: 1, of: 2 },
     { kind: "level", n: 2, of: 2, name: "The Big Leap" },
     { kind: "level-ready", n: 2, of: 2 },
+    { kind: "painting", name: "Hopper" },
+    { kind: "painted", name: "Hopper", picture: tinyPicture("#fb8328", "hero") },
+    { kind: "painting", name: "Grumble" },
+    { kind: "painted", name: "Grumble", picture: tinyPicture("#7a6cff", "enemy") },
+    { kind: "painted", name: "Star bit", picture: tinyPicture("#ffd84d", "pickup") },
+    { kind: "painted", name: "Sky", picture: tinyPicture("#7fd3f7", "background") },
+    { kind: "painting", name: "Sparkle trail" },
     { kind: "checking", what: "package" },
     { kind: "looking" },
     { kind: "ready" },
@@ -110,7 +130,16 @@ export function fakeMaker(): RemoteMaker {
       questions: [{ question: "How should it look?", options: ["Pixel art", "Painted"] }],
     }),
     design: async (request) => ({
-      design: { title: "Cloud Hopper", family: "platformer", request },
+      design: {
+        title: "Cloud Hopper",
+        family: "platformer",
+        request,
+        cast: [
+          { id: "hopper", name: "Hopper", role: "the hero" },
+          { id: "cloudcat", name: "Cloud Cat", role: "a friend" },
+          { id: "grumble", name: "Grumble", role: "a grumpy storm" },
+        ],
+      },
       plan: { title: "Cloud Hopper", summary: "A small hopper across the clouds.", style: "pixel" },
     }),
     async start(mode) {

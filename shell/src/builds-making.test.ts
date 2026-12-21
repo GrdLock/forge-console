@@ -31,4 +31,19 @@ describe("what the Making screen reads from the build's events", () => {
     expect(b.art).toHaveLength(12);
     expect(b.art!.at(-1)).toBe("a19");
   });
+
+  it("keeps a small picture sent with a painted event, in adult builds only, and only a real image", () => {
+    const pic = "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=";
+    const adult: Parameters<typeof noteEvent>[0] = {};
+    noteEvent(adult, { kind: "painted", name: "hero", picture: pic }, true);
+    expect(adult.artPics).toEqual({ hero: pic });
+    const kid: Parameters<typeof noteEvent>[0] = {};
+    noteEvent(kid, { kind: "painted", name: "hero", picture: pic });
+    expect(kid.art).toEqual(["hero"]);
+    expect(kid.artPics).toBeUndefined();
+    const bad: Parameters<typeof noteEvent>[0] = {};
+    for (const picture of ["javascript:alert(1)", "data:text/html;base64,AAAA", "http://x/y.png"])
+      noteEvent(bad, { kind: "painted", name: "x", picture }, true);
+    expect(bad.artPics).toBeUndefined();
+  });
 });
