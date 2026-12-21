@@ -17,6 +17,9 @@ export interface OpenAiCompatibleOptions {
   readonly client?: Pick<OpenAI, "chat">;
 }
 
+/** The longest reply a local model may write in one turn, thinking included (a big level is about 3k). */
+export const LOCAL_MAX_OUTPUT = 12288;
+
 export const XAI_BASE_URL = "https://api.x.ai/v1";
 export const ollamaBaseUrl = (host: string): string => `${host.replace(/\/+$/, "")}/v1`;
 
@@ -118,6 +121,11 @@ export function openAiCompatibleProvider(options: OpenAiCompatibleOptions): Prov
               function: { name: t.name, description: t.description, parameters: t.inputSchema },
             })),
             tool_choice: "auto",
+            // a local model left to itself can repeat until its whole context is full (tens of
+            // minutes on a home PC); a cut reply is sent back with "continue with the tools"
+            ...(options.id === "ollama" || options.id === "home-pc"
+              ? { max_tokens: LOCAL_MAX_OUTPUT }
+              : {}),
             // Ollama (and the home PC's helper in front of it) turns a thinking model's thinking
             // off with "none"; a small local model can spend a minute thinking before each call
             ...(req.think === false && (options.id === "ollama" || options.id === "home-pc")

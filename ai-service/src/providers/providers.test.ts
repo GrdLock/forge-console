@@ -320,6 +320,7 @@ describe("thinking off for a local model (session 19)", () => {
         think: false,
       });
     await openAiCompatibleProvider({ id: "home-pc", apiKey: "x", model: "m", client }).chat(req);
+    expect(seen.map((p) => p.max_tokens)).toEqual([12288, 12288, undefined, undefined, 12288]);
     expect(seen.map((p) => p.reasoning_effort)).toEqual([
       "none",
       "none",

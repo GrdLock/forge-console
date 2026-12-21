@@ -209,7 +209,7 @@ export function buildTools(ctx: BuildContext): ToolDef[] {
         return err(
           `${p} is not a file this game has. Files: ${ctx.family.foundation.map((f) => f.path).join(", ")}, and levels as ${ctx.family.levelPath(0, "<id>")}.`,
         );
-      if (!ctx.writable(p)) return err(`This task doesn't write ${p}.`);
+      if (!ctx.writable(p)) return err(notYours(ctx, p));
       const mended = ctx.mendRows ? padRows(json) : { value: json, padded: 0 };
       const problems = dataProblems(schema, mended.value, ctx.mode, p);
       if (problems.length) return err(problems.join("\n"));
@@ -233,7 +233,7 @@ export function buildTools(ctx: BuildContext): ToolDef[] {
       const p = path as string;
       const file = ctx.draft.files[p];
       if (!file) return err(`No file ${p}.`);
-      if (!ctx.writable(p)) return err(`This task doesn't write ${p}.`);
+      if (!ctx.writable(p)) return err(notYours(ctx, p));
       const patched = applyPatch(file.value, ops as z.output<typeof patchOpSchema>[]);
       if (!patched.ok) return err(patched.error);
       const value = ctx.mendRows ? padRows(patched.value).value : patched.value;
@@ -284,7 +284,7 @@ export function buildTools(ctx: BuildContext): ToolDef[] {
     input: { path: z.string().regex(/^src\/[a-z0-9-]+\.ts$/), source: z.string().max(60000) },
     run({ path, source }) {
       const p = path as string;
-      if (!ctx.writable(p) && p !== ENTRY) return err(`This task doesn't write ${p}.`);
+      if (!ctx.writable(p) && p !== ENTRY) return err(notYours(ctx, p));
       return storeCode(ctx, p, source as string);
     },
   };
@@ -305,7 +305,7 @@ export function buildTools(ctx: BuildContext): ToolDef[] {
       const before = ctx.draft.sources[p];
       if (before === undefined) return err(`No module ${p}.`);
       let source: string = before;
-      if (!ctx.writable(p) && p !== ENTRY) return err(`This task doesn't write ${p}.`);
+      if (!ctx.writable(p) && p !== ENTRY) return err(notYours(ctx, p));
       const list = edits as { find: string; replace: string }[];
       for (const [i, e] of list.entries()) {
         const parts: string[] = source.split(e.find);
@@ -739,4 +739,12 @@ export function padRows(json: unknown): { value: unknown; padded: number } {
   const padded = (rows as string[]).filter((r) => r.length < w).length;
   if (!padded) return { value: json, padded: 0 };
   return { value: { ...json, rows: (rows as string[]).map((r) => r.padEnd(w, " ")) }, padded };
+}
+
+/** Why a task can't write a file, with the files it does write (a small model needs telling). */
+function notYours(ctx: BuildContext, p: string): string {
+  const mine = ctx.family.foundation.map((f) => f.path).filter((f) => ctx.writable(f));
+  return mine.length
+    ? `This task doesn't write ${p}; another task does. This task writes: ${mine.join(", ")}.`
+    : `This task doesn't write ${p}; another task does.`;
 }
