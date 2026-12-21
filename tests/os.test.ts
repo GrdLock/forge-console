@@ -281,6 +281,31 @@ describe("the AI service", () => {
       "FORGE_GUARD_SOCKET=/run/forge-guard/ai.sock",
     );
   });
+
+  // Session 19: the home PC is found by one UDP broadcast from an ephemeral port and reached over
+  // an outgoing TLS connection. The device still accepts nothing, so the code the AI service is
+  // built from never listens, never makes a server, and binds only port 0.
+  it("listens on nothing, even to find a home PC", () => {
+    const roots = ["ai-service/src", "home-link/src"].map((d) => path.resolve(d));
+    const files = [...roots.flatMap(filesUnder), path.resolve("device", "helper", "ai.ts")].filter(
+      (f) => f.endsWith(".ts") && !/\.test\.ts$/.test(f) && !/[\\/]testing[\\/]/.test(f),
+    );
+    const found: string[] = [];
+    for (const f of files) {
+      const text = readFileSync(f, "utf8");
+      for (const [i, line] of text.split(/\r?\n/).entries()) {
+        const where = `${path.relative(process.cwd(), f)}:${i + 1}`;
+        if (/\.listen\(/.test(line)) found.push(`${where} listen`);
+        if (/\b(?:net|http|https|tls|http2)\.createServer\(|createSecureServer\(/.test(line))
+          found.push(`${where} server`);
+        const bind = /\.bind\(\s*([^,)]*)/.exec(line);
+        if (bind && /socket/i.test(line) && bind[1]?.trim() !== "0") found.push(`${where} bind`);
+      }
+    }
+    expect(found).toEqual([]);
+    // the discovery socket really is bound to port 0 (an ephemeral port, like a DNS lookup)
+    expect(read("home-link", "src", "client.ts")).toMatch(/socket\.bind\(0,/);
+  });
 });
 
 describe("the sockets", () => {
