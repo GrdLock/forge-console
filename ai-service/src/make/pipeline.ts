@@ -1140,6 +1140,20 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
         lookWarnings = [...lookWarnings, ...lookProblems];
         lookProblems = [];
       }
+    } else if (
+      checked.problems.length === 0 &&
+      checked.bundle &&
+      !canLook &&
+      deps.snapshotter &&
+      profile.shots > 0 &&
+      pictures.length === 0
+    ) {
+      // a model that can't see (a home PC's): pictures for the record, for the adult who has to
+      // look at a kid's game and for the judges, but no verdict, so a kid's game still waits
+      const levels = levelFiles(cp.draft!, family.levelSchema).map(([p]) => levelIdOf(p));
+      pictures = await deps.snapshotter
+        .shoot(checked.bundle, shotsFor(levels, profile.shots))
+        .catch(() => []);
     }
     if (checked.problems.length === 0 && checked.bundle && lookProblems.length === 0) {
       save({ stage: "done" });
