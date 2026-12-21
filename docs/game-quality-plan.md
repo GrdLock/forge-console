@@ -196,4 +196,6 @@ In session 17:
 
 The mockups on the canvas below still show the old flame placeholder.
 
+**Session 17b done (2026-12-21):** the launcher matches these mockups (see `docs/plans/session-17b.md`).
+
 UI mockups for sessions 17 and 18 (home screen with 3D carousel, guided creation, questions and plan, progress screen) are on the canvas "Forge home and game-making screens" in the claude.ai Project.
