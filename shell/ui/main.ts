@@ -22,7 +22,7 @@ import {
   createClient,
 } from "../src/protocol.ts";
 import type { DeviceStatus, HostBridge } from "../src/bridge.ts";
-import { badgeBuild, badgeText, gameNote, money, stepOf } from "../src/ui-logic.ts";
+import { badgeBuild, badgeText, gameNote, kidTip, money, stepOf } from "../src/ui-logic.ts";
 import { LOGO_SVG, MARK_SVG, WORDMARK_SVG } from "./brand.generated.ts";
 import { h, hideToast, toast } from "./dom.ts";
 import { createChildren } from "./children.ts";
@@ -151,6 +151,8 @@ const TITLES: Record<Screen, string> = {
 
 function back(): void {
   if (screen === "play") return void stopPlay();
+  if (screen === "make" && makeCtl.back()) return;
+  if (screen === "build" && makingCtl.back()) return;
   const up: Partial<Record<Screen, Screen>> = {
     refine: "games",
     approvals: viewChild ? "child" : "settings",
@@ -201,21 +203,30 @@ async function render(): Promise<void> {
   app.replaceChildren(
     home
       ? homeCtl.header()
-      : h(
-          "header",
-          {},
-          h("button", { onclick: back }, "← Back"),
-          svgEl(MARK_SVG, "logo mark"),
-          h("h1", {}, TITLES[screen]),
-          h("span", { id: "headgap", class: "gap" }),
-          buildBadge(),
-          bridge && h("span", { class: "badge", id: "devstatus" }, statusText()),
-          kid && h("span", { class: "badge" }, `${time.remainingMinutes} min left today`),
-          kid &&
-            state.children > 1 &&
-            h("span", { class: `badge whobadge ${state.child.colour}` }, state.child.name),
-          h("span", { class: `badge ${state.mode}` }, kid ? "Kid mode" : "Adult mode"),
-        ),
+      : screen === "make" || screen === "build"
+        ? h(
+            "header",
+            { class: "slim" },
+            h("span", { id: "headgap", class: "gap" }),
+            buildBadge(),
+            kid && h("span", { class: "badge" }, `${time.remainingMinutes} min left today`),
+            h("span", { class: `badge ${state.mode}` }, kid ? "Kid mode" : "Adult mode"),
+          )
+        : h(
+            "header",
+            {},
+            h("button", { onclick: back }, "← Back"),
+            svgEl(MARK_SVG, "logo mark"),
+            h("h1", {}, TITLES[screen]),
+            h("span", { id: "headgap", class: "gap" }),
+            buildBadge(),
+            bridge && h("span", { class: "badge", id: "devstatus" }, statusText()),
+            kid && h("span", { class: "badge" }, `${time.remainingMinutes} min left today`),
+            kid &&
+              state.children > 1 &&
+              h("span", { class: `badge whobadge ${state.child.colour}` }, state.child.name),
+            h("span", { class: `badge ${state.mode}` }, kid ? "Kid mode" : "Adult mode"),
+          ),
     ...(deviceStatus?.notices ?? []).map((n) => h("div", { class: "notice" }, n.text)),
     h("main", {}, body),
   );
@@ -298,7 +309,8 @@ function announceLevels(list: readonly BuildView[]): void {
     const before = seenLevels.get(b.id) ?? 0;
     if (now > before) {
       seenLevels.set(b.id, now);
-      if (before > 0 || now === 1) toast(`${b.title}: level ${now} is ready.`, true);
+      if ((before > 0 || now === 1) && screen !== "build")
+        toast(`${b.title}: level ${now} is ready.`, true);
     }
   }
 }
@@ -311,7 +323,7 @@ async function pollBuilds(): Promise<void> {
   for (const b of list) {
     const before = lastStates.get(b.id);
     if (before !== undefined && before !== b.state) {
-      if (b.state === "ready") toast(`${b.title} is ready to play!`, true);
+      if (b.state === "ready" && screen !== "build") toast(`${b.title} is ready to play!`, true);
       else if (b.state === "failed") toast(`${b.title} didn't work out.`);
       else if (b.state === "needs-approval" || (b.state === "held" && before !== "held"))
         toast(`${b.title} is waiting for a grown-up.`, true);
@@ -332,7 +344,7 @@ async function pollBuilds(): Promise<void> {
 /** The badge in the top bar: the build that is going, with its stage and how far it has got. */
 function buildBadge(): HTMLElement | undefined {
   const b = badgeBuild(builds);
-  if (!b || screen === "play") return undefined;
+  if (!b || screen === "play" || screen === "build") return undefined;
   const step = stepOf(b);
   return h(
     "button",
@@ -454,6 +466,12 @@ const makeCtl = createMake({
   go: (to) => go(to),
   render: () => render(),
   startBuild: (anyway) => startBuild(anyway),
+  back: () => back(),
+  tip: async () => {
+    if (state.mode !== "kid") return "";
+    const cur = await ask("child.current");
+    return kidTip(cur ? cur.child.levels : { scary: 0 });
+  },
   svg: svgEl,
   onScreen: () => screen === "make",
 });

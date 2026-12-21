@@ -6,6 +6,7 @@
 import type { BuildView } from "../src/protocol.ts";
 import { coverHue, makingProgress } from "../src/ui-logic.ts";
 import { h } from "./dom.ts";
+import { type Hint, hintRow } from "./hints.ts";
 
 export interface MakingDeps {
   readonly builds: () => readonly BuildView[];
@@ -34,11 +35,13 @@ export function artSvg(name: string): string {
 }
 
 export function createMaking(d: MakingDeps) {
-  const tile = (name: string, newest: boolean) =>
+  const tile = (name: string, newest: boolean, pic?: string) =>
     h(
       "div",
       { class: `arttile ${newest ? "newest" : ""}` },
-      d.svg(artSvg(name), "artpic"),
+      pic
+        ? h("span", { class: "artpic" }, h("img", { src: pic, alt: "" }))
+        : d.svg(artSvg(name), "artpic"),
       h("span", {}, name),
     );
 
@@ -85,7 +88,9 @@ export function createMaking(d: MakingDeps) {
     const gallery = h(
       "div",
       { class: "artgrid" },
-      ...art.slice(-8).map((n, i, all) => tile(n, i === all.length - 1 && !b.drawing)),
+      ...art
+        .slice(-8)
+        .map((n, i, all) => tile(n, i === all.length - 1 && !b.drawing, b.artPics?.[n])),
       b.drawing
         ? h(
             "div",
@@ -110,57 +115,44 @@ export function createMaking(d: MakingDeps) {
         ? gallery
         : h("p", { class: "muted" }, going ? "The pictures show up here as they are drawn." : ""),
     );
-    const actions = h("div", { class: "mkrow" });
-    for (const el of [
-      b.preview?.playable
-        ? h(
-            "button",
-            { class: "primary big", onclick: () => void d.playPartial(b) },
-            b.preview.levels === 1 ? "Play the first level now" : "Play what's ready",
-          )
-        : false,
-      b.state === "ready" && b.gameId
-        ? h(
-            "button",
-            { class: "primary big", onclick: () => void d.playMade(b.gameId!) },
-            "Play it!",
-          )
-        : false,
-      b.state === "failed"
-        ? h("button", { class: "primary", onclick: d.again }, "Try again")
-        : false,
-      h(
-        "button",
-        { onclick: () => void d.go("home") },
-        going ? "Play something while you wait" : "Back to the shelf",
-      ),
-      going && early
-        ? h(
-            "button",
-            {
-              onclick: async () => {
-                if (await d.stop(b)) d.again();
-              },
-            },
-            "Change my idea",
-          )
-        : false,
-      going
-        ? h(
-            "button",
-            {
-              onclick: async () => {
-                if (await d.stop(b)) void d.go("home");
-              },
-            },
-            "Stop making it",
-          )
-        : false,
-      b.state === "ready" || b.state === "failed"
-        ? h("button", { onclick: () => void d.clear(b) }, "Clear this")
-        : false,
-    ])
-      if (el instanceof HTMLElement) actions.append(el);
+    const hints: (Hint | false)[] = [];
+    if (going && early)
+      hints.push({ key: "B", text: "Change my idea", on: () => void changeIdea(b) });
+    else
+      hints.push({
+        key: "B",
+        text: going ? "Leave this screen" : "Back to the shelf",
+        on: () => void d.go("home"),
+      });
+    if (going) hints.push({ key: "X", text: "Stop making it", on: () => void stopIt(b) });
+    if (b.state === "ready" || b.state === "failed")
+      hints.push({ key: "X", text: "Clear this", on: () => void d.clear(b) });
+    if (b.preview?.playable)
+      hints.push({
+        key: "A",
+        text: b.preview.levels === 1 ? "Play the first level now" : "Play what's ready",
+        go: true,
+        dataKey: "next",
+        on: () => void d.playPartial(b),
+      });
+    else if (b.state === "ready" && b.gameId)
+      hints.push({
+        key: "A",
+        text: "Play it!",
+        go: true,
+        dataKey: "next",
+        on: () => void d.playMade(b.gameId!),
+      });
+    else if (b.state === "failed")
+      hints.push({ key: "A", text: "Try again", go: true, dataKey: "next", on: d.again });
+    else if (going)
+      hints.push({
+        key: "A",
+        text: "Play something while you wait",
+        go: true,
+        dataKey: "next",
+        on: () => void d.go("home"),
+      });
     return h(
       "div",
       { class: "mkscreen making" },
@@ -182,9 +174,26 @@ export function createMaking(d: MakingDeps) {
         h("div", { class: "bar" }, h("span", { style: `width:${Math.round(p.fraction * 100)}%` })),
         h("span", { class: "left" }, p.left || (going ? b.stage : "")),
       ),
-      actions,
+      hintRow("", ...hints),
     );
   }
 
-  return { screen };
+  async function changeIdea(b: BuildView): Promise<void> {
+    if (await d.stop(b)) d.again();
+  }
+  async function stopIt(b: BuildView): Promise<void> {
+    if (await d.stop(b)) void d.go("home");
+  }
+
+  /** B on this screen: change the idea while it is early, else leave. True when it acted here. */
+  function back(): boolean {
+    const b = d.builds().find((x) => x.id === d.buildId());
+    if (b && b.state === "running" && (!b.phase || b.phase === "foundation")) {
+      void changeIdea(b);
+      return true;
+    }
+    return false;
+  }
+
+  return { screen, back };
 }

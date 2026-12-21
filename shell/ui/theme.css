@@ -543,6 +543,12 @@ header.bar3d {
   gap: 12px;
   position: relative;
 }
+.mktitle {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+}
 .mktitle h2 {
   font: 600 38px var(--display);
   margin: 0;
@@ -585,53 +591,61 @@ header.bar3d {
   perspective: 1100px;
 }
 .dimcard {
+  position: relative;
   width: 420px;
-  height: 150px;
+  height: 170px;
+  padding: 0;
+  overflow: hidden;
   border-radius: 24px;
-  border: none;
+  border: 3px solid transparent;
   background: var(--panel-2);
-  display: grid;
-  grid-template-columns: 150px 1fr;
-  grid-template-rows: 1fr auto;
-  align-items: center;
   text-align: left;
-  padding: 20px 24px;
-  transform: translateZ(-30px) rotateY(var(--tilt, 8deg));
+  transform: translateZ(-40px) rotateY(var(--tilt, 9deg));
   transition:
     transform 0.3s var(--ease),
     box-shadow 0.3s var(--ease);
 }
 .dimcard:nth-child(2) {
-  --tilt: -8deg;
+  --tilt: -9deg;
 }
-.dimcard .illus {
-  grid-row: 1 / 3;
-}
-.dimcard .illus svg {
-  width: 130px;
-  height: 76px;
+.dimcard .scene,
+.dimcard .scene svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 .dimcard .big3 {
-  font: 700 52px var(--display);
-  align-self: end;
+  position: absolute;
+  left: 22px;
+  bottom: 52px;
+  font: 700 60px var(--display);
+  color: #fff;
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.55);
 }
 .dimcard .pillnote {
-  align-self: start;
-  justify-self: start;
-  background: var(--panel);
+  position: absolute;
+  left: 22px;
+  bottom: 16px;
+  background: rgba(14, 18, 32, 0.78);
   border-radius: 999px;
   padding: 4px 14px;
   font-size: 14px;
-  color: var(--soft);
+  font-weight: 700;
+  color: #fff;
 }
 .dimcard.picked {
-  transform: translateZ(50px) rotateY(calc(var(--tilt) * -1.2));
-  box-shadow: var(--ring);
-  background: var(--panel-3);
+  transform: translateZ(60px) rotateY(calc(var(--tilt) * -0.5));
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 6px var(--accent),
+    0 26px 50px rgba(0, 0, 0, 0.55);
 }
 .dimcard:focus {
-  outline: 3px solid var(--accent);
-  outline-offset: 3px;
+  outline: 3px solid var(--text);
+  outline-offset: 4px;
 }
 .mklabel {
   margin: 4px 0 -4px;
@@ -973,4 +987,75 @@ header.bar3d {
 }
 header h1 {
   white-space: nowrap;
+}
+
+header.slim {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 40px 0;
+  min-height: 0;
+}
+header.slim .gap {
+  flex: 1;
+}
+main:has(.mkscreen) {
+  display: flex;
+  flex-direction: column;
+  padding-top: 8px;
+}
+.mkscreen {
+  flex: 1;
+}
+.mkfoot {
+  margin-top: auto;
+  padding-top: 10px;
+}
+.hintbar {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+}
+button.hintbtn {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 999px;
+  padding: 6px 10px;
+  color: var(--soft);
+  font-size: 16px;
+}
+button.hintbtn.go {
+  color: var(--text);
+}
+button.hintbtn.go .k {
+  background: var(--accent);
+  color: #0e1220;
+}
+button.hintbtn:disabled {
+  opacity: 0.45;
+}
+button.hintbtn:focus {
+  outline: 3px solid var(--accent);
+}
+.planside .costbox .segs button {
+  padding: 6px 14px;
+  font-size: 15px;
+}
+.planside .costbox .mkrow {
+  margin-top: 4px;
+}
+.planside .costbox .mkrow button {
+  padding: 6px 12px;
+  font-size: 14px;
+}
+.arttile .artpic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.arttile span:last-child {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
 }

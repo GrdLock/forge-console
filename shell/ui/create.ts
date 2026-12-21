@@ -14,6 +14,7 @@ import { STYLE_CHOICES, typesFor } from "../src/game-types.ts";
 import { minutesText, planAdvice } from "../src/ui-logic.ts";
 import { faceSvg } from "./cover.ts";
 import { h, hideToast } from "./dom.ts";
+import { type Hint, hintRow } from "./hints.ts";
 
 type Ask = <T extends RequestType>(
   type: T,
@@ -46,6 +47,10 @@ export interface CreateDeps {
   readonly heroId: () => string | undefined;
   readonly drawHero: () => void;
   readonly go: (to: "make" | "settings") => Promise<void>;
+  /** B: one step back, or out of the flow when there is none. */
+  readonly back: () => void;
+  /** The line under the plan in kid mode (worded to the child's levels); none for adults. */
+  readonly tip: () => Promise<string>;
   readonly render: () => Promise<void>;
   readonly startBuild: (anyway?: boolean) => Promise<void>;
   readonly svg: (markup: string, cls: string) => HTMLElement;
@@ -70,9 +75,10 @@ const EXAMPLES = [
 
 const STEPS = ["Type", "Style", "Your idea", "Questions"] as const;
 
-const ILLUSTRATION: Record<"2d" | "3d", string> = {
-  "2d": '<svg viewBox="0 0 120 70"><rect width="120" height="70" rx="10" fill="#26345a"/><circle cx="92" cy="18" r="9" fill="#ffd84d"/><path d="M0 52 Q30 34 60 50 T120 46 V70 H0Z" fill="#5be3a1"/><circle cx="36" cy="40" r="8" fill="#fb8328"/></svg>',
-  "3d": '<svg viewBox="0 0 120 70"><rect width="120" height="70" rx="10" fill="#1d2748"/><path d="M0 70 L40 34 H80 L120 70Z" fill="#33406b"/><path d="M60 34 V70" stroke="#fb8328" stroke-width="3" stroke-dasharray="6 5"/><rect x="48" y="44" width="24" height="14" rx="4" fill="#fb8328"/></svg>',
+/** Full-bleed scenes for the 2D and 3D cards. */
+const SCENE: Record<"2d" | "3d", string> = {
+  "2d": '<svg viewBox="0 0 420 190" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="s2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa9e6"/><stop offset="1" stop-color="#bfe6ff"/></linearGradient></defs><rect width="420" height="190" fill="url(#s2)"/><circle cx="340" cy="46" r="26" fill="#ffe07a"/><ellipse cx="90" cy="44" rx="36" ry="11" fill="#fff" opacity=".8"/><ellipse cx="230" cy="70" rx="30" ry="9" fill="#fff" opacity=".7"/><rect x="120" y="108" width="84" height="14" rx="6" fill="#8a5a2b"/><rect x="250" y="84" width="84" height="14" rx="6" fill="#8a5a2b"/><rect y="150" width="420" height="40" fill="#4fae5c"/><rect y="170" width="420" height="20" fill="#6b4a2a"/><circle cx="60" cy="140" r="14" fill="#fb8328"/><circle cx="55" cy="137" r="2.5" fill="#0e1220"/><circle cx="65" cy="137" r="2.5" fill="#0e1220"/></svg>',
+  "3d": '<svg viewBox="0 0 420 190" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="s3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2550"/><stop offset="1" stop-color="#e98ab0"/></linearGradient></defs><rect width="420" height="190" fill="url(#s3)"/><circle cx="210" cy="86" r="30" fill="#ffd36a" opacity=".9"/><rect y="92" width="420" height="98" fill="#2a3566"/><path d="M-40 190 L196 92 H224 L460 190Z" fill="#454d7a"/><path d="M210 94 V190" stroke="#f4f6fb" stroke-width="4" stroke-dasharray="14 12" opacity=".8"/><path d="M180 140 L240 140 L252 190 L168 190Z" fill="#fb8328" opacity=".0"/><g transform="translate(250 120)"><path d="M0 0 L36 -10 L72 0 L36 10Z" fill="#ffb26b"/><path d="M0 0 L36 10 L36 52 L0 42Z" fill="#fb8328"/><path d="M72 0 L36 10 L36 52 L72 42Z" fill="#c9610f"/></g></svg>',
 };
 
 /** Appends the children that are elements, skipping `false`. */
@@ -102,19 +108,20 @@ export function createMake(d: CreateDeps) {
     );
   }
 
-  function footer(tip: string, ...buttons: (HTMLElement | false)[]): HTMLElement {
+  /** The title row: the screen's title (and what was picked) with the stepper at its right. */
+  function titleRow(title: string, at: number, sub?: string): HTMLElement {
     return h(
       "div",
-      { class: "mkfoot" },
-      h("span", { class: "tip" }, tip),
-      h("span", { class: "grow" }),
-      ...buttons,
+      { class: "mktitle" },
+      h("div", {}, h("h2", {}, title), sub ? h("p", {}, sub) : false),
+      stepper(at),
     );
   }
 
-  function titleBar(title: string, sub?: string): HTMLElement {
-    return h("div", { class: "mktitle" }, h("h2", {}, title), sub ? h("p", {}, sub) : false);
-  }
+  const stepTo = (step: Flow["step"]) => () => {
+    flow.step = step;
+    void d.render();
+  };
 
   async function typeStep(): Promise<HTMLElement> {
     if (!flow.allowed) {
@@ -135,7 +142,7 @@ export function createMake(d: CreateDeps) {
             void d.render();
           },
         },
-        d.svg(ILLUSTRATION[dim], "illus"),
+        d.svg(SCENE[dim], "scene"),
         h("span", { class: "big3" }, dim === "2d" ? "2D" : "3D"),
         h("span", { class: "pillnote" }, pill),
       );
@@ -145,7 +152,9 @@ export function createMake(d: CreateDeps) {
         {
           class: `genre ${flow.type === t.id ? "picked" : ""} ${t.dot ? "" : "other"}`,
           "data-key": `genre-${t.id}`,
+          // A on the picked kind goes on, as "A Next" says
           onclick: () => {
+            if (flow.type === t.id) return stepTo("style")();
             flow.type = t.id;
             void d.render();
           },
@@ -157,8 +166,7 @@ export function createMake(d: CreateDeps) {
     return h(
       "div",
       { class: "mkscreen" },
-      titleBar("What kind of game?"),
-      stepper(0),
+      titleRow("What kind of game?", 0),
       h(
         "div",
         { class: "dimrow" },
@@ -167,21 +175,17 @@ export function createMake(d: CreateDeps) {
       ),
       h("p", { class: "mklabel" }, `${flow.dim === "2d" ? "2D" : "3D"} GAME TYPES`),
       h("div", { class: "genres" }, ...chips),
-      footer(
+      hintRow(
         "Pick 2D or 3D, then a game type. “Something else” is for a game of your very own.",
-        h(
-          "button",
-          {
-            class: "primary big",
-            disabled: !flow.type,
-            onclick: () => {
-              if (!flow.type) return;
-              flow.step = "style";
-              void d.render();
-            },
-          },
-          "Next",
-        ),
+        { key: "B", text: "Back", on: d.back },
+        {
+          key: "A",
+          text: flow.type ? "Next" : "Pick a game type",
+          go: true,
+          disabled: !flow.type,
+          dataKey: "next",
+          on: () => flow.type && stepTo("style")(),
+        },
       ),
     );
   }
@@ -190,8 +194,7 @@ export function createMake(d: CreateDeps) {
     return h(
       "div",
       { class: "mkscreen" },
-      titleBar("What should it look like?"),
-      stepper(1),
+      titleRow("What should it look like?", 1),
       h(
         "div",
         { class: "stylegrid" },
@@ -202,6 +205,7 @@ export function createMake(d: CreateDeps) {
               class: `stylechip ${flow.style === s.id ? "picked" : ""}`,
               "data-key": `style-${s.id}`,
               onclick: () => {
+                if (flow.style === s.id) return stepTo("idea")();
                 flow.style = s.id;
                 void d.render();
               },
@@ -211,29 +215,10 @@ export function createMake(d: CreateDeps) {
           ),
         ),
       ),
-      footer(
+      hintRow(
         "Not sure? “Pick from my idea” lets Forge choose a look that fits.",
-        h(
-          "button",
-          {
-            onclick: () => {
-              flow.step = "type";
-              void d.render();
-            },
-          },
-          "Back",
-        ),
-        h(
-          "button",
-          {
-            class: "primary big",
-            onclick: () => {
-              flow.step = "idea";
-              void d.render();
-            },
-          },
-          "Next",
-        ),
+        { key: "B", text: "Back", on: stepTo("type") },
+        { key: "A", text: "Next", go: true, dataKey: "next", on: stepTo("idea") },
       ),
     );
   }
@@ -259,8 +244,7 @@ export function createMake(d: CreateDeps) {
     return h(
       "div",
       { class: "mkscreen" },
-      titleBar("Tell me your idea"),
-      stepper(2),
+      titleRow("Tell me your idea", 2),
       h(
         "p",
         { class: "muted" },
@@ -276,20 +260,11 @@ export function createMake(d: CreateDeps) {
       ),
       d.heroLine(),
       status,
-      footer(
+      hintRow(
         "",
-        h(
-          "button",
-          {
-            onclick: () => {
-              flow.step = "style";
-              void d.render();
-            },
-          },
-          "Back",
-        ),
-        h("button", { onclick: d.drawHero }, d.hasHero() ? "Pick another hero" : "Draw your hero"),
-        h("button", { class: "primary big", onclick: () => void next() }, "Next"),
+        { key: "B", text: "Back", on: stepTo("style") },
+        { key: "Y", text: d.hasHero() ? "Pick another hero" : "Draw your hero", on: d.drawHero },
+        { key: "A", text: "Next", go: true, dataKey: "next", on: () => void next() },
       ),
     );
   }
@@ -418,106 +393,106 @@ export function createMake(d: CreateDeps) {
       }),
     );
     const right = h("div", { class: "planside" }, planCard(m));
-    const foot = h("div", { class: "mkrow" });
-    right.append(foot);
-    const again = h(
-      "button",
-      {
-        onclick: () => {
-          d.setMaking(undefined);
-          flow.step = "idea";
-          void d.go("make");
-        },
-      },
-      "Change something",
-    );
-    const root = h(
-      "div",
-      { class: "mkscreen ask" },
-      titleBar("A few quick questions", sub),
-      stepper(3),
-      h("div", { class: "askcols" }, left, right),
-    );
+    const change = () => {
+      d.setMaking(undefined);
+      flow.step = "idea";
+      void d.go("make");
+    };
     const plan = m.plan;
     const unanswered = qs.length > m.answers.length;
-    if (!plan) {
-      put(
-        foot,
-        again,
-        unanswered && !m.designing
-          ? h("button", { onclick: () => void designIt() }, "Skip the rest")
-          : false,
-      );
-      return root;
+    const skip: Hint | false =
+      !plan && unanswered && !m.designing
+        ? { key: "Y", text: "Skip the rest", on: () => void designIt() }
+        : false;
+    let make: Hint | false = false;
+    if (plan) {
+      if (!d.isAdult())
+        make = {
+          key: "A",
+          text: "Make it!",
+          go: true,
+          dataKey: "next",
+          on: () => void d.startBuild(),
+        };
+      else {
+        const est = await d.ask("make.estimate", {
+          designId: plan.designId,
+          ...(m.profile ? { profile: m.profile } : {}),
+        });
+        if (est) {
+          m.profile = est.profile;
+          const advice = planAdvice(est);
+          const seg = (p: BuildProfile, label: string) =>
+            h(
+              "button",
+              {
+                class: `seg ${est.profile === p ? "on" : ""}`,
+                "data-key": `seg-${p}`,
+                onclick: () => ((m.profile = p), void d.render()),
+              },
+              label,
+            );
+          right.append(
+            h(
+              "div",
+              { class: "costbox" },
+              h(
+                "div",
+                { class: "segs" },
+                seg("quick", "Quick"),
+                seg("standard", "Standard"),
+                seg("deep", "Deep"),
+              ),
+              h("p", { class: "range" }, advice.range),
+              advice.unmeasured ? h("p", { class: "muted" }, advice.unmeasured) : false,
+              h("p", { class: "muted" }, advice.limit),
+              advice.warning ? h("p", { class: "warn" }, advice.warning) : false,
+              advice.covered
+                ? false
+                : h(
+                    "div",
+                    { class: "mkrow" },
+                    est.profile !== "quick"
+                      ? h(
+                          "button",
+                          { onclick: () => ((m.profile = "quick"), void d.render()) },
+                          "Use Quick",
+                        )
+                      : false,
+                    h("button", { onclick: () => void d.go("settings") }, "Change the limit"),
+                  ),
+            ),
+          );
+          make = advice.covered
+            ? {
+                key: "A",
+                text: "Make it!",
+                go: true,
+                dataKey: "next",
+                on: () => void d.startBuild(),
+              }
+            : {
+                key: "A",
+                text: "Build it anyway (this once)",
+                go: true,
+                dataKey: "next",
+                on: () => void d.startBuild(true),
+              };
+        }
+      }
     }
-    if (!d.isAdult()) {
-      put(
-        foot,
-        again,
-        h("button", { class: "primary big", onclick: () => void d.startBuild() }, "Make it!"),
-      );
-      return root;
-    }
-    const est = await d.ask("make.estimate", {
-      designId: plan.designId,
-      ...(m.profile ? { profile: m.profile } : {}),
-    });
-    if (!est) {
-      put(foot, again);
-      return root;
-    }
-    m.profile = est.profile;
-    const advice = planAdvice(est);
-    const seg = (p: BuildProfile, label: string) =>
-      h(
-        "button",
-        {
-          class: `seg ${est.profile === p ? "on" : ""}`,
-          "data-key": `seg-${p}`,
-          onclick: () => ((m.profile = p), void d.render()),
-        },
-        label,
-      );
-    right.insertBefore(
-      h(
-        "div",
-        { class: "costbox" },
-        h(
-          "div",
-          { class: "segs" },
-          seg("quick", "Quick"),
-          seg("standard", "Standard"),
-          seg("deep", "Deep"),
-        ),
-        h("p", { class: "range" }, advice.range),
-        advice.unmeasured ? h("p", { class: "muted" }, advice.unmeasured) : false,
-        h("p", { class: "muted" }, advice.limit),
-        advice.warning ? h("p", { class: "warn" }, advice.warning) : false,
+    return h(
+      "div",
+      { class: "mkscreen ask" },
+      titleRow("A few quick questions", 3, sub),
+      h("div", { class: "askcols" }, left, right),
+      hintRow(
+        d.isAdult() ? "" : await d.tip(),
+        { key: "B", text: "Change something", on: change },
+        skip,
+        make,
       ),
-      foot,
     );
-    if (advice.covered) {
-      put(
-        foot,
-        again,
-        h("button", { class: "primary big", onclick: () => void d.startBuild() }, "Make it!"),
-      );
-    } else {
-      put(
-        foot,
-        again,
-        h(
-          "button",
-          { class: "primary", onclick: () => void d.startBuild(true) },
-          "Build it anyway (this once)",
-        ),
-        est.profile !== "quick"
-          ? h("button", { onclick: () => ((m.profile = "quick"), void d.render()) }, "Use Quick")
-          : false,
-        h("button", { onclick: () => void d.go("settings") }, "Change the limit"),
-      );
-    }
-    return root;
   }
 
   function answer(m: Making, q: { question: string }, option: string): void {
@@ -550,5 +525,20 @@ export function createMake(d: CreateDeps) {
     void d.go("make");
   }
 
-  return { make, reset, spoken };
+  /** B on a creation screen: one step back; false when it is the first and the launcher takes over. */
+  function back(): boolean {
+    if (d.getMaking()) {
+      d.setMaking(undefined);
+      flow.step = "idea";
+      void d.render();
+      return true;
+    }
+    if (flow.step === "idea") flow.step = "style";
+    else if (flow.step === "style") flow.step = "type";
+    else return false;
+    void d.render();
+    return true;
+  }
+
+  return { make, reset, spoken, back };
 }
