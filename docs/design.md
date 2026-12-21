@@ -166,6 +166,7 @@ Kid mode is protected in layers, so one missed filter doesn't let something thro
 - Every game's text and art is checked before it can be played
 - No web browser, no chat with other people, no in-game purchases
 - Emulator games and Android apps appear only after an adult approves them
+- A kid never sees money, limits or profiles: the plan screen shows only "about N minutes", and a kid's build that would go over the month's limit waits for an adult instead of starting
 
 From adult mode you can see what was asked for and made, change filter strictness, and set time limits. Product certifications (FCC, CPSIA, COPPA) are aimed at devices that are sold, so this personal build leaves them out.
 

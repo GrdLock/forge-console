@@ -661,9 +661,9 @@ async function planScreen(m: Making, plan: NonNullable<Making["plan"]>): Promise
       pick("deep", "Deep"),
     ),
     h("p", { class: "range" }, advice.range),
-    advice.unmeasured && h("p", { class: "muted" }, advice.unmeasured),
+    advice.unmeasured ? h("p", { class: "muted" }, advice.unmeasured) : null,
     h("p", { class: "muted" }, advice.limit),
-    advice.warning && h("p", { class: "warn" }, advice.warning),
+    advice.warning ? h("p", { class: "warn" }, advice.warning) : null,
   );
   if (advice.covered) {
     row.append(h("button", { class: "primary big", onclick: () => void startBuild() }, "Build it"));
