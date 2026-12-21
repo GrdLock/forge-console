@@ -76,7 +76,16 @@ write("forge-game.json", {
   data,
   assets: {},
   save: { maxBytes: 4096 },
-  content: { scary: 0, violence: 1 },
+  content: {
+    scary: 0,
+    violence: 1,
+    jumpScares: 0,
+    cartoonViolence: 1,
+    realisticViolence: 0,
+    blood: 0,
+    darkThemes: 0,
+    language: 0,
+  },
   ...(old.madeIn ? { madeIn: old.madeIn } : {}),
 });
 mkdirSync(join(root, "src"), { recursive: true });

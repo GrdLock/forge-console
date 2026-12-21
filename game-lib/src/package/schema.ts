@@ -55,6 +55,16 @@ export const manifestSchema = z
         violence: z.number().int().min(0).max(3),
         /** Sudden frights (session 13c): 0 none to 3 many. */
         jumpScares: z.number().int().min(0).max(3).optional(),
+        /**
+         * Session 18: the other axes of the per-child content levels, 0 to 3. A game made from
+         * now on declares all of them (the maker checks); an older game may leave them out and
+         * the shell then reads the missing ones as the strongest (adult only).
+         */
+        cartoonViolence: z.number().int().min(0).max(3).optional(),
+        realisticViolence: z.number().int().min(0).max(3).optional(),
+        blood: z.number().int().min(0).max(3).optional(),
+        darkThemes: z.number().int().min(0).max(3).optional(),
+        language: z.number().int().min(0).max(3).optional(),
         /** The game's gentle setting: its levels when played gently (kid mode always plays so). */
         gentle: z
           .object({

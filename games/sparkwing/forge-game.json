@@ -465,6 +465,12 @@
   },
   "content": {
     "scary": 0,
-    "violence": 2
+    "violence": 2,
+    "jumpScares": 0,
+    "cartoonViolence": 2,
+    "realisticViolence": 1,
+    "blood": 0,
+    "darkThemes": 1,
+    "language": 0
   }
 }

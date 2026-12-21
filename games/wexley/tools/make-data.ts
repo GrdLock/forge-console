@@ -307,6 +307,16 @@ await write("forge-game.json", {
   data,
   assets,
   save: { maxBytes: 4096 },
-  content: { scary: 3, violence: 1, jumpScares: 2, gentle: { scary: 2, jumpScares: 0 } },
+  content: {
+    scary: 3,
+    violence: 1,
+    jumpScares: 2,
+    cartoonViolence: 0,
+    realisticViolence: 1,
+    blood: 0,
+    darkThemes: 2,
+    language: 0,
+    gentle: { scary: 2, jumpScares: 0 },
+  },
 });
 console.log(`wexley: ${NIGHTS.length} night(s), ${Object.keys(assets).length} assets`);

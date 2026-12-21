@@ -106,7 +106,16 @@ write("forge-game.json", {
   ),
   save: { maxBytes: 4096 },
   // realistic machines fight; nobody is shown hurt (crews bail out and row away)
-  content: { scary: 0, violence: 2 },
+  content: {
+    scary: 0,
+    violence: 2,
+    jumpScares: 0,
+    cartoonViolence: 2,
+    realisticViolence: 1,
+    blood: 0,
+    darkThemes: 1,
+    language: 0,
+  },
   ...(old.madeIn ? { madeIn: old.madeIn } : {}),
 });
 mkdirSync(join(root, "src"), { recursive: true });
