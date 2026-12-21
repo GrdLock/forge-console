@@ -2247,7 +2247,7 @@ function childExtras(c: ChildProfile, count: number): HTMLElement[] {
     placeholder: "Player PIN (4 to 8 digits)",
     maxlength: "8",
   });
-  return [
+  const items: (HTMLElement | false)[] = [
     h("h3", {}, "Player PIN"),
     h(
       "p",
@@ -2307,7 +2307,8 @@ function childExtras(c: ChildProfile, count: number): HTMLElement[] {
           `Remove ${c.name}`,
         ),
       ),
-  ].filter((x): x is HTMLElement => x !== false);
+  ];
+  return items.filter((x): x is HTMLElement => x !== false);
 }
 
 /** Kid mode: choose who is playing. A child with a player PIN needs it; others need a grown-up. */

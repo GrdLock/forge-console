@@ -120,7 +120,8 @@ Each mode is its own profile with its own games and settings. Leaving kid mode a
 | Emulator and Android | Everything | Only games and apps an adult has approved |
 | Sharing | Anything | Off, or to approved devices only |
 | Settings and dev tools | Full access: Wi-Fi, terminal, file transfer, AI accounts | Hidden |
-| Time limits | None | Daily limits set in adult mode |
+| Time limits | None | A daily limit per child, set in adult mode |
+| Content levels | None | Seven levels per child (scary, sudden frights, cartoon fighting, realistic fighting, blood, dark themes, language), set from an age preset and changed by an adult; strict unless raised |
 | Activity history | Private | Adult can see what was asked for and made |
 
 Each mode is a separate Linux user with its own folder, so kid mode can't reach adult games or settings. The PIN, the settings, the approved lists and the AI keys sit behind a small root helper (the guard), which switches to adult mode only for the right PIN. Built and proved in the VMs in session 9b: see [os-image.md](os-image.md).
@@ -155,6 +156,10 @@ AI accounts are covered in [ai-providers.md](ai-providers.md).
 ### Running costs
 
 Cloud AI costs a little every time a game is made or changed; for one household likely a few dollars to a few tens of dollars a month (approximate). Use a monthly spending cap and cache the game kit's docs in each request. The 20-request benchmark compares cost per game across models; the cheapest model that passes wins.
+
+### Children and content levels (session 18)
+
+Kid mode serves up to six children, each with their own profile in the guard: an age preset (Strict 4 to 6, 7 to 9, 10 to 12, 13 and over), seven content levels, a daily limit, an optional player PIN, their own approved lists, history, saves, games and builds. An adult hands the device to a child; from kid mode a child can change who is playing only with that child's own player PIN. Levels run 0 to 3 on each axis and no setting can pass the hard limits (blood is always off; scary 2, sudden frights 2, cartoon fighting 2, realistic fighting 1, dark themes 2, language 1). Every game declares all seven axes in its manifest and is shown to a child only when an adult approved it for that child and it fits their levels; an unrated old game can't be given to a child. The AI is told the active child's levels and an age band, never a name. Details and the decisions are in [plans/session-18.md](plans/session-18.md).
 
 ## Kid mode safety
 

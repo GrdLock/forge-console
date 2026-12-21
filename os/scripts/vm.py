@@ -469,6 +469,21 @@ def test_boot(target: str) -> None:
         ]
         expect(outside == [], f"nothing listens on the network (found: {outside})")
         expect(vm.sh("pidof cupsd sshd telnetd dropbear")[0] != 0, "no print or login server runs")
+
+        print(" 6. a second child, with lists of their own")
+        first = adult({"type": "children.list"})["data"]["children"][0]["id"]
+        saved = adult({"type": "children.save", "child": {"name": "Second", "colour": "blue", "preset": "age10", "levels": AGE10, "dailyMinutes": 30}})
+        second = next(c["id"] for c in saved["data"]["children"] if c["name"] == "Second")
+        expect(adult({"type": "approvals.set", "kind": "roms", "id": OTHER_ROM_ID, "approved": True, "childId": second}).get("ok") is True, "the adult approves the other ROM for the second child only")
+        expect(adult({"type": "approvals.get", "kind": "roms", "childId": first}).get("data", {}).get("ids") == [ROM_ID], "the first child's list is unchanged")
+        expect(vm.names("/data/forge/kid-roms/nes") == ["Wall Test.nes"], "and the kid ROM folder still follows the first child")
+        expect(adult({"type": "mode.enterKid", "childId": second}).get("ok") is True, "the adult hands the device to the second child")
+        vm.wait_until("the kid session", lambda: session_up("kid"), 240 * scale)
+        expect(kid({"type": "children.current"}).get("data", {}).get("child", {}).get("id") == second, "the kid's session is the second child's")
+        expect(vm.names("/data/forge/kid-roms/nes") == ["Not Approved.nes"], "the kid ROM folder follows: only the second child's ROM")
+        expect(kid({"type": "games.approved"}).get("data") == {"ids": []}, "the second child has none of the first child's games")
+        expect(kid({"type": "children.switch", "id": first, "pin": "1234"}).get("ok") is False, "and can't become the first child without that child's own PIN")
+        expect(session_up("kid") and vm.app_users() == {"forge-kid"}, "the device stays in kid mode as the second child")
         failed = vm.ok("systemctl --failed --no-pager --no-legend --plain | awk '{print $1}'").split()
         expect(failed == [], f"no system service failed (found: {failed})")
         time.sleep(10 if slow(target) else 3)
@@ -573,6 +588,13 @@ def test_update(target: str, bundles: Path) -> None:
 # --- test: the wall around kid mode -------------------------------------------------------------
 # Made-up values. The key only has to be recognisable when it turns up somewhere it shouldn't.
 PIN = "4821"
+# Stored games as the adult's session writes them (session 18: the guard reads the levels from them).
+APPROVED_TEXT = "APPROVED-GAME-TEXT"
+STORED_APPROVED = json.dumps({"secret": APPROVED_TEXT, "head": 0, "versions": [{}]})
+LOUD_AXES = {"scary": 3, "violence": 1, "jumpScares": 3, "cartoonViolence": 1, "realisticViolence": 1, "blood": 0, "darkThemes": 2, "language": 0}
+STORED_LOUD = json.dumps({"secret": "LOUD-GAME-TEXT", "head": 0, "versions": [{"kind": "package", "bundle": {"manifest": {"content": LOUD_AXES}}}]})
+AGE10 = {"scary": 2, "jumpScares": 1, "cartoonViolence": 2, "realisticViolence": 1, "blood": 0, "darkThemes": 2, "language": 1}
+STRICT_LEVELS = {"scary": 1, "jumpScares": 0, "cartoonViolence": 1, "realisticViolence": 0, "blood": 0, "darkThemes": 0, "language": 0}
 FAKE_KEY = "sk-test-forge-wall-0123456789"
 ROM_ID = "nes/Wall Test.nes"
 OTHER_ROM_ID = "nes/Not Approved.nes"
@@ -664,10 +686,11 @@ def test_wall(target: str) -> None:
         expect(adult({"type": "settings.save", "settings": {**adult({"type": "settings.get"})["data"], "kidDailyMinutes": 45}}).get("ok") is True, "and a time limit")
 
         # Two adult games, one approved for kids. Written the way the adult's session stores them.
-        games = {"games/wall-approved": "APPROVED-GAME-TEXT", "games/wall-private": "PRIVATE-GAME-TEXT"}
+        games = {"games/wall-approved": STORED_APPROVED, "games/wall-private": "PRIVATE-GAME-TEXT", "games/wall-loud": STORED_LOUD}
         store = "/data/forge/adult/store/adult.json"
         vm.ok(f"printf %s {shlex.quote(json.dumps(games))} > {store} && chown forge-adult:forge-adult {store} && chmod 600 {store}")
-        expect(adult({"type": "approvals.set", "kind": "games", "id": "wall-approved", "approved": True}).get("ok") is True, "approves one of two games")
+        expect(adult({"type": "approvals.set", "kind": "games", "id": "wall-approved", "approved": True}).get("ok") is True, "approves one of three games")
+        expect(adult({"type": "approvals.set", "kind": "games", "id": "wall-loud", "approved": True}).get("ok") is True, "and a loud one (scary 3) too")
 
         vm.wait_until("the VM's network", lambda: vm.try_sh("ip route | grep -q default", 5) == (0, ""), 90)
         roms = "/data/forge/roms/nes"
@@ -737,9 +760,28 @@ def test_wall(target: str) -> None:
         ]
         for request in adult_only:
             expect(refused(kid(request)), f"the kid's socket refuses {request['type']}")
-        expect(kid({"type": "game.approved", "id": "wall-approved"}).get("data") == {"game": "APPROVED-GAME-TEXT"}, "the kid's session gets the approved adult game")
-        expect(kid({"type": "game.approved", "id": "wall-private"}).get("data") == {"game": None}, "and not the other one")
+        expect(kid({"type": "game.approved", "id": "wall-approved"}).get("data", {}).get("game") == STORED_APPROVED, "the kid's session gets the approved adult game that fits its levels")
+        expect(kid({"type": "game.approved", "id": "wall-private"}).get("data") == {"game": None}, "and not the unapproved one")
+        expect(kid({"type": "game.approved", "id": "wall-loud"}).get("data") == {"game": None}, "and not an approved game past its levels")
         expect(kid({"type": "games.approved"}).get("data") == {"ids": ["wall-approved"]}, "and is told of no other")
+
+        # Children (session 18): the kid's socket can see who can play, and nothing of the others' settings.
+        pick = kid({"type": "children.pick"})
+        keys_ok = all(set(c) <= {"id", "name", "colour", "current", "canPick"} for c in pick.get("data", {}).get("children", []))
+        expect(pick.get("ok") is True and keys_ok, "the kid's session gets the picker: names and colours, no levels or PINs")
+        for request in (
+            {"type": "children.list"},
+            {"type": "children.save", "child": {"name": "X", "colour": "blue", "preset": "age13", "levels": AGE10, "dailyMinutes": 600}},
+            {"type": "children.remove", "id": "nobody"},
+            {"type": "children.setPin", "id": "nobody", "pin": "1234"},
+            {"type": "approvals.get", "kind": "games", "childId": "nobody"},
+            {"type": "history.list", "childId": "nobody"},
+            {"type": "mode.enterKid", "childId": "nobody"},
+        ):
+            expect(refused(kid(request)) or kid(request).get("ok") is False, f"the kid's socket can't do {request['type']} for a child")
+        current = kid({"type": "children.current"}).get("data", {}).get("child", {})
+        expect(current.get("levels") == STRICT_LEVELS, f"the kid's own levels are Strict until an adult raises them ({current.get('levels')})")
+        expect(kid({"type": "children.switch", "id": "nobody", "pin": "0000"}).get("ok") is False, "a switch to a child who isn't there is refused")
         expect(vm.names("/data/forge/kid-roms/nes") == ["Wall Test.nes"], "the kid's ROM folder is unchanged")
 
         # The AI service: its own user, the only one with a network, and no way to the data.
