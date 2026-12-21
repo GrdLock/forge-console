@@ -6,6 +6,7 @@
 import OpenAI from "openai";
 import type { ChatMessage, ChatRequest, ChatResponse, Provider, StopReason } from "./types.ts";
 import { ProviderDownError, scrubSecrets } from "./types.ts";
+import { INVALID_JSON, lenientJson } from "./lenient-json.ts";
 
 export interface OpenAiCompatibleOptions {
   readonly id: "openai" | "xai" | "ollama" | "home-pc";
@@ -117,6 +118,11 @@ export function openAiCompatibleProvider(options: OpenAiCompatibleOptions): Prov
               function: { name: t.name, description: t.description, parameters: t.inputSchema },
             })),
             tool_choice: "auto",
+            // Ollama (and the home PC's helper in front of it) turns a thinking model's thinking
+            // off with "none"; a small local model can spend a minute thinking before each call
+            ...(req.think === false && (options.id === "ollama" || options.id === "home-pc")
+              ? { reasoning_effort: "none" as OpenAI.ReasoningEffort }
+              : {}),
           },
           req.signal ? { signal: req.signal } : {},
         );
@@ -127,12 +133,8 @@ export function openAiCompatibleProvider(options: OpenAiCompatibleOptions): Prov
       const msg = choice?.message;
       const toolCalls = (msg?.tool_calls ?? []).flatMap((c) => {
         if (c.type !== "function") return [];
-        let input: unknown;
-        try {
-          input = JSON.parse(c.function.arguments || "{}");
-        } catch {
-          input = { INVALID_JSON: c.function.arguments };
-        }
+        const read = lenientJson(c.function.arguments);
+        const input = read.ok ? read.value : { [INVALID_JSON]: c.function.arguments };
         return [{ id: c.id, name: c.function.name, input }];
       });
       const u = completion.usage;

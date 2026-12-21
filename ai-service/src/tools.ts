@@ -9,6 +9,7 @@ import { applyPatch, patchOpSchema } from "./patch.ts";
 import type { Plan } from "./prompts/index.ts";
 import { PLAN_STYLES, type PlanStyle, type StyleHint } from "./style.ts";
 import type { Mode, ToolDef } from "./types.ts";
+import { INVALID_JSON } from "./providers/lenient-json.ts";
 
 /** What a request's tools have produced so far. */
 export interface ToolState {
@@ -192,6 +193,13 @@ export async function callTool(
 ): Promise<{ content: string; isError: boolean; done: boolean; images?: readonly string[] }> {
   const tool = tools.find((t) => t.name === name);
   if (!tool) return { content: `There is no tool called ${name}.`, isError: true, done: false };
+  const unread = unreadArgs(args);
+  if (unread !== undefined)
+    return {
+      content: `Your call's arguments were not valid JSON, so ${name} did not run. Send the call again with the arguments as one JSON object (double quotes, no trailing commas, no comments). They began: ${unread.slice(0, 160)}`,
+      isError: true,
+      done: false,
+    };
   const parsed = parseArgs(tool, args);
   if (!parsed.ok) return { content: parsed.error, isError: true, done: false };
   try {
@@ -214,3 +222,11 @@ export async function callTool(
 /** JSON Schema for a tool's input, for providers that take one. */
 export const toolJsonSchema = (tool: ToolDef): Record<string, unknown> =>
   z.toJSONSchema(z.strictObject(tool.input), { io: "input" }) as Record<string, unknown>;
+
+/** The raw text of a call whose arguments the provider could not read (see `lenient-json.ts`). */
+function unreadArgs(args: unknown): string | undefined {
+  if (typeof args !== "object" || args === null) return undefined;
+  const keys = Object.keys(args);
+  if (keys.length !== 1 || keys[0] !== INVALID_JSON) return undefined;
+  return String((args as Record<string, unknown>)[INVALID_JSON] ?? "");
+}

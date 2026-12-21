@@ -541,7 +541,10 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
   ) => {
     cancelled();
     const { run, record: r } = await task(deps, name, step, stronger, {
-      system: { stable: buildInstructions(family, step === "art" ? "art" : "code"), extra },
+      system: {
+        stable: buildInstructions(family, step === "art" ? "art" : "code", profile.id === "local"),
+        extra,
+      },
       prompt,
       tools,
       budget: profile.budgets[step],
@@ -934,10 +937,13 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
       }
       return { draft, first: false };
     };
-    const [made, drawn] = (await together<unknown>([playable, () => drawOn("art", base)])) as [
-      Awaited<ReturnType<typeof playable>>,
-      Draft,
-    ];
+    // One model on one home PC answers one task at a time: side by side would only make both
+    // wait, and the first level is what the player is waiting for, so it goes first.
+    const [made, drawn] = (
+      profile.parallel > 1
+        ? await together<unknown>([playable, () => drawOn("art", base)])
+        : [await playable(), await drawOn("art", base)]
+    ) as [Awaited<ReturnType<typeof playable>>, Draft];
     save({
       stage: "levels",
       draft: joinDrafts(base, [drawn, made.draft]),

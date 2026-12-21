@@ -50,7 +50,13 @@ export function messagesRunner(provider: Provider, options: MessagesRunnerOption
 
           let response;
           try {
-            response = await provider.chat({ system: req.system, messages, tools, signal });
+            response = await provider.chat({
+              system: req.system,
+              messages,
+              tools,
+              signal,
+              ...(req.think === false ? { think: false } : {}),
+            });
           } catch (e) {
             if (timeout.signal.aborted)
               return finish("over-budget", `ran for ${req.budget.maxSeconds} seconds`);

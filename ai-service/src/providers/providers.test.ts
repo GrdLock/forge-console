@@ -292,3 +292,40 @@ describe("pictures in a prompt (the look check)", () => {
     ]);
   });
 });
+
+describe("thinking off for a local model (session 19)", () => {
+  it("asks Ollama and the home PC for no thinking, and never sends the setting to a cloud", async () => {
+    const seen: Record<string, unknown>[] = [];
+    const client = {
+      chat: {
+        completions: {
+          create: async (params: Record<string, unknown>) => (
+            seen.push(params),
+            {
+              choices: [{ finish_reason: "stop", message: { content: "ok" } }],
+              usage: { prompt_tokens: 1, completion_tokens: 1 },
+            }
+          ),
+        },
+      },
+    } as never;
+    const req = {
+      system: { stable: "s", extra: "" },
+      messages: [{ role: "user" as const, text: "hi" }],
+      tools: [],
+    };
+    for (const id of ["home-pc", "ollama", "openai", "xai"] as const)
+      await openAiCompatibleProvider({ id, apiKey: "x", model: "m", client }).chat({
+        ...req,
+        think: false,
+      });
+    await openAiCompatibleProvider({ id: "home-pc", apiKey: "x", model: "m", client }).chat(req);
+    expect(seen.map((p) => p.reasoning_effort)).toEqual([
+      "none",
+      "none",
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+});

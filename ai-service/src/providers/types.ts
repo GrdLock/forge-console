@@ -47,6 +47,8 @@ export interface ChatRequest {
   readonly messages: readonly ChatMessage[];
   readonly tools: readonly ChatTool[];
   readonly signal?: AbortSignal;
+  /** false: answer without thinking first, where the provider can be told (session 19). */
+  readonly think?: boolean;
 }
 
 export type StopReason = "tool" | "end" | "max_tokens" | "refusal";

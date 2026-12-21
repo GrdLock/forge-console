@@ -173,9 +173,29 @@ function ownInstructions(family: FamilyAdapter, role: "code" | "art"): string {
   ].join("\n\n");
 }
 
-/** The build steps' stable instructions for one family. */
-export function buildInstructions(family: FamilyAdapter, role: "code" | "art" = "code"): string {
-  const key = `${family.family} ${family.dimension} ${role}`;
+/**
+ * What the local profile's prompts leave out (session 19): a small model on a home PC has a 32k
+ * context, and these sections are about what that route never does (pictures and painting,
+ * packaging, saves and testing that the code already handles).
+ */
+const LEAN_DROP: ReadonlySet<string> = new Set([
+  "A package is a folder",
+  "The manifest",
+  "Art style",
+  "Pictures",
+  "Saves",
+  "How a game is tested",
+  "Helper mode",
+]);
+const LEAN_DROP_SCHEMAS: ReadonlySet<string> = new Set(["images", "style2d"]);
+
+/** The build steps' stable instructions for one family; `lean` is the local profile's diet. */
+export function buildInstructions(
+  family: FamilyAdapter,
+  role: "code" | "art" = "code",
+  lean = false,
+): string {
+  const key = `${family.family} ${family.dimension} ${role}${lean ? " lean" : ""}`;
   const hit = familyStable.get(key);
   if (hit) return hit;
   if (family.ownCode) {
@@ -184,11 +204,15 @@ export function buildInstructions(family: FamilyAdapter, role: "code" | "art" = 
     return own;
   }
   const sections = [
-    ...GENERAL_SECTIONS.map((s) => guideSection(s)),
+    ...GENERAL_SECTIONS.filter((s) => !lean || !LEAN_DROP.has(s)).map((s) => guideSection(s)),
     ...family.guideSections.map((s) => guideSection(s)),
     ...family.guideTrees.map((s) => guideTree(s)),
   ];
-  const schemas = dataJsonSchemas(family.schemas);
+  const schemas = Object.fromEntries(
+    Object.entries(dataJsonSchemas(family.schemas)).filter(
+      ([name]) => !lean || !LEAN_DROP_SCHEMAS.has(name),
+    ),
+  );
   const text = [
     ROLE,
     ORIGINAL,
