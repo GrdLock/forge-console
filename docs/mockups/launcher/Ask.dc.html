@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Questions and the game plan</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1220}
+a{color:#FFB37F}a:hover{color:#FFD3B3}
+button{font:inherit}
+.key{box-shadow:inset 0 2px 0 rgba(255,255,255,.14),inset 0 -4px 0 rgba(0,0,0,.35),0 6px 14px rgba(0,0,0,.45)}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; box-sizing: border-box; background: #0E1220; color: #F4F6FB; font-family: Nunito, sans-serif; display: flex; flex-direction: column; padding: 28px 56px 24px; gap: 18px; overflow: hidden">
+
+  <div style="display: flex; align-items: center; justify-content: space-between">
+    <h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 34px">A few quick questions</h1>
+    <span style="font-size: 15px; font-weight: 800; color: #A9B1C7">2D · Platformer · Spooky-cute</span>
+  </div>
+
+  <div style="display: flex; gap: 40px; flex: 1; min-height: 0">
+    <div style="width: 610px; flex: none; display: flex; flex-direction: column; gap: 12px">
+      <div style="align-self: flex-end; max-width: 440px; background: #2A3150; border-radius: 18px 18px 4px 18px; padding: 10px 16px; font-size: 17px; font-weight: 700">Make a Freak Circus game!</div>
+      <div style="display: flex; gap: 10px; align-items: flex-start">
+        <svg width="34" height="38" viewBox="0 0 26 30" style="flex: none" aria-hidden="true"><path d="M13 2c2 6 9 9 9 17a9 9 0 0 1-18 0c0-5 3-7 4-11 1 3 3 4 4 4 0-4 0-7 1-10z" fill="{{accent}}"/></svg>
+        <div style="background: #1B2136; border-radius: 18px 18px 18px 4px; padding: 10px 16px; font-size: 16px; line-height: 1.4">I can't copy characters from a show, but I can make you a spooky-cute circus with brand-new characters in that mood. Or draw your own and I'll bring them to life!</div>
+      </div>
+
+      <sc-for list="{{questions}}" as="q" hint-placeholder-count="3">
+        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 4px">
+          <span style="font-size: 16px; font-weight: 800">{{q.label}}</span>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap">
+            <sc-for list="{{q.options}}" as="o" hint-placeholder-count="3">
+              <button class="key" onClick="{{o.pick}}" style="border: none; border-radius: 14px; padding: 9px 18px; font-size: 16px; font-weight: 800; cursor: pointer; background: {{o.bg}}; color: {{o.fg}}; transform: {{o.lift}}; transition: transform .2s">{{o.text}}</button>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="flex: 1; min-width: 0; perspective: 1000px; display: flex; align-items: center">
+      <div style="width: 100%; background: #1B1424; border: 2px solid #3A2C4A; border-radius: 26px; padding: 22px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; transform: rotateY(-9deg) rotateX(3deg); box-shadow: 30px 30px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.04)">
+        <span style="font-size: 14px; font-weight: 800; letter-spacing: 1px; color: {{accent}}">THE PLAN</span>
+        <span style="font-family: Fredoka, sans-serif; font-weight: 600; font-size: 30px">Big Top After Dark</span>
+        <p style="margin: 0; font-size: 16px; line-height: 1.45; color: #E3E6F0">{{pitch}}</p>
+        <div style="display: flex; gap: 12px; margin-top: 4px">
+          <figure style="margin: 0; flex: 1; background: #2A2340; border-radius: 16px; padding: 10px 6px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px">
+            <svg width="70" height="70" viewBox="0 0 70 70" role="img" aria-label="Pip, an original acrobat character">
+              <circle cx="35" cy="34" r="20" fill="#F7D9C4"/>
+              <path d="M15 30 q20 -26 40 0" fill="#7A5BC4"/>
+              <circle cx="28" cy="35" r="3" fill="#0E1220"/><circle cx="42" cy="35" r="3" fill="#0E1220"/>
+              <path d="M29 44 q6 5 12 0" stroke="#0E1220" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+              <path d="M24 58 h22 l-4 10 h-14z" fill="#3FD8C4"/>
+            </svg>
+            <figcaption style="font-size: 14px; font-weight: 800">{{hero}}</figcaption>
+          </figure>
+          <figure style="margin: 0; flex: 1; background: #2A2340; border-radius: 16px; padding: 10px 6px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px">
+            <svg width="70" height="70" viewBox="0 0 70 70" role="img" aria-label="Marvella, an original ringmaster character">
+              <rect x="22" y="4" width="26" height="18" rx="2" fill="#22283E"/><rect x="16" y="20" width="38" height="5" rx="2" fill="#22283E"/>
+              <circle cx="35" cy="40" r="18" fill="#E8C6A8"/>
+              <circle cx="29" cy="39" r="2.8" fill="#0E1220"/><circle cx="41" cy="39" r="2.8" fill="#0E1220"/>
+              <path d="M27 47 q8 -4 16 0" stroke="#5A2A2A" stroke-width="3" fill="none" stroke-linecap="round"/>
+              <path d="M20 60 h30 l4 10 h-38z" fill="#E5484D"/>
+            </svg>
+            <figcaption style="font-size: 14px; font-weight: 800">Marvella</figcaption>
+          </figure>
+          <figure style="margin: 0; flex: 1; background: #2A2340; border-radius: 16px; padding: 10px 6px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px">
+            <svg width="70" height="70" viewBox="0 0 70 70" role="img" aria-label="Bubbles, an original balloon clown character">
+              <circle cx="20" cy="14" r="9" fill="#F2B5D4"/><circle cx="50" cy="14" r="9" fill="#7FD3F7"/>
+              <circle cx="35" cy="38" r="19" fill="#F4F6FB"/>
+              <circle cx="35" cy="40" r="5" fill="#E5484D"/>
+              <circle cx="28" cy="33" r="2.8" fill="#0E1220"/><circle cx="42" cy="33" r="2.8" fill="#0E1220"/>
+              <path d="M28 48 q7 6 14 0" stroke="#0E1220" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            </svg>
+            <figcaption style="font-size: 14px; font-weight: 800">Bubbles</figcaption>
+          </figure>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 700; color: #D5DAE8">
+    <span>Kid mode keeps it silly-spooky, never scary.</span>
+    <div style="display: flex; gap: 22px; align-items: center">
+      <span style="display: flex; align-items: center; gap: 8px"><span class="key" style="width: 26px; height: 26px; border-radius: 50%; background: #F4F6FB; color: #0E1220; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px">B</span>Change something</span>
+      <a href="Making.dc.html" class="key" style="text-decoration: none; background: {{accent}}; color: #0E1220; font-weight: 800; padding: 10px 22px; border-radius: 999px">Make it!</a>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF7A2F","options":["#FF7A2F","#3FD8C4","#B98BFF","#FFC93C"]},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { a: [1, 1, 1] }; }
+  renderVals() {
+    const accent = this.props.accent ?? '#FF7A2F';
+    const qs = [
+      ['Who do you play as?', ['Ringmaster', 'Acrobat', 'Balloon clown', 'Draw my own']],
+      ['How spooky?', ['Silly', 'A little spooky', 'Extra spooky']],
+      ['How long?', ['Quick (3 levels)', 'Medium (6 levels)', 'Long (10 levels)']]
+    ];
+    const a = this.state.a;
+    const questions = qs.map(([label, opts], qi) => ({
+      label,
+      options: opts.map((text, oi) => {
+        const on = a[qi] === oi;
+        return {
+          text,
+          bg: on ? accent : '#1B2136',
+          fg: on ? '#0E1220' : '#F4F6FB',
+          lift: on ? 'translateY(-3px)' : 'none',
+          pick: () => { const n = a.slice(); n[qi] = oi; this.setState({ a: n }); }
+        };
+      })
+    }));
+    const heroNames = ['Marvella', 'Pip', 'Bubbles', 'Your drawing'];
+    const hero = heroNames[a[0]];
+    const levels = ['3', '6', '10'][a[2]];
+    const mood = ['silly', 'a little spooky', 'extra spooky'][a[1]];
+    return {
+      accent,
+      questions,
+      hero: a[0] === 1 ? 'Pip (you)' : 'Pip',
+      pitch: 'You play as ' + hero + ', leaping across trapezes and tents in a ' + mood + ' circus after closing time. Collect lost tickets, dodge runaway props, and find the ringmaster’s missing hat in ' + levels + ' levels.'
+    };
+  }
+}
+</script>
+</body>
+</html>

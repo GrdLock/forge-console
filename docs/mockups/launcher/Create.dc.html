@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pick 2D or 3D and a game type</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1220}
+a{color:#FFB37F}a:hover{color:#FFD3B3}
+button{font:inherit}
+.card3d{transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s;transform-style:preserve-3d}
+.key{box-shadow:inset 0 2px 0 rgba(255,255,255,.14),inset 0 -4px 0 rgba(0,0,0,.35),0 6px 14px rgba(0,0,0,.45)}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; box-sizing: border-box; background: #0E1220; color: #F4F6FB; font-family: Nunito, sans-serif; display: flex; flex-direction: column; padding: 30px 56px 24px; gap: 20px; overflow: hidden">
+
+  <div style="display: flex; align-items: center; justify-content: space-between">
+    <h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 38px">What kind of game?</h1>
+    <ol style="list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; font-size: 14px; font-weight: 800" aria-label="Steps">
+      <li style="padding: 6px 14px; border-radius: 999px; background: {{accent}}; color: #0E1220">1 Type</li>
+      <li style="padding: 6px 14px; border-radius: 999px; background: #1B2136; color: #A9B1C7">2 Style</li>
+      <li style="padding: 6px 14px; border-radius: 999px; background: #1B2136; color: #A9B1C7">3 Your idea</li>
+      <li style="padding: 6px 14px; border-radius: 999px; background: #1B2136; color: #A9B1C7">4 Questions</li>
+    </ol>
+  </div>
+
+  <div style="display: flex; gap: 40px; justify-content: center; perspective: 1000px; height: 200px">
+    <button class="card3d" onClick="{{pick2d}}" style="width: 420px; height: 190px; border: none; border-radius: 24px; background: #1B2340; color: #F4F6FB; cursor: pointer; position: relative; overflow: hidden; transform: {{t2d}}; box-shadow: {{s2d}}">
+      <svg viewBox="0 0 420 190" style="position: absolute; inset: 0; width: 100%; height: 100%" aria-hidden="true">
+        <rect width="420" height="190" fill="#7FD3F7"/>
+        <circle cx="340" cy="50" r="24" fill="#FFE07A"/>
+        <path d="M0 120 h90 v-30 h60 v30 h120 v-50 h70 v50 h80 v70 h-420z" fill="#3E8E5E"/>
+        <rect x="170" y="48" width="44" height="14" rx="3" fill="#C98B4E"/>
+        <rect x="118" y="70" width="22" height="20" rx="4" fill="#FFD84D"/>
+        <circle cx="129" cy="78" r="2.5" fill="#0E1220"/>
+      </svg>
+      <span style="position: absolute; left: 20px; bottom: 16px; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 44px; text-shadow: 0 3px 0 #0E1220">2D</span>
+      <span style="position: absolute; right: 20px; bottom: 24px; font-size: 15px; font-weight: 800; background: rgba(14,18,32,.8); padding: 5px 12px; border-radius: 999px">Flat, side or top view</span>
+    </button>
+    <button class="card3d" onClick="{{pick3d}}" style="width: 420px; height: 190px; border: none; border-radius: 24px; background: #1B2340; color: #F4F6FB; cursor: pointer; position: relative; overflow: hidden; transform: {{t3d}}; box-shadow: {{s3d}}">
+      <svg viewBox="0 0 420 190" style="position: absolute; inset: 0; width: 100%; height: 100%" aria-hidden="true">
+        <rect width="420" height="190" fill="#24305A"/>
+        <path d="M-20 190 L180 70 L240 70 L440 190Z" fill="#4B4F63"/>
+        <path d="M210 74 L210 190" stroke="#F4F6FB" stroke-width="3" stroke-dasharray="12 10"/>
+        <path d="M290 60 l40 -20 l40 20 l-40 20z" fill="#B98BFF"/>
+        <path d="M290 60 v44 l40 20 v-44z" fill="#7A5BC4"/>
+        <path d="M370 60 v44 l-40 20 v-44z" fill="#9B76E8"/>
+      </svg>
+      <span style="position: absolute; left: 20px; bottom: 16px; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 44px; text-shadow: 0 3px 0 #0E1220">3D</span>
+      <span style="position: absolute; right: 20px; bottom: 24px; font-size: 15px; font-weight: 800; background: rgba(14,18,32,.8); padding: 5px 12px; border-radius: 999px">A world you move through</span>
+    </button>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 12px">
+    <span style="font-size: 14px; font-weight: 800; letter-spacing: 1px; color: #A9B1C7">{{genreLabel}}</span>
+    <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; perspective: 900px">
+      <sc-for list="{{genres}}" as="g" hint-placeholder-count="10">
+        <button class="card3d key" onClick="{{g.pick}}" style="height: 92px; border-radius: 18px; border: {{g.border}}; background: {{g.bg}}; color: {{g.fg}}; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 12px 16px; box-sizing: border-box; transform: {{g.transform}}">
+          <span style="width: 22px; height: 22px; border-radius: 7px; background: {{g.dot}}"></span>
+          <span style="font-family: Fredoka, sans-serif; font-weight: 600; font-size: 19px">{{g.name}}</span>
+        </button>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 700; color: #D5DAE8">
+    <span>Tip: pick "Something else" to describe any game at all.</span>
+    <div style="display: flex; gap: 22px; align-items: center">
+      <span style="display: flex; align-items: center; gap: 8px"><span class="key" style="width: 26px; height: 26px; border-radius: 50%; background: #F4F6FB; color: #0E1220; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px">B</span>Back</span>
+      <a href="Ask.dc.html" class="key" style="text-decoration: none; background: {{accent}}; color: #0E1220; font-weight: 800; padding: 10px 22px; border-radius: 999px">Next</a>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF7A2F","options":["#FF7A2F","#3FD8C4","#B98BFF","#FFC93C"]},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { dim: '2d', genre: 0 }; }
+  renderVals() {
+    const accent = this.props.accent ?? '#FF7A2F';
+    const dim = this.state.dim;
+    const g2 = [['Platformer','#FFD84D'],['Adventure','#5BE3A1'],['Racing','#FF8A65'],['Shooter','#7FD3F7'],['Puzzle','#B98BFF'],['Runner','#3FD8C4'],['Fighting','#E5484D'],['Pet & farm','#9BE38A'],['Rhythm','#F2B5D4'],['Something else','']];
+    const g3 = [['Racing','#FF8A65'],['Platformer','#FFD84D'],['Explorer','#5BE3A1'],['Kart battle','#E5484D'],['Obstacle course','#7FD3F7'],['Something else','']];
+    const list = dim === '2d' ? g2 : g3;
+    const genres = list.map(([name, dot], i) => {
+      const on = i === this.state.genre;
+      const custom = !dot;
+      return {
+        name,
+        dot: custom ? 'transparent' : dot,
+        bg: on ? '#F4F6FB' : '#1B2136',
+        fg: on ? '#0E1220' : '#F4F6FB',
+        border: custom ? '2px dashed ' + accent : 'none',
+        transform: on ? 'translateZ(40px) rotateX(8deg)' : 'none',
+        pick: () => this.setState({ genre: i })
+      };
+    });
+    const sel = '0 0 0 4px #0E1220, 0 0 0 8px ' + accent + ', 0 26px 50px rgba(0,0,0,.6)';
+    const off = '0 14px 24px rgba(0,0,0,.45)';
+    return {
+      accent,
+      genres,
+      genreLabel: dim === '2d' ? '2D GAME TYPES' : '3D GAME TYPES',
+      t2d: dim === '2d' ? 'translateZ(50px) rotateY(10deg)' : 'translateZ(-30px) rotateY(18deg)',
+      t3d: dim === '3d' ? 'translateZ(50px) rotateY(-10deg)' : 'translateZ(-30px) rotateY(-18deg)',
+      s2d: dim === '2d' ? sel : off,
+      s3d: dim === '3d' ? sel : off,
+      pick2d: () => this.setState({ dim: '2d', genre: 0 }),
+      pick3d: () => this.setState({ dim: '3d', genre: 0 })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Forge game-making screen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1220}
+a{color:#FFB37F}a:hover{color:#FFD3B3}
+@keyframes pulse{0%,100%{opacity:.45}50%{opacity:1}}
+.pulse{animation:pulse 1.4s ease-in-out infinite}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; box-sizing: border-box; background: #0E1220; color: #F4F6FB; font-family: Nunito, sans-serif; display: flex; flex-direction: column; padding: 34px 56px 28px; gap: 22px; overflow: hidden">
+
+  <div style="display: flex; align-items: flex-end; justify-content: space-between">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <span style="font-size: 15px; font-weight: 800; letter-spacing: 2px; color: {{accent}}">FORGE IS MAKING YOUR GAME</span>
+      <h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 44px">Rocket Dog Rally</h1>
+    </div>
+    <span style="font-size: 16px; font-weight: 700; color: #A9B1C7; padding-bottom: 8px">2D racing · cartoon style</span>
+  </div>
+
+  <div style="display: flex; gap: 40px; flex: 1; min-height: 0">
+    <div style="width: 520px; flex: none; display: flex; flex-direction: column; gap: 16px">
+      <div style="background: #1B2136; border-radius: 20px; padding: 18px 22px; display: flex; flex-direction: column; gap: 8px">
+        <span style="font-size: 14px; font-weight: 800; color: #A9B1C7; letter-spacing: 1px">THE PLAN</span>
+        <p style="margin: 0; font-size: 18px; line-height: 1.45">You're Rocket, racing 5 rival dogs around Bone Canyon. Grab golden bones for turbo boosts and finish first in 3 laps!</p>
+      </div>
+
+      <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+        <li style="display: flex; align-items: center; gap: 14px; height: 42px; font-size: 18px; font-weight: 700; color: #A9B1C7">
+          <span style="width: 32px; height: 32px; border-radius: 50%; background: #5BE3A1; display: flex; align-items: center; justify-content: center; flex: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E1220" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span>
+          Planning the game
+        </li>
+        <li style="display: flex; align-items: center; gap: 14px; height: 42px; font-size: 18px; font-weight: 800; color: #F4F6FB; background: #1B1424; border-radius: 14px; padding: 0 12px; margin: 0 -12px">
+          <span class="pulse" style="width: 32px; height: 32px; border-radius: 50%; background: {{accent}}; flex: none; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E1220" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg></span>
+          Drawing the racers
+          <span style="margin-left: auto; font-size: 15px; color: {{accent}}">4 of 6</span>
+        </li>
+        <li style="display: flex; align-items: center; gap: 14px; height: 42px; font-size: 18px; font-weight: 700; color: #6F7894">
+          <span style="width: 32px; height: 32px; border-radius: 50%; border: 2px solid #3A4260; box-sizing: border-box; flex: none"></span>
+          Building the track
+        </li>
+        <li style="display: flex; align-items: center; gap: 14px; height: 42px; font-size: 18px; font-weight: 700; color: #6F7894">
+          <span style="width: 32px; height: 32px; border-radius: 50%; border: 2px solid #3A4260; box-sizing: border-box; flex: none"></span>
+          Test-driving it
+        </li>
+        <li style="display: flex; align-items: center; gap: 14px; height: 42px; font-size: 18px; font-weight: 700; color: #6F7894">
+          <span style="width: 32px; height: 32px; border-radius: 50%; border: 2px solid #3A4260; box-sizing: border-box; flex: none"></span>
+          Final polish
+        </li>
+      </ol>
+    </div>
+
+    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+      <span style="font-size: 14px; font-weight: 800; color: #A9B1C7; letter-spacing: 1px">FRESH FROM THE ART STUDIO</span>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+
+        <figure style="margin: 0; background: #1B2136; border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 3px {{accent}}">
+          <div style="height: 122px; background: #FFE9C7; display: flex; align-items: center; justify-content: center">
+            <svg width="120" height="100" viewBox="0 0 120 100" role="img" aria-label="Rocket the dog in a red race car">
+              <rect x="14" y="56" width="92" height="26" rx="12" fill="#E5484D"/>
+              <circle cx="34" cy="84" r="10" fill="#22283E"/><circle cx="88" cy="84" r="10" fill="#22283E"/>
+              <ellipse cx="44" cy="30" rx="8" ry="16" fill="#8A5A2B" transform="rotate(-20 44 30)"/>
+              <ellipse cx="76" cy="30" rx="8" ry="16" fill="#8A5A2B" transform="rotate(20 76 30)"/>
+              <circle cx="60" cy="42" r="20" fill="#D9984F"/>
+              <circle cx="53" cy="38" r="3" fill="#22283E"/><circle cx="67" cy="38" r="3" fill="#22283E"/>
+              <ellipse cx="60" cy="48" rx="5" ry="3.5" fill="#22283E"/>
+              <rect x="38" y="20" width="44" height="8" rx="4" fill="#3FD8C4"/>
+            </svg>
+          </div>
+          <figcaption style="padding: 10px 14px; font-size: 15px; font-weight: 800">Rocket (you)</figcaption>
+        </figure>
+
+        <figure style="margin: 0; background: #1B2136; border-radius: 18px; overflow: hidden">
+          <div style="height: 122px; background: #DDF3FF; display: flex; align-items: center; justify-content: center">
+            <svg width="120" height="100" viewBox="0 0 120 100" role="img" aria-label="Rival dog Biscuit in a blue car">
+              <rect x="14" y="56" width="92" height="26" rx="12" fill="#3B7BE5"/>
+              <circle cx="34" cy="84" r="10" fill="#22283E"/><circle cx="88" cy="84" r="10" fill="#22283E"/>
+              <path d="M40 28 l8 -16 l8 14z M64 26 l8 -14 l8 16z" fill="#F2E6CF"/>
+              <circle cx="60" cy="42" r="20" fill="#F7EEDC"/>
+              <circle cx="53" cy="38" r="3" fill="#22283E"/><circle cx="67" cy="38" r="3" fill="#22283E"/>
+              <ellipse cx="60" cy="48" rx="5" ry="3.5" fill="#22283E"/>
+            </svg>
+          </div>
+          <figcaption style="padding: 10px 14px; font-size: 15px; font-weight: 800">Rival: Biscuit</figcaption>
+        </figure>
+
+        <figure style="margin: 0; background: #1B2136; border-radius: 18px; overflow: hidden">
+          <div style="height: 122px; background: #E8E1FF; display: flex; align-items: center; justify-content: center">
+            <svg width="120" height="100" viewBox="0 0 120 100" role="img" aria-label="Rival dog Duke in a yellow car">
+              <rect x="14" y="56" width="92" height="26" rx="12" fill="#F2B824"/>
+              <circle cx="34" cy="84" r="10" fill="#22283E"/><circle cx="88" cy="84" r="10" fill="#22283E"/>
+              <ellipse cx="42" cy="40" rx="7" ry="15" fill="#2E2A33"/>
+              <ellipse cx="78" cy="40" rx="7" ry="15" fill="#2E2A33"/>
+              <circle cx="60" cy="42" r="20" fill="#4A4350"/>
+              <circle cx="53" cy="38" r="3" fill="#F4F6FB"/><circle cx="67" cy="38" r="3" fill="#F4F6FB"/>
+              <ellipse cx="60" cy="49" rx="6" ry="4" fill="#C9A9A0"/>
+            </svg>
+          </div>
+          <figcaption style="padding: 10px 14px; font-size: 15px; font-weight: 800">Rival: Duke</figcaption>
+        </figure>
+
+        <figure style="margin: 0; background: #1B2136; border-radius: 18px; overflow: hidden">
+          <div style="height: 122px; background: #2A2340; display: flex; align-items: center; justify-content: center">
+            <svg width="120" height="80" viewBox="0 0 120 80" role="img" aria-label="Golden bone">
+              <path d="M30 32a10 10 0 1 1 6-14l48 0a10 10 0 1 1 6 14a10 10 0 1 1-6 14l-48 0a10 10 0 1 1-6-14z" fill="#FFC93C" stroke="#FFF1B8" stroke-width="3"/>
+            </svg>
+          </div>
+          <figcaption style="padding: 10px 14px; font-size: 15px; font-weight: 800">Golden bone</figcaption>
+        </figure>
+
+        <figure style="margin: 0; background: #1B2136; border-radius: 18px; overflow: hidden">
+          <div style="height: 122px; background: #E7A86B; position: relative; overflow: hidden">
+            <svg width="100%" height="122" viewBox="0 0 190 122" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Bone Canyon track">
+              <path d="M0 40 L50 20 L90 44 L140 14 L190 36 V0 H0Z" fill="#B9643A"/>
+              <path d="M-10 100 C40 60 90 120 200 70" stroke="#4B4F63" stroke-width="30" fill="none"/>
+              <path d="M-10 100 C40 60 90 120 200 70" stroke="#F4F6FB" stroke-width="3" stroke-dasharray="10 10" fill="none"/>
+            </svg>
+          </div>
+          <figcaption style="padding: 10px 14px; font-size: 15px; font-weight: 800">Bone Canyon</figcaption>
+        </figure>
+
+        <figure style="margin: 0; background: #1B2136; border-radius: 18px; overflow: hidden">
+          <div class="pulse" style="height: 122px; background: #252C45; display: flex; align-items: center; justify-content: center; gap: 8px">
+            <span style="width: 12px; height: 12px; border-radius: 50%; background: #6F7894"></span>
+            <span style="width: 12px; height: 12px; border-radius: 50%; background: #6F7894"></span>
+            <span style="width: 12px; height: 12px; border-radius: 50%; background: #6F7894"></span>
+          </div>
+          <figcaption style="padding: 10px 14px; font-size: 15px; font-weight: 800; color: #A9B1C7">Drawing: turbo flames</figcaption>
+        </figure>
+
+      </div>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 12px">
+    <div style="height: 12px; border-radius: 999px; background: #1B2136; overflow: hidden">
+      <div style="width: 38%; height: 100%; border-radius: 999px; background: {{accent}}"></div>
+    </div>
+    <div style="display: flex; align-items: center; justify-content: space-between; font-size: 16px; font-weight: 700; color: #D5DAE8">
+      <span>About 50 seconds left</span>
+      <div style="display: flex; gap: 24px">
+        <span style="display: flex; align-items: center; gap: 8px"><span style="width: 26px; height: 26px; border-radius: 50%; background: #F4F6FB; color: #0E1220; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px">A</span>Play Bone Catch while you wait</span>
+        <span style="display: flex; align-items: center; gap: 8px"><span style="width: 26px; height: 26px; border-radius: 50%; background: #F4F6FB; color: #0E1220; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px">B</span>Change my idea</span>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF7A2F","options":["#FF7A2F","#3FD8C4","#B98BFF","#FFC93C"]},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#FF7A2F' };
+  }
+}
+</script>
+</body>
+</html>
