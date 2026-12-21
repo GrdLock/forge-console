@@ -34,6 +34,13 @@ function focusables(): HTMLElement[] {
 export function moveFocus(dx: number, dy: number): void {
   const items = focusables();
   const current = document.activeElement as HTMLElement | null;
+  // a widget (the home's carousel) can take a direction itself: it cancels "forge-move"
+  if (current) {
+    const taken = !current.dispatchEvent(
+      new CustomEvent("forge-move", { bubbles: true, cancelable: true, detail: { dx, dy } }),
+    );
+    if (taken) return;
+  }
   if (!current || !items.includes(current)) {
     items[0]?.focus();
     return;
@@ -65,8 +72,21 @@ export function moveFocus(dx: number, dy: number): void {
  * game card answers "forge-x" and "forge-y"), Start to the launcher (the menu). The keyboard,
  * for testing: x, y and m.
  */
-export type Extra = "x" | "y" | "start";
-const EXTRA_KEYS: Readonly<Record<string, Extra>> = { x: "x", y: "y", m: "start" };
+export type Extra = "x" | "y" | "start" | "l" | "r";
+const EXTRA_KEYS: Readonly<Record<string, Extra>> = {
+  x: "x",
+  y: "y",
+  m: "start",
+  q: "l",
+  e: "r",
+};
+
+/** L and R switch the home's shelf tabs (the home listens for this on its own element). */
+function shoulder(by: 1 | -1): void {
+  document
+    .querySelector(".home3d")
+    ?.dispatchEvent(new CustomEvent("forge-tab", { detail: { by } }));
+}
 
 export function startNavigation(
   onBack: () => void,
@@ -76,6 +96,8 @@ export function startNavigation(
 ): void {
   const extra = (which: Extra) => {
     if (which === "start") return onStart();
+    if (which === "l") return shoulder(-1);
+    if (which === "r") return shoulder(1);
     document.activeElement?.dispatchEvent(new CustomEvent(`forge-${which}`, { bubbles: true }));
   };
   subscribeButtons?.((button, pressed) => {
@@ -91,7 +113,7 @@ export function startNavigation(
     if (d) moveFocus(d[0], d[1]);
     else if (button === "a") (document.activeElement as HTMLElement | null)?.click();
     else if (button === "b" || button === "select") onBack();
-    else if (button === "x" || button === "y" || button === "start") extra(button);
+    else if (["x", "y", "start", "l", "r"].includes(button)) extra(button as Extra);
   });
   document.addEventListener("keyup", (e) => {
     const b = KEYS[e.key];
@@ -150,6 +172,8 @@ export function startNavigation(
       press(2, () => extra("x"));
       press(3, () => extra("y"));
       press(9, () => extra("start"));
+      press(4, () => extra("l"));
+      press(5, () => extra("r"));
     }
     requestAnimationFrame(poll);
   };

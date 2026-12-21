@@ -27,8 +27,6 @@ import {
   BUILD_STEPS,
   badgeBuild,
   badgeText,
-  cardActions,
-  coverHue,
   elapsedText,
   gameNote,
   minutesText,
@@ -39,6 +37,7 @@ import {
 import { LOGO_SVG, MARK_SVG, WORDMARK_SVG } from "./brand.generated.ts";
 import { h, hideToast, toast } from "./dom.ts";
 import { createChildren } from "./children.ts";
+import { createHome } from "./home.ts";
 import { drawScreen, thumb } from "./draw.ts";
 import { startNavigation } from "./nav.ts";
 import { createVoice, isYes } from "./voice.ts";
@@ -209,21 +208,23 @@ async function render(): Promise<void> {
   const time = state.time;
   const home = screen === "home";
   app.replaceChildren(
-    h(
-      "header",
-      {},
-      !home && h("button", { onclick: back }, "← Back"),
-      home ? svgEl(WORDMARK_SVG, "logo wordmark") : svgEl(MARK_SVG, "logo mark"),
-      !home && h("h1", {}, TITLES[screen]),
-      h("span", { id: "headgap", class: "gap" }),
-      buildBadge(),
-      bridge && h("span", { class: "badge", id: "devstatus" }, statusText()),
-      kid && h("span", { class: "badge" }, `${time.remainingMinutes} min left today`),
-      kid &&
-        state.children > 1 &&
-        h("span", { class: `badge whobadge ${state.child.colour}` }, state.child.name),
-      h("span", { class: `badge ${state.mode}` }, kid ? "Kid mode" : "Adult mode"),
-    ),
+    home
+      ? homeCtl.header()
+      : h(
+          "header",
+          {},
+          h("button", { onclick: back }, "← Back"),
+          svgEl(MARK_SVG, "logo mark"),
+          h("h1", {}, TITLES[screen]),
+          h("span", { id: "headgap", class: "gap" }),
+          buildBadge(),
+          bridge && h("span", { class: "badge", id: "devstatus" }, statusText()),
+          kid && h("span", { class: "badge" }, `${time.remainingMinutes} min left today`),
+          kid &&
+            state.children > 1 &&
+            h("span", { class: `badge whobadge ${state.child.colour}` }, state.child.name),
+          h("span", { class: `badge ${state.mode}` }, kid ? "Kid mode" : "Adult mode"),
+        ),
     ...(deviceStatus?.notices ?? []).map((n) => h("div", { class: "notice" }, n.text)),
     h("main", {}, body),
   );
@@ -231,6 +232,7 @@ async function render(): Promise<void> {
   const kept = keep ? app.querySelector<HTMLElement>(`[data-key="${keep}"]`) : null;
   (
     kept ??
+    (body as HTMLElement & { initialFocus?: () => HTMLElement | undefined }).initialFocus?.() ??
     (app.querySelector(
       "main .cover, main button:not(:disabled), main input, main select",
     ) as HTMLElement | null)
@@ -377,124 +379,50 @@ function svgEl(svg: string, cls: string): HTMLElement {
 
 // --- home: a shelf of games and one clear way to make a new one ---------------------------------
 
-async function home(): Promise<HTMLElement> {
-  const kid = state.mode === "kid";
-  const [list, retro] = await Promise.all([ask("games.list"), rpc("retro.list")]);
-  const games = list?.games ?? [];
-  const roms = retro.ok ? retro.data.roms : [];
-  const waiting = kid ? [] : ((await ask("make.kidBuilds"))?.builds ?? []);
-  const fresh = new Map(
-    builds.filter((b) => b.state === "ready" && b.gameId).map((b) => [b.gameId!, b] as const),
-  );
-
-  const hint = h("div", { id: "hints" }, "");
-  const cover = (
-    title: string,
-    sub: string,
-    hue: number | undefined,
-    opts: { cls?: string; hint: string; icon?: string; ribbon?: string; key: string },
-  ) =>
-    h(
-      "button",
-      {
-        class: `cover ${opts.cls ?? ""}`,
-        style: hue === undefined ? "" : `--hue:${hue}`,
-        "data-hint": opts.hint,
-        "data-key": opts.key,
+const homeCtl = createHome({
+  state: () => state,
+  builds: () => builds,
+  device: () => deviceStatus,
+  games: async () => {
+    const kid = state.mode === "kid";
+    const [list, retro] = await Promise.all([ask("games.list"), rpc("retro.list")]);
+    const waiting = kid ? [] : ((await ask("make.kidBuilds"))?.builds ?? []);
+    return {
+      games: list?.games ?? [],
+      roms: retro.ok ? retro.data.roms : [],
+      waiting: waiting.length,
+      cover: async (id: string) => {
+        const r = await rpc("game.cover", { id });
+        return r.ok ? r.data.cover : null;
       },
-      h("span", { class: "art" }, opts.icon ?? (title.trim().charAt(0).toUpperCase() || "?")),
-      opts.ribbon && h("span", { class: "ribbon" }, opts.ribbon),
-      h("span", { class: "name" }, title),
-      h("span", { class: "sub" }, sub),
-    );
+    };
+  },
+  go: (to) => go(to as Screen),
+  play: (g) => void startPlay(g),
+  playRetro: (r) => void startRetro(r),
+  change: (g) => {
+    context.game = g;
+    void go("refine");
+  },
+  remove: async (g) => {
+    if (confirm(`Delete "${g.title}" for good?`) && (await ask("game.delete", { id: g.id })))
+      void go("home");
+  },
+  handOver: () => (state.children > 1 ? void go("handover") : void handOver(undefined)),
+  openBuild: (b) => {
+    context.buildId = b.id;
+    void go("build");
+  },
+  seen: (b) => void ask("make.cancel", { id: b.id }),
+  toast: (m) => toast(m),
+  svg: svgEl,
+  wordmark: WORDMARK_SVG,
+  mark: MARK_SVG,
+  badge: () => buildBadge(),
+});
 
-  const make = cover("Make a game", "Say it or type it", undefined, {
-    cls: "make",
-    key: "make",
-    icon: "+",
-    hint: "A  Make a game",
-  });
-  make.addEventListener("click", () => void go("make"));
-
-  const cards = games.map((g) => {
-    const adult = state.mode === "adult";
-    const can = cardActions(g, state.mode);
-    const isNew = fresh.has(g.id);
-    const c = cover(
-      g.title,
-      g.builtin
-        ? "Comes with Forge"
-        : g.madeIn === "kid"
-          ? "Made in kid mode"
-          : "Made by a grown-up",
-      coverHue(g.title),
-      {
-        key: g.id,
-        ribbon: isNew ? "NEW" : g.approved && adult ? "Kids can play" : "",
-        hint: [
-          "A  Play",
-          can.change ? "X  Change" : "",
-          can.remove ? "Y  Delete" : "",
-          "Start  Menu",
-        ]
-          .filter(Boolean)
-          .join("     "),
-      },
-    );
-    c.addEventListener("click", () => {
-      if (isNew) void ask("make.cancel", { id: fresh.get(g.id)!.id });
-      void startPlay(g);
-    });
-    c.addEventListener("forge-x", () => {
-      if (!can.change) return toast("This game can't be changed.");
-      context.game = g;
-      void go("refine");
-    });
-    c.addEventListener("forge-y", async () => {
-      if (!can.remove) return;
-      if (confirm(`Delete "${g.title}" for good?`) && (await ask("game.delete", { id: g.id })))
-        void go("home");
-    });
-    return c;
-  });
-
-  const playable = roms.filter((r) => r.playable).length;
-  const retroCard = cover(
-    "Retro games",
-    roms.length
-      ? `${roms.length} game${roms.length === 1 ? "" : "s"}${playable < roms.length ? ", some can't play yet" : ""}`
-      : kid
-        ? "A grown-up picks these"
-        : "Put game files on the device",
-    215,
-    { key: "retro", icon: "▶", hint: "A  Open the list     Start  Menu" },
-  );
-  retroCard.addEventListener("click", () => void go("retro"));
-
-  const shelf = h("div", { class: "shelf" }, make, ...cards, retroCard);
-  shelf.addEventListener("focusin", (e) => {
-    const t = (e.target as HTMLElement).closest<HTMLElement>(".cover");
-    if (!t) return;
-    hint.textContent = t.dataset.hint ?? "";
-    t.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
-  });
-
-  const rest: (HTMLElement | false)[] = [
-    !kid &&
-      !state.pinSet &&
-      h(
-        "div",
-        { class: "card" },
-        h("div", { class: "grow" }, "Set a PIN in Settings first, so only you can leave kid mode."),
-      ),
-    waiting.length > 0 &&
-      h(
-        "button",
-        { class: "pill", onclick: () => void go("builds") },
-        `${waiting.length === 1 ? "A kid's game is" : `${waiting.length} kids' games are`} waiting for you`,
-      ),
-  ];
-  return h("div", { class: "home" }, ...rest, shelf, hint);
+function home(): Promise<HTMLElement> {
+  return homeCtl.build();
 }
 
 // --- the screens of making a game ---------------------------------------------------------------
