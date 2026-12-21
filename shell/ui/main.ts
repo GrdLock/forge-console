@@ -26,6 +26,7 @@ import { badgeBuild, badgeText, gameNote, kidTip, money, stepOf } from "../src/u
 import { LOGO_SVG, MARK_SVG, WORDMARK_SVG } from "./brand.generated.ts";
 import { h, hideToast, toast } from "./dom.ts";
 import { createChildren } from "./children.ts";
+import { homePcScreen } from "./homepc.ts";
 import { createHome } from "./home.ts";
 import { createMaking } from "./making.ts";
 import { type Making, createMake } from "./create.ts";
@@ -65,6 +66,7 @@ type Screen =
   | "settings"
   | "approvals"
   | "accounts"
+  | "homepc"
   | "activity"
   | "drawings"
   | "draw"
@@ -136,6 +138,7 @@ const TITLES: Record<Screen, string> = {
   settings: "Settings",
   approvals: "Approved lists",
   accounts: "AI accounts",
+  homepc: "Home PC",
   activity: "Activity",
   drawings: "My drawings",
   draw: "Draw your hero",
@@ -170,6 +173,7 @@ function back(): void {
     retro: "home",
     settings: "menu",
     accounts: "menu",
+    homepc: "settings",
     activity: viewChild ? "child" : "menu",
   };
   if (screen !== "home") void go(up[screen] ?? "home");
@@ -269,6 +273,8 @@ function build(): Promise<HTMLElement> | HTMLElement {
       return approvals();
     case "accounts":
       return accounts();
+    case "homepc":
+      return homePcScreen(ask, () => go("homepc"));
     case "activity":
       return activity();
     case "drawings":
@@ -612,6 +618,7 @@ function menu(): HTMLElement {
       tile("Children", "Levels, time and who plays", "children"),
       tile("Settings", "PIN, AI limit, sharing", "settings"),
       tile("AI accounts", "Keys and providers", "accounts"),
+      tile("Home PC", "Make games free on your own PC", "homepc"),
       tile("Activity", "What kids asked for", "activity"),
       h(
         "button",
@@ -1178,6 +1185,12 @@ async function settings(): Promise<HTMLElement> {
       "p",
       { class: "muted" },
       "Quick, Standard and Deep are how much work the AI puts into a game. The monthly limit is the most the AI may cost this month. Kids get whatever you set here and never see the prices.",
+    ),
+    h(
+      "div",
+      { class: "row" },
+      h("button", { onclick: () => void go("homepc") }, "Home PC and ways of making games"),
+      h("span", { class: "muted" }, "Make games free on your own PC, with no internet."),
     ),
     h(
       "div",

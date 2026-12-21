@@ -381,3 +381,27 @@ export function kidTip(levels: Pick<Levels, "scary">): string {
   if (levels.scary === 1) return "Kid mode keeps it silly-spooky, never scary.";
   return "Kid mode keeps scares mild and playful.";
 }
+
+/** What the home PC can do now, in words for an adult (session 19). */
+export function homeStateWords(state: string, model?: string): string {
+  switch (state) {
+    case "ready":
+      return model ? `Ready: ${model}` : "Ready";
+    case "busy":
+      return "Busy making something";
+    case "no-model":
+      return "No model chosen on the PC";
+    case "starting":
+      return "Starting up";
+    case "no-ollama":
+      return "Ollama isn't installed on the PC";
+    case "refused":
+      return "The PC no longer knows this handheld";
+    case "off":
+      return "Turned off";
+    case "none":
+      return "Not paired";
+    default:
+      return "Not answering";
+  }
+}
