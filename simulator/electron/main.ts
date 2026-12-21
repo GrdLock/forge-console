@@ -180,6 +180,7 @@ async function main(): Promise<void> {
     minWidth: 900,
     minHeight: 560,
     title: "Forge simulator",
+    icon: join(root, "assets", "brand", "forge-mark-256.png"),
     backgroundColor: "#0b0c10",
     webPreferences: {
       ...LAUNCHER_WEB_PREFERENCES,

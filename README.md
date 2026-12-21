@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/readme/banner.png" alt="Forge" width="720">
+  <img src="assets/brand/forge-logo.png" alt="Forge" width="560">
 </p>
 
 <p align="center">

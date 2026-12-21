@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1525 480" width="1525" height="480" role="img" aria-label="Forge">
+  <defs>
+    <linearGradient id="fg-body" gradientUnits="userSpaceOnUse" x1="0" y1="50" x2="0" y2="560">
+      <stop offset="0" stop-color="#fdab37"/>
+      <stop offset="1" stop-color="#fb8328"/>
+    </linearGradient>
+    <linearGradient id="fg-stem" gradientUnits="userSpaceOnUse" x1="400" y1="480" x2="520" y2="850">
+      <stop offset="0" stop-color="#fda02f"/>
+      <stop offset="1" stop-color="#fd6f1e"/>
+    </linearGradient>
+    <linearGradient id="fg-fold" gradientUnits="userSpaceOnUse" x1="240" y1="450" x2="120" y2="700">
+      <stop offset="0" stop-color="#b8341a"/>
+      <stop offset="1" stop-color="#fd6f1e"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(40,35) scale(0.49383) translate(-35,-25)">
+    <path d="M480 55 Q495 52 510 60 L810 232 Q856 262 856 312 Q850 400 770 408 L440 408 C330 412 150 450 60 560 L60 300 Q60 250 105 225 L450 62 Z" fill="url(#fg-body)"/>
+    <path d="M60 560 C120 480 200 450 275 450 L275 685 Q275 700 290 708 L350 735 L350 780 L80 625 Q60 612 60 590 Z" fill="url(#fg-fold)"/>
+    <path d="M395 485 L735 485 Q775 485 760 525 L720 590 Q705 610 680 610 L480 610 L480 800 Q480 835 450 848 Q425 856 400 845 Q355 825 355 780 L355 530 Q355 485 395 485 Z" fill="url(#fg-stem)"/>
+    <g fill="#0a0b1a">
+      <rect x="303" y="212" width="65" height="168" rx="16"/>
+      <rect x="250" y="265" width="170" height="63" rx="16"/>
+      <circle cx="637" cy="243" r="26"/>
+      <circle cx="580" cy="297" r="26"/>
+      <circle cx="692" cy="297" r="26"/>
+      <circle cx="637" cy="350" r="26"/>
+    </g>
+  </g>
+  <g transform="translate(500,105)">
+    <g fill="none" stroke="#fbf3ee" stroke-width="40" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M40 170 V40 H175 M40 105 H140"/>
+      <rect x="235" y="40" width="135" height="130" rx="42"/>
+      <path transform="translate(-50)" d="M480 170 V40 H570 Q605 40 605 74 Q605 108 570 108 H480 M555 108 L615 170"/>
+      <path transform="translate(-85)" d="M850 40 H745 Q712 40 712 75 V135 Q712 170 745 170 H820 Q852 170 852 138 V120 H790"/>
+      <path transform="translate(-83)" d="M1040 40 H930 Q910 40 910 60 V150 Q910 170 930 170 H1040 M910 105 H1020"/>
+    </g>
+    <path d="M285 76 L335 105 L285 134 Z" fill="#fb8328" stroke="#fb8328" stroke-width="10" stroke-linejoin="round"/>
+  </g>
+</svg>

@@ -227,6 +227,7 @@ async function main(): Promise<void> {
   // --- the window ------------------------------------------------------------------------------
   const win = new BrowserWindow({
     ...deviceWindowOptions(isWindowed(process.env)),
+    icon: join(appDir, "icon.png"),
     webPreferences: {
       ...LAUNCHER_WEB_PREFERENCES,
       preload: join(appDir, "launcher-preload.cjs"),

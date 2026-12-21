@@ -27,6 +27,13 @@
         gap: 12px;
         padding: 12px;
       }
+      .brand {
+        width: 150px;
+        height: auto;
+        opacity: 0.9;
+        user-select: none;
+        -webkit-user-drag: none;
+      }
       .side {
         display: flex;
         flex-direction: column;
@@ -143,6 +150,7 @@
   <body>
     <div id="body">
       <div class="side" id="left">
+        <img class="brand" src="/assets/brand/forge-wordmark.png" alt="Forge" />
         <button class="hw shoulder" data-b="l">L</button>
         <div class="dpad">
           <span></span><button class="hw" data-b="up">▲</button><span></span>

@@ -14,6 +14,7 @@
  *   launcher/              the launcher page (shell/ui)
  *   game/                  the game page: index.html and assets/ (adapter, game kit, Havok)
  *   library/               the built-in models, sounds and music
+ *   icon.png               the window icon (the logo's mark)
  *   package.json           tells Electron where main is
  */
 import { cpSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -117,6 +118,8 @@ renameSync(join(out, "game", "device", "game", "index.html"), join(out, "game", 
 rmSync(join(out, "game", "device"), { recursive: true });
 
 cpSync(join(root, "assets", "library"), join(out, "library"), { recursive: true });
+// The window icon (the logo's mark).
+cpSync(join(root, "assets", "brand", "forge-mark-256.png"), join(out, "icon.png"));
 
 // The built-in games (game packages under games/), as checked bundles the shell lists.
 mkdirSync(join(out, "games"), { recursive: true });

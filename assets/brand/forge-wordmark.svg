@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 210" width="1000" height="210" role="img" aria-label="Forge">
+  <defs>
+    
+  </defs>
+  <g>
+    <g fill="none" stroke="#fbf3ee" stroke-width="40" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M40 170 V40 H175 M40 105 H140"/>
+      <rect x="235" y="40" width="135" height="130" rx="42"/>
+      <path transform="translate(-50)" d="M480 170 V40 H570 Q605 40 605 74 Q605 108 570 108 H480 M555 108 L615 170"/>
+      <path transform="translate(-85)" d="M850 40 H745 Q712 40 712 75 V135 Q712 170 745 170 H820 Q852 170 852 138 V120 H790"/>
+      <path transform="translate(-83)" d="M1040 40 H930 Q910 40 910 60 V150 Q910 170 930 170 H1040 M910 105 H1020"/>
+    </g>
+    <path d="M285 76 L335 105 L285 134 Z" fill="#fb8328" stroke="#fb8328" stroke-width="10" stroke-linejoin="round"/>
+  </g>
+</svg>
