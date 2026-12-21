@@ -60,6 +60,8 @@ export interface BuildContext {
    * the model drew is unchanged, and the bot still plays it.
    */
   readonly mendRows?: boolean;
+  /** A small local model writes the game (session 19): its tool results say what comes next. */
+  readonly smallModel?: boolean;
   /** Facts every level must report (a game of its own names them in its design). */
   readonly expectFacts?: readonly string[];
   /** What a level needs from the code that the code can't do (`needs_code`). */
@@ -222,12 +224,18 @@ export function buildTools(ctx: BuildContext): ToolDef[] {
       }
       if (problems.length) return err(problems.join("\n"));
       const before = ctx.draft.files[p]?.value;
+      if (before !== undefined && JSON.stringify(before) === JSON.stringify(mended.value))
+        return ok(
+          `${p} is already exactly this; nothing changed. If it is finished, call your task's submit tool (submit_level, submit_foundation, submit_fix…) to have it checked.`,
+        );
       ctx.draft.files[p] = { schema, value: mended.value };
       settleArt(ctx.draft, p, before);
+      const stored = mended.padded
+        ? `Stored ${p} (${mended.padded} short rows padded with open air to the widest).`
+        : `Stored ${p}.`;
+      // a small model may keep rewriting a file that is already good: say what comes next
       return ok(
-        mended.padded
-          ? `Stored ${p} (${mended.padded} short rows padded with open air to the widest).`
-          : `Stored ${p}.`,
+        ctx.smallModel ? `${stored} When it is finished, call your task's submit tool.` : stored,
       );
     },
   };
