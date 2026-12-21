@@ -27,6 +27,7 @@ import {
 import { type Draft, ENTRY, cloneDraft } from "./draft.ts";
 import type { FamilyAdapter } from "./families/types.ts";
 import { levelFiles, levelIdOf } from "./families/types.ts";
+import { hasNulls, withoutNulls } from "./no-nulls.ts";
 
 /** What a build task's tools share. */
 export interface BuildContext {
@@ -210,8 +211,15 @@ export function buildTools(ctx: BuildContext): ToolDef[] {
           `${p} is not a file this game has. Files: ${ctx.family.foundation.map((f) => f.path).join(", ")}, and levels as ${ctx.family.levelPath(0, "<id>")}.`,
         );
       if (!ctx.writable(p)) return err(notYours(ctx, p));
-      const mended = ctx.mendRows ? padRows(json) : { value: json, padded: 0 };
-      const problems = dataProblems(schema, mended.value, ctx.mode, p);
+      let mended = ctx.mendRows ? padRows(json) : { value: json, padded: 0 };
+      let problems = dataProblems(schema, mended.value, ctx.mode, p);
+      if (problems.length && hasNulls(mended.value)) {
+        const bare = withoutNulls(mended.value);
+        if (!dataProblems(schema, bare, ctx.mode, p).length) {
+          mended = { ...mended, value: bare };
+          problems = [];
+        }
+      }
       if (problems.length) return err(problems.join("\n"));
       const before = ctx.draft.files[p]?.value;
       ctx.draft.files[p] = { schema, value: mended.value };

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { screenText } from "../safety/filter.ts";
 import type { Mode, ToolDef } from "../types.ts";
 import { type Design, designProblems, designSchema, designText } from "./design.ts";
+import { hasNulls, withoutNulls } from "./no-nulls.ts";
 
 export interface Question {
   readonly question: string;
@@ -77,7 +78,11 @@ export function designTools(state: DesignState, rules: DesignRules): ToolDef[] {
         "Propose the whole game's design. It is checked (shape, the family's level ideas, the style, the mode's rules) and screened; fix what comes back and propose again. Accepted, it finishes the step.",
       input: { design: z.record(z.string(), z.unknown()).describe("The design object") },
       run({ design }) {
-        const parsed = designSchema.safeParse(design);
+        const first = designSchema.safeParse(design);
+        const parsed =
+          !first.success && hasNulls(design)
+            ? ((m) => (m.success ? m : first))(designSchema.safeParse(withoutNulls(design)))
+            : first;
         if (!parsed.success)
           return {
             content: `The design doesn't fit its shape:\n${parsed.error.issues
