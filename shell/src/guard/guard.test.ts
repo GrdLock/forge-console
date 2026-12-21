@@ -114,7 +114,6 @@ describe("who may ask the guard for what", () => {
   it("gives the AI service the keys and the art check's stamp, and nothing else", () => {
     expect(TYPES.filter((t) => GUARD_ACCESS[t].includes("ai")).sort()).toEqual([
       "ai.access",
-      "ai.levels",
       "art.stamp",
       "hello",
     ]);

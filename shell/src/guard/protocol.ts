@@ -19,7 +19,7 @@ import type {
   TimeStatus,
 } from "../protocol.ts";
 import type { ArtStamp } from "./art.ts";
-import type { AiAccess, AiLevels, GuardState } from "./types.ts";
+import type { AiAccess, GuardState } from "./types.ts";
 
 /** The three callers the helper knows: the adult session, the kid session and the AI service. */
 export const ROLES = ["adult", "kid", "ai"] as const;
@@ -59,8 +59,6 @@ export interface GuardProtocol {
   "children.remove": [{ id: string }, { children: ChildProfile[] }];
   "children.setPin": [{ id: string; pin: string | null }, { children: ChildProfile[] }];
   "children.switch": [{ id: string; pin: string }, { child: ChildCurrent }];
-  /** The active child's levels. Only the AI service's socket gets an answer. */
-  "ai.levels": [Empty, AiLevels];
   "time.status": [Empty, TimeStatus];
   "time.tick": [Empty, TimeStatus];
   "time.pause": [Empty, TimeStatus];

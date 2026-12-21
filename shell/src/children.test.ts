@@ -361,21 +361,21 @@ describe("what each caller may ask about children", () => {
 
   it("gives the AI service only the active child's levels and an age band, never a name", async () => {
     const h = await ready();
-    expect(await h.ask("kid", "ai.levels")).toMatchObject({ code: "forbidden" });
-    expect(await h.ask("adult", "ai.levels")).toMatchObject({ code: "forbidden" });
-    const r = (await h.ask("ai", "ai.levels")) as { data: object };
-    expect(r.data).toEqual({ levels: STRICT, band: "about 4 to 6" });
-    expect(JSON.stringify(r)).not.toContain("Player 1");
+    for (const role of ["kid", "adult"])
+      expect(await h.ask(role, "ai.access")).toMatchObject({ code: "forbidden" });
+    const r = (await h.ask("ai", "ai.access")) as { data: { kidLevels: object } };
+    expect(r.data.kidLevels).toEqual({ levels: STRICT, band: "about 4 to 6" });
+    expect(JSON.stringify(r.data.kidLevels)).not.toContain("Player 1");
     await h.guard.enterAdult(PIN);
     await h.guard.enterKid((await h.guard.children.list())[1]!.id);
-    expect((await h.ask("ai", "ai.levels")) as object).toMatchObject({
-      data: { levels: presetOf("age10").levels, band: "about 10 to 12" },
+    expect((await h.ask("ai", "ai.access")) as object).toMatchObject({
+      data: { kidLevels: { levels: presetOf("age10").levels, band: "about 10 to 12" } },
     });
   });
 
   it("decides every new request for every caller", () => {
     for (const t of Object.keys(GUARD_ACCESS))
-      if (/^children\.|^ai\.levels/.test(t))
+      if (/^children\./.test(t))
         expect(GUARD_ACCESS[t as keyof typeof GUARD_ACCESS].length).toBeGreaterThan(0);
   });
 });

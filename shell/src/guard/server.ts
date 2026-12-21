@@ -47,7 +47,6 @@ export const GUARD_ACCESS: Record<GuardRequestType, readonly Role[]> = {
   "children.remove": ["adult"],
   "children.setPin": ["adult"],
   "children.switch": ["kid"],
-  "ai.levels": ["ai"],
   "pin.set": ["adult"],
   "settings.get": ["adult"],
   "settings.save": ["adult"],
@@ -230,7 +229,6 @@ export function createGuardServer(guard: Guard, hooks: GuardServerHooks): GuardS
       await hooks.childChanged?.();
       return { child };
     },
-    "ai.levels": () => guard.aiLevels(),
 
     "time.status": () => guard.time.status(),
     "time.tick": () => guard.time.tick(),

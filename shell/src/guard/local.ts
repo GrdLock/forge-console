@@ -269,10 +269,6 @@ export async function createLocalGuard(options: LocalGuardOptions): Promise<Guar
         return currentOf(target);
       },
     },
-    async aiLevels() {
-      const c = await currentOf(await activeChild());
-      return { levels: c.levels, band: c.band };
-    },
 
     time: {
       status: async () => {
@@ -311,6 +307,10 @@ export async function createLocalGuard(options: LocalGuardOptions): Promise<Guar
         main: choice.main,
         fallback: choice.fallback,
         kidDrawings: (await loadSettings(stores.policy)).kidDrawingsToAi,
+        kidLevels: await (async () => {
+          const c = await currentOf(await activeChild());
+          return { levels: c.levels, band: c.band };
+        })(),
         // Only the keys that exist, so the answer is plain data with no empty fields.
         keys: Object.fromEntries(Object.entries(keys).filter(([, v]) => v !== undefined)),
       };

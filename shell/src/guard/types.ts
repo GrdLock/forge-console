@@ -46,6 +46,8 @@ export interface AiAccess {
   };
   /** Kids' drawings may be shown to the provider. */
   readonly kidDrawings: boolean;
+  /** The active child's levels, for a kid's job (see `AiLevels`). Asked again with every message. */
+  readonly kidLevels: AiLevels;
 }
 
 /** What the AI service needs to keep a kid's game inside the active child's levels. */
@@ -113,8 +115,6 @@ export interface Guard {
     /** Kid mode: change who is playing, with that child's player PIN. */
     switch(id: string, pin: string): Promise<ChildCurrent>;
   };
-  /** The active child's levels for the AI service. */
-  aiLevels(): Promise<AiLevels>;
 
   /** The active child's play time today against their daily limit. */
   readonly time: {

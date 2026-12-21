@@ -116,7 +116,6 @@ export async function createRemoteGuard(send: GuardSend): Promise<RemoteGuard> {
       setPin: async (id, pin) => (await call("children.setPin", { id, pin })).children,
       switch: async (id, pin) => (await call("children.switch", { id, pin })).child,
     },
-    aiLevels: () => call("ai.levels"),
     time: {
       status: () => call("time.status"),
       tick: () => call("time.tick"),
