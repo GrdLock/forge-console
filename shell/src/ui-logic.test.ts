@@ -6,6 +6,7 @@ import {
   cardActions,
   coverFor,
   gameMeta,
+  makingProgress,
   moveChoice,
   nextTab,
   poseOf,
@@ -243,5 +244,50 @@ describe("the home shelf (session 17b)", () => {
     expect(gameMeta(g, false)).toBe("Racing · made by a grown-up");
     expect(gameMeta({ ...g, builtin: true }, true)).toBe("Racing · comes with Forge · new");
     expect(gameMeta({ ...g, family: "zzz", madeIn: "kid" }, false)).toBe("Game · made in kid mode");
+  });
+});
+
+describe("makingProgress", () => {
+  const base = { state: "running", minutes: 10, startedAt: 0 } as const;
+  const names = ["The Hop", "The Leap"];
+  it("lists the foundation, each level, the checks, and ticks what is done", () => {
+    const p = makingProgress({ ...base, levelNames: names, phase: "levels", levelsDone: 1 }, 60000);
+    expect(p.stages.map((s) => s.state)).toEqual(["done", "done", "now", "todo", "todo"]);
+    expect(p.stages[2]!.label).toBe("Level 2: The Leap");
+    expect(p.count).toBe("3 of 5");
+  });
+  it("moves on through checking and looking, and fills the bar when ready", () => {
+    const at = (phase: "checking" | "looking") =>
+      makingProgress({ ...base, levelNames: names, phase, levelsDone: 2 }, 0).stages.map(
+        (s) => s.state,
+      );
+    expect(at("checking")).toEqual(["done", "done", "done", "now", "todo"]);
+    expect(at("looking")).toEqual(["done", "done", "done", "done", "now"]);
+    const ready = makingProgress({ ...base, state: "ready", levelNames: names }, 0);
+    expect(ready.fraction).toBe(1);
+    expect(ready.count).toBe("");
+    expect(ready.stages.every((s) => s.state === "done")).toBe(true);
+  });
+  it("has nothing in hand before it starts, and a bar that never reaches the end early", () => {
+    const q = makingProgress({ ...base, state: "queued", levelNames: names }, 0);
+    expect(q.stages.every((s) => s.state === "todo")).toBe(true);
+    expect(q.fraction).toBe(0);
+    expect(
+      makingProgress({ ...base, levelNames: names, phase: "looking" }, 0).fraction,
+    ).toBeLessThan(1);
+  });
+  it("says the time left from the rough figure, never negative", () => {
+    const left = (ms: number) => makingProgress({ ...base, phase: "foundation" }, ms).left;
+    expect(left(0)).toBe("About 10 minutes left");
+    expect(left(9 * 60000 + 20000)).toBe("About a minute left");
+    expect(left(11 * 60000)).toBe("Taking a little longer than usual");
+    expect(makingProgress({ ...base, minutes: undefined, phase: "foundation" }, 0).left).toBe("");
+  });
+  it("copes with a build that has no level names (counts the preview's levels)", () => {
+    const p = makingProgress(
+      { ...base, phase: "levels", preview: { levels: 1, of: 3, playable: true } },
+      0,
+    );
+    expect(p.stages).toHaveLength(6);
   });
 });

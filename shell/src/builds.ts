@@ -33,6 +33,9 @@ export type BuildState =
   | "failed"
   | "cancelled";
 
+/** The parts of a build, in order. */
+export type BuildPhase = "foundation" | "levels" | "checking" | "looking" | "ready";
+
 /** What the launcher shows for a build. */
 export interface BuildView {
   readonly id: string;
@@ -48,6 +51,16 @@ export interface BuildView {
   readonly error?: string;
   /** For an adult's list: the child it belongs to. */
   readonly child?: string;
+  /** The plan's pitch (what the player agreed to) and a short line about it: "2D racing · cartoon style". */
+  readonly pitch?: string;
+  readonly meta?: string;
+  /** The names of the levels, how many are done, and which part of the build it is in. */
+  readonly levelNames?: readonly string[];
+  readonly levelsDone?: number;
+  readonly phase?: BuildPhase;
+  /** What has been drawn so far, newest last, and what is being drawn now. */
+  readonly art?: readonly string[];
+  readonly drawing?: string;
   /** The game so far: how many levels, and whether this mode may play it now. */
   readonly preview?: { readonly levels: number; readonly of: number; readonly playable: boolean };
 }
@@ -102,6 +115,13 @@ interface StoredBuild {
   gameId?: string;
   error?: string;
   preview?: { levels: number; of: number; playable: boolean };
+  pitch?: string;
+  meta?: string;
+  levelNames?: string[];
+  levelsDone?: number;
+  phase?: BuildPhase;
+  art?: string[];
+  drawing?: string;
 }
 
 export interface BuildsDeps {
@@ -181,6 +201,58 @@ export function stageOf(e: Record<string, unknown>): string | undefined {
   }
 }
 
+const MAX_ART = 12;
+
+/** The design's level names, for the stage list. */
+function levelNamesOf(design: unknown): { levelNames?: string[] } {
+  if (!isRecord(design) || !Array.isArray(design.levels)) return {};
+  const names = design.levels
+    .map((l) => (isRecord(l) && typeof l.name === "string" ? l.name.slice(0, 50) : ""))
+    .filter(Boolean)
+    .slice(0, 30);
+  return names.length ? { levelNames: names } : {};
+}
+
+/** What an event changes in the picture of how far the build is (the Making screen reads it). */
+export function noteEvent(
+  b: Pick<StoredBuild, "phase" | "levelsDone" | "art" | "drawing">,
+  e: Record<string, unknown>,
+): void {
+  switch (e.kind) {
+    case "foundation":
+      b.phase = "foundation";
+      break;
+    case "level":
+      b.phase = "levels";
+      break;
+    case "level-ready":
+    case "level-dropped":
+      b.phase = "levels";
+      b.levelsDone = Math.max(b.levelsDone ?? 0, Number(e.n) || 0);
+      break;
+    case "painting":
+      b.drawing = String(e.name).slice(0, 40);
+      break;
+    case "painted": {
+      const name = String(e.name).slice(0, 40);
+      b.art = [...(b.art ?? []).filter((x) => x !== name), name].slice(-MAX_ART);
+      if (b.drawing === name) delete b.drawing;
+      break;
+    }
+    case "checking":
+    case "fixing":
+      b.phase = "checking";
+      break;
+    case "looking":
+      b.phase = "looking";
+      break;
+    case "ready":
+      b.phase = "ready";
+      delete b.drawing;
+      break;
+  }
+}
+
 export interface Builds {
   start(
     mode: Mode,
@@ -193,6 +265,9 @@ export interface Builds {
       maxUsd?: number;
       hero?: HeroData;
       minutes?: number;
+      /** The plan's pitch and the line about it ("2D racing · cartoon style"). */
+      pitch?: string;
+      meta?: string;
       /** Wait for a grown-up before starting (`approve` lets it go). */
       hold?: boolean;
     },
@@ -261,6 +336,13 @@ export function createBuilds(deps: BuildsDeps): Builds {
         : b.stage,
     startedAt: b.startedAt,
     ...(b.minutes ? { minutes: b.minutes } : {}),
+    ...(b.pitch ? { pitch: b.pitch } : {}),
+    ...(b.meta ? { meta: b.meta } : {}),
+    ...(b.levelNames?.length ? { levelNames: b.levelNames } : {}),
+    ...(b.levelsDone ? { levelsDone: b.levelsDone } : {}),
+    ...(b.phase ? { phase: b.phase } : {}),
+    ...(b.art?.length ? { art: b.art } : {}),
+    ...(b.drawing ? { drawing: b.drawing } : {}),
     ...(b.preview && (b.state === "running" || b.state === "queued") ? { preview: b.preview } : {}),
     ...(b.gameId ? { gameId: b.gameId } : {}),
     ...(b.error ? { error: b.error } : {}),
@@ -440,7 +522,10 @@ export function createBuilds(deps: BuildsDeps): Builds {
         return run(b);
       }
       b.next = poll.next;
-      for (const e of poll.events) b.stage = stageOf(e) ?? b.stage;
+      for (const e of poll.events) {
+        b.stage = stageOf(e) ?? b.stage;
+        noteEvent(b, e);
+      }
       if (poll.checkpoint) b.checkpoint = poll.checkpoint;
       // before anything that carries the files; one that can't be kept leaves them refused
       for (const s of poll.stamps ?? []) await deps.stampArt?.(s).catch(() => undefined);
@@ -515,6 +600,9 @@ export function createBuilds(deps: BuildsDeps): Builds {
         ...(build.maxUsd ? { maxUsd: build.maxUsd } : {}),
         ...(build.hero ? { hero: build.hero } : {}),
         ...(build.minutes ? { minutes: build.minutes } : {}),
+        ...(build.pitch ? { pitch: build.pitch.slice(0, 300) } : {}),
+        ...(build.meta ? { meta: build.meta.slice(0, 80) } : {}),
+        ...levelNamesOf(build.design),
         state: build.hold ? "held" : "queued",
         stage: build.hold ? "Waiting for a grown-up to say yes" : "Waiting to start",
         startedAt: deps.now(),

@@ -303,3 +303,71 @@ export function gameMeta(
       : "made by a grown-up";
   return [KIND_TITLES[g.family] ?? "Game", who, ...(fresh ? ["new"] : [])].join(" · ");
 }
+
+// ---- the Making screen (session 17b) ----------------------------------------------------------
+
+export interface MakingStage {
+  readonly label: string;
+  readonly state: "done" | "now" | "todo";
+}
+
+export interface MakingProgress {
+  readonly stages: readonly MakingStage[];
+  /** "4 of 6" for the stage in hand, or "" when none is. */
+  readonly count: string;
+  /** 0 to 1: finished stages, plus a little for the one in hand. */
+  readonly fraction: number;
+  /** "About 3 minutes left", "About a minute left", "Taking a little longer than usual" or "". */
+  readonly left: string;
+}
+
+/**
+ * The stage list, the bar and the time left, from what the build exposes. The time is the rough
+ * figure every screen uses (`minutes`) less the time spent, never negative; past it, a kind
+ * "taking longer" line instead of a number.
+ */
+export function makingProgress(
+  b: Pick<
+    BuildView,
+    "state" | "minutes" | "startedAt" | "levelNames" | "levelsDone" | "phase" | "preview"
+  >,
+  now: number,
+): MakingProgress {
+  const levels = b.levelNames?.length
+    ? b.levelNames
+    : Array.from({ length: Math.max(1, b.preview?.of ?? 1) }, () => "");
+  const labels = [
+    "Rules and foundations",
+    ...levels.map((n, i) => (n ? `Level ${i + 1}: ${n}` : `Level ${i + 1}`)),
+    "Checking the whole game",
+    "Looking at the pictures",
+  ];
+  const ready = b.state === "ready" || b.state === "needs-approval" || b.phase === "ready";
+  const going = b.state === "running";
+  const done = Math.min(levels.length, b.levelsDone ?? 0);
+  // the index of the stage in hand
+  let at = -1;
+  if (ready) at = labels.length;
+  else if (going || b.phase) {
+    if (b.phase === "looking") at = labels.length - 1;
+    else if (b.phase === "checking") at = labels.length - 2;
+    else if (b.phase === "levels") at = 1 + Math.min(levels.length - 1, done);
+    else at = 0;
+  }
+  const stages = labels.map((label, i): MakingStage => ({
+    label,
+    state: i < at ? "done" : i === at && !ready ? "now" : "todo",
+  }));
+  const fraction = ready ? 1 : at < 0 ? 0 : Math.min(0.97, (at + 0.4) / labels.length);
+  const count = at >= 0 && at < labels.length ? `${at + 1} of ${labels.length}` : "";
+  let left = "";
+  if (going && b.minutes) {
+    const remaining = b.minutes * 60000 - Math.max(0, now - b.startedAt);
+    if (remaining <= 0) left = "Taking a little longer than usual";
+    else {
+      const m = Math.ceil(remaining / 60000);
+      left = m <= 1 ? "About a minute left" : `About ${m} minutes left`;
+    }
+  }
+  return { stages, count, fraction, left };
+}

@@ -268,6 +268,15 @@ function gameId(req: Record<string, unknown>): string {
   return id;
 }
 
+/** "2D racing · cartoon style": what the Making screen says under the title. */
+function metaOf(family: string, design: unknown, style: string): string {
+  const custom = isRecord(design) && isRecord(design.custom) ? design.custom : undefined;
+  const dim =
+    family === "racing" || family === "horror" || custom?.dimension === "3d" ? "3D" : "2D";
+  const kind = family === "custom" ? "one-of-a-kind game" : family;
+  return `${dim} ${kind}${style ? ` · ${style} style` : ""}`;
+}
+
 /** The design's cast as the plan screen shows it: names and roles, nothing else, a few of them. */
 function castOf(design: unknown): { name: string; role: string }[] {
   if (!isRecord(design) || !Array.isArray(design.cast)) return [];
@@ -364,7 +373,15 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
   const plans = new Map<string, { plan: Plan; mode: Mode }>();
   const designs = new Map<
     string,
-    { design: unknown; title: string; request: string; mode: Mode; family: string }
+    {
+      design: unknown;
+      title: string;
+      request: string;
+      mode: Mode;
+      family: string;
+      pitch: string;
+      meta: string;
+    }
   >();
   /** The one running play: a recipe game or a retro game. */
   let active:
@@ -928,6 +945,8 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         request,
         mode: m,
         family,
+        pitch: out.plan.summary,
+        meta: metaOf(family, out.design, out.plan.style),
       });
       const profile = (await guard.budget.get()).profile;
       return {
@@ -990,6 +1009,8 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         profile,
         maxUsd: c.perGameUsd,
         minutes: roughMinutes(estimateBuild(profile, pending.family)),
+        pitch: pending.pitch,
+        meta: pending.meta,
         ...(hold && m === "kid" ? { hold: true } : {}),
       });
       return { build };

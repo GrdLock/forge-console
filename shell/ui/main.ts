@@ -22,20 +22,12 @@ import {
   createClient,
 } from "../src/protocol.ts";
 import type { DeviceStatus, HostBridge } from "../src/bridge.ts";
-import {
-  BUILD_STEPS,
-  badgeBuild,
-  badgeText,
-  elapsedText,
-  gameNote,
-  minutesText,
-  money,
-  stepOf,
-} from "../src/ui-logic.ts";
+import { badgeBuild, badgeText, gameNote, money, stepOf } from "../src/ui-logic.ts";
 import { LOGO_SVG, MARK_SVG, WORDMARK_SVG } from "./brand.generated.ts";
 import { h, hideToast, toast } from "./dom.ts";
 import { createChildren } from "./children.ts";
 import { createHome } from "./home.ts";
+import { createMaking } from "./making.ts";
 import { type Making, createMake } from "./create.ts";
 import { drawScreen, thumb } from "./draw.ts";
 import { startNavigation } from "./nav.ts";
@@ -505,108 +497,24 @@ async function startBuild(anyway = false): Promise<void> {
 
 // --- the progress screen ------------------------------------------------------------------------
 
-function stepsRow(b: BuildView): HTMLElement {
-  const at = stepOf(b);
-  return h(
-    "div",
-    { class: "steps" },
-    ...BUILD_STEPS.map((label, i) =>
-      h("div", { class: `stepdot ${i < at ? "done" : i === at ? "now" : ""}` }, label),
-    ),
-  );
-}
+const makingCtl = createMaking({
+  builds: () => builds,
+  buildId: () => context.buildId,
+  badgeBuild: (list) => badgeBuild([...list]),
+  isKid: () => state.mode === "kid",
+  go: (to) => go(to),
+  playPartial: (b) => playPartial(b),
+  playMade: (id) => playMade(id),
+  stop: async (b) =>
+    confirm(`Stop making ${b.title}?`) && !!(await ask("make.cancel", { id: b.id })),
+  clear: async (b) => {
+    if (await ask("make.cancel", { id: b.id })) void go("home");
+  },
+  again: () => startMaking(),
+  svg: svgEl,
+});
 
-function buildScreen(): HTMLElement {
-  const kid = state.mode === "kid";
-  const b = builds.find((x) => x.id === context.buildId) ?? badgeBuild(builds);
-  if (!b) {
-    return h(
-      "div",
-      { class: "make-screen" },
-      h("p", { class: "muted" }, "Nothing is being made right now."),
-      h("button", { class: "primary", onclick: () => startMaking() }, "Make a game"),
-    );
-  }
-  const going = b.state === "queued" || b.state === "running";
-  const elapsed = going ? elapsedText(b.startedAt, Date.now()) : "";
-  const rough = b.minutes ? minutesText(b.minutes) : "";
-  const levels = b.preview;
-  return h(
-    "div",
-    { class: "make-screen progress" },
-    h("h2", {}, b.title),
-    stepsRow(b),
-    h("p", { class: "stage" }, b.error ?? b.stage),
-    levels &&
-      h(
-        "div",
-        { class: "levels" },
-        h(
-          "div",
-          { class: "bar" },
-          h("span", { style: `width:${(levels.levels / Math.max(1, levels.of)) * 100}%` }),
-        ),
-        h("small", { class: "muted" }, `${levels.levels} of ${levels.of} levels made`),
-      ),
-    going &&
-      h(
-        "p",
-        { class: "muted" },
-        `Working for ${elapsed}${rough ? `  ·  ${rough} in all` : ""}. You can leave this screen and play something else.`,
-      ),
-    b.state === "held" &&
-      h(
-        "p",
-        { class: "muted" },
-        kid
-          ? "A grown-up needs to say yes before this game starts."
-          : "This game is waiting for a grown-up's yes.",
-      ),
-    b.state === "needs-approval" &&
-      h(
-        "p",
-        { class: "muted" },
-        kid ? "A grown-up needs to look at this game first." : "This game needs your look first.",
-      ),
-    h(
-      "div",
-      { class: "row" },
-      b.preview?.playable &&
-        h(
-          "button",
-          { class: "primary big", onclick: () => void playPartial(b) },
-          b.preview.levels === 1 ? "Play the first level now" : "Play what's ready",
-        ),
-      b.state === "ready" &&
-        b.gameId &&
-        h("button", { class: "primary big", onclick: () => void playMade(b.gameId!) }, "Play it!"),
-      b.state === "failed" &&
-        h("button", { class: "primary", onclick: () => startMaking() }, "Try again"),
-      h(
-        "button",
-        { onclick: () => void go("home") },
-        going ? "Leave this screen" : "Back to the shelf",
-      ),
-      going &&
-        h(
-          "button",
-          {
-            onclick: async () => {
-              if (confirm(`Stop making ${b.title}?`) && (await ask("make.cancel", { id: b.id })))
-                void go("home");
-            },
-          },
-          "Stop making it",
-        ),
-      (b.state === "ready" || b.state === "failed") &&
-        h(
-          "button",
-          { onclick: async () => (await ask("make.cancel", { id: b.id })) && void go("home") },
-          "Clear this",
-        ),
-    ),
-  );
-}
+const buildScreen = (): HTMLElement => makingCtl.screen();
 
 /** Every build of this mode, and for an adult the kids' games that wait for them. */
 async function buildsList(): Promise<HTMLElement> {

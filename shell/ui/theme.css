@@ -831,3 +831,143 @@ header.bar3d {
   margin: 4px 0;
   font-size: 14px;
 }
+
+/* ---- Making (the mockup) ---- */
+.making .mkhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+.kicker {
+  color: var(--accent);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+.bigtitle {
+  font: 600 44px var(--display);
+  margin: 4px 0 0;
+}
+.metaline {
+  color: var(--soft);
+  font-weight: 700;
+}
+.mkcols {
+  display: grid;
+  grid-template-columns: 520px 1fr;
+  gap: 36px;
+  align-items: start;
+}
+.pitchcard {
+  background: var(--panel-2);
+  border-radius: 18px;
+  padding: 14px 20px;
+  margin-bottom: 12px;
+  font-size: 17px;
+}
+.mkstages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 290px;
+  overflow: hidden;
+}
+.mkstages li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 14px;
+  border-radius: 14px;
+  color: var(--muted);
+}
+.mkstages .tick {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 800;
+  flex: none;
+}
+.mkstages li.done {
+  color: var(--text);
+}
+.mkstages li.done .tick {
+  background: var(--good);
+  border-color: var(--good);
+  color: #0e1220;
+}
+.mkstages li.now {
+  background: var(--panel-2);
+  color: var(--text);
+  font-weight: 700;
+}
+.mkstages li.now .tick {
+  background: var(--accent);
+  border-color: var(--accent);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.mkstages li small {
+  margin-left: auto;
+  color: var(--accent);
+  font-weight: 800;
+}
+.artgrid {
+  display: grid;
+  grid-template-columns: repeat(3, 122px);
+  gap: 12px;
+  margin-top: 10px;
+}
+.arttile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--soft);
+}
+.arttile .artpic {
+  display: block;
+  width: 122px;
+  height: 100px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--panel);
+}
+.arttile .artpic svg {
+  width: 100%;
+  height: 100%;
+}
+.arttile.newest .artpic {
+  box-shadow: var(--ring);
+}
+.arttile.drawing .artpic {
+  border: 2px dashed var(--accent);
+}
+.mkbar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.mkbar .bar {
+  flex: 1;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.mkbar .bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.6s var(--ease);
+}
+.mkbar .left {
+  font-weight: 700;
+  min-width: 260px;
+  text-align: right;
+}
