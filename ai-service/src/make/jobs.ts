@@ -21,6 +21,8 @@ export interface JobStart {
   readonly design: Design;
   readonly request?: string;
   readonly profile?: string;
+  /** The most the build may spend, in dollars (checked between steps, like the time cap). */
+  readonly maxUsd?: number;
   readonly checkpoint?: BuildCheckpoint;
   readonly others?: readonly Fingerprint[];
   readonly hero?: Hero;
@@ -163,6 +165,7 @@ export function createJobs(options: { now?: () => number; newId?: () => string }
       void maker
         .build(start.design, mode, {
           ...(start.profile ? { profile: start.profile } : {}),
+          ...(start.maxUsd ? { maxUsd: start.maxUsd } : {}),
           ...(start.checkpoint ? { checkpoint: start.checkpoint } : {}),
           ...(start.others ? { others: start.others } : {}),
           ...(start.request ? { request: start.request } : {}),

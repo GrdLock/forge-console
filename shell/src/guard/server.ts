@@ -40,6 +40,8 @@ export const GUARD_ACCESS: Record<GuardRequestType, readonly Role[]> = {
   "pin.set": ["adult"],
   "settings.get": ["adult"],
   "settings.save": ["adult"],
+  "budget.get": ["adult", "kid"],
+  "budget.spend": ["adult", "kid"],
   "approvals.set": ["adult"],
   "history.list": ["adult"],
   "accounts.view": ["adult"],
@@ -141,6 +143,14 @@ export function createGuardServer(guard: Guard, hooks: GuardServerHooks): GuardS
     "settings.get": () => guard.settings(),
     async "settings.save"(_role, req) {
       await guard.saveSettings(checkSettings(req.settings));
+      return {};
+    },
+    "budget.get": () => guard.budget.get(),
+    async "budget.spend"(_role, req) {
+      const usd = req.usd;
+      if (typeof usd !== "number" || !Number.isFinite(usd) || usd < 0 || usd > 1000)
+        return invalid();
+      await guard.budget.spend(usd);
       return {};
     },
     async "approvals.get"(_role, req) {

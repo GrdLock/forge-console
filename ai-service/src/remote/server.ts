@@ -229,6 +229,9 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
           ...(hero ? { hero } : {}),
           ...(text(message.request) ? { request: message.request } : {}),
           ...(profile ? { profile } : {}),
+          ...(typeof message.maxUsd === "number" && message.maxUsd > 0 && message.maxUsd <= 1000
+            ? { maxUsd: message.maxUsd }
+            : {}),
           ...(cp ? { checkpoint: cp as unknown as BuildCheckpoint } : {}),
           others: fingerprintsOf(message.others),
         };

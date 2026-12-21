@@ -217,6 +217,12 @@ export interface BuildOptions {
   readonly request?: string;
   /** The player's own drawing, to be the hero. */
   readonly hero?: Hero;
+  /**
+   * The most the build may spend in dollars. Like the time cap it is checked between steps: past
+   * it no more levels or fix rounds start and the game is finished with what it has (a step
+   * already running still ends with its own budget).
+   */
+  readonly maxUsd?: number;
 }
 
 const stamp = (deps: MakeDeps) => (deps.now ?? Date.now)();
@@ -434,7 +440,9 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
   const cancelled = () => {
     if (stop.aborted) throw new AiError("over-budget", "The build was cancelled.", cp.cost);
   };
-  const overTime = () => (stamp(deps) - started) / 1000 > profile.maxJobSeconds;
+  const overTime = () =>
+    (stamp(deps) - started) / 1000 > profile.maxJobSeconds ||
+    (options.maxUsd !== undefined && cp.cost.usd >= options.maxUsd);
   if (options.checkpoint) emit({ kind: "resumed" });
 
   const context = (draft: Draft, writable: (p: string) => boolean): BuildContext => ({

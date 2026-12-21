@@ -131,6 +131,29 @@ describe("building a game package", () => {
     expect(result.report.warnings.filter((w) => /stand-in/.test(w))).toEqual([]);
   }, 120000);
 
+  it("starts no fix round once a dollar cap is spent, and still finishes the game", async () => {
+    const run = async (maxUsd?: number) => {
+      const deps = scriptedDeps(
+        { art: artScript, foundation: foundationScript(), level: levelScript(), fix: fixScript },
+        inProcessPlaytester(),
+      );
+      const result = await buildGame(deps, {
+        design: testDesign({ expect: [{ fact: "levels", op: ">=", value: 9 }] }),
+        mode: "adult",
+        profile,
+        ...(maxUsd === undefined ? {} : { maxUsd }),
+      });
+      return { deps, result };
+    };
+    const free = await run();
+    expect(free.deps.runs.filter((r) => r.step === "fix").length).toBeGreaterThan(0);
+    // each scripted step costs $0.01: the cap is spent long before the fix rounds
+    const capped = await run(0.02);
+    expect(capped.deps.runs.filter((r) => r.step === "fix")).toHaveLength(0);
+    expect(capped.result.bundle.manifest.id).toBe("tower-knight");
+    expect(capped.result.report.levels).toHaveLength(3);
+  }, 120000);
+
   it("keeps a game that plays but has less than its plan promised, once no fix round is left", async () => {
     const deps = scriptedDeps(
       { art: artScript, foundation: foundationScript(), level: levelScript(), fix: fixScript },

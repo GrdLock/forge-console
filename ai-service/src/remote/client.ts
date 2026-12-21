@@ -106,6 +106,8 @@ export interface RemoteMaker {
       design: unknown;
       request?: string;
       profile?: string;
+      /** The most the build may spend, in dollars. */
+      maxUsd?: number;
       checkpoint?: unknown;
       others?: readonly unknown[];
       hero?: HeroData;

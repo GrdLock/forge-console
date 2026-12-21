@@ -6,6 +6,7 @@
 import type {
   AccountsView,
   ApprovalKind,
+  BuildBudget,
   ErrorCode,
   HistoryEntry,
   KeyProvider,
@@ -35,6 +36,9 @@ export interface GuardProtocol {
   "pin.set": [{ pin: string; oldPin?: string }, Empty];
   "settings.get": [Empty, Settings];
   "settings.save": [{ settings: Settings }, Empty];
+  /** The adult's profile and monthly cap, and this month's spend: both sessions, never a launcher. */
+  "budget.get": [Empty, BuildBudget];
+  "budget.spend": [{ usd: number }, Empty];
   "approvals.get": [{ kind: ApprovalKind }, { ids: string[] }];
   "approvals.set": [{ kind: ApprovalKind; id: string; approved: boolean }, { ids: string[] }];
   "history.add": [{ entry: Omit<HistoryEntry, "at"> }, Empty];

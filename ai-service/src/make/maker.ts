@@ -110,6 +110,7 @@ export interface Maker {
       readonly onPreview?: (preview: Preview) => void;
       /** The player's own drawing, to be the hero. */
       readonly hero?: Hero;
+      readonly maxUsd?: number;
     },
   ): Promise<BuildResult>;
   /**
@@ -246,6 +247,7 @@ export function createMaker(config: MakerConfig): Maker {
         ...(options.onPreview ? { onPreview: options.onPreview } : {}),
         ...(options.onChecked ? { onChecked: options.onChecked } : {}),
         ...(options.hero ? { hero: options.hero } : {}),
+        ...(options.maxUsd ? { maxUsd: options.maxUsd } : {}),
       });
     },
 

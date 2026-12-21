@@ -84,8 +84,27 @@ export interface DrawingView {
 /** The drawing itself as the hero, or made again to match the game. */
 export type HeroWay = "drawn" | "match";
 
+/** How much the AI may be asked to do for one game (session 16's profiles). */
+export const BUILD_PROFILES = ["quick", "standard", "deep"] as const;
+export type BuildProfile = (typeof BUILD_PROFILES)[number];
+export const MAX_MONTHLY_CAP_USD = 1000;
+export const MAX_GAMES_PER_MONTH = 100;
+
+/** What the adult set for building games: the profile, the month's dollar cap and the games expected. */
+export interface BuildBudget {
+  readonly profile: BuildProfile;
+  readonly monthlyCapUsd: number;
+  readonly gamesPerMonth: number;
+  /** What builds cost so far this month, in dollars. */
+  readonly spentUsd: number;
+}
+
 export interface Settings {
   readonly kidDailyMinutes: number;
+  /** The profile new builds use (kid mode gets whatever this is). */
+  readonly buildProfile: BuildProfile;
+  readonly monthlyCapUsd: number;
+  readonly gamesPerMonth: number;
   readonly sharing: SharingPolicy;
   /** Kids' drawings may be sent to the AI provider, to be checked and drawn again. */
   readonly kidDrawingsToAi: boolean;
@@ -113,6 +132,24 @@ export interface HistoryEntry {
 
 export type { BuildView } from "./builds.ts";
 import type { BuildView } from "./builds.ts";
+
+/** What a build is expected to cost, and what the month's limit says about it (adult only). */
+export interface BuildEstimate {
+  readonly family: string;
+  readonly profile: BuildProfile;
+  readonly usdLow: number;
+  readonly usdHigh: number;
+  readonly minutesLow: number;
+  readonly minutesHigh: number;
+  /** False when no game of this family was measured in this profile: the range is the whole profile's. */
+  readonly measured: boolean;
+  /** The most a game may cost: the monthly limit over the games expected, never under the 90th percentile. */
+  readonly perGameUsd: number;
+  readonly leftUsd: number;
+  readonly spentUsd: number;
+  readonly monthlyCapUsd: number;
+  readonly covered: boolean;
+}
 
 export interface PlanView {
   readonly planId: string;
@@ -153,10 +190,30 @@ export interface Protocol {
   /** The design of a package game, with the player's answers; returns a plan to agree. */
   "make.design": [
     { request: string; answers?: { question: string; answer: string }[]; drawingId?: string },
-    { designId: string; title: string; summary: string; style: string },
+    {
+      designId: string;
+      title: string;
+      summary: string;
+      style: string;
+      family: string;
+      /** About how long the build takes, in minutes (never money: kids see this too). */
+      minutes: number;
+    },
   ];
-  /** Starts building an agreed design in the background. */
-  "make.start": [{ designId: string; drawingId?: string; how?: HeroWay }, { build: BuildView }];
+  /**
+   * What a build of an agreed design costs and whether the month's limit covers it. Adult only:
+   * kid mode never sees money.
+   */
+  "make.estimate": [{ designId: string; profile?: string }, BuildEstimate];
+  /**
+   * Starts building an agreed design in the background. An adult may pick a profile and, when the
+   * month's limit doesn't cover it, say `anyway` (this once). A kid's build always follows the
+   * adult's settings and, over the limit, waits for a grown-up (state "held").
+   */
+  "make.start": [
+    { designId: string; drawingId?: string; how?: HeroWay; profile?: string; anyway?: boolean },
+    { build: BuildView },
+  ];
   /** This mode's builds, with their stage lines. */
   "make.builds": [Empty, { builds: BuildView[] }];
   /** Plays the newest preview of a build (the levels made so far), as a package play. */
@@ -211,6 +268,8 @@ export type ErrorCode =
   | "unavailable"
   /** The AI service could not make it (blocked, down, over budget...). */
   | "ai"
+  /** The build is not covered by this month's limit; an adult may go ahead anyway. */
+  | "over-limit"
   | "internal";
 
 export type Response<T = unknown> =

@@ -9,7 +9,9 @@ import {
   addHistory,
   loadApprovals,
   loadHistory,
+  addSpend,
   loadSettings,
+  loadSpend,
   saveSettings,
   setApproval,
 } from "../adult-data.ts";
@@ -95,6 +97,18 @@ export async function createLocalGuard(options: LocalGuardOptions): Promise<Guar
 
     settings: () => loadSettings(stores.policy),
     saveSettings: (next) => saveSettings(stores.policy, next),
+    budget: {
+      async get() {
+        const s = await loadSettings(stores.policy);
+        return {
+          profile: s.buildProfile,
+          monthlyCapUsd: s.monthlyCapUsd,
+          gamesPerMonth: s.gamesPerMonth,
+          spentUsd: await loadSpend(stores.policy, clock.now()),
+        };
+      },
+      spend: (usd) => addSpend(stores.policy, clock.now(), usd),
+    },
     approvals: (kind) => loadApprovals(stores.policy, kind),
     setApproval: (kind, id, approved) => setApproval(stores.policy, kind, id, approved),
     addHistory: (entry) => addHistory(stores.policy, { ...entry, at: clock.now() }),

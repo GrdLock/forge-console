@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./remote": "./src/remote/index.ts",
+    "./estimate": "./src/make/estimate.ts",
     "./remote/server": "./src/remote/server.ts"
   },
   "scripts": {

@@ -11,6 +11,7 @@
 import type {
   AccountsView,
   ApprovalKind,
+  BuildBudget,
   HistoryEntry,
   Mode,
   ProviderName,
@@ -60,6 +61,16 @@ export interface Guard {
 
   settings(): Promise<Settings>;
   saveSettings(next: Settings): Promise<void>;
+  /**
+   * What the adult set for building games, and what this month's builds cost. Both sessions may
+   * ask (a kid's build follows the adult's profile and cap) and add a build's cost; neither the
+   * numbers nor the settings behind them ever reach a kid's launcher.
+   */
+  readonly budget: {
+    get(): Promise<BuildBudget>;
+    /** Adds what a finished build cost, in dollars. */
+    spend(usd: number): Promise<void>;
+  };
   approvals(kind: ApprovalKind): Promise<string[]>;
   setApproval(kind: ApprovalKind, id: string, approved: boolean): Promise<string[]>;
   /** What was asked for and made in kid mode. The guard stamps the time. */

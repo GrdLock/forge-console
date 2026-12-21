@@ -57,3 +57,41 @@ export function estimateBuild(profile: EstimateProfile, family: string): Estimat
 export function perGameCap(monthlyUsd: number, gamesPerMonth: number): number {
   return gamesPerMonth > 0 ? Math.round((monthlyUsd / gamesPerMonth) * 100) / 100 : 0;
 }
+
+/** The 90th percentile of what a game cost in the quality tier, per profile (session 16, dollars). */
+export const P90_USD: Readonly<Record<EstimateProfile, number>> = {
+  quick: 6.97,
+  standard: 26.62,
+  deep: 23.4,
+};
+
+/** A rough "about N minutes" for a plain screen: the middle of the range, to the nearest 5 (at least 5). */
+export function roughMinutes(e: Pick<Estimate, "minutesLow" | "minutesHigh">): number {
+  return Math.max(5, Math.round((e.minutesLow + e.minutesHigh) / 2 / 5) * 5);
+}
+
+export interface Coverage {
+  /** What one game of this profile may cost: the monthly cap spread over the games, never under the 90th percentile. */
+  readonly perGameUsd: number;
+  /** What is left of this month's cap. */
+  readonly leftUsd: number;
+  /** The build fits in what is left of the month. */
+  readonly covered: boolean;
+}
+
+/**
+ * Whether a build is covered by the adult's monthly cap (the rule session 16 settled): the
+ * per-game cap is the monthly cap divided by the games expected, raised to the profile's 90th
+ * percentile, and a build is covered only while that cap fits in what is left of the month.
+ * So $5 a month never covers a Quick game, and $20 does until $13.03 is spent.
+ */
+export function coverage(
+  profile: EstimateProfile,
+  monthlyUsd: number,
+  gamesPerMonth: number,
+  spentUsd: number,
+): Coverage {
+  const perGameUsd = Math.max(perGameCap(monthlyUsd, gamesPerMonth), P90_USD[profile]);
+  const leftUsd = Math.max(0, Math.round((monthlyUsd - spentUsd) * 100) / 100);
+  return { perGameUsd, leftUsd, covered: perGameUsd <= leftUsd };
+}

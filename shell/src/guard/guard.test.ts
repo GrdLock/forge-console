@@ -76,6 +76,8 @@ describe("who may ask the guard for what", () => {
       [
         "approvals.get",
         "art.covers",
+        "budget.get",
+        "budget.spend",
         "game.approved",
         "games.approved",
         "hello",
@@ -87,6 +89,20 @@ describe("who may ask the guard for what", () => {
         "time.tick",
       ].sort(),
     );
+  });
+
+  it("lets a kid session read the adult's build limit and add a cost, not change it", async () => {
+    expect(GUARD_ACCESS["budget.get"]).toEqual(["adult", "kid"]);
+    expect(GUARD_ACCESS["budget.spend"]).toEqual(["adult", "kid"]);
+    expect(GUARD_ACCESS["settings.save"]).toEqual(["adult"]);
+    const h = await filled();
+    expect(await h.ask("ai", "budget.get")).toMatchObject({ code: "forbidden" });
+    expect(await h.ask("kid", "budget.spend", { usd: -1 })).toMatchObject({ code: "invalid" });
+    expect(await h.ask("kid", "budget.spend", { usd: 2.5 })).toMatchObject({ ok: true });
+    expect(await h.ask("adult", "budget.get")).toMatchObject({
+      ok: true,
+      data: { profile: "quick", monthlyCapUsd: 20, gamesPerMonth: 5, spentUsd: 2.5 },
+    });
   });
 
   it("gives the AI service the keys and the art check's stamp, and nothing else", () => {
@@ -112,6 +128,9 @@ describe("who may ask the guard for what", () => {
     // None of it happened: the settings, approvals and keys are as the adult left them.
     expect(await h.guard.settings()).toEqual({
       kidDailyMinutes: 60,
+      buildProfile: "quick",
+      monthlyCapUsd: 20,
+      gamesPerMonth: 5,
       sharing: "off",
       kidDrawingsToAi: false,
     });
@@ -430,6 +449,9 @@ describe("the adult session", () => {
       });
     expect(await h.guard.settings()).toEqual({
       kidDailyMinutes: 60,
+      buildProfile: "quick",
+      monthlyCapUsd: 20,
+      gamesPerMonth: 5,
       sharing: "off",
       kidDrawingsToAi: false,
     });

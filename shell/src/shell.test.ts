@@ -54,7 +54,7 @@ describe("kid mode is default-deny", () => {
   });
 
   it("covers every request type exactly once", () => {
-    expect(KID_ALLOWED.size + ADULT_ONLY.length).toBe(39);
+    expect(KID_ALLOWED.size + ADULT_ONLY.length).toBe(40);
     for (const t of ADULT_ONLY) expect(KID_ALLOWED.has(t)).toBe(false);
   });
 
@@ -351,6 +351,9 @@ describe("settings", () => {
     const t = await testShell();
     expect(data(await t.call("settings.get"))).toEqual({
       kidDailyMinutes: 60,
+      buildProfile: "quick",
+      monthlyCapUsd: 20,
+      gamesPerMonth: 5,
       sharing: "off",
       kidDrawingsToAi: false,
     });
@@ -366,6 +369,9 @@ describe("settings", () => {
     data(await t.call("settings.set", { kidDailyMinutes: 30, sharing: "approved-devices" }));
     expect(data(await (await testShell({ platform: t.platform })).call("settings.get"))).toEqual({
       kidDailyMinutes: 30,
+      buildProfile: "quick",
+      monthlyCapUsd: 20,
+      gamesPerMonth: 5,
       sharing: "approved-devices",
       kidDrawingsToAi: false,
     });
@@ -376,6 +382,9 @@ describe("settings", () => {
     t.platform.stores.adult.data.set("settings", "[1,2");
     expect(data(await t.call("settings.get"))).toEqual({
       kidDailyMinutes: 60,
+      buildProfile: "quick",
+      monthlyCapUsd: 20,
+      gamesPerMonth: 5,
       sharing: "off",
       kidDrawingsToAi: false,
     });
@@ -385,6 +394,9 @@ describe("settings", () => {
     );
     expect(data(await t.call("settings.get"))).toEqual({
       kidDailyMinutes: 60,
+      buildProfile: "quick",
+      monthlyCapUsd: 20,
+      gamesPerMonth: 5,
       sharing: "off",
       kidDrawingsToAi: false,
     });

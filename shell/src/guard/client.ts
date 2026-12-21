@@ -85,6 +85,12 @@ export async function createRemoteGuard(send: GuardSend): Promise<RemoteGuard> {
     async saveSettings(settings) {
       await call("settings.save", { settings });
     },
+    budget: {
+      get: () => call("budget.get"),
+      async spend(usd) {
+        await call("budget.spend", { usd });
+      },
+    },
     approvals: async (kind) => (await call("approvals.get", { kind })).ids,
     setApproval: async (kind, id, approved) =>
       (await call("approvals.set", { kind, id, approved })).ids,

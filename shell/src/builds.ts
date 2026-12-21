@@ -22,7 +22,15 @@ import { type ArtCovers, kidMayCarry } from "./library.ts";
 import type { ArtStamp } from "./guard/art.ts";
 import type { Mode } from "./protocol.ts";
 
-export type BuildState = "queued" | "running" | "needs-approval" | "ready" | "failed" | "cancelled";
+export type BuildState =
+  | "queued"
+  /** Not started: it waits for a grown-up to say yes (a kid's build over the month's limit). */
+  | "held"
+  | "running"
+  | "needs-approval"
+  | "ready"
+  | "failed"
+  | "cancelled";
 
 /** What the launcher shows for a build. */
 export interface BuildView {
@@ -32,6 +40,8 @@ export interface BuildView {
   /** The stage line: "Building level 3 of 6: The Flooded Hall", "Checking the game"… */
   readonly stage: string;
   readonly startedAt: number;
+  /** A rough guess of the whole build in minutes ("about 10"), never money. */
+  readonly minutes?: number;
   /** The finished game, when there is one. */
   readonly gameId?: string;
   readonly error?: string;
@@ -74,6 +84,8 @@ interface StoredBuild {
   readonly request: string;
   readonly design: unknown;
   readonly profile?: string;
+  readonly maxUsd?: number;
+  readonly minutes?: number;
   /** The player's drawing, to be the hero. */
   readonly hero?: HeroData;
   state: BuildState;
@@ -111,6 +123,8 @@ export interface BuildsDeps {
   /** The finished game takes over from its build: the build's save moves to it when `same`. */
   readonly takeOver?: (mode: Mode, buildId: string, gameId: string, same: boolean) => Promise<void>;
   readonly record?: (mode: Mode, text: string, ok: boolean, gameId?: string) => Promise<void>;
+  /** What a build cost, in dollars, once it has ended (finished, failed or stopped). */
+  readonly spent?: (mode: Mode, usd: number) => Promise<void>;
   /** Waits between polls (tests pass a fast one). */
   readonly wait?: () => Promise<void>;
   /**
@@ -170,14 +184,19 @@ export interface Builds {
       request: string;
       design: unknown;
       profile?: string;
+      /** The most this build may spend, in dollars; the AI service stops adding work past it. */
+      maxUsd?: number;
       hero?: HeroData;
+      minutes?: number;
+      /** Wait for a grown-up before starting (`approve` lets it go). */
+      hold?: boolean;
     },
   ): Promise<BuildView>;
   list(mode: Mode): Promise<BuildView[]>;
   /** The games this mode has made, for the design step (only this mode's own, never the other's). */
   madeBefore(mode: Mode): Promise<MadeBefore[]>;
   cancel(mode: Mode, id: string): Promise<void>;
-  /** An adult lets a kid's game in that had no look check. */
+  /** An adult lets a kid's game in that had no look check, or a held kid build start. */
   approve(id: string): Promise<BuildView>;
   /** The game so far, checked again, if this mode may play it. */
   preview(mode: Mode, id: string): Promise<{ bundle: Bundle; title: string }>;
@@ -224,6 +243,7 @@ export function createBuilds(deps: BuildsDeps): Builds {
         ? `${b.preview.levels === 1 ? "Level 1 is" : `${b.preview.levels} of ${b.preview.of} levels are`} ready to play. ${b.stage}`
         : b.stage,
     startedAt: b.startedAt,
+    ...(b.minutes ? { minutes: b.minutes } : {}),
     ...(b.preview && (b.state === "running" || b.state === "queued") ? { preview: b.preview } : {}),
     ...(b.gameId ? { gameId: b.gameId } : {}),
     ...(b.error ? { error: b.error } : {}),
@@ -328,7 +348,15 @@ export function createBuilds(deps: BuildsDeps): Builds {
       b.stage = "Ready to play";
       await deps.record?.(b.mode, b.title, true, b.gameId);
     }
+    await spend(b, typeof report.cost === "object" ? report.cost : b.checkpoint);
     delete b.checkpoint;
+  }
+
+  /** Counts what the build cost against the month (once: the build is over). */
+  async function spend(b: StoredBuild, from: unknown): Promise<void> {
+    const c = isRecord(from) && isRecord(from.cost) ? from.cost : from;
+    const usd = isRecord(c) && typeof c.usd === "number" ? c.usd : 0;
+    if (usd > 0) await deps.spent?.(b.mode, usd).catch(() => undefined);
   }
 
   /** Saves a running build, unless it was cancelled meanwhile (then the run stops). */
@@ -365,6 +393,7 @@ export function createBuilds(deps: BuildsDeps): Builds {
         design: b.design,
         request: b.request,
         ...(b.profile ? { profile: b.profile } : {}),
+        ...(b.maxUsd ? { maxUsd: b.maxUsd } : {}),
         ...(b.checkpoint ? { checkpoint: b.checkpoint } : {}),
         ...(b.hero ? { hero: b.hero } : {}),
         others: await prints(b.mode),
@@ -418,6 +447,7 @@ export function createBuilds(deps: BuildsDeps): Builds {
         b.error = poll.error?.message ?? "The build stopped.";
         b.stage = b.state === "failed" ? "It didn't work out" : "Stopped";
         await deps.record?.(b.mode, b.title, false);
+        await spend(b, b.checkpoint);
         if (b.state === "failed") await commit(b);
         return;
       }
@@ -465,14 +495,16 @@ export function createBuilds(deps: BuildsDeps): Builds {
         request: build.request,
         design: build.design,
         ...(build.profile ? { profile: build.profile } : {}),
+        ...(build.maxUsd ? { maxUsd: build.maxUsd } : {}),
         ...(build.hero ? { hero: build.hero } : {}),
-        state: "queued",
-        stage: "Waiting to start",
+        ...(build.minutes ? { minutes: build.minutes } : {}),
+        state: build.hold ? "held" : "queued",
+        stage: build.hold ? "Waiting for a grown-up to say yes" : "Waiting to start",
         startedAt: deps.now(),
         next: 0,
       };
       await save(b);
-      void pump();
+      if (!build.hold) void pump();
       return view(b);
     },
     async list(mode) {
@@ -481,7 +513,7 @@ export function createBuilds(deps: BuildsDeps): Builds {
     async cancel(mode, id) {
       const b = await load(mode, id);
       if (!b) throw new ShellError("not-found", "No such build.");
-      if (b.state === "queued" || b.state === "running") {
+      if (b.state === "queued" || b.state === "running" || b.state === "held") {
         b.state = "cancelled";
         b.stage = "Stopped";
         await save(b);
@@ -493,6 +525,13 @@ export function createBuilds(deps: BuildsDeps): Builds {
     },
     async approve(id) {
       const b = await load("kid", id);
+      if (b?.state === "held") {
+        b.state = "queued";
+        b.stage = "Waiting to start";
+        await save(b);
+        void pump();
+        return view(b);
+      }
       const waiting = b?.state === "running" ? await loadPreview("kid", id) : undefined;
       if (b && waiting && b.preview && !b.preview.playable) {
         const letIn: StoredPreview = { ...waiting, approved: true };

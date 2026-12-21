@@ -11,7 +11,8 @@ import type { RomCatalog, RomEntry } from "@forge/emulator";
 import { cleanSaveData } from "@forge/game-kit";
 import { type Bundle, checkPackage, cleanPackageSave, heroFile, putHero } from "@forge/game-lib";
 import type { KeyValueStore, Platform } from "@forge/platform";
-import { MAX_KID_MINUTES } from "./adult-data.ts";
+import { coverage, estimateBuild, roughMinutes } from "@forge/ai-service/estimate";
+import { MAX_KID_MINUTES, goodCap, goodGames } from "./adult-data.ts";
 import { type StoredDrawing, createDrawings } from "./drawings.ts";
 import { ShellError, isRecord, parseJson } from "./errors.ts";
 import { createLocalGuard, guardStoresOf } from "./guard/local.ts";
@@ -28,6 +29,8 @@ import { isValidPin } from "./pin.ts";
 import {
   APPROVAL_KINDS,
   type ApprovalKind,
+  BUILD_PROFILES,
+  type BuildProfile,
   type DataOf,
   type DrawingView,
   type GameSummary,
@@ -152,6 +155,7 @@ const ACCESS: Record<RequestType, "both" | "adult"> = {
   "play.stop": "both",
   "make.plan": "both",
   "make.build": "both",
+  "make.estimate": "adult",
   "make.questions": "both",
   "make.design": "both",
   "make.start": "both",
@@ -254,7 +258,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
   const plans = new Map<string, { plan: Plan; mode: Mode }>();
   const designs = new Map<
     string,
-    { design: unknown; title: string; request: string; mode: Mode }
+    { design: unknown; title: string; request: string; mode: Mode; family: string }
   >();
   /** The one running play: a recipe game or a retro game. */
   let active:
@@ -424,6 +428,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         }
       : {}),
     covers: (files) => guard.art.covers(files),
+    spent: (_m, usd) => guard.budget.spend(usd),
     stampArt: (stamp) => guard.art.stamp(stamp),
     async takeOver(m, buildId, id, same) {
       const store = m === "kid" ? kidStore : adultStore;
@@ -527,6 +532,9 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       throw e;
     }
   }
+
+  const pickProfile = (asked: unknown, fallback: BuildProfile): BuildProfile =>
+    BUILD_PROFILES.includes(asked as BuildProfile) ? (asked as BuildProfile) : fallback;
 
   // Each handler gets the mode captured when the request arrived.
   type Handlers = {
@@ -684,8 +692,46 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         }),
       );
       const designId = randomId();
-      designs.set(designId, { design: out.design, title: out.plan.title, request, mode: m });
-      return { designId, ...out.plan };
+      const family =
+        isRecord(out.design) && typeof out.design.family === "string" ? out.design.family : "";
+      designs.set(designId, {
+        design: out.design,
+        title: out.plan.title,
+        request,
+        mode: m,
+        family,
+      });
+      const profile = (await guard.budget.get()).profile;
+      return {
+        designId,
+        ...out.plan,
+        family,
+        minutes: roughMinutes(estimateBuild(profile, family)),
+      };
+    },
+
+    async "make.estimate"(m, req) {
+      const pending = designs.get(text(req, "designId", 40));
+      if (!pending || pending.mode !== m)
+        throw new ShellError("not-found", "That plan has expired.");
+      const budget = await guard.budget.get();
+      const profile = pickProfile(req.profile, budget.profile);
+      const e = estimateBuild(profile, pending.family);
+      const c = coverage(profile, budget.monthlyCapUsd, budget.gamesPerMonth, budget.spentUsd);
+      return {
+        family: pending.family,
+        profile,
+        usdLow: e.usdLow,
+        usdHigh: e.usdHigh,
+        minutesLow: e.minutesLow,
+        minutesHigh: e.minutesHigh,
+        measured: e.measured,
+        perGameUsd: c.perGameUsd,
+        leftUsd: c.leftUsd,
+        spentUsd: budget.spentUsd,
+        monthlyCapUsd: budget.monthlyCapUsd,
+        covered: c.covered,
+      };
     },
 
     async "make.start"(m, req) {
@@ -697,12 +743,24 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       await requireTime(m);
       const hero =
         req.drawingId === undefined ? undefined : await heroFrom(m, req.drawingId, req.how);
+      // The adult's settings decide (a kid's build never picks anything); an adult may choose a
+      // profile for this game. A build the month's limit doesn't cover waits for an adult's yes.
+      const budget = await guard.budget.get();
+      const profile = m === "adult" ? pickProfile(req.profile, budget.profile) : budget.profile;
+      const c = coverage(profile, budget.monthlyCapUsd, budget.gamesPerMonth, budget.spentUsd);
+      const hold = !c.covered;
+      if (hold && m === "adult" && req.anyway !== true)
+        throw new ShellError("over-limit", "This month's AI limit doesn't cover a game this big.");
       designs.delete(designId);
       const build = await builds.start(m, {
         ...(hero ? { hero } : {}),
         title: pending.title,
         request: pending.request,
         design: pending.design,
+        profile,
+        maxUsd: c.perGameUsd,
+        minutes: roughMinutes(estimateBuild(profile, pending.family)),
+        ...(hold && m === "kid" ? { hold: true } : {}),
       });
       return { build };
     },
@@ -884,6 +942,21 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         if (typeof req.kidDrawingsToAi !== "boolean")
           throw new ShellError("invalid", "Sending drawings is on or off.");
         next.kidDrawingsToAi = req.kidDrawingsToAi;
+      }
+      if (req.buildProfile !== undefined) {
+        if (!BUILD_PROFILES.includes(req.buildProfile as BuildProfile))
+          throw new ShellError("invalid", "The build profile is quick, standard or deep.");
+        next.buildProfile = req.buildProfile as BuildProfile;
+      }
+      if (req.monthlyCapUsd !== undefined) {
+        if (!goodCap(req.monthlyCapUsd))
+          throw new ShellError("invalid", "The monthly limit is from $0 to $1000.");
+        next.monthlyCapUsd = req.monthlyCapUsd;
+      }
+      if (req.gamesPerMonth !== undefined) {
+        if (!goodGames(req.gamesPerMonth))
+          throw new ShellError("invalid", "Games a month is a whole number from 1 to 100.");
+        next.gamesPerMonth = req.gamesPerMonth;
       }
       await guard.saveSettings(next);
       return next;
