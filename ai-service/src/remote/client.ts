@@ -93,6 +93,8 @@ export interface RemoteMaker {
     request: string,
     mode: unknown,
     profile?: string,
+    /** What the player chose first (2D or 3D, the kind of game, a look). */
+    pick?: unknown,
   ): Promise<{ questions: { question: string; options: string[] }[] }>;
   design(
     request: string,
@@ -103,6 +105,7 @@ export interface RemoteMaker {
       previous?: unknown;
       /** Games already made in this mode (session 16). */
       madeBefore?: readonly unknown[];
+      pick?: unknown;
     },
   ): Promise<{ design: unknown; plan: { title: string; summary: string; style: string } }>;
   start(
@@ -265,8 +268,16 @@ export function remoteMaker(send: AiSend, extra?: () => Record<string, unknown>)
     };
   };
   return {
-    questions: (request, mode, profile) =>
-      call({ op: "make.questions", request, ...(profile ? { profile } : {}) }, mode) as never,
+    questions: (request, mode, profile, pick) =>
+      call(
+        {
+          op: "make.questions",
+          request,
+          ...(profile ? { profile } : {}),
+          ...(pick ? { pick } : {}),
+        },
+        mode,
+      ) as never,
     design: (request, mode, options = {}) =>
       call({ op: "make.design", request, ...options }, mode) as never,
     start: (mode, job) => call({ op: "make.start", ...job }, mode) as never,

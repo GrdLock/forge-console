@@ -71,6 +71,12 @@ export interface ChildInput {
   readonly dailyMinutes: number;
 }
 
+/** What the player chose before describing a game: a kind (an id from `GAME_TYPES`) and a look. */
+export interface GamePickRequest {
+  readonly type: string;
+  readonly style?: string;
+}
+
 export interface GameSummary {
   readonly id: string;
   readonly title: string;
@@ -260,16 +266,31 @@ export interface Protocol {
   "make.plan": [{ request: string }, PlanView];
   "make.build": [{ planId: string }, { game: GameSummary }];
   /** Game packages (session 14): up to three questions about a request. */
-  "make.questions": [{ request: string }, { questions: { question: string; options: string[] }[] }];
+  /** The kinds of game this mode may choose from (session 17b); a kid's follow the child's levels. */
+  "make.types": [
+    Empty,
+    { types: { id: string; dimension: "2d" | "3d"; label: string; dot: string }[] },
+  ];
+  "make.questions": [
+    { request: string; pick?: GamePickRequest },
+    { questions: { question: string; options: string[] }[] },
+  ];
   /** The design of a package game, with the player's answers; returns a plan to agree. */
   "make.design": [
-    { request: string; answers?: { question: string; answer: string }[]; drawingId?: string },
+    {
+      request: string;
+      answers?: { question: string; answer: string }[];
+      drawingId?: string;
+      pick?: GamePickRequest;
+    },
     {
       designId: string;
       title: string;
       summary: string;
       style: string;
       family: string;
+      /** The characters of the plan: names and roles. */
+      cast: { name: string; role: string }[];
       /** About how long the build takes, in minutes (never money: kids see this too). */
       minutes: number;
     },

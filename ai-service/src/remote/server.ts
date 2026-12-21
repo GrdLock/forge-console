@@ -19,6 +19,7 @@ import { AiError, type Mode, normalizeMode } from "../types.ts";
 import type { AiResponse, AiStatus } from "./protocol.ts";
 import { designSchema } from "../make/design.ts";
 import { madeBeforeListSchema } from "../make/before.ts";
+import { gamePickSchema } from "../make/pick.ts";
 import { checkDrawing } from "@forge/game-lib";
 import type { ArtStamp, StampArt } from "../make/artcheck/index.ts";
 import { drawnFiles, kindWords, readHero } from "../make/hero.ts";
@@ -206,9 +207,13 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
     if (!maker) throw new AiError("provider-down", "This AI service can't make game packages.");
     const profile = shortText(message.profile, 12) ? message.profile : undefined;
     switch (message.op) {
-      case "make.questions":
+      case "make.questions": {
         if (!text(message.request)) return null;
-        return maker.questions(message.request, mode, profile);
+        const qpick =
+          message.pick === undefined ? undefined : gamePickSchema.safeParse(message.pick);
+        if (qpick && !qpick.success) return null;
+        return maker.questions(message.request, mode, profile, qpick?.data);
+      }
       case "make.design": {
         const answers = answersOf(message.answers);
         if (!text(message.request) || !answers) return null;
@@ -220,7 +225,11 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
             ? undefined
             : madeBeforeListSchema.safeParse(message.madeBefore);
         if (before && !before.success) return null;
+        const pick =
+          message.pick === undefined ? undefined : gamePickSchema.safeParse(message.pick);
+        if (pick && !pick.success) return null;
         return maker.design(message.request, mode, {
+          ...(pick?.success ? { pick: pick.data } : {}),
           answers,
           ...(profile ? { profile } : {}),
           ...(previous?.success ? { previous: previous.data } : {}),

@@ -4,7 +4,14 @@
  * request types in KID_ALLOWED run, everything else (including unknown types) is refused, and
  * anything that can't be decided, such as damaged data, ends up as the kid behaviour.
  */
-import type { AiService, KeySource, Plan, ProviderChoice } from "@forge/ai-service";
+import {
+  DESIGN_FAMILIES,
+  type AiService,
+  type KeySource,
+  type Plan,
+  type ProviderChoice,
+  familyAllowed,
+} from "@forge/ai-service";
 import type { HeroData, RemoteMaker } from "@forge/ai-service/remote";
 import { BUILD_BATTERY_PERCENT, type Builds, createBuilds, tooMuchForKids } from "./builds.ts";
 import type { RomCatalog, RomEntry } from "@forge/emulator";
@@ -12,6 +19,13 @@ import { cleanSaveData } from "@forge/game-kit";
 import { type Bundle, checkPackage, cleanPackageSave, heroFile, putHero } from "@forge/game-lib";
 import type { KeyValueStore, Platform } from "@forge/platform";
 import { coverage, estimateBuild, roughMinutes } from "@forge/ai-service/estimate";
+import {
+  GAME_TYPES,
+  type GameType,
+  type ResolvedPick,
+  resolvePick,
+  typeById,
+} from "./game-types.ts";
 import { MAX_KID_MINUTES, goodCap, goodGames } from "./adult-data.ts";
 import { scoped } from "./children.ts";
 import { type Levels, STRICT, effective, fits } from "./content.ts";
@@ -172,6 +186,7 @@ const ACCESS: Record<RequestType, "both" | "adult"> = {
   "make.estimate": "adult",
   "budget.get": "adult",
   "make.kidBuilds": "adult",
+  "make.types": "both",
   "make.questions": "both",
   "make.design": "both",
   "make.start": "both",
@@ -251,6 +266,21 @@ function gameId(req: Record<string, unknown>): string {
   const id = req.id;
   if (!isGameId(id)) throw new ShellError("invalid", "That isn't a game id.");
   return id;
+}
+
+/** The design's cast as the plan screen shows it: names and roles, nothing else, a few of them. */
+function castOf(design: unknown): { name: string; role: string }[] {
+  if (!isRecord(design) || !Array.isArray(design.cast)) return [];
+  return design.cast.slice(0, 6).flatMap((c) =>
+    isRecord(c) && typeof c.name === "string" && c.name.trim()
+      ? [
+          {
+            name: c.name.trim().slice(0, 30),
+            role: typeof c.role === "string" ? c.role.trim().slice(0, 60) : "",
+          },
+        ]
+      : [],
+  );
 }
 
 export async function createShell(options: ShellOptions): Promise<Shell> {
@@ -412,6 +442,28 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       dimension: g.dimension,
       family: g.family,
     };
+  }
+
+  /** Whether this mode (and, in kid mode, the child's levels) may make a kind of game. */
+  function typeAllowed(m: Mode, t: GameType): boolean {
+    return familyAllowed(t.family, m, DESIGN_FAMILIES, m === "kid" ? child.levels : undefined);
+  }
+
+  /** A chosen kind and look, checked against what this mode may make; none when nothing was chosen. */
+  function pickOf(m: Mode, raw: unknown): ResolvedPick | undefined {
+    if (raw === undefined) return undefined;
+    if (!isRecord(raw) || typeof raw.type !== "string")
+      throw new ShellError("invalid", "That choice isn't one of the kinds of game.");
+    const resolved = resolvePick({
+      type: raw.type,
+      ...(typeof raw.style === "string" ? { style: raw.style } : {}),
+    });
+    const t = typeById(raw.type);
+    if (!resolved || !t)
+      throw new ShellError("invalid", "That choice isn't one of the kinds of game.");
+    if (!typeAllowed(m, t))
+      throw new ShellError("invalid", "That kind of game isn't one you can make right now.");
+    return resolved;
   }
 
   /** A cover picture: a built-in's own still, or a package's `cover` asset; else none. */
@@ -818,16 +870,31 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       return { game: summary(m, game, await approvedGames()) };
     },
 
+    async "make.types"(m) {
+      return {
+        types: GAME_TYPES.filter((t) => typeAllowed(m, t)).map((t) => ({
+          id: t.id,
+          dimension: t.dimension,
+          label: t.label,
+          dot: t.dot,
+        })),
+      };
+    },
+
     async "make.questions"(m, req) {
       const request = text(req, "request", 500);
+      const pick = pickOf(m, req.pick);
       await requireTime(m);
       await record(m, { kind: "request", text: request, ok: true });
-      const out = await aiCall(m, request, async () => (await maker()).questions(request, m));
+      const out = await aiCall(m, request, async () =>
+        (await maker()).questions(request, m, undefined, pick),
+      );
       return { questions: out.questions };
     },
 
     async "make.design"(m, req) {
       const request = text(req, "request", 500);
+      const pick = pickOf(m, req.pick);
       const answers = Array.isArray(req.answers)
         ? req.answers
             .slice(0, 3)
@@ -849,6 +916,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
           answers,
           // this mode's own earlier games, so a second game is not a copy of the first
           madeBefore: await builds.madeBefore(m),
+          ...(pick ? { pick } : {}),
         }),
       );
       const designId = randomId();
@@ -866,6 +934,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         designId,
         ...out.plan,
         family,
+        cast: castOf(out.design),
         minutes: roughMinutes(estimateBuild(profile, family)),
       };
     },

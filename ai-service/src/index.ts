@@ -14,3 +14,5 @@ export * from "./service.ts";
 export * from "./types.ts";
 export { ART_CHECK } from "./make/artcheck/index.ts";
 export { type MadeBefore, madeBeforeFromUnknown, madeBeforeListSchema } from "./make/before.ts";
+export { DESIGN_FAMILIES, familyAllowed } from "./make/design.ts";
+export { type GamePick, gamePickSchema } from "./make/pick.ts";

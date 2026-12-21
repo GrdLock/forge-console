@@ -42,6 +42,7 @@ import { AiError, type Cost, type Mode, NO_COST, type ToolDef, addCost } from ".
 import { assemble } from "./assemble.ts";
 import { ART_SCHEMAS, artLeft } from "./art.ts";
 import { type Design, dimensionOf, familyAllowed } from "./design.ts";
+import { type GamePick, designMatches, pickNote } from "./pick.ts";
 import { type DesignState, type Question, designTools, questionTools } from "./design-tools.ts";
 import { type Draft, ENTRY, cloneDraft, idFromTitle, newDraft } from "./draft.ts";
 import type { MakeEvent, MakeEventBody } from "./events.ts";
@@ -271,11 +272,12 @@ export async function askQuestions(
   request: string,
   mode: Mode,
   profile: Profile,
+  pick?: GamePick,
 ): Promise<{ questions: Question[]; cost: Cost; record: StepRecord }> {
   const state: DesignState = {};
   const { run, record } = await task(deps, "questions", "questions", false, {
     system: { stable: designInstructions(), extra: modeNote(mode) },
-    prompt: questionsPrompt(request, styleHint(request)),
+    prompt: questionsPrompt(request, styleHint(request), pickNote(pick)),
     tools: questionTools(state, mode),
     budget: profile.budgets.questions,
   });
@@ -295,15 +297,26 @@ export async function designGame(
     readonly previous?: Design;
     /** Games already made here in this mode (screened by the caller). */
     readonly madeBefore?: readonly MadeBefore[];
+    /** What the player chose first: the family offered is only theirs (still allowed for the mode). */
+    readonly pick?: GamePick;
   },
 ): Promise<{ design: Design; cost: Cost; record: StepRecord }> {
   const { mode, profile } = options;
   const audience: Audience | undefined =
     mode === "kid" ? (options.audience ?? { levels: STRICT, band: "a child" }) : undefined;
   const available = availableFamilies();
-  const families = available.filter((f) =>
+  const allowed = available.filter((f) =>
     familyAllowed(f as Design["family"], mode, available, audience?.levels),
   );
+  // a chosen kind of game is the only one offered; if it can't be made here, say so plainly
+  const families = options.pick ? allowed.filter((f) => f === options.pick!.family) : allowed;
+  if (options.pick && families.length === 0)
+    throw new AiError(
+      "blocked",
+      mode === "kid"
+        ? "That kind of game isn't one a child can make here."
+        : "That kind of game can't be made on this device yet.",
+    );
   let spent = NO_COST;
   for (const stronger of [false, true]) {
     const state: DesignState = {};
@@ -324,6 +337,7 @@ export async function designGame(
         hint: styleHint(options.request),
         families,
         levelRange: profile.levels,
+        ...(options.pick ? { chosen: pickNote(options.pick) } : {}),
         ...(options.previous ? { previous: options.previous } : {}),
         ...(options.madeBefore?.length ? { madeBefore: options.madeBefore } : {}),
       }),
@@ -331,7 +345,9 @@ export async function designGame(
       budget: profile.budgets.design,
     });
     spent = addCost(spent, run.cost);
-    if (run.end === "done" && state.design) return { design: state.design, cost: spent, record };
+    // a game of its own must also have the dimension the player chose
+    if (run.end === "done" && state.design && designMatches(state.design, options.pick))
+      return { design: state.design, cost: spent, record };
     if (run.end === "refused") throw new AiError("refused", "The AI declined this request.", spent);
     if (state.blocked && !state.design)
       throw new AiError(

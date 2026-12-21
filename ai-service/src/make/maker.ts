@@ -12,6 +12,7 @@ import { ProviderDownError } from "../providers/types.ts";
 import { childPlaytester, type Playtester } from "../playtest/runner.ts";
 import { screenText } from "../safety/filter.ts";
 import { AiError, type Cost, type Mode, NO_COST, addCost, normalizeMode } from "../types.ts";
+import type { GamePick } from "./pick.ts";
 import type { Design } from "./design.ts";
 import type { Question } from "./design-tools.ts";
 import {
@@ -79,6 +80,7 @@ export interface Maker {
     request: string,
     mode: Mode | undefined,
     profile?: string,
+    pick?: GamePick,
   ): Promise<{
     questions: Question[];
     cost: Cost;
@@ -92,6 +94,8 @@ export interface Maker {
       readonly previous?: Design;
       /** Games already made here in this mode (session 16); screened again here. */
       readonly madeBefore?: readonly MadeBefore[];
+      /** What the player chose first (2D or 3D, the kind of game, a look). */
+      readonly pick?: GamePick;
     },
   ): Promise<{ design: Design; plan: Plan; cost: Cost; provider: string }>;
   build(
@@ -199,11 +203,11 @@ export function createMaker(config: MakerConfig): Maker {
   };
 
   return {
-    async questions(request, rawMode, profileId) {
+    async questions(request, rawMode, profileId, pick) {
       const mode = normalizeMode(rawMode);
       screen(request, mode);
       const profile = profileFor(profileId, mode);
-      const out = await askQuestions(depsFor(profile), request, mode, profile);
+      const out = await askQuestions(depsFor(profile), request, mode, profile, pick);
       return { questions: out.questions, cost: out.cost };
     },
 
@@ -226,6 +230,7 @@ export function createMaker(config: MakerConfig): Maker {
         ...(options.answers ? { answers: options.answers } : {}),
         ...(options.previous ? { previous: options.previous } : {}),
         ...(before.length ? { madeBefore: before } : {}),
+        ...(options.pick ? { pick: options.pick } : {}),
       });
       return {
         design: out.design,
