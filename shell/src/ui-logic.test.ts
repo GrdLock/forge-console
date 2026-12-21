@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   badgeBuild,
   badgeText,
+  cardActions,
   coverHue,
   elapsedText,
   minutesText,
@@ -111,5 +112,23 @@ describe("covers", () => {
     expect(coverHue("Tower Knight")).toBe(coverHue("Tower Knight"));
     expect(coverHue("Tower Knight")).not.toBe(coverHue("Lumi"));
     expect(coverHue("")).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("a game card's X and Y", () => {
+  it("lets a kid change only a game the shell says is theirs, and never delete", () => {
+    expect(cardActions({ canRefine: true, builtin: false }, "kid")).toEqual({
+      change: true,
+      remove: false,
+    });
+    expect(cardActions({ canRefine: false, builtin: false }, "kid")).toEqual({
+      change: false,
+      remove: false,
+    });
+    expect(cardActions({ canRefine: false, builtin: true }, "kid").remove).toBe(false);
+  });
+  it("lets an adult delete what is theirs to delete, not what ships with Forge", () => {
+    expect(cardActions({ canRefine: true, builtin: false }, "adult").remove).toBe(true);
+    expect(cardActions({ canRefine: false, builtin: true }, "adult").remove).toBe(false);
   });
 });

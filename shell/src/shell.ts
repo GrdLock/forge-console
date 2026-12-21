@@ -156,6 +156,7 @@ const ACCESS: Record<RequestType, "both" | "adult"> = {
   "make.plan": "both",
   "make.build": "both",
   "make.estimate": "adult",
+  "budget.get": "adult",
   "make.kidBuilds": "adult",
   "make.questions": "both",
   "make.design": "both",
@@ -934,6 +935,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     },
 
     "settings.get": () => guard.settings(),
+    "budget.get": () => guard.budget.get(),
 
     async "settings.set"(_m, req) {
       const current = await guard.settings();

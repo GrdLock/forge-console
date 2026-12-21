@@ -7,6 +7,7 @@ import {
   APPROVAL_KINDS,
   type AccountsView,
   type ApprovalKind,
+  type BuildProfile,
   type BuildView,
   type DrawingView,
   type GameSummary,
@@ -22,6 +23,19 @@ import {
   createClient,
 } from "../src/protocol.ts";
 import type { DeviceStatus, HostBridge } from "../src/bridge.ts";
+import {
+  BUILD_STEPS,
+  badgeBuild,
+  badgeText,
+  cardActions,
+  coverHue,
+  elapsedText,
+  minutesText,
+  money,
+  planAdvice,
+  stepOf,
+} from "../src/ui-logic.ts";
+import { LOGO_SVG, MARK_SVG, WORDMARK_SVG } from "./brand.generated.ts";
 import { h, toast } from "./dom.ts";
 import { drawScreen, thumb } from "./draw.ts";
 import { startNavigation } from "./nav.ts";
@@ -62,7 +76,10 @@ type Screen =
   | "activity"
   | "drawings"
   | "draw"
-  | "kiddrawings";
+  | "kiddrawings"
+  | "menu"
+  | "build"
+  | "builds";
 
 let state: ShellState;
 let screen: Screen = "home";
@@ -70,6 +87,8 @@ let context: {
   game?: GameSummary | undefined;
   /** The retro game being played, when it is not a recipe game. */
   retro?: { id: string; title: string } | undefined;
+  /** The build the progress screen shows. */
+  buildId?: string | undefined;
   /** A build whose levels so far are being played (session 14b). */
   partial?: { id: string; title: string } | undefined;
   playId?: string | undefined;
@@ -86,6 +105,11 @@ let context: {
 let poller: number | undefined;
 
 const app = document.getElementById("app")!;
+/** The start-up screen: the logo, held a moment so it can be seen, until the first screen is ready. */
+const bootAt = Date.now();
+const boot = h("div", { id: "boot" });
+boot.innerHTML = LOGO_SVG;
+document.getElementById("screen")!.append(boot);
 const toastEl = h("div", { id: "toast" });
 document.getElementById("screen")!.append(toastEl);
 
@@ -117,6 +141,9 @@ const TITLES: Record<Screen, string> = {
   drawings: "My drawings",
   draw: "Draw your hero",
   kiddrawings: "Kids' drawings",
+  menu: "Menu",
+  build: "Your game",
+  builds: "Games being made",
 };
 
 function back(): void {
@@ -127,6 +154,14 @@ function back(): void {
     kiddrawings: "settings",
     draw: "drawings",
     drawings: context.heroFor ? "games" : "make",
+    menu: "home",
+    build: "home",
+    builds: "menu",
+    games: "menu",
+    retro: "home",
+    settings: "menu",
+    accounts: "menu",
+    activity: "menu",
   };
   if (screen !== "home") void go(up[screen] ?? "home");
 }
@@ -151,15 +186,20 @@ async function render(): Promise<void> {
     app.style.cssText = "display:flex;flex-direction:column;height:100%";
     return;
   }
+  const keep = document.activeElement?.getAttribute("data-key");
   const body = await build();
   const kid = state.mode === "kid";
   const time = state.time;
+  const home = screen === "home";
   app.replaceChildren(
     h(
       "header",
       {},
-      screen !== "home" && h("button", { onclick: back }, "← Back"),
-      h("h1", {}, TITLES[screen]),
+      !home && h("button", { onclick: back }, "← Back"),
+      home ? svgEl(WORDMARK_SVG, "logo wordmark") : svgEl(MARK_SVG, "logo mark"),
+      !home && h("h1", {}, TITLES[screen]),
+      h("span", { id: "headgap", class: "gap" }),
+      buildBadge(),
       bridge && h("span", { class: "badge", id: "devstatus" }, statusText()),
       kid && h("span", { class: "badge" }, `${time.remainingMinutes} min left today`),
       h("span", { class: `badge ${state.mode}` }, kid ? "Kid mode" : "Adult mode"),
@@ -168,7 +208,17 @@ async function render(): Promise<void> {
     h("main", {}, body),
   );
   app.style.cssText = "display:flex;flex-direction:column;height:100%";
-  (app.querySelector("main button, main input, main select") as HTMLElement | null)?.focus();
+  const kept = keep ? app.querySelector<HTMLElement>(`[data-key="${keep}"]`) : null;
+  (
+    kept ??
+    (app.querySelector("main .cover, main button, main input, main select") as HTMLElement | null)
+  )?.focus();
+  const bootEl = document.getElementById("boot");
+  if (bootEl) {
+    await new Promise((r) => setTimeout(r, Math.max(0, 900 - (Date.now() - bootAt))));
+    bootEl.classList.add("gone");
+    setTimeout(() => bootEl.remove(), 400);
+  }
 }
 
 function build(): Promise<HTMLElement> | HTMLElement {
@@ -201,60 +251,205 @@ function build(): Promise<HTMLElement> | HTMLElement {
       return draw();
     case "kiddrawings":
       return kidDrawings();
+    case "menu":
+      return menu();
+    case "build":
+      return buildScreen();
+    case "builds":
+      return buildsList();
   }
 }
 
-const tile = (label: string, hint: string, to: Screen) =>
-  h("button", { class: "tile", onclick: () => void go(to) }, label, h("small", {}, hint));
+// --- builds: one watcher for the whole launcher -------------------------------------------------
 
-/** The home screen's short line for each build that is going or just finished. */
-function homeBuildRows(builds: BuildView[]): HTMLElement[] {
-  return builds
-    .filter((b) => b.state !== "cancelled")
-    .slice(0, 2)
-    .map((b) =>
-      h(
-        "button",
-        { class: "card", onclick: () => void go("make") },
-        h("div", { class: "grow" }, `${b.title}: ${b.error ?? b.stage}`),
-      ),
-    );
+/** This mode's builds as last seen; the badge, the home screen and the progress screen read it. */
+let builds: BuildView[] = [];
+let buildsSeen = "";
+const lastStates = new Map<string, string>();
+const seenLevels = new Map<string, number>();
+
+/** Says so when a build has more to play than last time. */
+function announceLevels(list: readonly BuildView[]): void {
+  for (const b of list) {
+    const now = b.preview?.playable ? b.preview.levels : 0;
+    const before = seenLevels.get(b.id) ?? 0;
+    if (now > before) {
+      seenLevels.set(b.id, now);
+      if (before > 0 || now === 1) toast(`${b.title}: level ${now} is ready.`, true);
+    }
+  }
 }
+
+/** Reads the builds, says what changed, and redraws what shows them. */
+async function pollBuilds(): Promise<void> {
+  const out = await rpc("make.builds");
+  if (!out.ok) return;
+  const list = out.data.builds;
+  for (const b of list) {
+    const before = lastStates.get(b.id);
+    if (before !== undefined && before !== b.state) {
+      if (b.state === "ready") toast(`${b.title} is ready to play!`, true);
+      else if (b.state === "failed") toast(`${b.title} didn't work out.`);
+      else if (b.state === "needs-approval" || (b.state === "held" && before !== "held"))
+        toast(`${b.title} is waiting for a grown-up.`, true);
+    }
+    lastStates.set(b.id, b.state);
+  }
+  announceLevels(list);
+  builds = list;
+  const seen = JSON.stringify(list);
+  if (seen === buildsSeen) return;
+  buildsSeen = seen;
+  const typing = document.activeElement instanceof HTMLInputElement;
+  if (!state) return;
+  if (!typing && (screen === "home" || screen === "build" || screen === "builds")) void render();
+  else updateBadge();
+}
+
+/** The badge in the top bar: the build that is going, with its stage and how far it has got. */
+function buildBadge(): HTMLElement | undefined {
+  const b = badgeBuild(builds);
+  if (!b || screen === "play") return undefined;
+  const step = stepOf(b);
+  return h(
+    "button",
+    {
+      class: `buildbadge ${b.state}`,
+      id: "buildbadge",
+      "data-key": "badge",
+      onclick: () => ((context.buildId = b.id), void go("build")),
+    },
+    svgEl(MARK_SVG, "mark"),
+    h("span", { class: "label" }, badgeText(b)),
+    h("span", { class: "bar" }, h("span", { style: `width:${Math.max(0, step + 1) * 25}%` })),
+  );
+}
+
+/** Puts a fresh badge where the old one was (no redraw of the whole screen). */
+function updateBadge(): void {
+  const old = document.getElementById("buildbadge");
+  const next = buildBadge();
+  if (old && next) old.replaceWith(next);
+  else if (old && !next) old.remove();
+  else if (!old && next) document.getElementById("headgap")?.after(next);
+}
+
+/** Adds the children that are there (`cond && element` leaves a hole, which append would write as text). */
+function append(parent: HTMLElement, ...kids: (Node | false | null | undefined)[]): void {
+  parent.append(...kids.filter((k): k is Node => !!k));
+}
+
+function svgEl(svg: string, cls: string): HTMLElement {
+  const el = h("span", { class: cls });
+  el.innerHTML = svg;
+  return el;
+}
+
+// --- home: a shelf of games and one clear way to make a new one ---------------------------------
 
 async function home(): Promise<HTMLElement> {
   const kid = state.mode === "kid";
-  const listed = await rpc("make.builds");
-  const builds = listed.ok ? listed.data.builds : [];
-  const buildBox = h("div", {}, ...homeBuildRows(builds));
-  if (builds.some((b) => b.state === "queued" || b.state === "running")) watchBuilds(buildBox);
-  const tiles = [
-    tile("Make a game", "Say or type what you want", "make"),
-    tile("My games", "Play and change your games", "games"),
-    tile("Retro games", "Classic games from game files", "retro"),
-  ];
-  if (kid) {
-    tiles.push(tile("Grown-up", "PIN needed", "pin"));
-  } else {
-    tiles.push(
-      tile("Settings", "PIN, time limit, sharing", "settings"),
-      tile("AI accounts", "Keys and providers", "accounts"),
-      tile("Activity", "What kids asked for", "activity"),
-      h(
-        "button",
-        {
-          class: "tile",
-          onclick: async () => {
-            if (await ask("mode.enterKid")) void go("home");
-          },
-        },
-        "Switch to kid mode",
-        h("small", {}, "Leaving it needs the PIN"),
-      ),
+  const [list, retro] = await Promise.all([ask("games.list"), rpc("retro.list")]);
+  const games = list?.games ?? [];
+  const roms = retro.ok ? retro.data.roms : [];
+  const waiting = kid ? [] : ((await ask("make.kidBuilds"))?.builds ?? []);
+  const fresh = new Map(
+    builds.filter((b) => b.state === "ready" && b.gameId).map((b) => [b.gameId!, b] as const),
+  );
+
+  const hint = h("div", { id: "hints" }, "");
+  const cover = (
+    title: string,
+    sub: string,
+    hue: number | undefined,
+    opts: { cls?: string; hint: string; icon?: string; ribbon?: string; key: string },
+  ) =>
+    h(
+      "button",
+      {
+        class: `cover ${opts.cls ?? ""}`,
+        style: hue === undefined ? "" : `--hue:${hue}`,
+        "data-hint": opts.hint,
+        "data-key": opts.key,
+      },
+      h("span", { class: "art" }, opts.icon ?? (title.trim().charAt(0).toUpperCase() || "?")),
+      opts.ribbon && h("span", { class: "ribbon" }, opts.ribbon),
+      h("span", { class: "name" }, title),
+      h("span", { class: "sub" }, sub),
     );
-  }
-  return h(
-    "div",
-    {},
+
+  const make = cover("Make a game", "Say it or type it", undefined, {
+    cls: "make",
+    key: "make",
+    icon: "+",
+    hint: "A  Make a game",
+  });
+  make.addEventListener("click", () => void go("make"));
+
+  const cards = games.map((g) => {
+    const adult = state.mode === "adult";
+    const can = cardActions(g, state.mode);
+    const isNew = fresh.has(g.id);
+    const c = cover(
+      g.title,
+      g.builtin
+        ? "Comes with Forge"
+        : g.madeIn === "kid"
+          ? "Made in kid mode"
+          : "Made by a grown-up",
+      coverHue(g.title),
+      {
+        key: g.id,
+        ribbon: isNew ? "NEW" : g.approved && adult ? "Kids can play" : "",
+        hint: [
+          "A  Play",
+          can.change ? "X  Change" : "",
+          can.remove ? "Y  Delete" : "",
+          "Start  Menu",
+        ]
+          .filter(Boolean)
+          .join("     "),
+      },
+    );
+    c.addEventListener("click", () => {
+      if (isNew) void ask("make.cancel", { id: fresh.get(g.id)!.id });
+      void startPlay(g);
+    });
+    c.addEventListener("forge-x", () => {
+      if (!can.change) return toast("This game can't be changed.");
+      context.game = g;
+      void go("refine");
+    });
+    c.addEventListener("forge-y", async () => {
+      if (!can.remove) return;
+      if (confirm(`Delete "${g.title}" for good?`) && (await ask("game.delete", { id: g.id })))
+        void go("home");
+    });
+    return c;
+  });
+
+  const playable = roms.filter((r) => r.playable).length;
+  const retroCard = cover(
+    "Retro games",
+    roms.length
+      ? `${roms.length} game${roms.length === 1 ? "" : "s"}${playable < roms.length ? ", some can't play yet" : ""}`
+      : kid
+        ? "A grown-up picks these"
+        : "Put game files on the device",
+    215,
+    { key: "retro", icon: "▶", hint: "A  Open the list     Start  Menu" },
+  );
+  retroCard.addEventListener("click", () => void go("retro"));
+
+  const shelf = h("div", { class: "shelf" }, make, ...cards, retroCard);
+  shelf.addEventListener("focusin", (e) => {
+    const t = (e.target as HTMLElement).closest<HTMLElement>(".cover");
+    if (!t) return;
+    hint.textContent = t.dataset.hint ?? "";
+    t.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+  });
+
+  const rest: (HTMLElement | false)[] = [
     !kid &&
       !state.pinSet &&
       h(
@@ -262,16 +457,32 @@ async function home(): Promise<HTMLElement> {
         { class: "card" },
         h("div", { class: "grow" }, "Set a PIN in Settings first, so only you can leave kid mode."),
       ),
-    buildBox,
-    h("div", { class: "grid" }, ...tiles),
-  );
+    waiting.length > 0 &&
+      h(
+        "button",
+        { class: "pill", onclick: () => void go("builds") },
+        `${waiting.length === 1 ? "A kid's game is" : `${waiting.length} kids' games are`} waiting for you`,
+      ),
+  ];
+  return h("div", { class: "home" }, ...rest, shelf, hint);
 }
+
+// --- the screens of making a game ---------------------------------------------------------------
 
 type Making = {
   request: string;
   questions?: { question: string; options: string[] }[];
   answers: { question: string; answer: string }[];
-  plan?: { designId: string; title: string; summary: string; style: string };
+  plan?: {
+    designId: string;
+    title: string;
+    summary: string;
+    style: string;
+    family: string;
+    minutes: number;
+  };
+  /** An adult's pick for this game (the settings' profile when none). */
+  profile?: BuildProfile;
 };
 
 /** Plays the levels made so far, while the build carries on. */
@@ -283,68 +494,12 @@ async function playPartial(b: Pick<BuildView, "id" | "title">): Promise<void> {
     playId: out.playId,
     game: undefined,
     partial: { id: b.id, title: b.title },
+    buildId: b.id,
     retro: undefined,
     ended: undefined,
   };
   if (bridge && !(await bridge.game.open(out.playId))) toast("The game window would not open.");
   await go("play");
-}
-
-/** Says so when a build has more to play than last time. */
-const seenLevels = new Map<string, number>();
-function announceLevels(builds: readonly BuildView[]): void {
-  for (const b of builds) {
-    const now = b.preview?.playable ? b.preview.levels : 0;
-    const before = seenLevels.get(b.id) ?? 0;
-    if (now > before) {
-      seenLevels.set(b.id, now);
-      if (before > 0 || now === 1) toast(`${b.title}: level ${now} is ready.`, true);
-    }
-  }
-}
-
-/** One line per build: what it is doing, and what you can do about it. */
-function buildRows(builds: BuildView[]): HTMLElement[] {
-  const kid = state.mode === "kid";
-  return builds.map((b) =>
-    h(
-      "div",
-      { class: "card" },
-      h(
-        "div",
-        { class: "grow" },
-        h("strong", {}, b.title),
-        h("div", { class: "muted" }, b.error ?? b.stage),
-      ),
-      b.preview?.playable &&
-        h("button", { class: "primary", onclick: () => void playPartial(b) }, "Play now"),
-      b.state === "ready" &&
-        b.gameId &&
-        h("button", { class: "primary", onclick: () => void playMade(b.gameId!) }, "Play"),
-      b.state === "needs-approval" &&
-        !kid &&
-        h(
-          "button",
-          {
-            class: "primary",
-            onclick: async () => (await ask("make.approve", { id: b.id })) && void render(),
-          },
-          "Let it in",
-        ),
-      (b.state === "queued" || b.state === "running") &&
-        h(
-          "button",
-          { onclick: async () => (await ask("make.cancel", { id: b.id })) && void render() },
-          "Stop",
-        ),
-      (b.state === "ready" || b.state === "failed" || b.state === "cancelled") &&
-        h(
-          "button",
-          { onclick: async () => (await ask("make.cancel", { id: b.id })) && void render() },
-          "Clear",
-        ),
-    ),
-  );
 }
 
 async function playMade(gameId: string): Promise<void> {
@@ -358,93 +513,175 @@ async function playMade(gameId: string): Promise<void> {
   }
 }
 
-/** Keeps the build lines fresh while something is building. */
-function watchBuilds(box: HTMLElement): void {
-  clearInterval(poller);
-  poller = window.setInterval(async () => {
-    if (screen !== "make" && screen !== "home") return;
-    const out = await rpc("make.builds");
-    if (!out.ok) return;
-    announceLevels(out.data.builds);
-    box.replaceChildren(
-      ...(screen === "home" ? homeBuildRows(out.data.builds) : buildRows(out.data.builds)),
-    );
-    if (!out.data.builds.some((b) => b.state === "queued" || b.state === "running")) {
-      clearInterval(poller);
-      poller = undefined;
-    }
-  }, 2000);
-}
+const EXAMPLES = [
+  "A cat who jumps on clouds and collects fish",
+  "A kart race through a candy city",
+  "A pirate treasure hunt on a tiny island",
+];
 
 async function make(): Promise<HTMLElement> {
-  const root = h("div");
-  const builds = (await ask("make.builds"))?.builds ?? [];
-  const box = h("div", {}, ...buildRows(builds));
-  if (builds.some((b) => b.state === "queued" || b.state === "running")) watchBuilds(box);
-  const status = h("p", { class: "muted" });
   const m = context.making;
   const next = m?.questions?.[m.answers.length];
+  if (m?.plan) return planScreen(m, m.plan);
+  if (m && next) return questionScreen(m, next);
+  return describeScreen();
+}
 
-  if (m?.plan) {
-    const plan = m.plan;
-    root.append(
-      h("h2", {}, plan.title),
-      h("p", {}, plan.summary),
-      h("p", { class: "muted" }, `Style: ${plan.style}`),
-      heroLine(),
+function describeScreen(): HTMLElement {
+  const status = h("p", { class: "muted", id: "makestatus" });
+  const input = h("input", {
+    id: "request",
+    placeholder: "A cat who jumps on clouds and collects fish",
+    maxlength: "500",
+  });
+  const go1 = async () => {
+    const request = input.value.trim();
+    if (!request) return;
+    status.textContent = "Thinking about your game…";
+    await planRequest(request, true);
+    status.textContent = "";
+  };
+  input.addEventListener("keydown", (e) => e.key === "Enter" && void go1());
+  return h(
+    "div",
+    { class: "make-screen" },
+    h("h2", {}, "What game do you want?"),
+    h(
+      "p",
+      { class: "muted" },
+      bridge ? "Hold the Talk button and say it, or type it here." : "Type it here.",
+    ),
+    input,
+    h(
+      "div",
+      { class: "chips" },
+      ...EXAMPLES.map((e) => h("button", { class: "chip", onclick: () => (input.value = e) }, e)),
+    ),
+    h(
+      "div",
+      { class: "row" },
+      h("button", { class: "primary big", onclick: () => void go1() }, "Next"),
       h(
-        "div",
-        { class: "row" },
-        h("button", { class: "primary", onclick: () => void startBuild() }, "Build it"),
-        h(
-          "button",
-          { onclick: () => ((context.making = undefined), void render()) },
-          "Try something else",
-        ),
+        "button",
+        { onclick: () => ((context.heroFor = undefined), void go("drawings")) },
+        context.hero ? "Pick another hero" : "Draw your hero",
       ),
-    );
-  } else if (m && next) {
-    root.append(
-      h("p", { class: "muted" }, m.request),
-      h("h2", {}, next.question),
+    ),
+    heroLine(),
+    status,
+  );
+}
+
+function questionScreen(m: Making, q: { question: string; options: string[] }): HTMLElement {
+  const n = m.questions?.length ?? 0;
+  const i = m.answers.length;
+  return h(
+    "div",
+    { class: "make-screen" },
+    h("p", { class: "muted" }, `“${m.request}”`),
+    h("p", { class: "step" }, `Question ${i + 1} of ${n}`),
+    h("h2", {}, q.question),
+    h(
+      "div",
+      { class: "options" },
+      ...q.options.map((o) => h("button", { class: "option", onclick: () => void answer(o) }, o)),
+    ),
+    h(
+      "div",
+      { class: "row" },
       h(
-        "div",
-        { class: "row" },
-        ...next.options.map((o) => h("button", { onclick: () => void answer(o) }, o)),
+        "button",
+        {
+          onclick: () => {
+            if (i > 0) m.answers.pop();
+            else context.making = undefined;
+            void render();
+          },
+        },
+        i > 0 ? "Back" : "Start again",
       ),
-      status,
+      h("button", { onclick: () => void designIt() }, "Skip the rest"),
+    ),
+  );
+}
+
+/** The plan to agree. An adult also sees the profile and what it costs; a kid sees neither. */
+async function planScreen(m: Making, plan: NonNullable<Making["plan"]>): Promise<HTMLElement> {
+  const adult = state.mode === "adult";
+  const root = h(
+    "div",
+    { class: "make-screen" },
+    h("h2", {}, plan.title),
+    h("p", {}, plan.summary),
+    h("p", { class: "muted" }, `Style: ${plan.style}  ·  ${minutesText(plan.minutes)} to make`),
+    heroLine(),
+  );
+  const row = h("div", { class: "row" });
+  const again = h(
+    "button",
+    { onclick: () => ((context.making = undefined), void render()) },
+    "Try something else",
+  );
+  if (!adult) {
+    row.append(
+      h("button", { class: "primary big", onclick: () => void startBuild() }, "Build it"),
+      again,
     );
+    root.append(row);
+    return root;
+  }
+  const est = await ask("make.estimate", {
+    designId: plan.designId,
+    ...(m.profile ? { profile: m.profile } : {}),
+  });
+  if (!est) {
+    row.append(again);
+    root.append(row);
+    return root;
+  }
+  m.profile = est.profile;
+  const advice = planAdvice(est);
+  const pick = (p: BuildProfile, label: string) =>
+    h(
+      "button",
+      {
+        class: `seg ${est.profile === p ? "on" : ""}`,
+        "data-key": `seg-${p}`,
+        onclick: () => ((m.profile = p), void render()),
+      },
+      label,
+    );
+  append(
+    root,
+    h(
+      "div",
+      { class: "segs" },
+      pick("quick", "Quick"),
+      pick("standard", "Standard"),
+      pick("deep", "Deep"),
+    ),
+    h("p", { class: "range" }, advice.range),
+    advice.unmeasured && h("p", { class: "muted" }, advice.unmeasured),
+    h("p", { class: "muted" }, advice.limit),
+    advice.warning && h("p", { class: "warn" }, advice.warning),
+  );
+  if (advice.covered) {
+    row.append(h("button", { class: "primary big", onclick: () => void startBuild() }, "Build it"));
   } else {
-    const input = h("input", {
-      placeholder: "A cat who jumps on clouds and collects fish",
-      maxlength: "500",
-    });
-    const askPlan = async () => {
-      const request = input.value.trim();
-      if (!request) return;
-      status.textContent = "Thinking about your game…";
-      await planRequest(request, true);
-      status.textContent = "";
-    };
-    input.addEventListener("keydown", (e) => e.key === "Enter" && void askPlan());
-    root.append(
-      h("p", { class: "muted" }, "Describe the game you want."),
-      input,
+    append(
+      row,
       h(
-        "div",
-        { class: "row" },
-        h("button", { class: "primary", onclick: () => void askPlan() }, "Plan it"),
-        h(
-          "button",
-          { onclick: () => ((context.heroFor = undefined), void go("drawings")) },
-          context.hero ? "Pick another hero" : "Draw your hero",
-        ),
+        "button",
+        { class: "primary", onclick: () => void startBuild(true) },
+        "Build it anyway (this once)",
       ),
-      heroLine(),
-      status,
+      est.profile !== "quick" &&
+        h("button", { onclick: () => ((m.profile = "quick"), void render()) }, "Use Quick"),
+      h("button", { onclick: () => void go("settings") }, "Change the limit"),
     );
   }
-  if (builds.length) root.append(h("h2", {}, "Building"), box);
+  row.append(again);
+  root.append(row);
   return root;
 }
 
@@ -466,13 +703,13 @@ async function answer(option: string): Promise<void> {
   if (!m || !q) return;
   m.answers.push({ question: q.question, answer: option });
   if (m.answers.length < (m.questions?.length ?? 0)) return void (await render());
-  toast("Thinking up a plan…", true);
   await designIt();
 }
 
 async function designIt(): Promise<void> {
   const m = context.making;
   if (!m) return;
+  toast("Thinking up a plan…", true);
   const plan = await ask("make.design", {
     request: m.request,
     answers: m.answers,
@@ -483,20 +720,230 @@ async function designIt(): Promise<void> {
   await go("make");
 }
 
-/** Build the agreed plan in the background; the build line shows how it is getting on. */
-async function startBuild(): Promise<void> {
-  const plan = context.making?.plan;
-  if (!plan) return;
+/** Build the agreed plan in the background; the progress screen shows how it is getting on. */
+async function startBuild(anyway = false): Promise<void> {
+  const m = context.making;
+  const plan = m?.plan;
+  if (!m || !plan) return;
   const { hero } = context;
+  const adult = state.mode === "adult";
   const out = await ask("make.start", {
     designId: plan.designId,
     ...(hero ? { drawingId: hero.drawing.id, how: hero.how } : {}),
+    // only an adult picks anything; a kid's build follows what the adult set
+    ...(adult && m.profile ? { profile: m.profile } : {}),
+    ...(adult && anyway ? { anyway: true } : {}),
   });
   if (!out) return;
   context.hero = undefined;
   context.making = undefined;
-  toast(`Building ${out.build.title}. It takes a while: play something meanwhile.`, true);
-  await go("make");
+  context.buildId = out.build.id;
+  toast(
+    out.build.state === "held"
+      ? `${out.build.title} is waiting for a grown-up.`
+      : `Making ${out.build.title}. Play something meanwhile if you like.`,
+    true,
+  );
+  await pollBuilds();
+  await go("build");
+}
+
+// --- the progress screen ------------------------------------------------------------------------
+
+function stepsRow(b: BuildView): HTMLElement {
+  const at = stepOf(b);
+  return h(
+    "div",
+    { class: "steps" },
+    ...BUILD_STEPS.map((label, i) =>
+      h("div", { class: `stepdot ${i < at ? "done" : i === at ? "now" : ""}` }, label),
+    ),
+  );
+}
+
+function buildScreen(): HTMLElement {
+  const kid = state.mode === "kid";
+  const b = builds.find((x) => x.id === context.buildId) ?? badgeBuild(builds);
+  if (!b) {
+    return h(
+      "div",
+      { class: "make-screen" },
+      h("p", { class: "muted" }, "Nothing is being made right now."),
+      h("button", { class: "primary", onclick: () => void go("make") }, "Make a game"),
+    );
+  }
+  const going = b.state === "queued" || b.state === "running";
+  const elapsed = going ? elapsedText(b.startedAt, Date.now()) : "";
+  const rough = b.minutes ? minutesText(b.minutes) : "";
+  const levels = b.preview;
+  return h(
+    "div",
+    { class: "make-screen progress" },
+    h("h2", {}, b.title),
+    stepsRow(b),
+    h("p", { class: "stage" }, b.error ?? b.stage),
+    levels &&
+      h(
+        "div",
+        { class: "levels" },
+        h(
+          "div",
+          { class: "bar" },
+          h("span", { style: `width:${(levels.levels / Math.max(1, levels.of)) * 100}%` }),
+        ),
+        h("small", { class: "muted" }, `${levels.levels} of ${levels.of} levels made`),
+      ),
+    going &&
+      h(
+        "p",
+        { class: "muted" },
+        `Working for ${elapsed}${rough ? `  ·  ${rough} in all` : ""}. You can leave this screen and play something else.`,
+      ),
+    b.state === "held" &&
+      h(
+        "p",
+        { class: "muted" },
+        kid
+          ? "A grown-up needs to say yes before this game starts."
+          : "This game is waiting for a grown-up's yes.",
+      ),
+    b.state === "needs-approval" &&
+      h(
+        "p",
+        { class: "muted" },
+        kid ? "A grown-up needs to look at this game first." : "This game needs your look first.",
+      ),
+    h(
+      "div",
+      { class: "row" },
+      b.preview?.playable &&
+        h(
+          "button",
+          { class: "primary big", onclick: () => void playPartial(b) },
+          b.preview.levels === 1 ? "Play the first level now" : "Play what's ready",
+        ),
+      b.state === "ready" &&
+        b.gameId &&
+        h("button", { class: "primary big", onclick: () => void playMade(b.gameId!) }, "Play it!"),
+      b.state === "failed" &&
+        h("button", { class: "primary", onclick: () => void go("make") }, "Try again"),
+      h(
+        "button",
+        { onclick: () => void go("home") },
+        going ? "Leave this screen" : "Back to the shelf",
+      ),
+      going &&
+        h(
+          "button",
+          {
+            onclick: async () => {
+              if (confirm(`Stop making ${b.title}?`) && (await ask("make.cancel", { id: b.id })))
+                void go("home");
+            },
+          },
+          "Stop making it",
+        ),
+      (b.state === "ready" || b.state === "failed") &&
+        h(
+          "button",
+          { onclick: async () => (await ask("make.cancel", { id: b.id })) && void go("home") },
+          "Clear this",
+        ),
+    ),
+  );
+}
+
+/** Every build of this mode, and for an adult the kids' games that wait for them. */
+async function buildsList(): Promise<HTMLElement> {
+  const kid = state.mode === "kid";
+  const waiting = kid ? [] : ((await ask("make.kidBuilds"))?.builds ?? []);
+  const row = (b: BuildView, own: boolean) =>
+    h(
+      "div",
+      { class: "card" },
+      h(
+        "div",
+        { class: "grow" },
+        h("strong", {}, b.title),
+        h("div", { class: "muted" }, b.error ?? b.stage),
+      ),
+      own &&
+        b.preview?.playable &&
+        h("button", { class: "primary", onclick: () => void playPartial(b) }, "Play now"),
+      own &&
+        b.state === "ready" &&
+        b.gameId &&
+        h("button", { class: "primary", onclick: () => void playMade(b.gameId!) }, "Play"),
+      own && h("button", { onclick: () => ((context.buildId = b.id), void go("build")) }, "Open"),
+      !own &&
+        (b.state === "held" || b.state === "needs-approval" || b.preview) &&
+        h(
+          "button",
+          {
+            class: "primary",
+            onclick: async () => (await ask("make.approve", { id: b.id })) && void render(),
+          },
+          b.state === "held" ? "Let it start" : "Let it in",
+        ),
+      (b.state === "queued" || b.state === "running" || b.state === "held") &&
+        h(
+          "button",
+          { onclick: async () => (await ask("make.cancel", { id: b.id })) && void render() },
+          "Stop",
+        ),
+      (b.state === "ready" || b.state === "failed" || b.state === "cancelled") &&
+        h(
+          "button",
+          { onclick: async () => (await ask("make.cancel", { id: b.id })) && void render() },
+          "Clear",
+        ),
+    );
+  return h(
+    "div",
+    {},
+    builds.length === 0 &&
+      waiting.length === 0 &&
+      h("p", { class: "muted" }, "Nothing is being made."),
+    ...builds.map((b) => row(b, true)),
+    waiting.length > 0 && h("h3", {}, "Kids' games waiting for you"),
+    ...waiting.map((b) => row(b, false)),
+  );
+}
+
+// --- the menu (Start) ---------------------------------------------------------------------------
+
+const tile = (label: string, hint: string, to: Screen) =>
+  h("button", { class: "tile", onclick: () => void go(to) }, label, h("small", {}, hint));
+
+function menu(): HTMLElement {
+  const kid = state.mode === "kid";
+  const tiles = [
+    tile("My games", "Play, change and undo", "games"),
+    tile("Retro games", "Classic games from game files", "retro"),
+    tile("Draw your hero", "Draw someone for your next game", "drawings"),
+    tile("Games being made", "See how they are getting on", "builds"),
+  ];
+  if (kid) {
+    tiles.push(tile("Grown-up", "PIN needed", "pin"));
+  } else {
+    tiles.push(
+      tile("Settings", "PIN, time limit, AI limit", "settings"),
+      tile("AI accounts", "Keys and providers", "accounts"),
+      tile("Activity", "What kids asked for", "activity"),
+      h(
+        "button",
+        {
+          class: "tile",
+          onclick: async () => {
+            if (await ask("mode.enterKid")) void go("home");
+          },
+        },
+        "Switch to kid mode",
+        h("small", {}, "Leaving it needs the PIN"),
+      ),
+    );
+  }
+  return h("div", { class: "grid" }, ...tiles);
 }
 
 async function refineGame(game: GameSummary, request: string, thenPlay: boolean): Promise<void> {
@@ -866,7 +1313,7 @@ async function stopPlay(): Promise<void> {
   if (context.playId) await rpc("play.stop", { playId: context.playId });
   context.playId = undefined;
   await bridge?.game.close();
-  await go(context.retro ? "retro" : context.partial ? "make" : "games");
+  await go(context.retro ? "retro" : context.partial ? "build" : "home");
 }
 
 function play(): HTMLElement {
@@ -1009,9 +1456,18 @@ async function settings(): Promise<HTMLElement> {
       minutes.textContent = String(out.kidDailyMinutes);
       sharing.textContent = out.sharing === "off" ? "Off" : "Approved devices only";
       sending.textContent = out.kidDrawingsToAi ? "On" : "Off";
+      cap.textContent = money(out.monthlyCapUsd);
+      games.textContent = String(out.gamesPerMonth);
+      for (const b of root.querySelectorAll<HTMLElement>(".seg"))
+        b.classList.toggle("on", b.textContent?.toLowerCase() === out.buildProfile);
     }
   };
   const sending = h("strong", {}, current.kidDrawingsToAi ? "On" : "Off");
+  const cap = h("strong", {}, money(current.monthlyCapUsd));
+  const games = h("strong", {}, String(current.gamesPerMonth));
+  const spentLine = h("span", {}, "");
+  const spent = await ask("budget.get");
+  if (spent) spentLine.textContent = `Spent this month: ${money(spent.spentUsd)}.`;
   const sharing = h("strong", {}, current.sharing === "off" ? "Off" : "Approved devices only");
   root.append(
     h("h3", {}, "Kid time limit"),
@@ -1050,6 +1506,59 @@ async function settings(): Promise<HTMLElement> {
         "Change",
       ),
     ),
+    h("h3", {}, "Game building"),
+    h(
+      "p",
+      { class: "muted" },
+      "Quick, Standard and Deep are how much work the AI puts into a game. The monthly limit is the most the AI may cost this month. Kids get whatever you set here and never see the prices.",
+    ),
+    h(
+      "div",
+      { class: "row" },
+      ...(["quick", "standard", "deep"] as const).map((p) =>
+        h(
+          "button",
+          {
+            class: `seg ${current.buildProfile === p ? "on" : ""}`,
+            onclick: () => void save({ buildProfile: p }),
+          },
+          p.charAt(0).toUpperCase() + p.slice(1),
+        ),
+      ),
+    ),
+    h(
+      "div",
+      { class: "row" },
+      "Monthly limit",
+      h(
+        "button",
+        { onclick: () => void save({ monthlyCapUsd: Math.max(0, current.monthlyCapUsd - 5) }) },
+        "−$5",
+      ),
+      cap,
+      h(
+        "button",
+        { onclick: () => void save({ monthlyCapUsd: Math.min(1000, current.monthlyCapUsd + 5) }) },
+        "+$5",
+      ),
+    ),
+    h(
+      "div",
+      { class: "row" },
+      "Games a month",
+      h(
+        "button",
+        { onclick: () => void save({ gamesPerMonth: Math.max(1, current.gamesPerMonth - 1) }) },
+        "−1",
+      ),
+      games,
+      h(
+        "button",
+        { onclick: () => void save({ gamesPerMonth: Math.min(100, current.gamesPerMonth + 1) }) },
+        "+1",
+      ),
+    ),
+    h("p", { class: "muted" }, spentLine),
     h("h3", {}, "Kids' drawings"),
     h(
       "p",
@@ -1356,7 +1865,7 @@ async function onSpeech(text: string): Promise<void> {
     await refineGame(game, text, true);
     return say("");
   }
-  if (!["home", "make", "games"].includes(screen)) return say("");
+  if (!["home", "make", "games", "menu"].includes(screen)) return say("");
   busy("Thinking up a plan…");
   // by voice there are no questions to tap through: the plan comes straight away
   await planRequest(text, false);
@@ -1416,5 +1925,14 @@ startNavigation(
   bridge
     ? (b) => bridge.onDeviceInput((e) => e.type === "button" && b(e.button, e.pressed))
     : undefined,
+  // Start opens the menu from anywhere in the launcher, and closes it again
+  () => {
+    if (screen === "play") return;
+    void go(screen === "menu" ? "home" : "menu");
+  },
 );
+
+// One watcher for the badge, the progress screen and the "ready" notice, on every screen.
+await pollBuilds();
+setInterval(() => void pollBuilds(), 2500);
 await go("home");

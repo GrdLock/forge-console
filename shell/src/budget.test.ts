@@ -169,6 +169,19 @@ describe("the month's AI limit (adult)", () => {
     expect(e.covered).toBe(true);
   });
 
+  it("shows an adult what was spent this month, and refuses a kid", async () => {
+    const f = await costlyMaker(2.5);
+    const t = await shellWith(f.maker);
+    expect(await t.ok("budget.get")).toMatchObject({ spentUsd: 0, monthlyCapUsd: 20 });
+    const plan = await designFor(t);
+    await t.ok("make.start", { designId: plan.designId });
+    await t.shell.buildsIdle();
+    expect(await t.ok("budget.get")).toMatchObject({ spentUsd: 2.5, profile: "quick" });
+    await t.ok("pin.set", { pin: "1234" });
+    await t.ok("mode.enterKid");
+    expect(await t.call("budget.get")).toMatchObject({ ok: false, code: "forbidden" });
+  });
+
   it("validates the settings an adult sets", async () => {
     const t = await shellWith((await costlyMaker(1)).maker);
     for (const bad of [

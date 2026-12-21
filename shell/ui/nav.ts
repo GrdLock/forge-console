@@ -60,11 +60,24 @@ export function moveFocus(dx: number, dy: number): void {
   best?.focus();
 }
 
+/**
+ * X, Y and Start are the launcher's extra buttons: X and Y go to the control that has focus (a
+ * game card answers "forge-x" and "forge-y"), Start to the launcher (the menu). The keyboard,
+ * for testing: x, y and m.
+ */
+export type Extra = "x" | "y" | "start";
+const EXTRA_KEYS: Readonly<Record<string, Extra>> = { x: "x", y: "y", m: "start" };
+
 export function startNavigation(
   onBack: () => void,
   /** The host's own buttons (on-screen or a gamepad it reads), when there is a host. */
   subscribeButtons?: (listener: (button: string, pressed: boolean) => void) => void,
+  onStart: () => void = () => undefined,
 ): void {
+  const extra = (which: Extra) => {
+    if (which === "start") return onStart();
+    document.activeElement?.dispatchEvent(new CustomEvent(`forge-${which}`, { bubbles: true }));
+  };
   subscribeButtons?.((button, pressed) => {
     if (captured) return captured(button, pressed);
     if (!pressed) return;
@@ -78,6 +91,7 @@ export function startNavigation(
     if (d) moveFocus(d[0], d[1]);
     else if (button === "a") (document.activeElement as HTMLElement | null)?.click();
     else if (button === "b" || button === "select") onBack();
+    else if (button === "x" || button === "y" || button === "start") extra(button);
   });
   document.addEventListener("keyup", (e) => {
     const b = KEYS[e.key];
@@ -102,7 +116,11 @@ export function startNavigation(
       ArrowDown: [0, 1],
     };
     const d = dir[e.key];
-    if (d && !(typing && d[1] === 0)) {
+    const more = EXTRA_KEYS[e.key];
+    if (more && !typing && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      extra(more);
+    } else if (d && !(typing && d[1] === 0)) {
       e.preventDefault();
       moveFocus(d[0], d[1]);
     } else if (e.key === "Escape") {
@@ -129,6 +147,9 @@ export function startNavigation(
       press(15, () => moveFocus(1, 0));
       press(0, () => (document.activeElement as HTMLElement | null)?.click());
       press(1, onBack);
+      press(2, () => extra("x"));
+      press(3, () => extra("y"));
+      press(9, () => extra("start"));
     }
     requestAnimationFrame(poll);
   };

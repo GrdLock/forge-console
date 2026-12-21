@@ -3,7 +3,7 @@
  * how to say a time or a price, what the plan screen tells an adult about the month's limit, and a
  * colour for a game's cover. Browser-safe, so the launcher page and the tests share it.
  */
-import type { BuildEstimate, BuildView } from "./protocol.ts";
+import type { BuildEstimate, BuildView, GameSummary, Mode } from "./protocol.ts";
 
 export const BUILD_STEPS = ["Foundations", "Levels", "Checking", "Ready"] as const;
 
@@ -107,6 +107,18 @@ export function badgeBuild(builds: readonly BuildView[]): BuildView | undefined 
     shown.find((b) => b.state === "held" || b.state === "needs-approval") ??
     shown.find((b) => b.state === "ready" || b.state === "failed")
   );
+}
+
+/**
+ * What the buttons on a game's card may do. X changes the game only where the shell says it can
+ * (a kid's own games: `canRefine`); Y deletes, for an adult, and never a game that ships with the
+ * device. Kid mode has no Y.
+ */
+export function cardActions(
+  g: Pick<GameSummary, "canRefine" | "builtin">,
+  mode: Mode,
+): { readonly change: boolean; readonly remove: boolean } {
+  return { change: g.canRefine, remove: mode === "adult" && !g.builtin };
 }
 
 /** A colour (hue, 0 to 359) for a game's cover, the same for the same title. */

@@ -242,6 +242,8 @@ export interface Protocol {
   "mode.enterAdult": [{ pin: string }, ShellState];
   "pin.set": [{ pin: string; oldPin?: string }, ShellState];
   "settings.get": [Empty, Settings];
+  /** For an adult: the profile, the month's limit and what builds cost so far this month. */
+  "budget.get": [Empty, BuildBudget];
   "settings.set": [Partial<Settings>, Settings];
   "approvals.get": [{ kind: ApprovalKind }, { ids: string[] }];
   "approvals.set": [{ kind: ApprovalKind; id: string; approved: boolean }, { ids: string[] }];

@@ -100,7 +100,7 @@ export function fakeMaker(): RemoteMaker {
       questions: [{ question: "How should it look?", options: ["Pixel art", "Painted"] }],
     }),
     design: async (request) => ({
-      design: { title: "Cloud Hopper", request },
+      design: { title: "Cloud Hopper", family: "platformer", request },
       plan: { title: "Cloud Hopper", summary: "A small hopper across the clouds.", style: "pixel" },
     }),
     async start(mode) {
@@ -133,7 +133,12 @@ export function fakeMaker(): RemoteMaker {
             }
           : {}),
         ...(done
-          ? { result: { bundle: await tinyBundle(), report: { look: { matchesRequest: "yes" } } } }
+          ? {
+              result: {
+                bundle: await tinyBundle(),
+                report: { look: { matchesRequest: "yes" }, cost: { usd: 3.12 } },
+              },
+            }
           : {}),
       };
     },
