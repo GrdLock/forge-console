@@ -24,8 +24,10 @@ const list = async (t: Setup) => data(await t.call("games.list")).games;
 
 /** Stores a package straight into a mode's store, as the AI service's build will in session 14. */
 async function storePackage(t: Setup, madeIn: "adult" | "kid", bundle: unknown, id = "stored-pkg") {
+  // a kid's games live under their child's own prefix in the kid store
+  const at = madeIn === "kid" ? `c/${await t.childId()}/` : "";
   await t.platform.stores[madeIn].set(
-    `games/${id}`,
+    `${at}games/${id}`,
     JSON.stringify({
       id,
       title: "Stored",
@@ -164,7 +166,7 @@ describe("stored packages", () => {
   it("is never stored by a kid-mode request (test 46)", async () => {
     const t = await setup();
     await kid(t);
-    const before = [...t.platform.stores.kid.data.keys()].filter((k) => k.startsWith("games/"));
+    const before = [...t.platform.stores.kid.data.keys()].filter((k) => k.includes("games/"));
     for (const type of KID_ALLOWED) {
       await t.shell.handle({
         type,
@@ -175,7 +177,7 @@ describe("stored packages", () => {
         planId: "x",
       });
     }
-    const after = [...t.platform.stores.kid.data.keys()].filter((k) => k.startsWith("games/"));
+    const after = [...t.platform.stores.kid.data.keys()].filter((k) => k.includes("games/"));
     expect(after).toEqual(before);
   });
 });
@@ -369,7 +371,9 @@ describe("package saves", () => {
     expect(await t.shell.saveGame(k.playId, { who: "kid" })).toBe(true);
     data(await t.call("play.stop", { playId: k.playId }));
     expect(JSON.parse((await t.platform.stores.adult.get(key))!)).toEqual({ who: "adult" });
-    expect(JSON.parse((await t.platform.stores.kid.get(key))!)).toEqual({ who: "kid" });
+    expect(JSON.parse((await t.platform.stores.kid.get(`c/${await t.childId()}/${key}`))!)).toEqual(
+      { who: "kid" },
+    );
   });
 
   it("is refused for a stale or unknown play id", async () => {
@@ -382,7 +386,7 @@ describe("time limit and package play (test 48)", () => {
   it("counts package play and stops it at the limit", async () => {
     const t = await setup();
     await approve(t);
-    data(await t.call("settings.set", { kidDailyMinutes: 2 }));
+    await t.setLimit(2);
     await kid(t);
     const { playId } = data(await t.call("game.play", { id: t.id }));
     t.platform.clock.advance(minute);

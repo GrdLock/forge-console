@@ -37,6 +37,11 @@ export interface RunningRetro {
 export interface LaunchOptions {
   /** Full screen on the device; a normal window on the PC simulator. */
   readonly fullscreen: boolean;
+  /**
+   * Kid mode: whose saves and states (a child's own folder). Left out for the first child, whose
+   * saves are where they were before children existed, and for adult mode.
+   */
+  readonly child?: string;
 }
 
 export interface RetroRunner {

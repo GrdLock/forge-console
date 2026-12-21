@@ -6,6 +6,7 @@ import { tinyBundle, tinyFolder } from "@forge/game-lib/testing";
 import type { RomCatalog, RomEntry } from "@forge/emulator";
 import { type Recipe, SAMPLES, validateRecipe } from "@forge/game-kit";
 import { type MemoryPlatform, memoryPlatform } from "@forge/platform";
+import { type PresetId, presetOf } from "./content.ts";
 import { approvedGamesStore, createRemoteGuard } from "./guard/client.ts";
 import { createLocalGuard, guardStoresOf } from "./guard/local.ts";
 import type { GuardSend, Role } from "./guard/protocol.ts";
@@ -194,7 +195,35 @@ export interface TestShell {
     type: T,
     fields?: Omit<RequestOf<T>, "type">,
   ): Promise<Response<DataOf<T>>>;
+  /** The id of the child in force now. */
+  childId(): Promise<string>;
+  /** Sets the first child's daily minutes (an adult's call). */
+  setLimit(minutes: number): Promise<void>;
+  /** Gives the first child an age preset's levels (an adult's call). */
+  setPreset(id: PresetId): Promise<void>;
 }
+
+type CallFn = (type: string, fields?: Record<string, unknown>) => Promise<Response>;
+const childHelpers = (call: CallFn) => ({
+  childId: async () =>
+    ((await call("child.current")) as Response<{ child: { id: string } }>).ok
+      ? data((await call("child.current")) as Response<{ child: { id: string } }>).child.id
+      : "",
+  async setPreset(id: PresetId) {
+    const list = data((await call("children.list")) as Response<{ children: { id: string }[] }>);
+    const first = list.children[0] as Record<string, unknown>;
+    data(
+      await call("children.save", {
+        child: { ...first, preset: id, levels: presetOf(id).levels },
+      }),
+    );
+  },
+  async setLimit(minutes: number) {
+    const list = data((await call("children.list")) as Response<{ children: { id: string }[] }>);
+    const first = list.children[0] as Record<string, unknown>;
+    data(await call("children.save", { child: { ...first, dailyMinutes: minutes } }));
+  },
+});
 
 export interface TestShellOptions {
   platform?: MemoryPlatform;
@@ -226,12 +255,14 @@ export async function testShell(opts: TestShellOptions = {}): Promise<TestShell>
     ...(opts.builtinGames ? { builtinGames: opts.builtinGames } : {}),
     pinIterations: 2,
   });
+  const call = async (type: string, fields?: Record<string, unknown>) =>
+    (await shell.handle({ type, ...fields })) as Response;
   return {
     shell,
     platform,
     calls: ai.calls,
-    call: async (type, fields) =>
-      (await shell.handle({ type, ...fields })) as Response<DataOf<typeof type>>,
+    call: call as TestShell["call"],
+    ...childHelpers(call),
   };
 }
 
@@ -330,12 +361,14 @@ async function pairedShell(opts: TestShellOptions): Promise<TestShell> {
     resumeBuilds: () => current.resumeBuilds(),
     buildsIdle: () => current.buildsIdle(),
   };
+  const call = async (type: string, fields?: Record<string, unknown>) =>
+    (await handle({ type, ...fields })) as Response;
   return {
     shell,
     platform,
     calls: fake.calls,
-    call: async (type, fields) =>
-      (await handle({ type, ...fields })) as Response<DataOf<typeof type>>,
+    call: call as TestShell["call"],
+    ...childHelpers(call),
   };
 }
 

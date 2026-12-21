@@ -7,6 +7,7 @@ import type { Clock, KeyValueStore } from "@forge/platform";
 import { type Recipe, validateRecipe } from "@forge/game-kit";
 import { type Bundle, checkPackage } from "@forge/game-lib";
 import { ShellError, isRecord, parseJson } from "./errors.ts";
+import { type Levels, STRICT, declaresAll, declaredOf, effective } from "./content.ts";
 import { isGameId } from "./game-id.ts";
 import type { Mode } from "./protocol.ts";
 
@@ -23,11 +24,25 @@ interface GameBase {
   readonly builtin: boolean;
 }
 /** What a list shows of a game: kept beside it, so listing never opens a game. */
-export type GameInfo = GameBase & { readonly kind: "recipe" | "package" };
+export type GameInfo = GameBase & {
+  readonly kind: "recipe" | "package";
+  /** The levels a child meets in it (its gentle setting when it has one); see content.ts. */
+  readonly levels: Levels;
+  /** Declares every content level. False for a game made before content ratings. */
+  readonly rated: boolean;
+};
 /** A recipe game (game-kit) or a game package (game-lib). */
 export type Game =
-  | (GameBase & { readonly kind: "recipe"; readonly recipe: Recipe })
-  | (GameBase & { readonly kind: "package"; readonly bundle: Bundle });
+  | (GameInfo & { readonly kind: "recipe"; readonly recipe: Recipe })
+  | (GameInfo & { readonly kind: "package"; readonly bundle: Bundle });
+
+/**
+ * What a bundle declares, read as a child meets it. A game made in kid mode before levels
+ * existed was made under the strict rules, so what it never declared reads as Strict's.
+ */
+export const levelsOfBundle = (bundle: Bundle, madeIn: Mode) =>
+  effective(bundle.manifest.content, { legacyKid: madeIn === "kid" });
+export const ratedBundle = (bundle: Bundle) => declaresAll(bundle.manifest.content);
 
 export const BUILTIN_PREFIX = "builtin-";
 export const isBuiltinId = (id: string) => id.startsWith(BUILTIN_PREFIX);
@@ -125,6 +140,8 @@ export function createLibrary(
           head: 0,
           versions: 1,
           builtin: true,
+          levels: levelsOfBundle(b, "adult"),
+          rated: ratedBundle(b),
           bundle: { ...b, manifest: { ...b.manifest, madeIn: "adult" } },
         });
       }
@@ -163,12 +180,15 @@ export function createLibrary(
       return {
         ...base,
         kind: "package",
+        levels: levelsOfBundle(b, s.madeIn),
+        rated: ratedBundle(b),
         bundle: { ...b, manifest: { ...b.manifest, madeIn: s.madeIn } },
       };
     }
     const checked = validateRecipe(version);
     if (!checked.ok) return undefined;
-    return { ...base, kind: "recipe", recipe: checked.recipe };
+    // A recipe has no declaration: the game kit has no part that shows blood, gore or a scare.
+    return { ...base, kind: "recipe", levels: STRICT, rated: true, recipe: checked.recipe };
   }
 
   async function find(id: string): Promise<{ stored: Stored; store: KeyValueStore } | undefined> {
@@ -185,8 +205,20 @@ export function createLibrary(
   async function writeInfo(store: KeyValueStore, g: Game): Promise<void> {
     const tag = await store.tag?.(PREFIX + g.id);
     if (!tag) return;
-    const { id, title, madeIn, createdAt, updatedAt, head, versions, kind } = g;
-    const info = { tag, id, title, madeIn, createdAt, updatedAt, head, versions, kind };
+    const { id, title, madeIn, createdAt, updatedAt, head, versions, kind, levels, rated } = g;
+    const info = {
+      tag,
+      id,
+      title,
+      madeIn,
+      createdAt,
+      updatedAt,
+      head,
+      versions,
+      kind,
+      levels,
+      rated,
+    };
     // a store that can't be written (a kid session's view of the adult's) just has no entry
     await store.set(INFO + g.id, JSON.stringify(info)).catch(() => undefined);
   }
@@ -206,6 +238,8 @@ export function createLibrary(
     if (kind !== "recipe" && kind !== "package") return undefined;
     if (![createdAt, updatedAt, head, versions].every((n) => typeof n === "number"))
       return undefined;
+    // An entry from before levels has none: the game is read in full once and the entry rewritten.
+    if (!declaresAll(raw.levels) || typeof raw.rated !== "boolean") return undefined;
     return {
       id,
       title,
@@ -216,6 +250,8 @@ export function createLibrary(
       head: head as number,
       versions: versions as number,
       builtin: false,
+      levels: declaredOf(raw.levels),
+      rated: raw.rated,
     };
   }
 

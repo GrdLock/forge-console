@@ -5,6 +5,7 @@
  */
 
 import type { Drawing } from "@forge/game-lib";
+import type { Levels, PresetId } from "./content.ts";
 
 export type Mode = "adult" | "kid";
 type Empty = Record<never, never>;
@@ -17,6 +18,58 @@ export type ProviderName = (typeof PROVIDERS)[number];
 /** Providers that use an API key (the rest sign in or use a host). */
 export const KEY_PROVIDERS = ["claude", "openai", "xai"] as const;
 export type KeyProvider = (typeof KEY_PROVIDERS)[number];
+
+/** The colours a child's badge can be (names, so the launcher picks the shades). */
+export const CHILD_COLOURS = ["orange", "blue", "green", "purple", "pink", "teal"] as const;
+export type ChildColour = (typeof CHILD_COLOURS)[number];
+export const MAX_CHILDREN = 6;
+export const MAX_CHILD_NAME = 24;
+
+/** A child as an adult sees and edits it. */
+export interface ChildProfile {
+  readonly id: string;
+  readonly name: string;
+  readonly colour: ChildColour;
+  /** The age preset the levels came from, or "custom" once an adult edited a level. */
+  readonly preset: PresetId | "custom";
+  readonly levels: Levels;
+  readonly dailyMinutes: number;
+  /** A player PIN is set (the PIN itself is never sent). */
+  readonly hasPlayerPin: boolean;
+}
+
+/** A child as the "Who's playing?" picker shows it: no levels, no settings. */
+export interface ChildPick {
+  readonly id: string;
+  readonly name: string;
+  readonly colour: ChildColour;
+  readonly current: boolean;
+  /** Can be chosen from kid mode (needs the player PIN); otherwise a grown-up has to hand over. */
+  readonly canPick: boolean;
+}
+
+/** The child whose profile is in force, as the shell and the kid's own launcher see it. */
+export interface ChildCurrent {
+  readonly id: string;
+  readonly name: string;
+  readonly colour: ChildColour;
+  readonly levels: Levels;
+  /** The words for the AI's prompts: an age band, never a name. */
+  readonly band: string;
+  readonly dailyMinutes: number;
+  /** This child owns what the kid store held before children existed (moved on first start). */
+  readonly ownsLegacy: boolean;
+}
+
+/** What an adult sends to add or change a child (no `id` adds). */
+export interface ChildInput {
+  readonly id?: string;
+  readonly name: string;
+  readonly colour: ChildColour;
+  readonly preset: PresetId | "custom";
+  readonly levels: Levels;
+  readonly dailyMinutes: number;
+}
 
 export interface GameSummary {
   readonly id: string;
@@ -34,6 +87,11 @@ export interface GameSummary {
   readonly kind: "recipe" | "package";
   /** Ships with the device. Can't be refined, undone or deleted. */
   readonly builtin: boolean;
+  /**
+   * Adult view only: the game's declared content levels, or null when it was made before
+   * content ratings ("can't be given to a child yet").
+   */
+  readonly content?: Levels | null;
 }
 
 /** A retro game (a ROM file an adult put on the device). The file's path never reaches the launcher. */
@@ -60,6 +118,10 @@ export interface ShellState {
   readonly time: TimeStatus;
   /** Seconds until the PIN can be tried again, when locked out. */
   readonly pinLockedSeconds: number;
+  /** The child whose profile is in force (kid mode: who is playing). */
+  readonly child: { readonly id: string; readonly name: string; readonly colour: ChildColour };
+  /** How many children there are, so the launcher knows whether to offer the picker. */
+  readonly children: number;
   /**
    * The device is about to restart into this mode (the OS image, where each mode is its own
    * Linux user). The launcher shows a waiting screen until it does.
@@ -78,6 +140,8 @@ export interface DrawingView {
   readonly state: "new" | "ok" | "stopped";
   /** An adult let it in by hand. */
   readonly allowed: boolean;
+  /** For an adult's list: whose drawing. */
+  readonly child?: string;
   /** For a stopped drawing: what to do about it. */
   readonly message?: string;
 }
@@ -240,16 +304,30 @@ export interface Protocol {
   "game.hero": [{ id: string; drawingId: string; how: HeroWay }, { game: GameSummary }];
   "game.undo": [{ id: string }, { game: GameSummary }];
   "game.delete": [{ id: string }, Empty];
-  "mode.enterKid": [Empty, ShellState];
+  /** An adult hands the device to one child. */
+  "mode.enterKid": [{ childId?: string }, ShellState];
+  "children.list": [Empty, { children: ChildProfile[] }];
+  /** The picker: names and colours only, for both modes. */
+  "children.pick": [Empty, { children: ChildPick[] }];
+  "children.save": [{ child: ChildInput }, { children: ChildProfile[] }];
+  "children.remove": [{ id: string }, { children: ChildProfile[] }];
+  /** Sets or (with null) removes a child's player PIN. */
+  "children.setPin": [{ id: string; pin: string | null }, { children: ChildProfile[] }];
+  "child.current": [Empty, { child: ChildCurrent }];
+  /** Kid mode: change who is playing, with that child's player PIN. */
+  "child.switch": [{ id: string; pin: string }, ShellState];
   "mode.enterAdult": [{ pin: string }, ShellState];
   "pin.set": [{ pin: string; oldPin?: string }, ShellState];
   "settings.get": [Empty, Settings];
   /** For an adult: the profile, the month's limit and what builds cost so far this month. */
   "budget.get": [Empty, BuildBudget];
   "settings.set": [Partial<Settings>, Settings];
-  "approvals.get": [{ kind: ApprovalKind }, { ids: string[] }];
-  "approvals.set": [{ kind: ApprovalKind; id: string; approved: boolean }, { ids: string[] }];
-  "history.list": [Empty, { entries: HistoryEntry[] }];
+  "approvals.get": [{ kind: ApprovalKind; childId?: string }, { ids: string[] }];
+  "approvals.set": [
+    { kind: ApprovalKind; id: string; approved: boolean; childId?: string },
+    { ids: string[] },
+  ];
+  "history.list": [{ childId?: string }, { entries: HistoryEntry[] }];
   "accounts.get": [Empty, AccountsView];
   "accounts.setKey": [{ provider: KeyProvider; key: string }, AccountsView];
   "accounts.clearKey": [{ provider: KeyProvider }, AccountsView];

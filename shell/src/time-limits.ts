@@ -6,7 +6,7 @@ import type { Clock, KeyValueStore } from "@forge/platform";
 import { isRecord, parseJson } from "./errors.ts";
 import type { TimeStatus } from "./protocol.ts";
 
-const KEY = "usage";
+const DEFAULT_KEY = "usage";
 export const MAX_TICK_MS = 2 * 60_000;
 
 interface Usage {
@@ -25,7 +25,11 @@ export interface TimeTracker {
   pause(limitMinutes: number): Promise<TimeStatus>;
 }
 
-export function createTimeTracker(store: KeyValueStore, clock: Clock): TimeTracker {
+export function createTimeTracker(
+  store: KeyValueStore,
+  clock: Clock,
+  KEY = DEFAULT_KEY,
+): TimeTracker {
   /** `broken` means the stored data is damaged: treat the limit as used. */
   async function load(): Promise<{ usage: Usage; broken: boolean }> {
     const today = clock.localDate();

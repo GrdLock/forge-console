@@ -54,7 +54,7 @@ describe("kid mode is default-deny", () => {
   });
 
   it("covers every request type exactly once", () => {
-    expect(KID_ALLOWED.size + ADULT_ONLY.length).toBe(42);
+    expect(KID_ALLOWED.size + ADULT_ONLY.length).toBe(49);
     for (const t of ADULT_ONLY) expect(KID_ALLOWED.has(t)).toBe(false);
   });
 
@@ -215,7 +215,7 @@ describe("library and approvals", () => {
   it("treats damaged approval data as nothing approved", async () => {
     const t = await setup();
     data(await t.call("approvals.set", { kind: "games", id: t.adultGame.id, approved: true }));
-    t.platform.stores.adult.data.set("approved/games", "garbage");
+    t.platform.stores.adult.data.set(`child/${await t.childId()}/approved/games`, "garbage");
     await kidMode(t);
     expect(data(await t.call("games.list")).games).toEqual([]);
   });
@@ -235,7 +235,7 @@ describe("library and approvals", () => {
   it("ignores a game file placed in the wrong profile's store", async () => {
     const t = await setup();
     const raw = t.platform.stores.adult.data.get(`games/${t.adultGame.id}`)!;
-    t.platform.stores.kid.data.set(`games/${t.adultGame.id}`, raw); // claims madeIn "adult" in the kid store
+    t.platform.stores.kid.data.set(`c/${await t.childId()}/games/${t.adultGame.id}`, raw); // claims madeIn "adult" in the kid store
     await kidMode(t);
     expect(data(await t.call("games.list")).games).toEqual([]);
   });
@@ -271,7 +271,7 @@ describe("time limits", () => {
   async function kidWithLimit(minutes: number) {
     const t = await setup();
     data(await t.call("approvals.set", { kind: "games", id: t.adultGame.id, approved: true }));
-    data(await t.call("settings.set", { kidDailyMinutes: minutes }));
+    await t.setLimit(minutes);
     await kidMode(t);
     return t;
   }
@@ -318,9 +318,10 @@ describe("time limits", () => {
 
   it("locks when the usage data is damaged", async () => {
     const t = await kidWithLimit(60);
-    t.platform.stores.kid.data.set("usage", "{{{");
+    const usage = `usage/${await t.childId()}`;
+    t.platform.stores.kid.data.set(usage, "{{{");
     expect(await t.call("game.play", { id: t.adultGame.id })).toMatchObject({ code: "time-limit" });
-    t.platform.stores.kid.data.set("usage", JSON.stringify({ date: "x", ms: -5 }));
+    t.platform.stores.kid.data.set(usage, JSON.stringify({ date: "x", ms: -5 }));
     expect(await t.call("game.play", { id: t.adultGame.id })).toMatchObject({ code: "time-limit" });
   });
 
@@ -523,7 +524,9 @@ describe("game save data", () => {
 
     data(await t.call("mode.enterAdult", { pin: "1234" }));
     expect(data(await t.call("game.play", { id: t.adultGame.id })).saved).toEqual({ coins: 50 });
-    expect(await t.platform.store("kid").get(`saves/${t.adultGame.id}`)).toBe('{"coins":3}');
+    expect(
+      await t.platform.store("kid").get(`c/${await t.childId()}/saves/${t.adultGame.id}`),
+    ).toBe('{"coins":3}');
   });
 
   it("a damaged save is a fresh start, and deleting a game deletes its saves", async () => {
@@ -532,9 +535,10 @@ describe("game save data", () => {
     expect(data(await t.call("game.play", { id: t.adultGame.id })).saved).toBeNull();
     await t.platform.store("adult").set(`saves/${t.adultGame.id}`, '{"coins":"lots"}');
     expect(data(await t.call("game.play", { id: t.adultGame.id })).saved).toBeNull();
-    await t.platform.store("kid").set(`saves/${t.adultGame.id}`, '{"coins":1}');
+    const kidSave = `c/${await t.childId()}/saves/${t.adultGame.id}`;
+    await t.platform.store("kid").set(kidSave, '{"coins":1}');
     data(await t.call("game.delete", { id: t.adultGame.id }));
     expect(await t.platform.store("adult").get(`saves/${t.adultGame.id}`)).toBeUndefined();
-    expect(await t.platform.store("kid").get(`saves/${t.adultGame.id}`)).toBeUndefined();
+    expect(await t.platform.store("kid").get(kidSave)).toBeUndefined();
   });
 });

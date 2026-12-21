@@ -15,9 +15,20 @@ import {
   saveSettings,
   setApproval,
 } from "../adult-data.ts";
+import { presetOf } from "../content.ts";
+import {
+  type ChildRecord,
+  GUEST,
+  childScope,
+  isChildId,
+  loadChildren,
+  migrateFirstChild,
+  removeChild,
+  saveChild,
+} from "../children.ts";
 import { ShellError } from "../errors.ts";
-import { createPinService } from "../pin.ts";
-import type { Mode } from "../protocol.ts";
+import { createPinService, isValidPin } from "../pin.ts";
+import type { ChildCurrent, ChildProfile, Mode } from "../protocol.ts";
 import { createTimeTracker } from "../time-limits.ts";
 import { createArtRecords } from "./art.ts";
 import type { Guard } from "./types.ts";
@@ -52,8 +63,62 @@ export async function createLocalGuard(options: LocalGuardOptions): Promise<Guar
   const { stores, clock } = options;
   const pin = createPinService(stores.policy, clock, options.pinIterations);
   const accounts = createAccounts(stores.policy, { secret: options.secret });
-  const tracker = createTimeTracker(stores.usage, clock);
   await accounts.unlock();
+
+  // Children: the first start after an upgrade turns the one kid into child 1 (Strict).
+  const loaded0 = await loadChildren(stores.policy);
+  if (loaded0.missing) {
+    const first = await migrateFirstChild(stores.policy, stores.usage, {
+      dailyMinutes: (await loadSettings(stores.policy)).kidDailyMinutes,
+    });
+    await stores.system.set("child", first.id);
+  }
+  const playerPin = (id: string) =>
+    createPinService(stores.policy, clock, options.pinIterations, {
+      key: `childpin/${id}`,
+      baseLockMs: 5 * 60_000,
+      maxLockMs: 60 * 60_000,
+    });
+  const trackerOf = (id: string) => createTimeTracker(stores.usage, clock, `usage/${id}`);
+
+  /** The child in force. Unknown, removed or damaged is the strict guest. */
+  async function activeChild(): Promise<ChildRecord> {
+    const { list } = await loadChildren(stores.policy);
+    const id = await stores.system.get("child");
+    return list.find((c) => c.id === id) ?? GUEST;
+  }
+  async function listAll(): Promise<ChildProfile[]> {
+    const { list } = await loadChildren(stores.policy);
+    return Promise.all(
+      list.map(async (c) => ({
+        ...c,
+        hasPlayerPin: (await playerPin(c.id).state()) !== "none",
+      })),
+    );
+  }
+  async function currentOf(c: ChildRecord): Promise<ChildCurrent> {
+    const first = await stores.policy.get("children.first");
+    return {
+      id: c.id,
+      name: c.name,
+      colour: c.colour,
+      levels: c.levels,
+      band: c.preset === "custom" ? "a child" : presetOf(c.preset).band,
+      dailyMinutes: c.dailyMinutes,
+      ownsLegacy: c.id !== GUEST.id && first === c.id,
+    };
+  }
+  const limitOf = async (c: ChildRecord) =>
+    c.id === GUEST.id ? (await loadSettings(stores.policy)).kidDailyMinutes : c.dailyMinutes;
+  /** A child's id for a list: the one asked for (an adult), or the active child. */
+  async function scopeOf(childId: string | undefined): Promise<string | undefined> {
+    if (childId === undefined) {
+      const c = await activeChild();
+      return c.id === GUEST.id ? undefined : c.id;
+    }
+    const { list } = await loadChildren(stores.policy);
+    return list.some((c) => c.id === childId) ? childId : undefined;
+  }
 
   // Start in adult mode only when that is clearly right; every doubt means kid mode.
   const pinState = await pin.state();
@@ -64,11 +129,16 @@ export async function createLocalGuard(options: LocalGuardOptions): Promise<Guar
       ? "adult"
       : "kid";
 
-  const limit = async () => (await loadSettings(stores.policy)).kidDailyMinutes;
+  /** The time tracker and limit of whoever is the active child now. */
+  const timeNow = async () => {
+    const c = await activeChild();
+    return { tracker: trackerOf(c.id), limit: await limitOf(c) };
+  };
 
   async function setMode(next: Mode): Promise<void> {
     // Whatever was being counted belongs to the mode that ends here.
-    await tracker.pause(await limit());
+    const t = await timeNow();
+    await t.tracker.pause(t.limit);
     mode = next;
     await stores.system.set("mode", next);
   }
@@ -83,9 +153,18 @@ export async function createLocalGuard(options: LocalGuardOptions): Promise<Guar
         kidDrawings: (await loadSettings(stores.policy)).kidDrawingsToAi,
       };
     },
-    async enterKid() {
+    async enterKid(childId) {
       if ((await pin.state()) !== "set")
         throw new ShellError("pin", "Set a PIN first, so only you can leave kid mode.");
+      const { list } = await loadChildren(stores.policy);
+      const target = childId ?? (await activeChild()).id;
+      const chosen =
+        list.find((c) => c.id === target) ?? (childId === undefined ? list[0] : undefined);
+      if (!chosen) throw new ShellError("invalid", "Pick a child to hand the device to.");
+      // what was counting belongs to the child who played until now
+      const t = await timeNow();
+      await t.tracker.pause(t.limit);
+      await stores.system.set("child", chosen.id);
       await setMode("kid");
     },
     async enterAdult(entered) {
@@ -109,15 +188,105 @@ export async function createLocalGuard(options: LocalGuardOptions): Promise<Guar
       },
       spend: (usd) => addSpend(stores.policy, clock.now(), usd),
     },
-    approvals: (kind) => loadApprovals(stores.policy, kind),
-    setApproval: (kind, id, approved) => setApproval(stores.policy, kind, id, approved),
-    addHistory: (entry) => addHistory(stores.policy, { ...entry, at: clock.now() }),
-    history: () => loadHistory(stores.policy),
+    async approvals(kind, childId) {
+      const id = await scopeOf(childId);
+      // no child, or the guest: nothing is approved
+      return id ? loadApprovals(childScope(stores.policy, id), kind) : [];
+    },
+    async setApproval(kind, id, approved, childId) {
+      const child = await scopeOf(childId);
+      if (!child) throw new ShellError("not-found", "No such child.");
+      return setApproval(childScope(stores.policy, child), kind, id, approved);
+    },
+    async addHistory(entry) {
+      const child = await scopeOf(undefined);
+      if (child) await addHistory(childScope(stores.policy, child), { ...entry, at: clock.now() });
+    },
+    async history(childId) {
+      const child = await scopeOf(childId);
+      return child ? loadHistory(childScope(stores.policy, child)) : [];
+    },
+
+    children: {
+      list: listAll,
+      async pick() {
+        const [all, active] = [await listAll(), await activeChild()];
+        return all.map((c) => ({
+          id: c.id,
+          name: c.name,
+          colour: c.colour,
+          current: c.id === active.id,
+          canPick: c.hasPlayerPin && c.id !== active.id,
+        }));
+      },
+      current: async () => currentOf(await activeChild()),
+      async save(input) {
+        await saveChild(stores.policy, input);
+        // a first child after damaged data becomes the active one
+        if ((await activeChild()).id === GUEST.id) {
+          const { list } = await loadChildren(stores.policy);
+          if (list[0]) await stores.system.set("child", list[0].id);
+        }
+        return listAll();
+      },
+      async remove(id) {
+        const wasActive = (await activeChild()).id === id;
+        if (wasActive) {
+          const t = await timeNow();
+          await t.tracker.pause(t.limit);
+        }
+        const next = await removeChild(stores.policy, id);
+        await stores.usage.delete(`usage/${id}`);
+        if (wasActive && next[0]) await stores.system.set("child", next[0].id);
+        return listAll();
+      },
+      async setPin(id, newPin) {
+        if (!isChildId(id) || !(await listAll()).some((c) => c.id === id))
+          throw new ShellError("not-found", "No such child.");
+        if (newPin === null) await playerPin(id).clear();
+        else {
+          if (!isValidPin(newPin)) throw new ShellError("invalid", "A PIN is 4 to 8 digits.");
+          // a fresh record: the old one has no say (an adult is changing it)
+          await playerPin(id).clear();
+          await playerPin(id).set(newPin);
+        }
+        return listAll();
+      },
+      async switch(id, entered) {
+        if (mode !== "kid") throw new ShellError("forbidden", "Not allowed.");
+        const { list } = await loadChildren(stores.policy);
+        const target = list.find((c) => c.id === id);
+        if (!target) throw new ShellError("not-found", "No such child.");
+        const now = await activeChild();
+        if (target.id === now.id) return currentOf(now);
+        const pinService = playerPin(target.id);
+        if ((await pinService.state()) !== "set")
+          throw new ShellError("pin", "Ask a grown-up to hand the device over.");
+        await pinService.verify(entered);
+        const t = await timeNow();
+        await t.tracker.pause(t.limit);
+        await stores.system.set("child", target.id);
+        return currentOf(target);
+      },
+    },
+    async aiLevels() {
+      const c = await currentOf(await activeChild());
+      return { levels: c.levels, band: c.band };
+    },
 
     time: {
-      status: async () => tracker.status(await limit()),
-      tick: async () => tracker.tick(await limit()),
-      pause: async () => tracker.pause(await limit()),
+      status: async () => {
+        const t = await timeNow();
+        return t.tracker.status(t.limit);
+      },
+      tick: async () => {
+        const t = await timeNow();
+        return t.tracker.tick(t.limit);
+      },
+      pause: async () => {
+        const t = await timeNow();
+        return t.tracker.pause(t.limit);
+      },
     },
 
     art: createArtRecords(stores.policy, () => clock.now()),

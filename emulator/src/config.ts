@@ -29,8 +29,10 @@ const MENU_COMBO_L1_R1_START_SELECT = "2";
 const COMBO_NONE = "0";
 
 /** Where one mode keeps its config, saves and save states. Kid and adult never share these. */
-export function modeDirs(data: string, mode: RetroMode) {
-  const root = join(data, mode);
+export function modeDirs(data: string, mode: RetroMode, child?: string) {
+  // a child's own folder inside kid mode's; the id is checked, so it can't name another place
+  const own = mode === "kid" && child !== undefined && /^[a-z0-9]{3,16}$/.test(child);
+  const root = own ? join(data, mode, `child-${child}`) : join(data, mode);
   return {
     root,
     config: join(root, "retroarch.cfg"),

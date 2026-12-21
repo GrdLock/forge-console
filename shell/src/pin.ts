@@ -10,6 +10,13 @@ export const MAX_TRIES = 5;
 const BASE_LOCK_MS = 30_000;
 const MAX_LOCK_MS = 15 * 60_000;
 
+export interface PinOptions {
+  /** Where the record lives (default: the adult PIN's key). */
+  readonly key?: string;
+  readonly baseLockMs?: number;
+  readonly maxLockMs?: number;
+}
+
 interface PinRecord {
   salt: string;
   hash: string;
@@ -71,6 +78,8 @@ export interface PinService {
   lockedSeconds(): Promise<number>;
   /** Set a first PIN, or change it with the old one. */
   set(pin: string, oldPin?: string): Promise<void>;
+  /** Forget the PIN (a child's player PIN only). */
+  clear(): Promise<void>;
   /** Resolves when the PIN is right; throws a "pin" ShellError otherwise. */
   verify(pin: string): Promise<void>;
 }
@@ -79,16 +88,20 @@ export function createPinService(
   store: KeyValueStore,
   clock: Clock,
   iterations = 100_000,
+  options: PinOptions = {},
 ): PinService {
+  const KEY_ = options.key ?? KEY;
+  const BASE_ = options.baseLockMs ?? BASE_LOCK_MS;
+  const MAX_ = options.maxLockMs ?? MAX_LOCK_MS;
   async function load(): Promise<{ state: PinState; record?: PinRecord }> {
-    const raw = parseJson(await store.get(KEY));
+    const raw = parseJson(await store.get(KEY_));
     if (raw === undefined) return { state: "none" };
     const record = parseRecord(raw);
     // A damaged PIN record never counts as "no PIN": the device stays in kid mode.
     return record ? { state: "set", record } : { state: "corrupt" };
   }
 
-  const save = (r: PinRecord) => store.set(KEY, JSON.stringify(r));
+  const save = (r: PinRecord) => store.set(KEY_, JSON.stringify(r));
 
   async function lockedSeconds(): Promise<number> {
     const { record } = await load();
@@ -113,7 +126,7 @@ export function createPinService(
     }
     const fails = record.fails + 1;
     if (fails >= MAX_TRIES) {
-      const lockMs = Math.min(BASE_LOCK_MS * 2 ** record.lockouts, MAX_LOCK_MS);
+      const lockMs = Math.min(BASE_ * 2 ** record.lockouts, MAX_);
       await save({
         ...record,
         fails: 0,
@@ -130,6 +143,7 @@ export function createPinService(
     state: async () => (await load()).state,
     lockedSeconds,
     verify,
+    clear: () => store.delete(KEY_),
     async set(pin, oldPin) {
       if (!isValidPin(pin)) throw new ShellError("invalid", "A PIN is 4 to 8 digits.");
       const { state } = await load();

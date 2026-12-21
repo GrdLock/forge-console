@@ -102,7 +102,7 @@ export function createRetroRunner(options: RetroRunnerOptions): RetroRunner {
         throw new RetroError("no-core", `The ${rom.systemName} player isn't installed.`);
 
       const dirs = { cores: options.coresDir, bios: options.biosDir, data: options.dataDir };
-      const d = modeDirs(options.dataDir, mode);
+      const d = modeDirs(options.dataDir, mode, launch.child);
       await Promise.all(
         [d.saves, d.states, d.screenshots, autoconfigDir(options.dataDir)].map((p) =>
           mkdir(p, { recursive: true }),

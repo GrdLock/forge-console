@@ -8,10 +8,15 @@
  * reaches it through its own socket (`createGuardServer`, `createRemoteGuard`); what a session
  * may ask is decided by which socket it could open, never by what it says.
  */
+import type { Levels } from "../content.ts";
 import type {
   AccountsView,
   ApprovalKind,
   BuildBudget,
+  ChildCurrent,
+  ChildInput,
+  ChildPick,
+  ChildProfile,
   HistoryEntry,
   Mode,
   ProviderName,
@@ -43,6 +48,13 @@ export interface AiAccess {
   readonly kidDrawings: boolean;
 }
 
+/** What the AI service needs to keep a kid's game inside the active child's levels. */
+export interface AiLevels {
+  readonly levels: Levels;
+  /** An age band for prompts ("about 7 to 9"). Never a name. */
+  readonly band: string;
+}
+
 export interface Guard {
   /** The mode this session runs in. Every doubt is kid mode. */
   mode(): Mode;
@@ -52,8 +64,11 @@ export interface Guard {
    */
   switching(): Mode | undefined;
   state(): Promise<GuardState>;
-  /** Adult to kid. Needs a PIN to exist, so there is a way back. */
-  enterKid(): Promise<void>;
+  /**
+   * Adult to kid, handing the device to one child (default: the last one). Needs a PIN to
+   * exist, so there is a way back.
+   */
+  enterKid(childId?: string): Promise<void>;
   /** Kid to adult: resolves only for the right PIN (wrong tries lock it for a while). */
   enterAdult(pin: string): Promise<void>;
   /** Set a first PIN, or change it with the old one. */
@@ -71,13 +86,37 @@ export interface Guard {
     /** Adds what a finished build cost, in dollars. */
     spend(usd: number): Promise<void>;
   };
-  approvals(kind: ApprovalKind): Promise<string[]>;
-  setApproval(kind: ApprovalKind, id: string, approved: boolean): Promise<string[]>;
-  /** What was asked for and made in kid mode. The guard stamps the time. */
+  /** A child's approved list (default: the active child's). */
+  approvals(kind: ApprovalKind, childId?: string): Promise<string[]>;
+  setApproval(
+    kind: ApprovalKind,
+    id: string,
+    approved: boolean,
+    childId?: string,
+  ): Promise<string[]>;
+  /** What the active child asked for and made. The guard stamps the time. */
   addHistory(entry: Omit<HistoryEntry, "at">): Promise<void>;
-  history(): Promise<HistoryEntry[]>;
+  /** A child's history (default: the active child's). */
+  history(childId?: string): Promise<HistoryEntry[]>;
 
-  /** The kid's play time today against the adult's daily limit. */
+  /** Children: profiles, the levels, and who is playing (session 18). */
+  readonly children: {
+    /** Every child in full. Adults only: the server never lets a kid session ask. */
+    list(): Promise<ChildProfile[]>;
+    /** Names and colours for the picker. */
+    pick(): Promise<ChildPick[]>;
+    /** The active child, or the strict guest when nothing can be trusted. */
+    current(): Promise<ChildCurrent>;
+    save(input: ChildInput): Promise<ChildProfile[]>;
+    remove(id: string): Promise<ChildProfile[]>;
+    setPin(id: string, pin: string | null): Promise<ChildProfile[]>;
+    /** Kid mode: change who is playing, with that child's player PIN. */
+    switch(id: string, pin: string): Promise<ChildCurrent>;
+  };
+  /** The active child's levels for the AI service. */
+  aiLevels(): Promise<AiLevels>;
+
+  /** The active child's play time today against their daily limit. */
   readonly time: {
     status(): Promise<TimeStatus>;
     /** Start counting, or keep counting. */

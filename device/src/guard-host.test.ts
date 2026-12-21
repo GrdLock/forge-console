@@ -101,6 +101,10 @@ async function image() {
   return { dirs, host, start, systemctl, channels, raw, session, switched };
 }
 
+/** A stored recipe game (no declaration: it reads as Strict's levels). */
+const SPACE_CAT = '{"title":"Space Cat","head":0,"versions":[{}]}';
+const SPACE_CAT_2 = '{"title":"Space Cat 2","head":0,"versions":[{}]}';
+
 describe("the root helper behind its sockets", () => {
   it("tells each caller who it is by the socket it used", async () => {
     const t = await image();
@@ -118,7 +122,7 @@ describe("the root helper behind its sockets", () => {
     await guard.setPin(PIN);
     await guard.accounts.setKey("claude", KEY);
     await guard.saveSettings({ ...(await guard.settings()), kidDailyMinutes: 45 });
-    expect(readdirSync(t.dirs.guard).sort()).toEqual(["policy.json", "secret.hex"]);
+    expect(readdirSync(t.dirs.guard).sort()).toEqual(["policy.json", "secret.hex", "system.json"]);
     expect(readdirSync(t.dirs.adult)).toEqual([]);
     // Even root's own copy of the key is encrypted, and the PIN is not stored as typed.
     const policy = readFileSync(join(t.dirs.guard, "policy.json"), "utf8");
@@ -165,19 +169,19 @@ describe("the root helper behind its sockets", () => {
   it("shows a kid session only the adult games that are approved, read fresh", async () => {
     const t = await image();
     const adultGames = fileStore(t.dirs.adult, "adult");
-    await adultGames.set("games/space-cat", '{"title":"Space Cat"}');
+    await adultGames.set("games/space-cat", SPACE_CAT);
     await adultGames.set("games/grown-up-game", '{"title":"Not for kids"}');
     await (await t.session("adult")).guard.setApproval("games", "space-cat", true);
 
     const kid = await t.session("kid");
     const store = approvedGamesStore(kid.approvedGames);
     expect(await store.keys("games/")).toEqual(["games/space-cat"]);
-    expect(await store.get("games/space-cat")).toBe('{"title":"Space Cat"}');
+    expect(await store.get("games/space-cat")).toBe(SPACE_CAT);
     expect(await store.get("games/grown-up-game")).toBeUndefined();
     await expect(store.set("games/space-cat", "{}")).rejects.toThrow();
 
-    await adultGames.set("games/space-cat", '{"title":"Space Cat 2"}');
-    expect(await store.get("games/space-cat")).toBe('{"title":"Space Cat 2"}');
+    await adultGames.set("games/space-cat", SPACE_CAT_2);
+    expect(await store.get("games/space-cat")).toBe(SPACE_CAT_2);
   });
 
   it("swaps the sessions on a mode change, and only with the right PIN on the way back", async () => {

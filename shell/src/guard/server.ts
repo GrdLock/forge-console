@@ -6,7 +6,9 @@
  */
 import type { KeyValueStore } from "@forge/platform";
 import { checkSettings } from "../adult-data.ts";
+import { fits, storedLevels } from "../content.ts";
 import { ShellError, isRecord } from "../errors.ts";
+import { isChildId } from "../children.ts";
 import { isGameId } from "../game-id.ts";
 import { APPROVAL_KINDS, type ApprovalKind, type HistoryEntry, type Mode } from "../protocol.ts";
 import {
@@ -18,6 +20,7 @@ import {
   isRole,
 } from "./protocol.ts";
 import type { ArtStamp } from "./art.ts";
+import type { ChildInput } from "../protocol.ts";
 import type { Guard } from "./types.ts";
 
 /**
@@ -37,6 +40,14 @@ export const GUARD_ACCESS: Record<GuardRequestType, readonly Role[]> = {
   "games.approved": ["kid"],
   "game.approved": ["kid"],
   "mode.enterKid": ["adult"],
+  "children.list": ["adult"],
+  "children.pick": ["adult", "kid"],
+  "children.current": ["adult", "kid"],
+  "children.save": ["adult"],
+  "children.remove": ["adult"],
+  "children.setPin": ["adult"],
+  "children.switch": ["kid"],
+  "ai.levels": ["ai"],
   "pin.set": ["adult"],
   "settings.get": ["adult"],
   "settings.save": ["adult"],
@@ -62,6 +73,8 @@ export interface GuardServerHooks {
   switchTo?(mode: Mode): void;
   /** An approved list changed (the host keeps the kid's ROM folder in step). */
   approvalsChanged?(kind: ApprovalKind): void | Promise<void>;
+  /** Who is playing changed (the host keeps the kid's ROM folder in step). */
+  childChanged?(): void | Promise<void>;
 }
 
 export type GuardServer = (role: unknown, request: unknown) => Promise<GuardResponse>;
@@ -81,6 +94,17 @@ const invalid = (message = "Not a valid request."): never => {
 function str(req: Record<string, unknown>, field: string, max: number): string {
   const v = req[field];
   return typeof v === "string" && v.length <= max ? v : invalid();
+}
+
+/**
+ * The child a list request is about. Only the adult session names one; a kid session always gets
+ * the active child's, and a request that names any is refused.
+ */
+function childOf(role: Role, req: Record<string, unknown>): string | undefined {
+  const c = req.childId;
+  if (c === undefined) return undefined;
+  if (role !== "adult" || !isChildId(c)) return invalid();
+  return c;
 }
 
 function approvalKind(req: Record<string, unknown>): ApprovalKind {
@@ -117,12 +141,24 @@ export function createGuardServer(guard: Guard, hooks: GuardServerHooks): GuardS
     return {};
   };
 
+  /**
+   * Whether the active child's levels fit an adult game as kid mode would play it. A game that
+   * can't be read, or has no usable content declaration, fits nobody.
+   */
+  async function mayHave(id: string): Promise<boolean> {
+    const levels = storedLevels(await hooks.adultGames.get(`games/${id}`));
+    if (!levels) return false;
+    return fits((await guard.children.current()).levels, levels).ok;
+  }
+
   const handlers: Handlers = {
     hello: (role) => ({ role }),
     state: () => guard.state(),
 
-    async "mode.enterKid"() {
-      await guard.enterKid();
+    async "mode.enterKid"(_role, req) {
+      const c = req.childId;
+      if (c !== undefined && !isChildId(c)) return invalid();
+      await guard.enterKid(c);
       return switched("kid");
     },
     async "mode.enterAdult"(role, req) {
@@ -153,14 +189,15 @@ export function createGuardServer(guard: Guard, hooks: GuardServerHooks): GuardS
       await guard.budget.spend(usd);
       return {};
     },
-    async "approvals.get"(_role, req) {
-      return { ids: await guard.approvals(approvalKind(req)) };
+    async "approvals.get"(role, req) {
+      return { ids: await guard.approvals(approvalKind(req), childOf(role, req)) };
     },
-    async "approvals.set"(_role, req) {
+    async "approvals.set"(role, req) {
       const kind = approvalKind(req);
+      const child = childOf(role, req);
       const id = str(req, "id", 200);
       if (!id.trim() || typeof req.approved !== "boolean") return invalid();
-      const ids = await guard.setApproval(kind, id, req.approved);
+      const ids = await guard.setApproval(kind, id, req.approved, child);
       await hooks.approvalsChanged?.(kind);
       return { ids };
     },
@@ -168,9 +205,32 @@ export function createGuardServer(guard: Guard, hooks: GuardServerHooks): GuardS
       await guard.addHistory(historyEntry(req.entry));
       return {};
     },
-    async "history.list"() {
-      return { entries: await guard.history() };
+    async "history.list"(role, req) {
+      return { entries: await guard.history(childOf(role, req)) };
     },
+    "children.list": async () => ({ children: await guard.children.list() }),
+    "children.pick": async () => ({ children: await guard.children.pick() }),
+    "children.current": async () => ({ child: await guard.children.current() }),
+    async "children.save"(_role, req) {
+      return { children: await guard.children.save(req.child as ChildInput) };
+    },
+    async "children.remove"(_role, req) {
+      if (!isChildId(req.id)) return invalid();
+      return { children: await guard.children.remove(req.id) };
+    },
+    async "children.setPin"(_role, req) {
+      if (!isChildId(req.id)) return invalid();
+      const pin = req.pin;
+      if (pin !== null && typeof pin !== "string") return invalid();
+      return { children: await guard.children.setPin(req.id, pin) };
+    },
+    async "children.switch"(_role, req) {
+      if (!isChildId(req.id)) return invalid();
+      const child = await guard.children.switch(req.id, str(req, "pin", 64));
+      await hooks.childChanged?.();
+      return { child };
+    },
+    "ai.levels": () => guard.aiLevels(),
 
     "time.status": () => guard.time.status(),
     "time.tick": () => guard.time.tick(),
@@ -197,12 +257,17 @@ export function createGuardServer(guard: Guard, hooks: GuardServerHooks): GuardS
     },
 
     async "games.approved"() {
-      return { ids: (await guard.approvals("games")).filter(isGameId) };
+      const ids: string[] = [];
+      for (const id of (await guard.approvals("games")).filter(isGameId))
+        if (await mayHave(id)) ids.push(id);
+      return { ids };
     },
     async "game.approved"(_role, req) {
       const id = req.id;
-      // Not approved and not there are the same answer, so a kid session can't probe for games.
-      if (!isGameId(id) || !(await guard.approvals("games")).includes(id)) return { game: null };
+      // Not approved, not fitting the active child's levels and not there are the same answer,
+      // so a kid session can't probe for games or read one its child may not play.
+      if (!isGameId(id) || !(await guard.approvals("games")).includes(id) || !(await mayHave(id)))
+        return { game: null };
       if (req.info === true) {
         const tag = await hooks.adultGames.tag?.(`games/${id}`);
         const game = (await hooks.adultGames.get(`gameinfo/${id}`)) ?? null;

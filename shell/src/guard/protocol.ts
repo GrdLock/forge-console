@@ -7,6 +7,10 @@ import type {
   AccountsView,
   ApprovalKind,
   BuildBudget,
+  ChildCurrent,
+  ChildInput,
+  ChildPick,
+  ChildProfile,
   ErrorCode,
   HistoryEntry,
   KeyProvider,
@@ -15,7 +19,7 @@ import type {
   TimeStatus,
 } from "../protocol.ts";
 import type { ArtStamp } from "./art.ts";
-import type { AiAccess, GuardState } from "./types.ts";
+import type { AiAccess, AiLevels, GuardState } from "./types.ts";
 
 /** The three callers the helper knows: the adult session, the kid session and the AI service. */
 export const ROLES = ["adult", "kid", "ai"] as const;
@@ -31,7 +35,7 @@ export const GAME_PIECE = 1024 * 1024;
 export interface GuardProtocol {
   hello: [Empty, { role: Role }];
   state: [Empty, GuardState];
-  "mode.enterKid": [Empty, Empty];
+  "mode.enterKid": [{ childId?: string }, Empty];
   "mode.enterAdult": [{ pin: string }, Empty];
   "pin.set": [{ pin: string; oldPin?: string }, Empty];
   "settings.get": [Empty, Settings];
@@ -39,10 +43,24 @@ export interface GuardProtocol {
   /** The adult's profile and monthly cap, and this month's spend: both sessions, never a launcher. */
   "budget.get": [Empty, BuildBudget];
   "budget.spend": [{ usd: number }, Empty];
-  "approvals.get": [{ kind: ApprovalKind }, { ids: string[] }];
-  "approvals.set": [{ kind: ApprovalKind; id: string; approved: boolean }, { ids: string[] }];
+  /** A kid session names no child: it gets the active one's. */
+  "approvals.get": [{ kind: ApprovalKind; childId?: string }, { ids: string[] }];
+  "approvals.set": [
+    { kind: ApprovalKind; id: string; approved: boolean; childId?: string },
+    { ids: string[] },
+  ];
   "history.add": [{ entry: Omit<HistoryEntry, "at"> }, Empty];
-  "history.list": [Empty, { entries: HistoryEntry[] }];
+  "history.list": [{ childId?: string }, { entries: HistoryEntry[] }];
+  /** Children (session 18). The full list is the adult session's; a kid session gets the picker. */
+  "children.list": [Empty, { children: ChildProfile[] }];
+  "children.pick": [Empty, { children: ChildPick[] }];
+  "children.current": [Empty, { child: ChildCurrent }];
+  "children.save": [{ child: ChildInput }, { children: ChildProfile[] }];
+  "children.remove": [{ id: string }, { children: ChildProfile[] }];
+  "children.setPin": [{ id: string; pin: string | null }, { children: ChildProfile[] }];
+  "children.switch": [{ id: string; pin: string }, { child: ChildCurrent }];
+  /** The active child's levels. Only the AI service's socket gets an answer. */
+  "ai.levels": [Empty, AiLevels];
   "time.status": [Empty, TimeStatus];
   "time.tick": [Empty, TimeStatus];
   "time.pause": [Empty, TimeStatus];

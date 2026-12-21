@@ -12,11 +12,26 @@ type Content = {
   scary: number;
   violence: number;
   jumpScares?: number;
+  cartoonViolence?: number;
+  realisticViolence?: number;
+  blood?: number;
+  darkThemes?: number;
+  language?: number;
   gentle?: { scary: number; jumpScares: number };
 };
 
-async function setup(content: Content) {
+async function setup(given: Content) {
   const base = tinyFolder();
+  // every level declared (a game made now must), the ones a test doesn't care about at zero
+  const content = {
+    jumpScares: 0,
+    cartoonViolence: given.violence,
+    realisticViolence: 0,
+    blood: 0,
+    darkThemes: 0,
+    language: 0,
+    ...given,
+  };
   const bundle = await tinyBundle({ manifest: { ...base.manifest, content } });
   const t = await testShell({ builtinGames: [bundle] });
   data(await t.call("pin.set", { pin: "1234" }));
@@ -46,14 +61,20 @@ describe("the gentle setting", () => {
     expect(play.gentle).toBe(true);
   });
 
-  it("won't play a game with sudden frights and no gentle setting in kid mode", async () => {
-    const t = await setup({ scary: 2, violence: 0, jumpScares: 2 });
+  it("won't play a game with sudden frights and no gentle setting for a child with none allowed", async () => {
+    const t = await setup({ scary: 1, violence: 0, jumpScares: 2 });
     expect((await t.call("game.play", { id: "builtin-tiny" })).ok).toBe(true);
     data(await t.call("mode.enterKid"));
+    // Strict allows no sudden frights: the game is simply not there
     expect(await t.call("game.play", { id: "builtin-tiny" })).toMatchObject({
       ok: false,
-      code: "unavailable",
+      code: "not-found",
     });
+    // a 13-year-old's levels allow frights up to 2 (and scary 1 here)
+    data(await t.call("mode.enterAdult", { pin: "1234" }));
+    await t.setPreset("age13");
+    data(await t.call("mode.enterKid"));
+    expect(data(await t.call("game.play", { id: "builtin-tiny" })).gentle).toBe(false);
   });
 
   it("plays a game with no frights as it is in kid mode", async () => {

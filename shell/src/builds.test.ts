@@ -108,7 +108,13 @@ async function shellWith(
     if (!r.ok) throw new Error(`${type}: ${JSON.stringify(r)}`);
     return r.data;
   };
-  return { shell, call, ok, platform };
+  /** The first child's daily minutes (an adult's call). */
+  const setLimit = async (minutes: number) => {
+    const list = await ok("children.list");
+    await ok("children.save", { child: { ...list.children[0], dailyMinutes: minutes } });
+  };
+  const childId = async () => (await ok("child.current")).child.id as string;
+  return { shell, call, ok, platform, setLimit, childId };
 }
 
 describe("package builds", () => {
@@ -249,7 +255,7 @@ describe("package builds", () => {
       const f = await fakeMaker();
       const t = await shellWith(f.maker);
       await t.ok("pin.set", { pin: "1234" });
-      await t.ok("settings.set", { kidDailyMinutes: 1 });
+      await t.setLimit(1);
       // an adult's game the kid may play, played until the time is used up
       const plan = await t.ok("make.design", { request: "a knight game" });
       await t.ok("make.start", { designId: plan.designId });
@@ -494,7 +500,7 @@ describe("playing a build early (session 14b)", () => {
       const s = await steps(preview(["one"]), () => ({}));
       const t = await start(s, "kid");
       await t.ok("mode.enterAdult", { pin: "1234" });
-      await t.ok("settings.set", { kidDailyMinutes: 0 });
+      await t.setLimit(0);
       await t.ok("mode.enterKid");
       expect((await t.call("make.playPartial", { id: t.id })).code).toBe("time-limit");
     });

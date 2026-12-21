@@ -35,7 +35,7 @@ async function helper(platform: MemoryPlatform = memoryPlatform(new Uint8Array(3
 
 async function filled() {
   const h = await helper();
-  await h.platform.stores.adult.set("games/approved-game", '{"secret":"approved recipe"}');
+  await h.platform.stores.adult.set("games/approved-game", APPROVED_GAME);
   await h.platform.stores.adult.set("games/hidden-game", '{"secret":"hidden recipe"}');
   expect((await h.ask("adult", "pin.set", { pin: PIN })).ok).toBe(true);
   expect((await h.ask("adult", "accounts.setKey", { provider: "claude", key: KEY })).ok).toBe(true);
@@ -62,6 +62,9 @@ const ANY_FIELDS = {
   host: "http://192.168.1.20:11434",
 };
 
+/** A stored recipe game: no declaration, which reads as Strict's levels. */
+const APPROVED_GAME = '{"secret":"approved recipe","head":0,"versions":[{}]}';
+
 describe("who may ask the guard for what", () => {
   it("decides every request type for every role", () => {
     for (const type of TYPES) {
@@ -78,6 +81,9 @@ describe("who may ask the guard for what", () => {
         "art.covers",
         "budget.get",
         "budget.spend",
+        "children.current",
+        "children.pick",
+        "children.switch",
         "game.approved",
         "games.approved",
         "hello",
@@ -108,6 +114,7 @@ describe("who may ask the guard for what", () => {
   it("gives the AI service the keys and the art check's stamp, and nothing else", () => {
     expect(TYPES.filter((t) => GUARD_ACCESS[t].includes("ai")).sort()).toEqual([
       "ai.access",
+      "ai.levels",
       "art.stamp",
       "hello",
     ]);
@@ -256,7 +263,7 @@ describe("what a kid session can learn", () => {
     });
     expect(await h.ask("kid", "game.approved", { id: "approved-game" })).toEqual({
       ok: true,
-      data: { game: '{"secret":"approved recipe"}', size: 28 },
+      data: { game: APPROVED_GAME, size: APPROVED_GAME.length },
     });
     const none = { ok: true, data: { game: null } };
     for (const id of ["hidden-game", "no-such-game", "../adult", "games/hidden-game", "", 5, null])
@@ -266,7 +273,7 @@ describe("what a kid session can learn", () => {
 
   it("gets a big approved game in pieces no message is too small for", async () => {
     const h = await filled();
-    const big = JSON.stringify({ pad: "x".repeat(3_000_000) });
+    const big = JSON.stringify({ pad: "x".repeat(3_000_000), head: 0, versions: [{}] });
     await h.platform.stores.adult.set("games/approved-game", big);
     const sizes: number[] = [];
     const { approvedGames } = await createRemoteGuard(async (m) => {
@@ -294,7 +301,10 @@ describe("what a kid session can learn", () => {
 
   it("approves nothing when the approved list is damaged", async () => {
     const h = await filled();
-    h.platform.stores.adult.data.set("approved/games", "{{not json");
+    h.platform.stores.adult.data.set(
+      `child/${(await h.guard.children.current()).id}/approved/games`,
+      "{{not json",
+    );
     expect(await h.ask("kid", "games.approved")).toEqual({ ok: true, data: { ids: [] } });
     expect(await h.ask("kid", "game.approved", { id: "approved-game" })).toEqual({
       ok: true,
@@ -425,10 +435,12 @@ describe("what a kid session can change", () => {
     await h.ask("kid", "time.tick");
     h.platform.clock.advance(90_000);
     await h.ask("kid", "time.tick");
-    const used = h.platform.stores.kid.data.get("usage");
+    const used = h.platform.stores.kid.data.get(`usage/${(await h.guard.children.current()).id}`);
     for (const type of TYPES.filter((t) => GUARD_ACCESS[t].includes("kid")))
       await h.ask("kid", type, { ...ANY_FIELDS, pin: "0000", ms: 0, date: "1999-01-01" });
-    const after = JSON.parse(h.platform.stores.kid.data.get("usage")!) as { ms: number };
+    const after = JSON.parse(
+      h.platform.stores.kid.data.get(`usage/${(await h.guard.children.current()).id}`)!,
+    ) as { ms: number };
     expect(after.ms).toBeGreaterThanOrEqual((JSON.parse(used!) as { ms: number }).ms);
   });
 });
@@ -550,7 +562,7 @@ describe("a session's client", () => {
     expect(await store.keys("games/")).toEqual(["games/approved-game"]);
     expect(await store.keys()).toEqual(["games/approved-game"]);
     expect(await store.keys("saves/")).toEqual([]);
-    expect(await store.get("games/approved-game")).toBe('{"secret":"approved recipe"}');
+    expect(await store.get("games/approved-game")).toBe(APPROVED_GAME);
     for (const key of ["games/hidden-game", "pin", "keys", "settings", "history", "accounts"])
       expect(await store.get(key), key).toBeUndefined();
     await expect(store.set("games/approved-game", "{}")).rejects.toMatchObject({
@@ -559,8 +571,6 @@ describe("a session's client", () => {
     await expect(store.delete("games/approved-game")).rejects.toMatchObject({
       code: "forbidden",
     });
-    expect(h.platform.stores.adult.data.get("games/approved-game")).toBe(
-      '{"secret":"approved recipe"}',
-    );
+    expect(h.platform.stores.adult.data.get("games/approved-game")).toBe(APPROVED_GAME);
   });
 });

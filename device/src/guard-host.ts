@@ -80,6 +80,10 @@ export async function createGuardHost(options: GuardHostOptions): Promise<GuardH
     async approvalsChanged(kind) {
       if (kind === "roms") await syncRoms();
     },
+    // the kid's ROM folder holds only the child who is playing's approved games
+    async childChanged() {
+      await syncRoms();
+    },
     switchTo(mode) {
       log(`switching to ${mode} mode`);
       // A ROM replaced since it was approved gets its link renewed before kid mode starts.

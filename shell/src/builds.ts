@@ -17,6 +17,7 @@ import { type MadeBefore, madeBeforeFromUnknown, madeBeforeListSchema } from "@f
 import type { HeroData, JobPollData, RemoteMaker } from "@forge/ai-service/remote";
 import type { KeyValueStore } from "@forge/platform";
 import { type Bundle, checkPackage } from "@forge/game-lib";
+import { type Levels, STRICT, effective, fits, hasGentle } from "./content.ts";
 import { ShellError, isRecord } from "./errors.ts";
 import { type ArtCovers, kidMayCarry } from "./library.ts";
 import type { ArtStamp } from "./guard/art.ts";
@@ -45,6 +46,8 @@ export interface BuildView {
   /** The finished game, when there is one. */
   readonly gameId?: string;
   readonly error?: string;
+  /** For an adult's list: the child it belongs to. */
+  readonly child?: string;
   /** The game so far: how many levels, and whether this mode may play it now. */
   readonly preview?: { readonly levels: number; readonly of: number; readonly playable: boolean };
 }
@@ -70,11 +73,11 @@ export const lookLetsKidIn = (look: unknown): boolean =>
  * What a kid-made game may not be, whatever the AI service says of it. Its picture files are the
  * guard's to judge (`kidMayCarry`).
  */
-export function tooMuchForKids(bundle: Bundle): boolean {
+export function tooMuchForKids(bundle: Bundle, levels: Levels = STRICT): boolean {
   const c = bundle.manifest.content;
-  return (
-    bundle.manifest.family === "horror" || c.scary > 1 || c.violence > 1 || (c.jumpScares ?? 0) > 0
-  );
+  // horror only with a gentle setting, and everything inside this child's levels
+  if (bundle.manifest.family === "horror" && !hasGentle(c)) return true;
+  return !fits(levels, effective(c, { legacyKid: true })).ok;
 }
 
 interface StoredBuild {
@@ -105,6 +108,8 @@ export interface BuildsDeps {
   readonly maker: () => Promise<RemoteMaker>;
   readonly stores: Readonly<Record<Mode, KeyValueStore>>;
   readonly now: () => number;
+  /** The levels of the child these builds belong to (default Strict). */
+  readonly levels?: () => Levels;
   /** Stores a finished package in the library of the mode; returns the game's id. */
   readonly keep: (mode: Mode, bundle: unknown, design: unknown) => Promise<string>;
   /** Pictures of a game for the look check, or null when this host can't take any. */
@@ -225,7 +230,19 @@ export function createBuilds(deps: BuildsDeps): Builds {
       return undefined;
     }
   }
-  const save = (b: StoredBuild) => deps.stores[b.mode].set(key(b.id), JSON.stringify(b));
+  /**
+   * Builds cancelled in this process. A running build holds its own copy and saves it after
+   * every poll; a cancel that lands between its read and its write must still win, so a save
+   * of a cancelled build always says so.
+   */
+  const cancelled = new Set<string>();
+  const save = (b: StoredBuild) => {
+    if (cancelled.has(b.id) && b.state !== "cancelled") {
+      b.state = "cancelled";
+      b.stage = "Stopped";
+    }
+    return deps.stores[b.mode].set(key(b.id), JSON.stringify(b));
+  };
   async function all(mode: Mode): Promise<StoredBuild[]> {
     const out: StoredBuild[] = [];
     for (const k of await deps.stores[mode].keys(PREFIX)) {
@@ -289,7 +306,7 @@ export function createBuilds(deps: BuildsDeps): Builds {
     if (!adult && !lookLetsKidIn(p.look) && p.approved !== true) return undefined;
     const checked = await checkPackage(p.bundle);
     if (!checked.ok) return undefined;
-    if (!adult && tooMuchForKids(checked.bundle)) return undefined;
+    if (!adult && tooMuchForKids(checked.bundle, deps.levels?.())) return undefined;
     if (!adult && !(await kidMayCarry(checked.bundle, covers))) return undefined;
     return { ...checked.bundle, manifest: { ...checked.bundle.manifest, madeIn: mode } };
   }
@@ -514,6 +531,7 @@ export function createBuilds(deps: BuildsDeps): Builds {
       const b = await load(mode, id);
       if (!b) throw new ShellError("not-found", "No such build.");
       if (b.state === "queued" || b.state === "running" || b.state === "held") {
+        cancelled.add(b.id);
         b.state = "cancelled";
         b.stage = "Stopped";
         await save(b);

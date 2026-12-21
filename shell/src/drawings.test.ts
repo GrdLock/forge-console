@@ -74,7 +74,8 @@ async function setup(opts: { stop?: string } = {}) {
     await shell.buildsIdle();
     return r;
   };
-  return { shell, platform, call, kid, adult, save, makeGame, sent, bundle };
+  const childId = async () => data(await call("child.current")).child.id;
+  return { shell, platform, call, kid, adult, save, makeGame, sent, bundle, childId };
 }
 
 describe("a player's drawings", () => {
@@ -88,7 +89,7 @@ describe("a player's drawings", () => {
     });
     const d = { ...drawing(2), name: "Sam", at: "home" };
     const theirs = await t.save(d as never);
-    const raw = (await t.platform.stores.kid.get(`drawing/${theirs.id}`))!;
+    const raw = (await t.platform.stores.kid.get(`c/${await t.childId()}/drawing/${theirs.id}`))!;
     expect(raw).not.toContain("Sam");
     expect(Object.keys(JSON.parse(raw) as object).sort()).toEqual(["at", "drawing", "id"]);
     for (let i = 1; i < MAX_DRAWINGS; i++) await t.save();

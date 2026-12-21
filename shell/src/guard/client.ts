@@ -69,8 +69,8 @@ export async function createRemoteGuard(send: GuardSend): Promise<RemoteGuard> {
     mode: () => mode,
     switching: () => switching,
     state: () => call("state"),
-    async enterKid() {
-      await call("mode.enterKid");
+    async enterKid(childId) {
+      await call("mode.enterKid", childId === undefined ? {} : { childId });
       if (mode !== "kid") switching = "kid";
     },
     async enterAdult(pin) {
@@ -91,13 +91,32 @@ export async function createRemoteGuard(send: GuardSend): Promise<RemoteGuard> {
         await call("budget.spend", { usd });
       },
     },
-    approvals: async (kind) => (await call("approvals.get", { kind })).ids,
-    setApproval: async (kind, id, approved) =>
-      (await call("approvals.set", { kind, id, approved })).ids,
+    approvals: async (kind, childId) =>
+      (await call("approvals.get", { kind, ...(childId === undefined ? {} : { childId }) })).ids,
+    setApproval: async (kind, id, approved, childId) =>
+      (
+        await call("approvals.set", {
+          kind,
+          id,
+          approved,
+          ...(childId === undefined ? {} : { childId }),
+        })
+      ).ids,
     async addHistory(entry) {
       await call("history.add", { entry });
     },
-    history: async () => (await call("history.list")).entries,
+    history: async (childId) =>
+      (await call("history.list", childId === undefined ? {} : { childId })).entries,
+    children: {
+      list: async () => (await call("children.list")).children,
+      pick: async () => (await call("children.pick")).children,
+      current: async () => (await call("children.current")).child,
+      save: async (child) => (await call("children.save", { child })).children,
+      remove: async (id) => (await call("children.remove", { id })).children,
+      setPin: async (id, pin) => (await call("children.setPin", { id, pin })).children,
+      switch: async (id, pin) => (await call("children.switch", { id, pin })).child,
+    },
+    aiLevels: () => call("ai.levels"),
     time: {
       status: () => call("time.status"),
       tick: () => call("time.tick"),

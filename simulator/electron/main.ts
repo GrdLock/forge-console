@@ -430,7 +430,10 @@ async function main(): Promise<void> {
     closeGame();
     stopRetro();
     try {
-      const run = await retro.runner.launch(launch.rom, launch.mode, { fullscreen: false });
+      const run = await retro.runner.launch(launch.rom, launch.mode, {
+        fullscreen: false,
+        ...(launch.legacy ? {} : { child: launch.child }),
+      });
       retroRun = { playId, run };
       void run.done.then((reason) => {
         if (retroRun?.run !== run) return;

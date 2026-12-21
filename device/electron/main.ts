@@ -385,6 +385,7 @@ async function main(): Promise<void> {
     try {
       const run = await retro.runner.launch(launch.rom, launch.mode, {
         fullscreen: !isWindowed(process.env),
+        ...(launch.legacy ? {} : { child: launch.child }),
       });
       retroRun = { playId, run };
       void run.done.then((reason) => {

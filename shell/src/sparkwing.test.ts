@@ -32,6 +32,11 @@ describe("Sparkwing in the shell", () => {
 
     data(await t.call("mode.enterAdult", { pin: "1234" }));
     data(await t.call("approvals.set", { kind: "games", id, approved: true }));
+    // approved, but a Strict child still doesn't meet realistic fighting: approval never beats levels
+    data(await t.call("mode.enterKid"));
+    expect(data(await t.call("games.list")).games.map((g) => g.id)).not.toContain(id);
+    data(await t.call("mode.enterAdult", { pin: "1234" }));
+    await t.setPreset("age10");
     data(await t.call("mode.enterKid"));
     expect(data(await t.call("games.list")).games.map((g) => g.id)).toContain(id);
     const play = data(await t.call("game.play", { id }));

@@ -10,8 +10,7 @@ async function setup(opts: { unplayable?: string[]; minutes?: number } = {}) {
   const t = await testShell({ retro });
   data(await t.call("pin.set", { pin: "1234" }));
   data(await t.call("approvals.set", { kind: "roms", id: ROMS[1]!, approved: true }));
-  if (opts.minutes !== undefined)
-    data(await t.call("settings.set", { kidDailyMinutes: opts.minutes }));
+  if (opts.minutes !== undefined) await t.setLimit(opts.minutes);
   return { ...t, retro };
 }
 const kidMode = async (t: Awaited<ReturnType<typeof setup>>) => data(await t.call("mode.enterKid"));
@@ -50,7 +49,7 @@ describe("retro games: what each mode sees", () => {
 
   it("shows a kid nothing when the approved list is damaged", async () => {
     const t = await setup();
-    t.platform.stores.adult.data.set("approved/roms", "garbage");
+    t.platform.stores.adult.data.set(`child/${await t.childId()}/approved/roms`, "garbage");
     await kidMode(t);
     expect(await ids(t)).toEqual([]);
   });
@@ -204,7 +203,7 @@ describe("retro games: handing the launch to the host", () => {
     await kidMode(t);
     const { playId } = data(await t.call("retro.play", { id: ROMS[1]! }));
     // An adult takes the approval away behind the shell's back (another device, a file edit).
-    t.platform.stores.adult.data.set("approved/roms", "[]");
+    t.platform.stores.adult.data.set(`child/${await t.childId()}/approved/roms`, "[]");
     expect(await t.shell.retroLaunch(playId)).toBeUndefined();
   });
 

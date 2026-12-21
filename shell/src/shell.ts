@@ -6,13 +6,15 @@
  */
 import type { AiService, KeySource, Plan, ProviderChoice } from "@forge/ai-service";
 import type { HeroData, RemoteMaker } from "@forge/ai-service/remote";
-import { BUILD_BATTERY_PERCENT, type Builds, createBuilds } from "./builds.ts";
+import { BUILD_BATTERY_PERCENT, type Builds, createBuilds, tooMuchForKids } from "./builds.ts";
 import type { RomCatalog, RomEntry } from "@forge/emulator";
 import { cleanSaveData } from "@forge/game-kit";
 import { type Bundle, checkPackage, cleanPackageSave, heroFile, putHero } from "@forge/game-lib";
 import type { KeyValueStore, Platform } from "@forge/platform";
 import { coverage, estimateBuild, roughMinutes } from "@forge/ai-service/estimate";
 import { MAX_KID_MINUTES, goodCap, goodGames } from "./adult-data.ts";
+import { scoped } from "./children.ts";
+import { type Levels, STRICT, effective, fits } from "./content.ts";
 import { type StoredDrawing, createDrawings } from "./drawings.ts";
 import { ShellError, isRecord, parseJson } from "./errors.ts";
 import { createLocalGuard, guardStoresOf } from "./guard/local.ts";
@@ -30,6 +32,9 @@ import {
   APPROVAL_KINDS,
   type ApprovalKind,
   BUILD_PROFILES,
+  type BuildView,
+  type ChildCurrent,
+  type ChildInput,
   type BuildProfile,
   type DataOf,
   type DrawingView,
@@ -138,6 +143,10 @@ export interface Shell {
 export interface RetroLaunch {
   readonly rom: RomEntry;
   readonly mode: Mode;
+  /** Whose saves and states: kid mode keeps them apart per child. */
+  readonly child: string;
+  /** This child owns the saves from before children existed: they stay where they were. */
+  readonly legacy: boolean;
 }
 
 /**
@@ -177,6 +186,13 @@ const ACCESS: Record<RequestType, "both" | "adult"> = {
   "mode.enterAdult": "both",
   "game.delete": "adult",
   "mode.enterKid": "adult",
+  "children.list": "adult",
+  "children.pick": "both",
+  "children.save": "adult",
+  "children.remove": "adult",
+  "children.setPin": "adult",
+  "child.current": "both",
+  "child.switch": "both",
   "pin.set": "adult",
   "settings.get": "adult",
   "settings.set": "adult",
@@ -235,7 +251,7 @@ function gameId(req: Record<string, unknown>): string {
 export async function createShell(options: ShellOptions): Promise<Shell> {
   const { platform } = options;
   const adultStore = options.stores?.adult ?? platform.store("adult");
-  const kidStore = options.stores?.kid ?? platform.store("kid");
+  const rawKidStore = options.stores?.kid ?? platform.store("kid");
   const clock = platform.clock;
 
   // The guard owns the mode (it starts in adult mode only when that is clearly right).
@@ -247,6 +263,57 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       secret: () => platform.secret(),
       pinIterations: options.pinIterations,
     }));
+  /**
+   * The child in force, refreshed at the start of every request (the guard decides it, never a
+   * request). Until the first answer it is the strict guest: nothing is approved and nothing
+   * but Strict's levels fit.
+   */
+  let child: ChildCurrent = {
+    id: "guest",
+    name: "Guest",
+    colour: "orange",
+    levels: STRICT,
+    band: "about 4 to 6",
+    dailyMinutes: 60,
+    ownsLegacy: false,
+  };
+  const KID_PREFIX = "c/";
+  const kidKeys = (id: string) => `${KID_PREFIX}${id}/`;
+  /** Every child's own games, saves, builds and drawings live under their own prefix. */
+  const kidStoreOf = (id: string) => scoped(rawKidStore, kidKeys(id));
+  const kidStore = scoped(rawKidStore, () => kidKeys(child.id));
+  const levelsNow = (): Levels => child.levels;
+
+  /**
+   * The kid store as it was before children: the keys without a prefix go to the first child
+   * (once). The old keys stay where they are, unread, as the backup.
+   */
+  const MIGRATED = "children.migrated";
+  async function moveLegacy(owner: string): Promise<void> {
+    try {
+      if ((await rawKidStore.get(MIGRATED)) !== undefined) return;
+      const mine = kidStoreOf(owner);
+      for (const k of await rawKidStore.keys("")) {
+        if (k.startsWith(KID_PREFIX) || k === MIGRATED || k === "usage" || k.startsWith("usage/"))
+          continue;
+        const v = await rawKidStore.get(k);
+        if (v !== undefined && (await mine.get(k)) === undefined) await mine.set(k, v);
+      }
+      await rawKidStore.set(MIGRATED, owner);
+    } catch {
+      // a store this session can't write: the next start tries again
+    }
+  }
+  async function refreshChild(): Promise<void> {
+    try {
+      child = await guard.children.current();
+    } catch {
+      child = { ...child, id: "guest", name: "Guest", levels: STRICT };
+    }
+    if (child.ownsLegacy) await moveLegacy(child.id);
+  }
+  await refreshChild();
+
   const library = createLibrary(
     { adult: adultStore, kid: kidStore },
     clock,
@@ -255,6 +322,8 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
   );
 
   const drawings = createDrawings({ adult: adultStore, kid: kidStore }, () => clock.now());
+  const drawingsOf = (id: string) =>
+    createDrawings({ adult: adultStore, kid: kidStoreOf(id) }, () => clock.now());
   const storeOf = (m: Mode) => (m === "kid" ? kidStore : adultStore);
 
   const plans = new Map<string, { plan: Plan; mode: Mode }>();
@@ -297,8 +366,13 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     return rom;
   }
 
+  /**
+   * What a mode sees: an adult everything; a child their own games and the adult games approved
+   * for them, and only those that fit their levels (approval never beats levels).
+   */
   const visible = (m: Mode, g: GameInfo, approved: readonly string[]) =>
-    m === "adult" || g.madeIn === "kid" || approved.includes(g.id);
+    m === "adult" ||
+    ((g.madeIn === "kid" || approved.includes(g.id)) && fits(child.levels, g.levels).ok);
 
   /** The games of this mode whose design is known, so their hero can be changed. */
   const designed = async (m: Mode): Promise<ReadonlySet<string>> =>
@@ -324,6 +398,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       title: g.title,
       madeIn: g.madeIn,
       approved: approved.includes(g.id),
+      ...(m === "adult" ? { content: g.rated ? g.levels : null } : {}),
       versions: g.versions,
       canRefine,
       canUndo: (canRefine || (own && g.kind === "package")) && g.head > 0,
@@ -353,8 +428,13 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
   function gentleFor(m: Mode, bundle: Bundle): boolean {
     const content = bundle.manifest.content;
     const hasGentle = content.gentle !== undefined;
-    if (m === "kid" && (content.jumpScares ?? 0) > 0 && !hasGentle)
+    if (m === "kid" && (content.jumpScares ?? 0) > child.levels.jumpScares && !hasGentle)
       throw new ShellError("unavailable", "This game has no gentle setting.");
+    if (
+      m === "kid" &&
+      !fits(child.levels, effective(content, { legacyKid: bundle.manifest.madeIn === "kid" })).ok
+    )
+      throw new ShellError("not-found", "No such game.");
     return m === "kid" && hasGentle;
   }
 
@@ -369,12 +449,20 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
   async function leaveMode(): Promise<void> {
     await stopPlay();
     plans.clear();
+    designs.clear();
+    await refreshChild();
+    void buildsOf(child.id)
+      .resume()
+      .catch(() => undefined);
   }
 
   async function state(): Promise<ShellState> {
     const [g, time] = [await guard.state(), await timeStatus()];
     const switching = guard.switching();
+    const kids = await guard.children.pick().catch(() => []);
     return {
+      child: { id: child.id, name: child.name, colour: child.colour },
+      children: kids.length,
       mode: guard.mode(),
       pinSet: g.pinSet,
       time,
@@ -408,52 +496,91 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     });
   }
 
-  const builds: Builds = createBuilds({
-    maker,
-    stores: { adult: adultStore, kid: kidStore },
-    now: () => clock.now(),
-    keep: async (m, bundle, design) => {
-      const { id } = await library.createPackage(m, bundle);
-      await storeOf(m).set(designKey(id), JSON.stringify(design));
-      return id;
+  /**
+   * Each child has their own builds (their own store prefix). Only the active child's run: the
+   * others hold at their checkpoint until their turn (the AI service judges a kid's game by the
+   * active child's levels, so a build never runs under another child's).
+   */
+  const buildsByChild = new Map<string, Builds>();
+  const buildsOf = (childId: string): Builds => {
+    let b = buildsByChild.get(childId);
+    if (!b) buildsByChild.set(childId, (b = makeBuilds(childId)));
+    return b;
+  };
+  const builds = {
+    start: (m: Mode, b: Parameters<Builds["start"]>[1]) => buildsOf(child.id).start(m, b),
+    list: (m: Mode) => buildsOf(child.id).list(m),
+    madeBefore: (m: Mode) => buildsOf(child.id).madeBefore(m),
+    cancel: (m: Mode, id: string) => buildsOf(child.id).cancel(m, id),
+    preview: (m: Mode, id: string) => buildsOf(child.id).preview(m, id),
+    resume: () => buildsOf(child.id).resume(),
+    async idle() {
+      for (const b of buildsByChild.values()) await b.idle();
     },
-    ...(options.snapshot
-      ? {
-          snapshot: async (m: Mode, raw: unknown, shots: readonly unknown[]) => {
-            // the window plays only what the library would take from this mode
-            const checked = await checkPackage(raw);
-            if (!checked.ok) return null;
-            if (m !== "adult" && !(await kidMayCarry(checked.bundle, guard.art.covers)))
-              return null;
-            return options.snapshot!(checked.bundle, shots, m === "kid");
-          },
+  };
+
+  function makeBuilds(owner: string): Builds {
+    const mineKid = kidStoreOf(owner);
+    const stores = { adult: adultStore, kid: mineKid };
+    return createBuilds({
+      maker,
+      stores,
+      now: () => clock.now(),
+      levels: levelsNow,
+      keep: async (m, bundle, design) => {
+        if (owner !== child.id)
+          throw new ShellError(
+            "internal",
+            "Another child is playing; it will be kept on their turn.",
+          );
+        if (m === "kid") {
+          const checked = await checkPackage(bundle);
+          if (!checked.ok || tooMuchForKids(checked.bundle, child.levels))
+            throw new ShellError("invalid", "That game goes past what this player may have.");
         }
-      : {}),
-    covers: (files) => guard.art.covers(files),
-    spent: (_m, usd) => guard.budget.spend(usd),
-    stampArt: (stamp) => guard.art.stamp(stamp),
-    async takeOver(m, buildId, id, same) {
-      const store = m === "kid" ? kidStore : adultStore;
-      const from = saveKey(buildSave(buildId));
-      const saved = await store.get(from);
-      if (same && saved !== undefined) await store.set(saveKey(id), saved);
-      await store.delete(from);
-      // a preview that is being played right now goes on saving, to the finished game
-      if (active?.kind === "game" && active.gameId === buildSave(buildId)) {
-        if (same) active = { ...active, gameId: id };
-        else active = { ...active, gameId: `${buildSave(buildId)}-old`, keepsSave: false };
-      }
-    },
-    ...(options.buildWait ? { wait: options.buildWait } : {}),
-    pausedBy: () => {
-      const b = platform.battery?.();
-      return b && !b.charging && b.percent < BUILD_BATTERY_PERCENT
-        ? "the battery is low, plug in to carry on"
-        : null;
-    },
-    record: (m, title, ok, id) =>
-      record(m, { kind: "made", text: title, ok, ...(id ? { gameId: id } : {}) }),
-  });
+        const { id } = await library.createPackage(m, bundle);
+        await storeOf(m).set(designKey(id), JSON.stringify(design));
+        return id;
+      },
+      ...(options.snapshot
+        ? {
+            snapshot: async (m: Mode, raw: unknown, shots: readonly unknown[]) => {
+              // the window plays only what the library would take from this mode
+              const checked = await checkPackage(raw);
+              if (!checked.ok) return null;
+              if (m !== "adult" && !(await kidMayCarry(checked.bundle, guard.art.covers)))
+                return null;
+              return options.snapshot!(checked.bundle, shots, m === "kid");
+            },
+          }
+        : {}),
+      covers: (files) => guard.art.covers(files),
+      spent: (_m, usd) => guard.budget.spend(usd),
+      stampArt: (stamp) => guard.art.stamp(stamp),
+      async takeOver(m, buildId, id, same) {
+        const store = m === "kid" ? mineKid : adultStore;
+        const from = saveKey(buildSave(buildId));
+        const saved = await store.get(from);
+        if (same && saved !== undefined) await store.set(saveKey(id), saved);
+        await store.delete(from);
+        // a preview that is being played right now goes on saving, to the finished game
+        if (active?.kind === "game" && active.gameId === buildSave(buildId)) {
+          if (same) active = { ...active, gameId: id };
+          else active = { ...active, gameId: `${buildSave(buildId)}-old`, keepsSave: false };
+        }
+      },
+      ...(options.buildWait ? { wait: options.buildWait } : {}),
+      pausedBy: () => {
+        if (owner !== child.id) return "waiting for their turn";
+        const b = platform.battery?.();
+        return b && !b.charging && b.percent < BUILD_BATTERY_PERCENT
+          ? "the battery is low, plug in to carry on"
+          : null;
+      },
+      record: (m, title, ok, id) =>
+        record(m, { kind: "made", text: title, ok, ...(id ? { gameId: id } : {}) }),
+    });
+  }
 
   /** Whether an adult let this drawing in by hand. */
   async function allowedByHand(d: StoredDrawing): Promise<boolean> {
@@ -795,12 +922,17 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     },
 
     async "make.kidBuilds"() {
-      const waiting = (await builds.list("kid")).filter(
-        (b) =>
-          b.state === "held" ||
-          b.state === "needs-approval" ||
-          (b.state === "running" && b.preview !== undefined && !b.preview.playable),
-      );
+      const waiting: BuildView[] = [];
+      for (const c of await guard.children.list()) {
+        for (const b of await buildsOf(c.id).list("kid")) {
+          if (
+            b.state === "held" ||
+            b.state === "needs-approval" ||
+            (b.state === "running" && b.preview !== undefined && !b.preview.playable)
+          )
+            waiting.push({ ...b, child: c.name });
+        }
+      }
       return { builds: waiting };
     },
 
@@ -810,7 +942,14 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     },
 
     async "make.approve"(_m, req) {
-      return { build: await builds.approve(text(req, "id", 40)) };
+      const id = text(req, "id", 40);
+      // the build is in the child's own store: ask each child's until one has it
+      for (const c of await guard.children.list()) {
+        const mine = buildsOf(c.id);
+        if ((await mine.list("kid")).some((b) => b.id === id))
+          return { build: await mine.approve(id) };
+      }
+      throw new ShellError("not-found", "No such build.");
     },
 
     async "game.refine"(m, req) {
@@ -857,12 +996,22 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       return { drawing: await drawingView(await lookedAt(m, d), m === "kid") };
     },
     async "drawings.kids"() {
-      const all = await drawings.list("kid");
-      return { drawings: await Promise.all(all.map((d) => drawingView(d, true))) };
+      const out: DrawingView[] = [];
+      for (const c of await guard.children.list())
+        for (const d of await drawingsOf(c.id).list("kid"))
+          out.push({ ...(await drawingView(d, true)), child: c.name });
+      return { drawings: out };
     },
     async "drawings.allow"(_m, req) {
       if (typeof req.allowed !== "boolean") throw new ShellError("invalid", "Say yes or no.");
-      const d = await drawings.get("kid", req.id);
+      let d: StoredDrawing | undefined;
+      for (const c of await guard.children.list()) {
+        d = await drawingsOf(c.id)
+          .get("kid", req.id)
+          .catch(() => undefined);
+        if (d) break;
+      }
+      if (!d) throw new ShellError("not-found", "No such drawing.");
       const { hashes } = await (await maker()).drawn(d.drawing);
       for (const h of hashes) await guard.art.allow(h, req.allowed);
       return { drawing: await drawingView(d, true) };
@@ -911,8 +1060,49 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       return {};
     },
 
-    async "mode.enterKid"() {
-      await guard.enterKid();
+    async "mode.enterKid"(_m, req) {
+      const id = req.childId;
+      if (id !== undefined && (typeof id !== "string" || id.length > 40))
+        throw new ShellError("invalid", "Pick a child.");
+      await guard.enterKid(id);
+      await leaveMode();
+      return state();
+    },
+
+    async "children.list"() {
+      return { children: await guard.children.list() };
+    },
+    async "children.pick"() {
+      return { children: await guard.children.pick() };
+    },
+    async "children.save"(_m, req) {
+      return { children: await guard.children.save(req.child as ChildInput) };
+    },
+    async "children.remove"(_m, req) {
+      const id = text(req, "id", 40);
+      const wasMe = id === child.id;
+      const children = await guard.children.remove(id);
+      // their own games, saves and builds go with them
+      for (const k of await rawKidStore.keys(kidKeys(id))) await rawKidStore.delete(k);
+      buildsByChild.delete(id);
+      if (wasMe) await leaveMode();
+      return { children };
+    },
+    async "children.setPin"(_m, req) {
+      const pin = req.pin;
+      if (pin !== null && !isValidPin(pin))
+        throw new ShellError("invalid", "A PIN is 4 to 8 digits.");
+      return { children: await guard.children.setPin(text(req, "id", 40), pin) };
+    },
+    async "child.current"() {
+      return { child };
+    },
+    async "child.switch"(m, req) {
+      if (m !== "kid")
+        throw new ShellError("forbidden", "Only the player can change who is playing.");
+      const pin = req.pin;
+      if (typeof pin !== "string") throw new ShellError("invalid", "Enter the player's PIN.");
+      await guard.children.switch(text(req, "id", 40), pin);
       await leaveMode();
       return state();
     },
@@ -977,7 +1167,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     },
 
     async "approvals.get"(_m, req) {
-      return { ids: await guard.approvals(approvalKind(req)) };
+      return { ids: await guard.approvals(approvalKind(req), childArg(req)) };
     },
 
     async "approvals.set"(_m, req) {
@@ -989,11 +1179,11 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         throw new ShellError("not-found", "No such game.");
       if (kind === "roms" && req.approved && !(await options.retro?.get(id)))
         throw new ShellError("not-found", "No such game.");
-      return { ids: await guard.setApproval(kind, id, req.approved) };
+      return { ids: await guard.setApproval(kind, id, req.approved, childArg(req)) };
     },
 
-    async "history.list"() {
-      return { entries: (await guard.history()).slice().reverse() };
+    async "history.list"(_m, req) {
+      return { entries: (await guard.history(childArg(req))).slice().reverse() };
     },
 
     "accounts.get": () => guard.accounts.view(),
@@ -1016,6 +1206,14 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     },
   };
 
+  /** The child an adult's list request is about (none: the active child). */
+  function childArg(req: Record<string, unknown>): string | undefined {
+    const c = req.childId;
+    if (c === undefined) return undefined;
+    if (typeof c !== "string" || c.length > 40) throw new ShellError("invalid", "Not a child.");
+    return c;
+  }
+
   function approvalKind(req: Record<string, unknown>): ApprovalKind {
     const k = req.kind;
     if (!APPROVAL_KINDS.includes(k as ApprovalKind))
@@ -1033,6 +1231,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
           throw new ShellError("invalid", "Not a request.");
         const type = request.type;
         const m = guard.mode(); // The mode comes from the guard, never from the request.
+        await refreshChild();
         if (m === "kid" && !KID_ALLOWED.has(type))
           throw new ShellError("forbidden", "Kid mode can't do that.");
         if (!isType(type)) throw new ShellError("invalid", "Unknown request.");
@@ -1073,7 +1272,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         // Look again: the ROM may be gone, and in kid mode the approval may have been removed.
         const mode = guard.mode();
         const rom = await visibleRom(mode, active.romId);
-        return { rom, mode };
+        return { rom, mode, child: child.id, legacy: child.ownsLegacy };
       } catch {
         return undefined;
       }
