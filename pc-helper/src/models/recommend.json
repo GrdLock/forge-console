@@ -1,0 +1,50 @@
+{
+  "note": "How the helper fits models to a PC and what it says about it. Numbers in GB (1024^3 bytes). The text is shown as is, with {names} filled in.",
+  "context": 32768,
+  "runtimeGb": 0.6,
+  "reserveGb": 1.2,
+  "unifiedShare": 0.66,
+  "ramKeepGb": 6,
+  "diskKeepGb": 10,
+  "tiers": [
+    {
+      "id": "cpu",
+      "upToGb": 0,
+      "expect": "There's no graphics card Forge can use, so the model runs on the processor. A game will take an hour or more, and only the simpler kinds of game can be made."
+    },
+    {
+      "id": "small",
+      "upToGb": 6,
+      "expect": "A small card: 2D games, kept small, about an hour each."
+    },
+    {
+      "id": "mid",
+      "upToGb": 12,
+      "expect": "Enough for 2D games of most kinds. 3D games still need the internet."
+    },
+    {
+      "id": "large",
+      "upToGb": 26,
+      "expect": "Room for a stronger model: 2D games made more reliably, and some 3D."
+    },
+    {
+      "id": "huge",
+      "upToGb": 100000,
+      "expect": "Room for the strongest models Forge offers."
+    }
+  ],
+  "text": {
+    "gpu": "Your {gpu} has {memory} GB. Forge leaves {reserve} GB for Windows and other programs, so about {usable} GB is free for a model.",
+    "unified": "Your {gpu} shares the computer's {memory} GB of memory; about {usable} GB of it can hold a model.",
+    "busy": "Other programs are using {used} GB of the card right now, so it may be slower until they close.",
+    "noGpu": "Forge didn't find a graphics card it can use, so models run on the {cpu} with {ram} GB of memory.",
+    "fits": "{model} needs about {need} GB with room for a game's instructions, so it fits on the card.",
+    "spills": "{model} needs about {need} GB, more than the card has free, so part of it would run on the processor and games would take much longer.",
+    "cpu": "{model} needs about {need} GB of memory and runs on the processor.",
+    "tooBig": "{model} needs about {need} GB, more than this PC can hold.",
+    "disk": "Downloading it leaves less than {keep} GB free on {drive}.",
+    "pick": "Forge recommends {model}: the strongest model it offers that runs well on this PC.",
+    "nothing": "None of the models Forge offers runs well on this PC; the smallest is shown, but games will be slow.",
+    "measured": "In Forge's tests it made a game in about {minutes} minutes."
+  }
+}

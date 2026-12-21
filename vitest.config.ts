@@ -13,6 +13,7 @@ export default defineConfig({
       "ai-service",
       "art-kit",
       "home-link",
+      "pc-helper",
       "benchmark",
       "emulator",
       "platform",

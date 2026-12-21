@@ -1,0 +1,62 @@
+{
+  "note": "Models the helper offers. Sizes and KV cache per token come from Ollama (`/api/tags`, `/api/show`, read 2026-12-21); `rank` orders them by how well they make Forge games (higher first), from the session 19 shoot-out; `needHint` stands in for a model whose architecture isn't known until it is downloaded.",
+  "models": [
+    {
+      "tag": "qwen3.8:27b",
+      "label": "Qwen 3.8 27B",
+      "params": "27B",
+      "size": null,
+      "needHint": 28000000000,
+      "kv": null,
+      "vision": false,
+      "tools": true,
+      "thinking": true,
+      "rank": 50
+    },
+    {
+      "tag": "gemma4:12b",
+      "label": "Gemma 4 12B",
+      "params": "12B",
+      "size": 8021618941,
+      "kv": { "perToken": 16384, "fixed": 335544320 },
+      "vision": true,
+      "tools": true,
+      "thinking": true,
+      "rank": 40
+    },
+    {
+      "tag": "qwen3.5:9b",
+      "label": "Qwen 3.5 9B",
+      "params": "9B",
+      "size": 6550825550,
+      "kv": { "perToken": 32768, "fixed": 52428800 },
+      "vision": true,
+      "tools": true,
+      "thinking": true,
+      "rank": 30
+    },
+    {
+      "tag": "qwen3:8b",
+      "label": "Qwen 3 8B",
+      "params": "8B",
+      "size": 5225388164,
+      "kv": { "perToken": 147456, "fixed": 0 },
+      "maxContext": 40960,
+      "vision": false,
+      "tools": true,
+      "thinking": true,
+      "rank": 20
+    },
+    {
+      "tag": "qwen3.5:4b",
+      "label": "Qwen 3.5 4B",
+      "params": "4B",
+      "size": 3324173934,
+      "kv": { "perToken": 32768, "fixed": 52428800 },
+      "vision": true,
+      "tools": true,
+      "thinking": true,
+      "rank": 10
+    }
+  ]
+}

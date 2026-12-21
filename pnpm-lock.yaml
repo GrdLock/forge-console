@@ -370,6 +370,12 @@ importers:
 
   home-link: {}
 
+  pc-helper:
+    dependencies:
+      '@forge/home-link':
+        specifier: workspace:*
+        version: link:../home-link
+
   platform: {}
 
   shell:
