@@ -53,6 +53,12 @@ export interface BuildContext {
   blocked?: string[];
   /** The last check that failed, for the step's record. */
   lastFailure?: string;
+  /**
+   * Pad a level's short rows with open air to the widest one before checking it (the local
+   * profile, session 19: a small model can't count to 37). Only open air is added, so the level
+   * the model drew is unchanged, and the bot still plays it.
+   */
+  readonly mendRows?: boolean;
   /** Facts every level must report (a game of its own names them in its design). */
   readonly expectFacts?: readonly string[];
   /** What a level needs from the code that the code can't do (`needs_code`). */
@@ -204,12 +210,17 @@ export function buildTools(ctx: BuildContext): ToolDef[] {
           `${p} is not a file this game has. Files: ${ctx.family.foundation.map((f) => f.path).join(", ")}, and levels as ${ctx.family.levelPath(0, "<id>")}.`,
         );
       if (!ctx.writable(p)) return err(`This task doesn't write ${p}.`);
-      const problems = dataProblems(schema, json, ctx.mode, p);
+      const mended = ctx.mendRows ? padRows(json) : { value: json, padded: 0 };
+      const problems = dataProblems(schema, mended.value, ctx.mode, p);
       if (problems.length) return err(problems.join("\n"));
       const before = ctx.draft.files[p]?.value;
-      ctx.draft.files[p] = { schema, value: json };
+      ctx.draft.files[p] = { schema, value: mended.value };
       settleArt(ctx.draft, p, before);
-      return ok(`Stored ${p}.`);
+      return ok(
+        mended.padded
+          ? `Stored ${p} (${mended.padded} short rows padded with open air to the widest).`
+          : `Stored ${p}.`,
+      );
     },
   };
 
@@ -225,9 +236,10 @@ export function buildTools(ctx: BuildContext): ToolDef[] {
       if (!ctx.writable(p)) return err(`This task doesn't write ${p}.`);
       const patched = applyPatch(file.value, ops as z.output<typeof patchOpSchema>[]);
       if (!patched.ok) return err(patched.error);
-      const problems = dataProblems(file.schema, patched.value, ctx.mode, p);
+      const value = ctx.mendRows ? padRows(patched.value).value : patched.value;
+      const problems = dataProblems(file.schema, value, ctx.mode, p);
       if (problems.length) return err(problems.join("\n"));
-      ctx.draft.files[p] = { schema: file.schema, value: patched.value };
+      ctx.draft.files[p] = { schema: file.schema, value };
       settleArt(ctx.draft, p, file.value);
       return ok(`Patched ${p}.`);
     },
@@ -711,4 +723,20 @@ export function fixTools(ctx: BuildContext, levels: readonly string[]): ToolDef[
       },
     },
   ];
+}
+
+/**
+ * A level whose `rows` differ in width, with the short ones padded on the right with spaces (open
+ * air in a platformer level). Anything else comes back as it was.
+ */
+export function padRows(json: unknown): { value: unknown; padded: number } {
+  if (typeof json !== "object" || json === null || Array.isArray(json))
+    return { value: json, padded: 0 };
+  const rows = (json as { rows?: unknown }).rows;
+  if (!Array.isArray(rows) || !rows.every((r) => typeof r === "string"))
+    return { value: json, padded: 0 };
+  const w = Math.max(...(rows as string[]).map((r) => r.length));
+  const padded = (rows as string[]).filter((r) => r.length < w).length;
+  if (!padded) return { value: json, padded: 0 };
+  return { value: { ...json, rows: (rows as string[]).map((r) => r.padEnd(w, " ")) }, padded };
 }

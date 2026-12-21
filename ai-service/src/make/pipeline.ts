@@ -512,6 +512,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     levelSeconds: profile.levelSeconds,
     flatSubmits: profile.flatSubmits,
     reports: new Map(),
+    ...(profile.id === "local" && family.family === "platformer" ? { mendRows: true } : {}),
     ...(design.custom ? { expectFacts: design.custom.facts } : {}),
   });
   /** Runs tasks side by side; when one fails for good the others are stopped, then it fails. */
