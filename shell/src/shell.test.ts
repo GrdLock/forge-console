@@ -54,7 +54,7 @@ describe("kid mode is default-deny", () => {
   });
 
   it("covers every request type exactly once", () => {
-    expect(KID_ALLOWED.size + ADULT_ONLY.length).toBe(40);
+    expect(KID_ALLOWED.size + ADULT_ONLY.length).toBe(41);
     for (const t of ADULT_ONLY) expect(KID_ALLOWED.has(t)).toBe(false);
   });
 

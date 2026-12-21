@@ -219,6 +219,8 @@ export interface Protocol {
   /** Plays the newest preview of a build (the levels made so far), as a package play. */
   "make.playPartial": [{ id: string }, DataOf<"game.play">];
   "make.cancel": [{ id: string }, Empty];
+  /** For an adult: the kids' builds that wait for a grown-up (not started, or not yet looked at). */
+  "make.kidBuilds": [Empty, { builds: BuildView[] }];
   /** An adult lets in a kid's game whose look nobody could check. */
   "make.approve": [{ id: string }, { build: BuildView }];
   "game.refine": [{ id: string; request: string }, { game: GameSummary }];

@@ -156,6 +156,7 @@ const ACCESS: Record<RequestType, "both" | "adult"> = {
   "make.plan": "both",
   "make.build": "both",
   "make.estimate": "adult",
+  "make.kidBuilds": "adult",
   "make.questions": "both",
   "make.design": "both",
   "make.start": "both",
@@ -789,6 +790,16 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         saved: await readSave(m === "kid" ? kidStore : adultStore, saveId, "package"),
         gentle,
       };
+    },
+
+    async "make.kidBuilds"() {
+      const waiting = (await builds.list("kid")).filter(
+        (b) =>
+          b.state === "held" ||
+          b.state === "needs-approval" ||
+          (b.state === "running" && b.preview !== undefined && !b.preview.playable),
+      );
+      return { builds: waiting };
     },
 
     async "make.cancel"(m, req) {

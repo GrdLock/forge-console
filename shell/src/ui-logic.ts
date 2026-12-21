@@ -1,0 +1,117 @@
+/**
+ * The launcher's small decisions as plain functions (session 17): which step of a build it is on,
+ * how to say a time or a price, what the plan screen tells an adult about the month's limit, and a
+ * colour for a game's cover. Browser-safe, so the launcher page and the tests share it.
+ */
+import type { BuildEstimate, BuildView } from "./protocol.ts";
+
+export const BUILD_STEPS = ["Foundations", "Levels", "Checking", "Ready"] as const;
+
+/**
+ * Which of `BUILD_STEPS` a build is at (0 to 3), or -1 while it has not started (queued, or
+ * waiting for a grown-up). Read from the stage line the shell keeps in plain words.
+ */
+export function stepOf(b: Pick<BuildView, "state" | "stage">): number {
+  if (b.state === "ready" || b.state === "needs-approval") return 3;
+  if (b.state === "queued" || b.state === "held") return -1;
+  const s = b.stage.toLowerCase();
+  if (/ready to play$|^ready/.test(s)) return 3;
+  if (/check|look|fix/.test(s)) return 2;
+  if (/level|painting|painted|teaching|code/.test(s)) return 1;
+  return 0;
+}
+
+export function minutesText(minutes: number): string {
+  return `about ${minutes} minutes`;
+}
+
+/** "under a minute", "3 minutes", "1 hour 5 minutes". */
+export function elapsedText(startedAt: number, now: number): string {
+  const m = Math.max(0, Math.floor((now - startedAt) / 60000));
+  if (m < 1) return "under a minute";
+  if (m < 60) return m === 1 ? "1 minute" : `${m} minutes`;
+  const h = Math.floor(m / 60);
+  const rest = m % 60;
+  return `${h === 1 ? "1 hour" : `${h} hours`}${rest ? ` ${rest} min` : ""}`;
+}
+
+export const money = (usd: number): string =>
+  `$${usd >= 100 ? usd.toFixed(0) : usd.toFixed(2).replace(/\.00$/, "")}`;
+
+export interface PlanAdvice {
+  /** "About $3 to $5 and 4 to 6 minutes". */
+  readonly range: string;
+  /** Said when no game of this kind was measured in the profile. */
+  readonly unmeasured: string | null;
+  /** "The most this game may cost is $6.97; $14 is left this month." */
+  readonly limit: string;
+  /** Said when the month's limit does not cover the build. */
+  readonly warning: string | null;
+  readonly covered: boolean;
+}
+
+const FAMILY_WORDS: Readonly<Record<string, string>> = {
+  platformer: "platformer",
+  racing: "racing",
+  adventure: "adventure",
+  shooter: "shooter",
+  horror: "night-survival",
+  custom: "one-of-a-kind",
+};
+
+/** What the plan screen says to an adult about cost, time and the month's limit. */
+export function planAdvice(e: BuildEstimate): PlanAdvice {
+  const usd =
+    e.usdLow === e.usdHigh ? money(e.usdLow) : `${money(e.usdLow)} to ${money(e.usdHigh)}`;
+  const min =
+    e.minutesLow === e.minutesHigh
+      ? `${e.minutesLow} minutes`
+      : `${e.minutesLow} to ${e.minutesHigh} minutes`;
+  const kind = FAMILY_WORDS[e.family] ?? "this kind of";
+  const profile = e.profile.charAt(0).toUpperCase() + e.profile.slice(1);
+  return {
+    range: `About ${usd} and ${min}`,
+    unmeasured: e.measured
+      ? null
+      : `No ${kind} game has been measured in ${profile} yet, so this is the whole range for ${profile}.`,
+    limit: `The most this game may cost is ${money(e.perGameUsd)}. ${money(e.leftUsd)} of ${money(e.monthlyCapUsd)} is left this month.`,
+    warning: e.covered
+      ? null
+      : e.leftUsd <= 0
+        ? `This month's limit of ${money(e.monthlyCapUsd)} is used up.`
+        : `This month's limit doesn't cover a ${profile} game of this kind: it may cost up to ${money(e.perGameUsd)} and ${money(e.leftUsd)} is left.`,
+    covered: e.covered,
+  };
+}
+
+/** The stage line a launcher badge shows for a build, short enough for the top bar. */
+export function badgeText(b: Pick<BuildView, "title" | "state" | "stage" | "error">): string {
+  if (b.state === "ready") return `${b.title} is ready!`;
+  if (b.state === "held") return `${b.title}: waiting for a grown-up`;
+  if (b.state === "needs-approval") return `${b.title}: waiting for a grown-up`;
+  if (b.state === "failed") return `${b.title}: didn't work out`;
+  if (b.state === "queued") return `${b.title}: waiting to start`;
+  return `${b.title}: ${b.stage}`;
+}
+
+/** A build is going (the badge shows it and the screen keeps looking). */
+export const isActive = (b: Pick<BuildView, "state">): boolean =>
+  b.state === "queued" || b.state === "running";
+
+/** The build the badge is about: one that is going, else one just finished or waiting. */
+export function badgeBuild(builds: readonly BuildView[]): BuildView | undefined {
+  const shown = builds.filter((b) => b.state !== "cancelled");
+  return (
+    shown.find((b) => b.state === "running") ??
+    shown.find((b) => b.state === "queued") ??
+    shown.find((b) => b.state === "held" || b.state === "needs-approval") ??
+    shown.find((b) => b.state === "ready" || b.state === "failed")
+  );
+}
+
+/** A colour (hue, 0 to 359) for a game's cover, the same for the same title. */
+export function coverHue(title: string): number {
+  let h = 7;
+  for (const ch of title) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return h;
+}

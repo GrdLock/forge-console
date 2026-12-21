@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+import {
+  badgeBuild,
+  badgeText,
+  coverHue,
+  elapsedText,
+  minutesText,
+  money,
+  planAdvice,
+  stepOf,
+} from "./ui-logic.ts";
+import type { BuildEstimate, BuildView } from "./protocol.ts";
+
+const build = (over: Partial<BuildView>): BuildView => ({
+  id: "b1",
+  title: "Tower Knight",
+  state: "running",
+  stage: "Laying the foundations",
+  startedAt: 0,
+  ...over,
+});
+
+const estimate = (over: Partial<BuildEstimate> = {}): BuildEstimate => ({
+  family: "racing",
+  profile: "quick",
+  usdLow: 2.3,
+  usdHigh: 4.6,
+  minutesLow: 4,
+  minutesHigh: 6,
+  measured: true,
+  perGameUsd: 6.97,
+  leftUsd: 14,
+  spentUsd: 6,
+  monthlyCapUsd: 20,
+  covered: true,
+  ...over,
+});
+
+describe("progress steps", () => {
+  it("reads the step from the stage line", () => {
+    expect(stepOf(build({ stage: "Laying the foundations" }))).toBe(0);
+    expect(stepOf(build({ stage: "Building level 3 of 6: The Flooded Hall" }))).toBe(1);
+    expect(stepOf(build({ stage: "Painting the knight" }))).toBe(1);
+    expect(stepOf(build({ stage: "Checking the whole game" }))).toBe(2);
+    expect(stepOf(build({ stage: "Fixing problems (round 1)" }))).toBe(2);
+    expect(stepOf(build({ state: "ready", stage: "Ready to play" }))).toBe(3);
+    expect(stepOf(build({ state: "queued", stage: "Waiting to start" }))).toBe(-1);
+    expect(stepOf(build({ state: "held", stage: "Waiting for a grown-up to say yes" }))).toBe(-1);
+  });
+});
+
+describe("saying things plainly", () => {
+  it("times", () => {
+    expect(minutesText(10)).toBe("about 10 minutes");
+    expect(elapsedText(0, 20_000)).toBe("under a minute");
+    expect(elapsedText(0, 60_000)).toBe("1 minute");
+    expect(elapsedText(0, 5 * 60_000)).toBe("5 minutes");
+    expect(elapsedText(0, 65 * 60_000)).toBe("1 hour 5 min");
+  });
+  it("money", () => {
+    expect(money(4)).toBe("$4");
+    expect(money(6.97)).toBe("$6.97");
+    expect(money(20)).toBe("$20");
+    expect(money(250)).toBe("$250");
+  });
+});
+
+describe("the plan screen's advice (adult)", () => {
+  it("gives the range and the limit when the month covers it", () => {
+    const a = planAdvice(estimate());
+    expect(a.range).toBe("About $2.30 to $4.60 and 4 to 6 minutes");
+    expect(a.limit).toContain("$6.97");
+    expect(a.limit).toContain("$14 of $20");
+    expect(a.warning).toBeNull();
+    expect(a.unmeasured).toBeNull();
+    expect(a.covered).toBe(true);
+  });
+  it("says when a kind of game was never measured", () => {
+    const a = planAdvice(estimate({ family: "horror", measured: false }));
+    expect(a.unmeasured).toMatch(/No night-survival game has been measured in Quick/);
+  });
+  it("warns in plain words when the limit can't cover the build", () => {
+    const low = planAdvice(estimate({ covered: false, leftUsd: 3, perGameUsd: 6.97 }));
+    expect(low.warning).toMatch(/doesn't cover a Quick game/);
+    expect(low.covered).toBe(false);
+    expect(planAdvice(estimate({ covered: false, leftUsd: 0 })).warning).toMatch(/used up/);
+  });
+});
+
+describe("the badge", () => {
+  it("shows the build that is going, then one waiting or done", () => {
+    const running = build({ id: "r", state: "running" });
+    const queued = build({ id: "q", state: "queued", stage: "Waiting to start" });
+    const ready = build({ id: "d", state: "ready", stage: "Ready to play" });
+    expect(badgeBuild([ready, queued, running])?.id).toBe("r");
+    expect(badgeBuild([ready, queued])?.id).toBe("q");
+    expect(badgeBuild([ready])?.id).toBe("d");
+    expect(badgeBuild([build({ state: "cancelled" })])).toBeUndefined();
+    expect(badgeText(ready)).toBe("Tower Knight is ready!");
+    expect(badgeText(build({ state: "held" }))).toBe("Tower Knight: waiting for a grown-up");
+    expect(badgeText(running)).toBe("Tower Knight: Laying the foundations");
+  });
+  it("never mentions money", () => {
+    for (const state of ["queued", "held", "running", "needs-approval", "ready", "failed"] as const)
+      expect(badgeText(build({ state }))).not.toMatch(/\$|limit|cost/i);
+  });
+});
+
+describe("covers", () => {
+  it("are the same colour for the same title, and differ between titles", () => {
+    expect(coverHue("Tower Knight")).toBe(coverHue("Tower Knight"));
+    expect(coverHue("Tower Knight")).not.toBe(coverHue("Lumi"));
+    expect(coverHue("")).toBeGreaterThanOrEqual(0);
+  });
+});
