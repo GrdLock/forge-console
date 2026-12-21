@@ -1,0 +1,187 @@
+/*
+ * Session 17b: the launcher's look, from the owner's mockups (docs/mockups/launcher/).
+ * Tokens, the library's fonts (no downloads), the perspective floor and glow, the "key" bevel.
+ * Everything that moves uses transform and opacity only.
+ */
+@font-face {
+  font-family: "Forge Sans";
+  src: url("../../assets/library/fonts/DejaVuSans.ttf") format("truetype");
+  font-weight: 400;
+}
+@font-face {
+  font-family: "Forge Sans";
+  src: url("../../assets/library/fonts/DejaVuSans-Bold.ttf") format("truetype");
+  font-weight: 700 900;
+}
+@font-face {
+  font-family: "Forge Display";
+  src: url("../../assets/library/fonts/DejaVuSansCondensed-Bold.ttf") format("truetype");
+  font-weight: 500 900;
+}
+@font-face {
+  font-family: "Forge Stencil";
+  src: url("../../assets/library/fonts/ForgeStencil.ttf") format("truetype");
+}
+
+:root {
+  --bg: #0e1220;
+  --panel: #1b2136;
+  --panel-2: #232a44;
+  --panel-3: #1b1424;
+  --text: #f4f6fb;
+  --soft: #d5dae8;
+  --muted: #a9b1c7;
+  --faint: #6f7894;
+  --line: #3a4260;
+  --accent: #fb8328;
+  --good: #5be3a1;
+  --font: "Forge Sans", system-ui, sans-serif;
+  --display: "Forge Display", "Forge Sans", system-ui, sans-serif;
+  --stencil: "Forge Stencil", "Forge Display", sans-serif;
+  --key:
+    inset 0 2px 0 rgba(255, 255, 255, 0.14), inset 0 -4px 0 rgba(0, 0, 0, 0.35),
+    0 6px 14px rgba(0, 0, 0, 0.45);
+  --ring: 0 0 0 4px var(--bg), 0 0 0 8px var(--accent), 0 30px 60px rgba(0, 0, 0, 0.6);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+html,
+body {
+  font: 18px/1.3 var(--font);
+}
+h1,
+h2,
+h3,
+.display {
+  font-family: var(--display);
+}
+#screen {
+  background: var(--bg);
+  isolation: isolate;
+}
+/* A perspective grid floor and a soft accent glow behind every screen (static: painted once). */
+#screen::before {
+  content: "";
+  position: absolute;
+  left: -200px;
+  right: -200px;
+  bottom: -60px;
+  height: 420px;
+  transform: perspective(600px) rotateX(68deg);
+  transform-origin: 50% 100%;
+  background-image:
+    linear-gradient(rgba(120, 140, 200, 0.16) 2px, transparent 2px),
+    linear-gradient(90deg, rgba(120, 140, 200, 0.16) 2px, transparent 2px);
+  background-size: 80px 80px;
+  opacity: 0.9;
+  pointer-events: none;
+  z-index: -1;
+}
+#screen::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 250px;
+  width: 900px;
+  height: 360px;
+  margin-left: -450px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.1;
+  filter: blur(90px);
+  pointer-events: none;
+  z-index: -1;
+}
+header {
+  background: transparent;
+  padding: 18px 40px 6px;
+}
+header h1 {
+  font-size: 28px;
+}
+main {
+  padding: 18px 40px 20px;
+}
+button {
+  background: var(--panel-2);
+  border-radius: 14px;
+  box-shadow: var(--key);
+  font-weight: 700;
+}
+button:focus {
+  border-color: var(--accent);
+}
+button.primary {
+  background: var(--accent);
+  color: #0e1220;
+  font-weight: 800;
+}
+input {
+  background: #0a0d18;
+}
+.badge {
+  background: var(--panel-2);
+  color: var(--soft);
+}
+.badge.adult {
+  background: var(--accent);
+  color: #0e1220;
+}
+.card {
+  background: var(--panel);
+}
+#toast {
+  z-index: 20;
+}
+
+/* Hints: a round key and what it does (A Play, Y Change it, ...). */
+.keyhint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--soft);
+}
+.keyhint .k {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--bg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 13px;
+  box-shadow: var(--key);
+}
+.keyhint .k.talk {
+  background: var(--accent);
+}
+.keyhint .k svg {
+  width: 14px;
+  height: 14px;
+}
+.pill {
+  border-radius: 999px;
+}
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+.pulse {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+  }
+  * {
+    transition: none !important;
+  }
+}
