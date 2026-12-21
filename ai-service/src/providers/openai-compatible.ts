@@ -15,10 +15,12 @@ export interface OpenAiCompatibleOptions {
   readonly baseURL?: string;
   /** For tests: a client stand-in. */
   readonly client?: Pick<OpenAI, "chat">;
+  /** The model's context in tokens, when it is small enough to keep track of (a local model). */
+  readonly context?: number;
 }
 
 /** The longest reply a local model may write in one turn, thinking included (a big level is about 3k). */
-export const LOCAL_MAX_OUTPUT = 12288;
+export const LOCAL_MAX_OUTPUT = 8192;
 
 export const XAI_BASE_URL = "https://api.x.ai/v1";
 export const ollamaBaseUrl = (host: string): string => `${host.replace(/\/+$/, "")}/v1`;
@@ -109,6 +111,8 @@ export function openAiCompatibleProvider(options: OpenAiCompatibleOptions): Prov
   return {
     id: options.id,
     model: options.model,
+    // what a request may hold: the context less the longest reply and a margin for the template
+    ...(options.context ? { contextTokens: options.context - LOCAL_MAX_OUTPUT - 1024 } : {}),
     async chat(req: ChatRequest): Promise<ChatResponse> {
       let completion: OpenAI.Chat.Completions.ChatCompletion;
       try {

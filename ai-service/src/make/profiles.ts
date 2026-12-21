@@ -172,9 +172,9 @@ export const PROFILES: Readonly<Record<ProfileId, Profile>> = {
       fix: "sonnet",
       look: "sonnet",
     },
-    // a small model thinks at length before every call (about 30 s a turn on a 3080); it thinks
-    // only where the whole game is decided, and where a failure has to be understood
-    noThinking: ["questions", "foundation", "core", "art", "level", "look"],
+    // a small model thinks at length before every call (30 s to 2 minutes a turn on a 3080, and
+    // the design came out no better for it); it thinks only where a failure has to be understood
+    noThinking: ["questions", "design", "foundation", "core", "art", "level", "look"],
     parallel: 1,
     stronger: "sonnet",
     fixRounds: 2,

@@ -4,6 +4,7 @@ import type { ChatMessage, Provider, ToolResult } from "../providers/types.ts";
 import { callTool, toolJsonSchema } from "../tools.ts";
 import { type Cost, NO_COST } from "../types.ts";
 import type { RunRequest, RunResult, Runner } from "./runner.ts";
+import { shrinkToFit } from "./shrink.ts";
 
 export interface MessagesRunnerOptions {
   readonly prices?: Readonly<Record<string, Price>>;
@@ -50,6 +51,18 @@ export function messagesRunner(provider: Provider, options: MessagesRunnerOption
 
           let response;
           try {
+            if (provider.contextTokens) {
+              const fit = shrinkToFit(
+                `${req.system.stable}\n\n${req.system.extra}`,
+                tools,
+                messages,
+                provider.contextTokens,
+              );
+              if (fit !== messages) {
+                log.push(`older turns shortened to fit ${provider.contextTokens} tokens`);
+                messages.splice(0, messages.length, ...fit);
+              }
+            }
             response = await provider.chat({
               system: req.system,
               messages,

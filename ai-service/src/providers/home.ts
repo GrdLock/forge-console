@@ -8,6 +8,9 @@ import { MAX_CHAT_ANSWER_BYTES, type Pairing, helperBaseUrl, pinnedFetch } from 
 import { openAiCompatibleProvider } from "./openai-compatible.ts";
 import type { Provider } from "./types.ts";
 
+/** The context the helper gives its model (`num_ctx` of the derived model). */
+export const HOME_CONTEXT = 32768;
+
 /** A local model on a 10 GB card writes slowly: one answer may take minutes. */
 export const HOME_TIMEOUT_MS = 15 * 60 * 1000;
 
@@ -25,5 +28,12 @@ export function homeProvider(
     maxRetries: 0,
     timeout: timeoutMs,
   });
-  return openAiCompatibleProvider({ id: "home-pc", apiKey: p.token, model, client });
+  // the helper serves its model with a 32k context (pc-helper's derived `forge/<model>`)
+  return openAiCompatibleProvider({
+    id: "home-pc",
+    apiKey: p.token,
+    model,
+    client,
+    context: HOME_CONTEXT,
+  });
 }

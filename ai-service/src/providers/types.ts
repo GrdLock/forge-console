@@ -65,6 +65,8 @@ export interface Provider {
   /** e.g. "claude", "openai", "xai", "ollama". */
   readonly id: string;
   readonly model: string;
+  /** How many tokens a request may hold (a local model's small context); none: no limit kept. */
+  readonly contextTokens?: number;
   chat(request: ChatRequest): Promise<ChatResponse>;
 }
 
