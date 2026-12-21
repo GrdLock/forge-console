@@ -65,6 +65,7 @@ import {
   gamePermissionAllowed,
   routePackagedGameRequest,
 } from "@forge/shell/host";
+import { readBuiltinCovers } from "@forge/shell/covers";
 import { shotsWindowSnapshotter } from "./shots-window.ts";
 import { READY_FILE_ENV, markReady } from "../src/health.ts";
 import { createLinuxPlatform } from "../src/linux-platform.ts";
@@ -201,6 +202,7 @@ async function main(): Promise<void> {
   const shell = await createShell({
     ...shellOptions,
     builtinGames: readBuiltinGames(),
+    builtinCovers: readBuiltinCovers(join(appDir, "covers")),
     snapshot: (bundle, list, gentle) =>
       shots.take ? shots.take(bundle, list, gentle) : Promise.resolve(null),
   });

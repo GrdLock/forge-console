@@ -83,6 +83,9 @@ export interface GameSummary {
   /** Its hero can be changed to one of this mode's drawings. */
   readonly canDrawHero: boolean;
   readonly updatedAt: number;
+  /** The 2D or 3D tag on the cover, and the game's family (a recipe game is "recipe", 3D). */
+  readonly dimension: "2d" | "3d";
+  readonly family: string;
   /** A recipe game (game-kit) or a game package (game-lib). */
   readonly kind: "recipe" | "package";
   /** Ships with the device. Can't be refined, undone or deleted. */
@@ -228,6 +231,11 @@ export interface PlanView {
 export interface Protocol {
   state: [Empty, ShellState];
   "games.list": [Empty, { games: GameSummary[] }];
+  /**
+   * A game's own picture for its cover (a small image as a data URL), or none, when the game has
+   * no picture and the launcher draws one. Only for a game this mode may see.
+   */
+  "game.cover": [{ id: string }, { cover: string | null }];
   "game.play": [
     { id: string },
     {

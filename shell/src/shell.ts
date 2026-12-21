@@ -20,6 +20,7 @@ import { ShellError, isRecord, parseJson } from "./errors.ts";
 import { createLocalGuard, guardStoresOf } from "./guard/local.ts";
 import type { AiAccess, Guard } from "./guard/types.ts";
 import {
+  BUILTIN_PREFIX,
   type Game,
   type GameInfo,
   createLibrary,
@@ -81,6 +82,8 @@ export interface ShellOptions {
    * adult approves it.
    */
   readonly builtinGames?: readonly unknown[];
+  /** A picture for each built-in game's cover, by game id (`lumi`), as `data:image/…` URLs. */
+  readonly builtinCovers?: Readonly<Record<string, string>>;
   /** The retro games (ROM files) on the device. Without one there are none to list or play. */
   readonly retro?: RomCatalog;
   /**
@@ -158,6 +161,7 @@ export interface RetroLaunch {
 const ACCESS: Record<RequestType, "both" | "adult"> = {
   state: "both",
   "games.list": "both",
+  "game.cover": "both",
   "game.play": "both",
   "retro.list": "both",
   "retro.play": "both",
@@ -405,7 +409,27 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       canUndo: (canRefine || (own && g.kind === "package")) && g.head > 0,
       canDrawHero: own && g.kind === "package" && known.has(g.id),
       updatedAt: g.updatedAt,
+      dimension: g.dimension,
+      family: g.family,
     };
+  }
+
+  /** A cover picture: a built-in's own still, or a package's `cover` asset; else none. */
+  function coverOf(game: Game): string | null {
+    if (game.builtin) {
+      const url = options.builtinCovers?.[game.id.slice(BUILTIN_PREFIX.length)];
+      return typeof url === "string" &&
+        /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(url)
+        ? url
+        : null;
+    }
+    if (game.kind !== "package") return null;
+    const b64 = game.bundle.assets.cover;
+    // only what looks like a PNG or JPEG, and small: the list stays light
+    if (typeof b64 !== "string" || b64.length > 400_000) return null;
+    if (b64.startsWith("iVBOR")) return `data:image/png;base64,${b64}`;
+    if (b64.startsWith("/9j/")) return `data:image/jpeg;base64,${b64}`;
+    return null;
   }
 
   /** A game this mode may see, or a plain "not found" (kid mode can't tell a hidden game exists). */
@@ -679,6 +703,11 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       const games = (await library.all()).filter((g) => visible(m, g, approved));
       const known = await designed(m);
       return { games: games.map((g) => summary(m, g, approved, known)) };
+    },
+
+    async "game.cover"(m, req) {
+      const { game } = await visibleGame(m, gameId(req));
+      return { cover: coverOf(game) };
     },
 
     async "game.play"(m, req) {

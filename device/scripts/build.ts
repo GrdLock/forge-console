@@ -17,7 +17,7 @@
  *   icon.png               the window icon (the logo's mark)
  *   package.json           tells Electron where main is
  */
-import { cpSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { build } from "vite";
@@ -118,6 +118,8 @@ renameSync(join(out, "game", "device", "game", "index.html"), join(out, "game", 
 rmSync(join(out, "game", "device"), { recursive: true });
 
 cpSync(join(root, "assets", "library"), join(out, "library"), { recursive: true });
+if (existsSync(join(root, "assets", "covers")))
+  cpSync(join(root, "assets", "covers"), join(out, "covers"), { recursive: true });
 // The window icon (the logo's mark).
 cpSync(join(root, "assets", "brand", "forge-mark-256.png"), join(out, "icon.png"));
 

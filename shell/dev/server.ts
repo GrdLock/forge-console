@@ -18,6 +18,7 @@ import type { Platform } from "@forge/platform";
 import { fileStore } from "@forge/platform/node";
 import { createServer } from "vite";
 import { createShell } from "../src/shell.ts";
+import { readBuiltinCovers } from "../src/builtin-covers.ts";
 import { accessDataOf, remoteMaker } from "@forge/ai-service/remote";
 import { serveAi, trustedResolver } from "@forge/ai-service/remote/server";
 import { fakeAi, fakeMaker } from "../src/testing.ts";
@@ -58,8 +59,20 @@ const fake = fakeAi();
 // Retro games are listed from the ROM folder (one folder per console, e.g. emulator/roms/snes).
 // RetroArch itself runs only in the simulator; here "Play" shows the stand-in screen.
 const romsDir = process.env.FORGE_ROMS ?? join(shellDir, "..", "emulator", "roms");
+// FORGE_DEV_BUILTINS=1 lists the games that ship with the device too (for looking at the shelf).
+const builtinGames: unknown[] = [];
+if (process.env.FORGE_DEV_BUILTINS) {
+  const { findGameFolders, readGameFolder } = await import("../../scripts/game-folder.ts");
+  const { buildBundle } = await import("@forge/game-lib/build");
+  for (const dir of findGameFolders(join(shellDir, "..", "games"))) {
+    const built = await buildBundle(readGameFolder(dir));
+    if (built.bundle) builtinGames.push(built.bundle);
+  }
+}
 const shell = await createShell({
   platform,
+  builtinGames,
+  builtinCovers: readBuiltinCovers(join(shellDir, "..", "assets", "covers")),
   retro: createRomCatalog({ romsDir }),
   createAi: process.env.FORGE_REAL_AI ? createAiService : () => fake.service,
   // game packages: the real AI service in this process (as it would answer over its socket), or

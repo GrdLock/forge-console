@@ -30,6 +30,9 @@ export type GameInfo = GameBase & {
   readonly levels: Levels;
   /** Declares every content level. False for a game made before content ratings. */
   readonly rated: boolean;
+  /** For covers and the 2D/3D tag: what the game is, from its manifest (a recipe is a 3D game). */
+  readonly dimension: "2d" | "3d";
+  readonly family: string;
 };
 /** A recipe game (game-kit) or a game package (game-lib). */
 export type Game =
@@ -43,6 +46,10 @@ export type Game =
 export const levelsOfBundle = (bundle: Bundle, madeIn: Mode) =>
   effective(bundle.manifest.content, { legacyKid: madeIn === "kid" });
 export const ratedBundle = (bundle: Bundle) => declaresAll(bundle.manifest.content);
+const looksOf = (b: Bundle) => ({
+  dimension: b.manifest.dimension === "3d" ? ("3d" as const) : ("2d" as const),
+  family: String(b.manifest.family ?? "custom"),
+});
 
 export const BUILTIN_PREFIX = "builtin-";
 export const isBuiltinId = (id: string) => id.startsWith(BUILTIN_PREFIX);
@@ -142,6 +149,7 @@ export function createLibrary(
           builtin: true,
           levels: levelsOfBundle(b, "adult"),
           rated: ratedBundle(b),
+          ...looksOf(b),
           bundle: { ...b, manifest: { ...b.manifest, madeIn: "adult" } },
         });
       }
@@ -182,13 +190,22 @@ export function createLibrary(
         kind: "package",
         levels: levelsOfBundle(b, s.madeIn),
         rated: ratedBundle(b),
+        ...looksOf(b),
         bundle: { ...b, manifest: { ...b.manifest, madeIn: s.madeIn } },
       };
     }
     const checked = validateRecipe(version);
     if (!checked.ok) return undefined;
     // A recipe has no declaration: the game kit has no part that shows blood, gore or a scare.
-    return { ...base, kind: "recipe", levels: STRICT, rated: true, recipe: checked.recipe };
+    return {
+      ...base,
+      kind: "recipe",
+      levels: STRICT,
+      rated: true,
+      dimension: "3d",
+      family: "recipe",
+      recipe: checked.recipe,
+    };
   }
 
   async function find(id: string): Promise<{ stored: Stored; store: KeyValueStore } | undefined> {
@@ -206,6 +223,7 @@ export function createLibrary(
     const tag = await store.tag?.(PREFIX + g.id);
     if (!tag) return;
     const { id, title, madeIn, createdAt, updatedAt, head, versions, kind, levels, rated } = g;
+    const { dimension, family } = g;
     const info = {
       tag,
       id,
@@ -218,6 +236,8 @@ export function createLibrary(
       kind,
       levels,
       rated,
+      dimension,
+      family,
     };
     // a store that can't be written (a kid session's view of the adult's) just has no entry
     await store.set(INFO + g.id, JSON.stringify(info)).catch(() => undefined);
@@ -240,6 +260,8 @@ export function createLibrary(
       return undefined;
     // An entry from before levels has none: the game is read in full once and the entry rewritten.
     if (!declaresAll(raw.levels) || typeof raw.rated !== "boolean") return undefined;
+    if ((raw.dimension !== "2d" && raw.dimension !== "3d") || typeof raw.family !== "string")
+      return undefined;
     return {
       id,
       title,
@@ -252,6 +274,8 @@ export function createLibrary(
       builtin: false,
       levels: declaredOf(raw.levels),
       rated: raw.rated,
+      dimension: raw.dimension,
+      family: raw.family.slice(0, 24),
     };
   }
 

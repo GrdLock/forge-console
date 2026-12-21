@@ -50,6 +50,7 @@ import {
   noticesFor,
   routeGameRequest,
 } from "@forge/shell/host";
+import { readBuiltinCovers } from "@forge/shell/covers";
 import { buildBundle } from "@forge/game-lib/build";
 import { checkPackage } from "@forge/game-lib";
 import { createServer } from "vite";
@@ -145,6 +146,7 @@ async function main(): Promise<void> {
     platform,
     retro: retro.catalog,
     builtinGames: await readBuiltinGames(),
+    builtinCovers: readBuiltinCovers(join(root, "assets", "covers")),
     createAi: process.env.FORGE_FAKE_AI
       ? () => fake.service
       : (config) => remoteAi(ai.send, () => ({ access: accessDataOf(config) })),
