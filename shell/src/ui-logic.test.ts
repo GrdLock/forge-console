@@ -6,6 +6,7 @@ import {
   cardActions,
   coverFor,
   gameMeta,
+  kidTip,
   makingProgress,
   moveChoice,
   nextTab,
@@ -291,5 +292,14 @@ describe("makingProgress", () => {
       0,
     );
     expect(p.stages).toHaveLength(6);
+  });
+});
+
+describe("kidTip", () => {
+  it("promises 'never scary' only when the child's scary level is at most 1", () => {
+    expect(kidTip({ scary: 0 })).not.toMatch(/scare/i);
+    expect(kidTip({ scary: 1 })).toContain("never scary");
+    expect(kidTip({ scary: 2 })).not.toContain("never scary");
+    expect(kidTip({ scary: 3 })).not.toContain("never scary");
   });
 });

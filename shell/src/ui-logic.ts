@@ -371,3 +371,13 @@ export function makingProgress(
   }
   return { stages, count, fraction, left };
 }
+
+/**
+ * The line at the bottom of the plan screen in kid mode, worded to fit this child's levels: it
+ * never promises "never scary" to a child who may see scary things. Adults get none.
+ */
+export function kidTip(levels: Pick<Levels, "scary">): string {
+  if (levels.scary <= 0) return "Kid mode keeps everything gentle and friendly.";
+  if (levels.scary === 1) return "Kid mode keeps it silly-spooky, never scary.";
+  return "Kid mode keeps scares mild and playful.";
+}
