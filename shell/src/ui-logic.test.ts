@@ -4,6 +4,14 @@ import {
   badgeBuild,
   badgeText,
   cardActions,
+  coverFor,
+  gameMeta,
+  moveChoice,
+  nextTab,
+  poseOf,
+  poseTransform,
+  rowOffset,
+  shelfTabs,
   coverHue,
   elapsedText,
   minutesText,
@@ -181,5 +189,59 @@ describe("children and content levels", () => {
   it("says a limit in words", () => {
     expect(limitText(0)).toBe("no play time");
     expect(limitText(45)).toBe("45 minutes a day");
+  });
+});
+
+describe("the home shelf (session 17b)", () => {
+  it("shows kid mode only its own tabs, and never an approvals shelf or Android", () => {
+    expect(shelfTabs("kid")).toEqual(["games", "retro"]);
+    expect(shelfTabs("adult")).toEqual(["games", "retro", "approved"]);
+    expect(shelfTabs("adult")).not.toContain("android" as never);
+  });
+
+  it("switches tabs with L and R, wrapping round", () => {
+    const tabs = shelfTabs("adult");
+    expect(nextTab(tabs, "games", 1)).toBe("retro");
+    expect(nextTab(tabs, "games", -1)).toBe("approved");
+    expect(nextTab(shelfTabs("kid"), "retro", 1)).toBe("games");
+  });
+
+  it("poses the chosen tile forward and the others turned away, further back the further they are", () => {
+    expect(poseOf(3, 3)).toMatchObject({ z: 90, rotY: 0, selected: true });
+    expect(poseOf(2, 3)).toMatchObject({ z: -24, rotY: 24, selected: false });
+    expect(poseOf(5, 3)).toMatchObject({ z: -48, rotY: -24 });
+    expect(poseTransform(poseOf(3, 3))).toBe("translateZ(90px) rotateY(0deg)");
+    expect(poseOf(3, 3).reflect && poseOf(5, 3).reflect && !poseOf(6, 3).reflect).toBe(true);
+    expect(poseOf(8, 3).near).toBe(false);
+  });
+
+  it("slides the row so the chosen tile stays in the first two slots, and stops at the ends", () => {
+    expect(rowOffset(0)).toBe(0);
+    expect(rowOffset(1)).toBe(0);
+    expect(rowOffset(4)).toBe(3 * 256);
+    expect(moveChoice(0, -1, 5)).toBe(0);
+    expect(moveChoice(4, 1, 5)).toBe(4);
+    expect(moveChoice(2, 1, 5)).toBe(3);
+    expect(moveChoice(0, 1, 0)).toBe(0);
+  });
+
+  it("makes the same cover for the same title, with a scene from the family and a 2D or 3D tag", () => {
+    const a = coverFor({ title: "Castle of Cats", dimension: "2d", family: "adventure" });
+    expect(a).toEqual(coverFor({ title: "Castle of Cats", dimension: "2d", family: "adventure" }));
+    expect(a).toMatchObject({ dim: "2D", scene: "path" });
+    expect(coverFor({ title: "Rocket Dog", dimension: "3d", family: "racing" })).toMatchObject({
+      dim: "3D",
+      scene: "road",
+    });
+    expect(coverFor({ title: "x", dimension: "3d", family: "horror" }).scene).toBe("night");
+    expect(coverFor({ title: "x", dimension: "2d", family: "mystery" }).scene).toBe("hills");
+    expect(new Set(Object.values(a)).size).toBeGreaterThan(4);
+  });
+
+  it("says what a game is in a short line", () => {
+    const g = { family: "racing", builtin: false, madeIn: "adult" as const };
+    expect(gameMeta(g, false)).toBe("Racing · made by a grown-up");
+    expect(gameMeta({ ...g, builtin: true }, true)).toBe("Racing · comes with Forge · new");
+    expect(gameMeta({ ...g, family: "zzz", madeIn: "kid" }, false)).toBe("Game · made in kid mode");
   });
 });

@@ -175,3 +175,131 @@ export function gameNote(content: Levels | null | undefined, child: Levels, name
 /** The time a child's limit reads as: "no limit", "45 minutes a day". */
 export const limitText = (minutes: number): string =>
   minutes === 0 ? "no play time" : `${minutes} minutes a day`;
+
+// --- the home shelf (session 17b) ---------------------------------------------------------------
+
+export type ShelfTab = "games" | "retro" | "approved";
+
+/**
+ * The shelf tabs a mode shows. Kid mode: its games and the approved retro games; never an
+ * approvals shelf. Adult mode adds "Kid's approved". There is no Android tab until the device
+ * has an approved-apps request to fill it.
+ */
+export function shelfTabs(mode: Mode): readonly ShelfTab[] {
+  return mode === "kid" ? ["games", "retro"] : ["games", "retro", "approved"];
+}
+
+export const TAB_NAMES: Readonly<Record<ShelfTab, string>> = {
+  games: "My Games",
+  retro: "Retro",
+  approved: "Kid's approved",
+};
+
+/** L and R: the next tab, wrapping round. */
+export function nextTab(tabs: readonly ShelfTab[], at: ShelfTab, by: 1 | -1): ShelfTab {
+  const i = Math.max(0, tabs.indexOf(at));
+  return tabs[(i + by + tabs.length) % tabs.length]!;
+}
+
+export const TILE = 236;
+export const TILE_GAP = 20;
+
+/** One carousel tile's place: how far forward it is, how far it is turned, and whether it is the chosen one. */
+export interface Pose {
+  readonly z: number;
+  readonly rotY: number;
+  readonly selected: boolean;
+  /** Whether it gets a floor reflection (the chosen tile and two on each side). */
+  readonly reflect: boolean;
+  /** Whether it is close enough to be drawn in full (the rest are empty frames until near). */
+  readonly near: boolean;
+}
+
+/** Tile `i` of a shelf whose chosen tile is `sel`: the mockup's pose, as plain numbers. */
+export function poseOf(i: number, sel: number): Pose {
+  const d = i - sel;
+  if (d === 0) return { z: 90, rotY: 0, selected: true, reflect: true, near: true };
+  return {
+    z: -Math.abs(d) * 24,
+    rotY: d < 0 ? 24 : -24,
+    selected: false,
+    reflect: Math.abs(d) <= 2,
+    near: Math.abs(d) <= 4,
+  };
+}
+
+/** The CSS transform for a pose (the only thing that changes when the choice moves). */
+export const poseTransform = (p: Pose): string => `translateZ(${p.z}px) rotateY(${p.rotY}deg)`;
+
+/** How far the row slides left so the chosen tile stays in the first two slots. */
+export const rowOffset = (sel: number): number => Math.max(0, sel - 1) * (TILE + TILE_GAP);
+
+/** Moves the choice by one and stops at the ends (no wrapping: the first tile is Make a game). */
+export const moveChoice = (sel: number, by: 1 | -1, count: number): number =>
+  Math.max(0, Math.min(Math.max(0, count - 1), sel + by));
+
+export type CoverScene = "hills" | "road" | "sky" | "path" | "night";
+
+export interface CoverSpec {
+  readonly dim: "2D" | "3D";
+  readonly scene: CoverScene;
+  readonly sky: string;
+  readonly sun: string;
+  readonly hill: string;
+  readonly ground: string;
+  readonly hero: string;
+}
+
+const SCENE_OF: Readonly<Record<string, CoverScene>> = {
+  platformer: "hills",
+  racing: "road",
+  shooter: "sky",
+  adventure: "path",
+  horror: "night",
+};
+
+/**
+ * A generated cover for a game with no picture of its own: five colours from the title (the same
+ * for the same title) and a scene from its family, as the mockup's illustrated tiles.
+ */
+export function coverFor(g: {
+  readonly title: string;
+  readonly dimension: "2d" | "3d";
+  readonly family: string;
+}): CoverSpec {
+  const hue = coverHue(g.title);
+  const night = g.family === "horror";
+  const hsl = (dh: number, s: number, l: number) => `hsl(${(hue + dh) % 360} ${s}% ${l}%)`;
+  return {
+    dim: g.dimension === "3d" ? "3D" : "2D",
+    scene: SCENE_OF[g.family] ?? "hills",
+    sky: night ? hsl(0, 35, 14) : hsl(0, 62, 62),
+    sun: night ? hsl(0, 15, 90) : hsl(40, 90, 78),
+    hill: night ? hsl(0, 30, 26) : hsl(120, 38, 42),
+    ground: night ? hsl(0, 30, 18) : hsl(25, 42, 34),
+    hero: hsl(180, 75, 66),
+  };
+}
+
+const KIND_TITLES: Readonly<Record<string, string>> = {
+  platformer: "Platformer",
+  shooter: "Shooter",
+  adventure: "Adventure",
+  racing: "Racing",
+  horror: "Night survival",
+  recipe: "Classic game",
+  custom: "Original game",
+};
+
+/** The line under the chosen tile: "Racing · made by a grown-up". */
+export function gameMeta(
+  g: Pick<GameSummary, "family" | "builtin" | "madeIn">,
+  fresh: boolean,
+): string {
+  const who = g.builtin
+    ? "comes with Forge"
+    : g.madeIn === "kid"
+      ? "made in kid mode"
+      : "made by a grown-up";
+  return [KIND_TITLES[g.family] ?? "Game", who, ...(fresh ? ["new"] : [])].join(" · ");
+}
