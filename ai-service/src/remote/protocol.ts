@@ -16,6 +16,11 @@ export interface AiAccessData {
   };
   /** An adult allowed kids' drawings to be sent to the provider. Anything but true is no. */
   readonly kidDrawings?: boolean;
+  /**
+   * Kid mode: the active child's content levels and an age band (never a name), fresh with every
+   * message. Missing or damaged means Strict.
+   */
+  readonly kidLevels?: { readonly levels: Record<string, number>; readonly band: string };
 }
 
 export type AiRequest =

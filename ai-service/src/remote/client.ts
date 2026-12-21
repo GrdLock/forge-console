@@ -66,7 +66,11 @@ export async function remoteAiStatus(send: AiSend): Promise<AiStatus> {
 
 /** Provider choice and keys as plain data, for a parent process to pass to its own AI service. */
 export function accessDataOf(
-  config: Pick<AiServiceConfig, "main" | "fallback" | "keys"> & { readonly kidDrawings?: boolean },
+  config: Pick<AiServiceConfig, "main" | "fallback" | "keys"> & {
+    readonly kidDrawings?: boolean;
+    /** The active child's levels and age band; never a name or id. */
+    readonly kidLevels?: { readonly levels: Record<string, number>; readonly band: string };
+  },
 ): AiAccessData {
   const keys = {
     anthropic: config.keys.anthropic(),
@@ -78,6 +82,7 @@ export function accessDataOf(
     main: config.main.id,
     fallback: config.fallback?.id ?? null,
     ...(config.kidDrawings === true ? { kidDrawings: true } : {}),
+    ...(config.kidLevels ? { kidLevels: config.kidLevels } : {}),
     keys: Object.fromEntries(Object.entries(keys).filter(([, v]) => v !== undefined)),
   };
 }

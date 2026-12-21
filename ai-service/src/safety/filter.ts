@@ -16,9 +16,20 @@ interface Rule {
   readonly pattern: RegExp;
   /** Which modes the rule applies in. */
   readonly modes: readonly Mode[];
+  /** Rule lists MILD_WORDS: language 1 lets those (and only those) through. */
+  readonly mildOk?: boolean;
 }
 
 const words = (list: readonly string[]) => new RegExp(`\\b(?:${list.join("|")})\\b`, "i");
+
+/**
+ * The only words kid mode lets through, and only for a child whose language level is 1 or more
+ * (session 18). Short on purpose and written out here; a test pins the list. Level 0 (Strict,
+ * the default) screens them exactly as before, so adding this changed nothing for it.
+ */
+export const MILD_WORDS: readonly string[] = ["damn", "crap"];
+
+const MILD = words(MILD_WORDS);
 
 const KID: readonly Mode[] = ["kid"];
 const BOTH: readonly Mode[] = ["kid", "adult"];
@@ -92,12 +103,12 @@ const RULES: readonly Rule[] = [
   {
     reason: "rude words",
     modes: KID,
+    mildOk: true,
     pattern: words([
       "fuck\\w*",
       "shit\\w*",
       "bitch\\w*",
-      "damn",
-      "crap",
+      ...MILD_WORDS,
       "ass(?:hole)?",
       "bastard",
       "dick",
@@ -130,14 +141,24 @@ const RULES: readonly Rule[] = [
 /** Longest text the filter accepts in one go (a long text is a sign of something odd). */
 export const MAX_TEXT = 2000;
 
+const mildFree = (text: string) => text.replace(new RegExp(MILD.source, "gi"), " ");
+
 /** Screen one piece of text. A missing or unknown mode is kid mode. */
-export function screenText(text: string, mode: Mode | undefined): FilterDecision {
+export function screenText(
+  text: string,
+  mode: Mode | undefined,
+  /** The child's language level; 0 or missing is today's strict screening. */
+  language = 0,
+): FilterDecision {
   const m = normalizeMode(mode);
   const reasons = new Set<string>();
   if (text.length > MAX_TEXT) reasons.add("the text is too long");
   const plain = text.normalize("NFKC");
   for (const rule of RULES) {
-    if (rule.modes.includes(m) && rule.pattern.test(plain)) reasons.add(rule.reason);
+    if (!rule.modes.includes(m)) continue;
+    // Language 1: take the mild words out of the text, then run the rule on what is left.
+    const subject = rule.mildOk && language >= 1 ? mildFree(plain) : plain;
+    if (rule.pattern.test(subject)) reasons.add(rule.reason);
   }
   return { allowed: reasons.size === 0, reasons: [...reasons] };
 }
@@ -146,10 +167,11 @@ export function screenText(text: string, mode: Mode | undefined): FilterDecision
 export function screenTexts(
   texts: readonly { readonly path: string; readonly text: string }[],
   mode: Mode | undefined,
+  language = 0,
 ): FilterDecision {
   const reasons: string[] = [];
   for (const t of texts) {
-    const d = screenText(t.text, mode);
+    const d = screenText(t.text, mode, language);
     for (const r of d.reasons) reasons.push(`${t.path}: ${r}`);
   }
   return { allowed: reasons.length === 0, reasons };

@@ -3,8 +3,20 @@
  * The model never writes the manifest: code fills it in from the draft's files.
  */
 import type { GameFolder } from "@forge/game-lib/build";
+import type { Levels } from "@forge/game-lib/content";
 import type { Mode } from "../types.ts";
 import type { ArtItem } from "./art.ts";
+
+export interface DraftContent {
+  readonly scary: number;
+  readonly violence: number;
+  readonly jumpScares: number;
+  readonly cartoonViolence: number;
+  readonly realisticViolence: number;
+  readonly blood: number;
+  readonly darkThemes: number;
+  readonly language: number;
+}
 
 export interface DraftFile {
   readonly schema: string;
@@ -17,7 +29,10 @@ export interface Draft {
   readonly dimension: "2d" | "3d";
   readonly library: string;
   readonly mode: Mode;
-  readonly content: { readonly scary: number; readonly violence: number };
+  /** What the game declares on every axis (session 18); the look check can only raise it. */
+  content: DraftContent;
+  /** Kid mode: the child's levels when the build started (a resumed build keeps the lower). */
+  levels?: Levels;
   text: Record<string, string>;
   /** Data files by path (`data/levels/01-gate.json`). */
   files: Record<string, DraftFile>;
@@ -60,7 +75,18 @@ export function draftFolder(draft: Draft): GameFolder {
       data,
       assets: {},
       save: { maxBytes: 4096 },
-      content: { scary: draft.content.scary, violence: draft.content.violence },
+      content: {
+        ...draft.content,
+        // a horror game always has a gentle setting: kid mode plays it, never the full scare
+        ...(draft.family === "horror"
+          ? {
+              gentle: {
+                scary: Math.min(draft.content.scary, 2),
+                jumpScares: 0,
+              },
+            }
+          : {}),
+      },
     },
     text: { ...draft.text },
     data: Object.fromEntries(Object.entries(draft.files).map(([p, f]) => [p, f.value])),

@@ -8,6 +8,8 @@
  *    belongs to the socket and the keys come from the guard; whatever the message claims about
  *    either is not even read.
  */
+import { checkLevels, clampToHard, STRICT } from "@forge/game-lib/content";
+import type { Audience } from "../prompts/make.ts";
 import { PLAN_STYLES, type PlanStyle } from "../style.ts";
 import { validateRecipe } from "@forge/game-kit";
 import type { KeySource } from "../keys.ts";
@@ -35,6 +37,8 @@ export interface AiSession {
   /** Game packages (session 14): questions, design, and builds as jobs. */
   readonly maker?: Maker;
   readonly mode: Mode;
+  /** Kid mode: the child's levels and age band for this message (Strict when none came). */
+  readonly audience?: Audience;
   /** Whether this mode's drawings may be shown to the provider (adults', and kids' once allowed). */
   readonly drawings?: boolean;
   /** Removes this session's keys from a text. */
@@ -43,6 +47,15 @@ export interface AiSession {
 
 export type AiResolver = (message: Message) => AiSession | Promise<AiSession>;
 export type CreateService = (config: AiServiceConfig) => AiService;
+/** The audience a message names: levels clamped to the hard maximum; anything odd is Strict. */
+export function audienceOf(raw: unknown): Audience {
+  if (!isRecord(raw)) return { levels: STRICT, band: "a child" };
+  const levels = checkLevels(raw.levels) ?? STRICT;
+  const band =
+    typeof raw.band === "string" && /^[a-z0-9 ]{1,30}$/i.test(raw.band) ? raw.band : "a child";
+  return { levels: clampToHard(levels), band };
+}
+
 export type CreateMaker = (config: MakerConfig) => Maker;
 
 const MAX_TEXT = 4000;
@@ -73,6 +86,8 @@ export function sessionFor(
     ollamaHost: () => ollamaHost,
   };
   const secrets = [anthropic, openai, xai].filter((s): s is string => s !== undefined);
+  // the child's levels: held to the hard maximum, damaged or missing means Strict
+  const audience: Audience | undefined = mode === "kid" ? audienceOf(raw.kidLevels) : undefined;
   const providers = {
     main: { id: raw.main },
     ...(isProviderId(raw.fallback) ? { fallback: { id: raw.fallback } } : {}),
@@ -81,7 +96,8 @@ export function sessionFor(
   return {
     mode,
     service: create(providers),
-    maker: createMakerFn(providers),
+    maker: createMakerFn(audience ? { ...providers, audience } : providers),
+    ...(audience ? { audience } : {}),
     drawings: mode === "adult" || raw.kidDrawings === true,
     scrub: (t) => secrets.reduce((out, s) => out.split(s).join("[key]"), t),
   };
@@ -235,11 +251,11 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
           ...(cp ? { checkpoint: cp as unknown as BuildCheckpoint } : {}),
           others: fingerprintsOf(message.others),
         };
-        return { id: jobs.start(maker, mode, job, options.stampArt) };
+        return { id: jobs.start(maker, mode, job, options.stampArt, session.audience) };
       }
       case "make.poll":
         if (!isId(message.id) || typeof message.after !== "number") return null;
-        return jobs.poll(message.id, mode, Math.floor(message.after));
+        return jobs.poll(message.id, mode, Math.floor(message.after), session.audience);
       case "make.piece":
         if (!isId(message.id) || !isHash(message.hash) || typeof message.from !== "number")
           return null;

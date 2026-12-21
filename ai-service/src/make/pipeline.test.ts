@@ -740,8 +740,19 @@ describe("design", () => {
     const horror = { ...testDesign(), family: "horror" } as Design;
     expect(
       propose(horror, { mode: "kid", families: ["platformer", "horror"] }).out.content,
-    ).toMatch(/kid mode/);
-    const scary = testDesign({ content: { scary: 2, violence: 0 } });
+    ).toMatch(/horror/);
+    const scary = testDesign({
+      content: {
+        scary: 2,
+        violence: 0,
+        jumpScares: 0,
+        cartoonViolence: 0,
+        realisticViolence: 0,
+        blood: 0,
+        darkThemes: 0,
+        language: 0,
+      },
+    });
     expect(propose(scary, { mode: "kid" }).out.content).toMatch(/content/);
   });
 

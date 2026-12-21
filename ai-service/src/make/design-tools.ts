@@ -1,4 +1,5 @@
 /** The questions and design steps' tools (session 14): each records a checked, screened result. */
+import type { Levels } from "@forge/game-lib/content";
 import { z } from "zod";
 import { screenText } from "../safety/filter.ts";
 import type { Mode, ToolDef } from "../types.ts";
@@ -57,6 +58,8 @@ export function questionTools(state: DesignState, mode: Mode): ToolDef[] {
 
 export interface DesignRules {
   readonly mode: Mode;
+  /** Kid mode: the child's levels (Strict when left out). */
+  readonly levels?: Levels;
   readonly families: readonly string[];
   readonly signatures: (family: string) => readonly string[];
   /** Facts the family's bot reports (besides `levels`); an empty list allows any. */
@@ -88,6 +91,7 @@ export function designTools(state: DesignState, rules: DesignRules): ToolDef[] {
         const problems = [
           ...designProblems(d, {
             mode: rules.mode,
+            ...(rules.levels ? { levels: rules.levels } : {}),
             families: rules.families,
             signatures: rules.signatures(d.family),
             levelRange: rules.levelRange,

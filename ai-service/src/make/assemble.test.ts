@@ -92,9 +92,9 @@ describe("assembling a platformer", () => {
     expect(kidProblems(withPicture).join(" ")).toMatch(/image file/);
     const scary = {
       ...bundle,
-      manifest: { ...bundle.manifest, content: { scary: 2, violence: 0 } },
+      manifest: { ...bundle.manifest, content: { ...bundle.manifest.content, scary: 2, violence: 0 } },
     };
-    expect(kidProblems(scary).join(" ")).toMatch(/gentle/);
+    expect(kidProblems(scary).join(" ")).toMatch(/past this child/);
   });
 });
 

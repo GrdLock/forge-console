@@ -5,6 +5,8 @@
  * started it and only that mode can see it. Pictures for the look check are asked of the shell
  * the same way: the poll says what to shoot, and the shell answers with `shots`.
  */
+import { type Levels, lowest, STRICT } from "@forge/game-lib/content";
+import type { Audience } from "../prompts/make.ts";
 import { createHash } from "node:crypto";
 import type { Bundle } from "@forge/game-lib";
 import { AiError, type Cost, type Mode, NO_COST } from "../types.ts";
@@ -73,6 +75,8 @@ interface Job {
   result?: BuildResult;
   error?: { kind: string; message: string; cost: Cost };
   readonly abort: AbortController;
+  /** Kid mode: the child's levels this build is held to (only ever lowered). */
+  audience?: { levels: Levels; band: string };
   /** Files the art check passed that the shell has to hand to the guard. */
   readonly stamps: ArtStamp[];
   /** Pictures a poll has named, by hash. */
@@ -103,8 +107,9 @@ function light(j: Job, bundle: Bundle): LightBundle {
 
 export interface Jobs {
   /** `stamp` tells the guard what the art check passed; left out, the polls carry it. */
-  start(maker: Maker, mode: Mode, start: JobStart, stamp?: StampArt): string;
-  poll(id: string, mode: Mode, after: number): JobPoll;
+  start(maker: Maker, mode: Mode, start: JobStart, stamp?: StampArt, audience?: Audience): string;
+  /** `audience` is the child's levels now: a running job can only be lowered to them. */
+  poll(id: string, mode: Mode, after: number, audience?: Audience): JobPoll;
   /** Part of a picture a poll named, from a place in it. */
   piece(id: string, mode: Mode, hash: string, from: number): { data: string };
   cancel(id: string, mode: Mode): void;
@@ -132,7 +137,7 @@ export function createJobs(options: { now?: () => number; newId?: () => string }
   };
 
   return {
-    start(maker, mode, start, stamp) {
+    start(maker, mode, start, stamp, audience) {
       sweep();
       const id = newId();
       const job: Job = {
@@ -142,6 +147,9 @@ export function createJobs(options: { now?: () => number; newId?: () => string }
         events: [],
         checkpointSent: true,
         abort: new AbortController(),
+        ...(mode === "kid"
+          ? { audience: { levels: audience?.levels ?? STRICT, band: audience?.band ?? "a child" } }
+          : {}),
         pieces: new Map(),
         stamps: [],
       };
@@ -170,6 +178,7 @@ export function createJobs(options: { now?: () => number; newId?: () => string }
           ...(start.others ? { others: start.others } : {}),
           ...(start.request ? { request: start.request } : {}),
           ...(start.hero ? { hero: start.hero } : {}),
+          ...(job.audience ? { audience: job.audience } : {}),
           signal: job.abort.signal,
           snapshotter,
           onEvent: (e) => job.events.push(e),
@@ -204,8 +213,11 @@ export function createJobs(options: { now?: () => number; newId?: () => string }
       return id;
     },
 
-    poll(id, mode, after) {
+    poll(id, mode, after, audience) {
       const j = own(id, mode);
+      // the child's levels can only go down under a running job (the pipeline reads them afresh)
+      if (j.audience && audience && j.state === "running")
+        j.audience.levels = lowest(j.audience.levels, audience.levels);
       const from = Math.max(0, Math.min(after, j.events.length));
       const out: JobPoll = {
         id,

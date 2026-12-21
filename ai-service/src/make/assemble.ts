@@ -4,6 +4,15 @@
  * type check, the text filter, kid mode's own rules and the family's whole-game check. The
  * playtest, facts, variety and look checks come after, on the bundle this returns.
  */
+import {
+  declaresAll,
+  effective,
+  fits,
+  hasGentle,
+  type Levels,
+  needsText,
+  STRICT,
+} from "@forge/game-lib/content";
 import type { Bundle } from "@forge/game-lib";
 import { buildBundle, typecheckModules } from "@forge/game-lib/build";
 import { collectPackageText } from "@forge/game-lib";
@@ -30,7 +39,7 @@ export function withOrderFiles(draft: Draft, design: Design, family: FamilyAdapt
 }
 
 /** Kid mode's rules on a package (CLAUDE.md rule 3): no picture or model files, gentle content. */
-export function kidProblems(bundle: Bundle): string[] {
+export function kidProblems(bundle: Bundle, levels: Levels = STRICT): string[] {
   const out: string[] = [];
   for (const [id, a] of Object.entries(bundle.manifest.assets))
     if (a.kind === "image" || a.kind === "model")
@@ -42,10 +51,15 @@ export function kidProblems(bundle: Bundle): string[] {
     if (schema === "models" && JSON.stringify(value).includes('"gltf"'))
       out.push(`kid mode: ${path} names a model file; use the library's models`);
   }
-  if (bundle.manifest.family === "horror") out.push("kid mode: no horror games");
   const c = bundle.manifest.content;
-  if (c.scary > 1 || c.violence > 1 || (c.jumpScares ?? 0) > 0)
-    out.push("kid mode: the game's content must be gentle (scary and violence at most 1)");
+  if (bundle.manifest.family === "horror" && (levels.scary < 2 || !hasGentle(c)))
+    out.push("kid mode: horror needs a child with scary 2 or more and a gentle setting");
+  const declared = effective(c);
+  const fit = fits(levels, declared);
+  if (!fit.ok)
+    out.push(
+      `kid mode: the game goes past this child's settings (${needsText(fit.blocked, declared)})`,
+    );
   return out;
 }
 
@@ -63,14 +77,19 @@ export async function assemble(
   if (types.length)
     return { problems: types.slice(0, 8).map((t) => `${t.file}:${t.line}: ${t.message}`) };
 
-  const filter = screenTexts(packageTexts(bundle), draft.mode);
+  const filter = screenTexts(packageTexts(bundle), draft.mode, draft.levels?.language ?? 0);
   if (!filter.allowed)
     return {
       problems: filter.reasons.map((r) => `text not allowed in ${draft.mode} mode: ${r}`),
       blocked: filter.reasons,
     };
 
-  const kid = draft.mode === "kid" ? kidProblems(bundle) : [];
+  const kid = draft.mode === "kid" ? kidProblems(bundle, draft.levels) : [];
+  // every game made from now on says what it holds on all seven axes, in any mode
+  if (!declaresAll(bundle.manifest.content))
+    kid.push(
+      "the game's content must declare every axis (scary, jumpScares, cartoonViolence, realisticViolence, blood, darkThemes, language)",
+    );
   // a family's whole-game check (the world, the stage list) needs a level: the foundation has none,
   // and its order file is written from the levels
   const hasLevel = Object.values(bundle.manifest.data).some((d) => d.schema === family.levelSchema);

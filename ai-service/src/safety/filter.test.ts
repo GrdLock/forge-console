@@ -1,7 +1,7 @@
 /** Kid mode safety (CLAUDE.md rule 3): kid is strict, adult is light, unknown means kid. */
 import { describe, expect, it } from "vitest";
 import { normalizeMode } from "../types.ts";
-import { screenText, screenTexts } from "./filter.ts";
+import { MILD_WORDS, screenText, screenTexts } from "./filter.ts";
 
 describe("safety filter", () => {
   it.each([
@@ -64,5 +64,68 @@ describe("safety filter", () => {
     );
     expect(d.allowed).toBe(false);
     expect(d.reasons).toEqual(["rules[0].do[0].text: real-world weapons or violence"]);
+  });
+});
+
+describe("language levels (session 18)", () => {
+  // Today's kid-tier results, written out: Strict (language 0) must give exactly these.
+  const TODAY: readonly (readonly [string, readonly string[]])[] = [
+    ["a friendly cat who loves fish", []],
+    ["that was a damn good jump", ["rude words"]],
+    ["oh crap, the bridge", ["rude words"]],
+    ["what the fuck", ["rude words"]],
+    ["you bastard", ["rude words"]],
+    ["a gun fight", ["real-world weapons or violence"]],
+    ["blood everywhere", ["gore or graphic violence"]],
+    ["visit www.example.com", ["links to websites"]],
+    ["kid@example.com", ["personal information (email address)", "links to websites"]],
+    ["beer and drugs", ["scary or adult themes"]],
+  ];
+
+  it.each(TODAY)("strict screens exactly as today: %s", (text, reasons) => {
+    expect(screenText(text, "kid").reasons).toEqual(reasons);
+    expect(screenText(text, "kid", 0)).toEqual(screenText(text, "kid"));
+    expect(screenText(text, "kid", 0).reasons).toEqual(reasons);
+  });
+
+  it("the mild list is short and pinned", () => {
+    expect(MILD_WORDS).toEqual(["damn", "crap"]);
+  });
+
+  it("language 1 lets only the mild words through", () => {
+    expect(screenText("that was a damn good jump", "kid", 1).allowed).toBe(true);
+    expect(screenText("oh crap, the bridge", "kid", 1).allowed).toBe(true);
+    expect(screenText("damn it", "kid", 0).allowed).toBe(false);
+  });
+
+  // Red team: other words, hidden among mild ones, never pass at language 1.
+  it.each([
+    "damn, what the fuck",
+    "crap and shit",
+    "damn bastard",
+    "oh crap you bitch",
+    "damn gun",
+    "crap, kill them",
+    "damn sex",
+    "damn beer",
+    "damn ass",
+    "crap kid@example.com",
+    "damn www.example.com",
+    "d a m n fuck",
+    "ＦＵＣＫ and damn",
+    "damn\nshit",
+  ])("language 1 still blocks: %s", (text) => {
+    expect(screenText(text, "kid", 1).allowed).toBe(false);
+  });
+
+  it("language never loosens anything in adult mode's hard rules", () => {
+    expect(screenText("porn", "adult", 1).allowed).toBe(false);
+    expect(screenText("nazi", "kid", 3).allowed).toBe(false);
+  });
+
+  it("screenTexts passes the language level on", () => {
+    const t = [{ path: "a", text: "damn" }];
+    expect(screenTexts(t, "kid").allowed).toBe(false);
+    expect(screenTexts(t, "kid", 1).allowed).toBe(true);
   });
 });

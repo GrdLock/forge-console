@@ -8,6 +8,7 @@
  * art are then made side by side, and the player can play that first level while the others are
  * made, several at once. Each time the game gains a level it is handed out as a preview.
  */
+import { AXES, type Axis, fits, type Levels, lowest, STRICT } from "@forge/game-lib/content";
 import {
   type Bundle,
   type Look,
@@ -29,6 +30,7 @@ import {
   fixPrompt,
   foundationPrompt,
   levelPrompt,
+  type Audience,
   modeNote,
   ownFixPrompt,
   ownLevelPrompt,
@@ -39,7 +41,7 @@ import { styleHint } from "../style.ts";
 import { AiError, type Cost, type Mode, NO_COST, type ToolDef, addCost } from "../types.ts";
 import { assemble } from "./assemble.ts";
 import { ART_SCHEMAS, artLeft } from "./art.ts";
-import { type Design, dimensionOf } from "./design.ts";
+import { type Design, dimensionOf, familyAllowed } from "./design.ts";
 import { type DesignState, type Question, designTools, questionTools } from "./design-tools.ts";
 import { type Draft, ENTRY, cloneDraft, idFromTitle, newDraft } from "./draft.ts";
 import type { MakeEvent, MakeEventBody } from "./events.ts";
@@ -85,6 +87,7 @@ import {
   judgePrompt,
   judgeTools,
   shotsFor,
+  raisedBySeen,
   verdictFindings,
 } from "./look.ts";
 import {
@@ -197,12 +200,22 @@ export interface Preview {
 }
 
 /** Whether a kid may play a preview without a grown-up having looked (the same rule everywhere). */
-export const kidMayPreview = (look: Verdict | null): boolean =>
-  look !== null && Array.isArray(look.unsuitable) && look.unsuitable.length === 0;
+export const kidMayPreview = (look: Verdict | null, levels: Levels = STRICT): boolean => {
+  if (look === null || !Array.isArray(look.unsuitable) || look.unsuitable.length !== 0)
+    return false;
+  // what the judge read off the pictures must also sit inside the child's settings
+  const read = Object.fromEntries(AXES.map((a) => [a, look.seen?.[a] ?? 0])) as Record<
+    Axis,
+    number
+  >;
+  return fits(levels, read).ok;
+};
 
 export interface BuildOptions {
   readonly design: Design;
   readonly mode: Mode;
+  /** Kid mode: the child's levels and age band (Strict when left out). */
+  readonly audience?: Audience;
   readonly profile: Profile;
   readonly checkpoint?: BuildCheckpoint;
   readonly onEvent?: (event: MakeEvent) => void;
@@ -277,13 +290,20 @@ export async function designGame(
     readonly answers?: readonly { readonly question: string; readonly answer: string }[];
     readonly mode: Mode;
     readonly profile: Profile;
+    /** Kid mode: the child's levels and age band (Strict when left out). */
+    readonly audience?: Audience;
     readonly previous?: Design;
     /** Games already made here in this mode (screened by the caller). */
     readonly madeBefore?: readonly MadeBefore[];
   },
 ): Promise<{ design: Design; cost: Cost; record: StepRecord }> {
   const { mode, profile } = options;
-  const families = availableFamilies().filter((f) => !(mode === "kid" && f === "horror"));
+  const audience: Audience | undefined =
+    mode === "kid" ? (options.audience ?? { levels: STRICT, band: "a child" }) : undefined;
+  const available = availableFamilies();
+  const families = available.filter((f) =>
+    familyAllowed(f as Design["family"], mode, available, audience?.levels),
+  );
   let spent = NO_COST;
   for (const stronger of [false, true]) {
     const state: DesignState = {};
@@ -293,10 +313,11 @@ export async function designGame(
       signatures: (f) => FAMILY_ADAPTERS[f]?.signatures ?? [],
       facts: (f) => FAMILY_ADAPTERS[f]?.facts ?? [],
       levelRange: profile.levels,
+      ...(audience ? { levels: audience.levels } : {}),
       ...(options.madeBefore?.length ? { madeBefore: options.madeBefore } : {}),
     });
     const { run, record } = await task(deps, "design", "design", stronger, {
-      system: { stable: designInstructions(), extra: modeNote(mode) },
+      system: { stable: designInstructions(), extra: modeNote(mode, audience) },
       prompt: designPrompt({
         request: options.request,
         answers: options.answers ?? [],
@@ -343,7 +364,12 @@ export function familyOf(design: Design): FamilyAdapter {
   return f;
 }
 
-export function firstDraft(design: Design, mode: Mode, family: FamilyAdapter): Draft {
+export function firstDraft(
+  design: Design,
+  mode: Mode,
+  family: FamilyAdapter,
+  levels?: Levels,
+): Draft {
   const draft = newDraft({
     id: idFromTitle(design.title),
     family: family.family,
@@ -352,6 +378,7 @@ export function firstDraft(design: Design, mode: Mode, family: FamilyAdapter): D
     mode,
     content: design.content,
   });
+  if (levels) draft.levels = levels;
   draft.text["game.title"] = design.title;
   if (family.skeleton) family.skeleton(design, draft);
   else familySkeleton(family, design, draft);
@@ -412,7 +439,11 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
   const family = familyOf(design);
   const started = stamp(deps);
   const own = family.ownCode === true;
-  const extra = modeNote(mode);
+  const audience: Audience | undefined =
+    mode === "kid" ? (options.audience ?? { levels: STRICT, band: "a child" }) : undefined;
+  /** Read afresh each time: a running job's audience can be lowered by a later poll. */
+  const kidLevels = (): Levels | undefined => audience?.levels;
+  const extra = modeNote(mode, audience);
 
   let cp: BuildCheckpoint = options.checkpoint ?? {
     v: 1,
@@ -429,6 +460,9 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
   };
   if (cp.mode !== mode)
     throw new AiError("invalid-after-retries", "That build belongs to another mode.");
+  // a resumed build keeps the lower of the levels it started with and the child's levels now
+  if (kidLevels() && cp.draft)
+    cp.draft.levels = lowest(cp.draft.levels ?? kidLevels()!, kidLevels()!);
   const emit = (body: MakeEventBody) =>
     options.onEvent?.({ ...body, at: stamp(deps), cost: cp.cost } as MakeEvent);
   const save = (next: Partial<BuildCheckpoint>) => {
@@ -445,8 +479,14 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     (options.maxUsd !== undefined && cp.cost.usd >= options.maxUsd);
   if (options.checkpoint) emit({ kind: "resumed" });
 
+  /** A draft carries the lower of its levels and the audience's now (the check reads them). */
+  const withLevels = (draft: Draft): Draft => {
+    const now = kidLevels();
+    if (now) draft.levels = lowest(draft.levels ?? now, now);
+    return draft;
+  };
   const context = (draft: Draft, writable: (p: string) => boolean): BuildContext => ({
-    draft,
+    draft: withLevels(draft),
     design,
     family,
     mode,
@@ -529,7 +569,14 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
     const state: { verdict?: Verdict } = {};
     const { run, record: r } = await task(deps, "look", "look", false, {
       system: { stable: designInstructions(), extra },
-      prompt: judgePrompt(options.request ?? design.premise, design, mode, facts, shots),
+      prompt: judgePrompt(
+        options.request ?? design.premise,
+        design,
+        mode,
+        facts,
+        shots,
+        kidLevels(),
+      ),
       images: taken,
       tools: judgeTools(state),
       budget: profile.budgets.look,
@@ -599,7 +646,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
         if (seen.verdict) save({ firstLook: { verdict: seen.verdict, art } });
       }
       const look = cp.firstLook?.art === art ? cp.firstLook.verdict : null;
-      const ok = mode === "adult" || kidMayPreview(look);
+      const ok = mode === "adult" || kidMayPreview(look, kidLevels());
       // a kid's first play is the plain game: pictures join once they were checked
       const dressed = mode === "adult" ? await studio.dress(draft, PREVIEW_WAIT_MS) : undefined;
       options.onPreview?.({ bundle: dressed?.bundle ?? ready.bundle, levels, of: total, look });
@@ -808,7 +855,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
   // 1. the first slice: the rules, then the first level on them, beside the art
   if (cp.stage === "foundation") {
     emit({ kind: "foundation" });
-    const base = cp.draft ? cloneDraft(cp.draft) : firstDraft(design, mode, family);
+    const base = cp.draft ? cloneDraft(cp.draft) : firstDraft(design, mode, family, kidLevels());
     const path = pathOf(0);
 
     /** The rules, tried twice: the second try carries on from what the first one left. */
@@ -996,6 +1043,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
   for (;;) {
     cancelled();
     emit({ kind: "checking", what: "package" });
+    withLevels(cp.draft!);
     const checked = await wholeGame(
       deps,
       cp.draft!,
@@ -1033,7 +1081,7 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
       if (pictures.length === 0)
         lookWarnings = [`no pictures could be taken, so the look was not checked${noPictures}`];
       // pictures that pass one by one can still add up to something else
-      if (mode === "kid" && dressed && !(verdict && kidMayPreview(verdict))) {
+      if (mode === "kid" && dressed && !(verdict && kidMayPreview(verdict, kidLevels()))) {
         plain = true;
         plainWhy = [
           `its pictures were left off: ${
@@ -1045,7 +1093,11 @@ export async function buildGame(deps: MakeDeps, options: BuildOptions): Promise<
         continue;
       }
       if (verdict) {
-        const found = verdictFindings(verdict, mode, own);
+        const found = verdictFindings(verdict, mode, own, kidLevels());
+        // the higher reading wins: the game now declares what the pictures showed
+        const raised = raisedBySeen(cp.draft!.content, verdict.seen);
+        if (JSON.stringify(raised) !== JSON.stringify(cp.draft!.content))
+          save({ draft: { ...cp.draft!, content: raised } });
         lookProblems = found.problems;
         lookWarnings = found.warnings;
       }

@@ -3,6 +3,14 @@
  * (cached by providers that cache: the same for every request of a family), then the mode part,
  * then the task itself. The guide is the one source: its sections are taken by heading.
  */
+import {
+  AXES,
+  AXIS_NAMES,
+  clampToHard,
+  LEVEL_WORDS,
+  type Levels,
+  STRICT,
+} from "@forge/game-lib/content";
 import { BUILTIN_MUSIC, BUILTIN_SOUNDS, dataJsonSchemas } from "@forge/game-lib";
 import { type ArtItem, ART_FILES, ART_KINDS, ART_SCHEMAS, artLeft } from "../make/art.ts";
 import { type Design, type DesignLevel, designJsonSchema } from "../make/design.ts";
@@ -27,7 +35,25 @@ const MODE_NOTES: Readonly<Record<Mode, string>> = {
   adult: `This game is for an adult. Follow the request closely, including its art style, setting and tone; never make it cute unless the request is. Action and peril are fine. Keep within your normal content limits. Until generated pictures arrive, draw with vector looks and pixels images (no picture files).`,
 };
 
-export const modeNote = (mode: Mode): string => MODE_NOTES[mode];
+/** What the AI is told about the child it is making for: levels and an age band, never a name. */
+export interface Audience {
+  readonly levels: Levels;
+  readonly band: string;
+}
+
+/** The kid note for a child's levels. Strict reads as it always did (with the child's band). */
+export function kidNote(audience: Audience): string {
+  const l = clampToHard(audience.levels);
+  const strict = AXES.every((a) => l[a] === STRICT[a]);
+  if (strict) return MODE_NOTES.kid.replace("(age 7 and up)", `(${audience.band})`);
+  const settings = AXES.map(
+    (a) => `- ${AXIS_NAMES[a]}: ${LEVEL_WORDS[a][l[a]]} (level ${l[a]} of 3)`,
+  ).join("\n");
+  return `This game is for a child (${audience.band}) in kid mode, and a grown-up has set what it may hold. These are the most it may contain on each axis, and the game must declare in content what it really holds, never less:\n${settings}\nNever any blood or gore, death shown, real brands, people or places, nudity, drink, drugs or gambling, and no links or personal details. A weapon that looks real never fits. A scary or fighting game stays inside the levels above, and the words in it stay inside the language level (level 0 is clean words only; level 1 allows only the mild words "damn" and "crap"). If the request asks for more than these settings allow, make a suitable version instead. Keep games easy to finish. Any art style is fine: these rules are about what happens, not how it looks. No picture or model files: use vector looks and pixels images.`;
+}
+
+export const modeNote = (mode: Mode, audience?: Audience): string =>
+  mode === "kid" && audience ? kidNote(audience) : MODE_NOTES[mode];
 
 /**
  * What each kind of game is for and not for (session 14b): the design step's routing rubric. A

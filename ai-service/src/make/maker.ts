@@ -4,6 +4,7 @@
  * `createMaker` gives the steps the shell and the CLI call: questions, design (and the plan from
  * it) and build.
  */
+import type { Audience } from "../prompts/make.ts";
 import type { KeySource } from "../keys.ts";
 import type { RunRequest, Runner } from "../loop/runner.ts";
 import { type ProviderChoice, createRunner } from "../providers/index.ts";
@@ -41,6 +42,8 @@ export interface MakerConfig {
   readonly main: ProviderChoice;
   readonly fallback?: ProviderChoice;
   readonly keys: KeySource;
+  /** Kid mode: the active child's levels and age band, fresh from the guard (Strict when left out). */
+  readonly audience?: Audience;
   /** One model for every step (`--model`); otherwise the profile picks per step. */
   readonly model?: string;
   readonly playtester?: Playtester;
@@ -111,6 +114,8 @@ export interface Maker {
       /** The player's own drawing, to be the hero. */
       readonly hero?: Hero;
       readonly maxUsd?: number;
+      /** A job's own audience (lowered by later polls); otherwise the config's. */
+      readonly audience?: Audience;
     },
   ): Promise<BuildResult>;
   /**
@@ -217,6 +222,7 @@ export function createMaker(config: MakerConfig): Maker {
         request,
         mode,
         profile,
+        ...(config.audience ? { audience: config.audience } : {}),
         ...(options.answers ? { answers: options.answers } : {}),
         ...(options.previous ? { previous: options.previous } : {}),
         ...(before.length ? { madeBefore: before } : {}),
@@ -238,6 +244,9 @@ export function createMaker(config: MakerConfig): Maker {
         design,
         mode,
         profile,
+        ...((options.audience ?? config.audience)
+          ? { audience: (options.audience ?? config.audience)! }
+          : {}),
         ...(options.checkpoint ? { checkpoint: options.checkpoint } : {}),
         ...(options.onEvent ? { onEvent: options.onEvent } : {}),
         ...(options.onCheckpoint ? { onCheckpoint: options.onCheckpoint } : {}),

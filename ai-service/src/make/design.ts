@@ -3,6 +3,15 @@
  * plan every later step follows. It is designed from the request, with no reference game in
  * view, and it always names an art style (cartoon is one choice, never the default).
  */
+import {
+  AXES,
+  clampToHard,
+  declaredOf,
+  fits,
+  type Levels,
+  needsText,
+  STRICT,
+} from "@forge/game-lib/content";
 import { BUILTIN_MUSIC, BUTTONS, FONT_NAMES, GOALS, MOODS, SURFACE_KINDS } from "@forge/game-lib";
 import { z } from "zod";
 import { PLAN_STYLES } from "../style.ts";
@@ -186,7 +195,14 @@ export const designSchema = z
     content: z
       .object({
         scary: z.number().int().min(0).max(3),
+        /** The stronger of the two fighting axes (kept for older readers). */
         violence: z.number().int().min(0).max(3),
+        jumpScares: z.number().int().min(0).max(3),
+        cartoonViolence: z.number().int().min(0).max(3),
+        realisticViolence: z.number().int().min(0).max(3),
+        blood: z.number().int().min(0).max(3),
+        darkThemes: z.number().int().min(0).max(3),
+        language: z.number().int().min(0).max(3),
       })
       .strict(),
     /** What the request implies the game has, in the family's fact names, for the facts check. */
@@ -228,11 +244,22 @@ const DIMENSION: Readonly<Record<Exclude<DesignFamily, "custom">, "2d" | "3d">> 
 export const dimensionOf = (design: Design): "2d" | "3d" =>
   design.family === "custom" ? (design.custom?.dimension ?? "2d") : DIMENSION[design.family];
 
-/** Families a mode may make: no horror in kid mode (until session 18's content settings). */
-export function familyAllowed(family: DesignFamily, mode: Mode, available: readonly string[]) {
+/**
+ * Families a mode may make. In kid mode horror needs a child who has been given scary 2 or more
+ * (session 18); the horror family always writes the game's gentle setting, which kid mode plays.
+ */
+export function familyAllowed(
+  family: DesignFamily,
+  mode: Mode,
+  available: readonly string[],
+  levels: Levels = STRICT,
+) {
   if (!available.includes(family)) return false;
-  return !(mode === "kid" && family === "horror");
+  return !(mode === "kid" && family === "horror" && levels.scary < 2);
 }
+
+/** The levels a design declares, read as the shell reads a manifest. */
+export const declaredBy = (design: Design): Levels => declaredOf(design.content);
 
 /**
  * Rules a schema can't say: returns plain problems for the model to fix (empty when fine).
@@ -245,16 +272,18 @@ export function designProblems(
     readonly families: readonly string[];
     readonly signatures: readonly string[];
     readonly levelRange: readonly [number, number];
+    /** Kid mode: the child's levels; a design may not go past them (default: Strict). */
+    readonly levels?: Levels;
     /** Games already made here: a design that repeats one is sent back (session 16). */
     readonly madeBefore?: readonly MadeBefore[];
   },
 ): string[] {
   const out: string[] = [];
   const custom = design.family === "custom";
-  if (!familyAllowed(design.family, options.mode, options.families))
+  if (!familyAllowed(design.family, options.mode, options.families, options.levels))
     out.push(
       options.mode === "kid" && design.family === "horror"
-        ? "horror games can't be made in kid mode; pick another kind of game"
+        ? "horror games can't be made for this child; pick another kind of game"
         : `the family "${design.family}" can't be made yet; pick one of ${options.families.join(", ")}`,
     );
   const [min, max] = options.levelRange;
@@ -290,8 +319,14 @@ export function designProblems(
     out.push("a 2D game needs style.look2d (outline, highlight, eye, fx)");
   if (design.style.style === "pixel" && !is3d && !design.style.look2d?.pixel)
     out.push("a pixel-art 2D game needs style.look2d.pixel (2 to 6)");
-  if (options.mode === "kid" && (design.content.scary > 1 || design.content.violence > 1))
-    out.push("kid mode: content.scary and content.violence must be 0 or 1");
+  if (options.mode === "kid") {
+    const declared = declaredBy(design);
+    const fit = fits(options.levels ?? STRICT, declared);
+    if (!fit.ok)
+      out.push(
+        `kid mode: this child's settings don't allow content.${fit.blocked.join(", content.")} as high as ${needsText(fit.blocked, declared)}; the child's limits are ${AXES.map((a) => `${a} ${clampToHard(options.levels ?? STRICT)[a]}`).join(", ")}. Lower them and change the game to match`,
+      );
+  }
   return out;
 }
 

@@ -92,6 +92,7 @@ export interface ShellOptions {
     fallback?: ProviderChoice;
     keys: KeySource;
     kidDrawings: boolean;
+    kidLevels: { levels: Record<string, number>; band: string };
   }) => RemoteMaker;
   readonly maker?: RemoteMaker;
   /** Pictures of a made game for the look check (a hidden window); without it there are none. */
@@ -493,6 +494,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       ...(access.fallback ? { fallback: { id: access.fallback } } : {}),
       keys: keySourceOf(access.keys),
       kidDrawings: access.kidDrawings,
+      kidLevels: access.kidLevels,
     });
   }
 

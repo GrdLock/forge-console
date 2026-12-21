@@ -11,7 +11,16 @@ const draft = () => {
     dimension: "2d",
     library: family.library,
     mode: "adult",
-    content: { scary: 0, violence: 0 },
+    content: {
+      scary: 0,
+      violence: 0,
+      jumpScares: 0,
+      cartoonViolence: 0,
+      realisticViolence: 0,
+      blood: 0,
+      darkThemes: 0,
+      language: 0,
+    },
   });
   d.sources["src/main.ts"] = 'export default defineAdventure({ hero: "fox" });';
   return d;

@@ -13,7 +13,16 @@ const draft = () => {
     dimension: "3d",
     library: horrorFamily.library,
     mode: "adult",
-    content: { scary: 2, violence: 0 },
+    content: {
+      scary: 2,
+      violence: 0,
+      jumpScares: 0,
+      cartoonViolence: 0,
+      realisticViolence: 0,
+      blood: 0,
+      darkThemes: 0,
+      language: 0,
+    },
   });
   const story = JSON.parse(
     readFileSync(join(import.meta.dirname, "../../../../games/wexley/data/story.json"), "utf8"),

@@ -62,7 +62,16 @@ export function testDesign(over: Partial<Design> = {}): Design {
     finale: "The bell rings again.",
     secret: "A hidden room behind the clock.",
     music: ["forest-walk"],
-    content: { scary: 0, violence: 0 },
+    content: {
+      scary: 0,
+      violence: 0,
+      jumpScares: 0,
+      cartoonViolence: 0,
+      realisticViolence: 0,
+      blood: 0,
+      darkThemes: 0,
+      language: 0,
+    },
     expect: [],
     ...over,
   };

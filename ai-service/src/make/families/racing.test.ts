@@ -16,7 +16,16 @@ const draftWith = (n: number) => {
     dimension: "3d",
     library: racing.library,
     mode: "adult",
-    content: { scary: 0, violence: 0 },
+    content: {
+      scary: 0,
+      violence: 0,
+      jumpScares: 0,
+      cartoonViolence: 0,
+      realisticViolence: 0,
+      blood: 0,
+      darkThemes: 0,
+      language: 0,
+    },
   });
   for (let i = 0; i < n; i++)
     d.files[racing.levelPath(i, `t${i}`)] = { schema: "racing.track", value: {} };

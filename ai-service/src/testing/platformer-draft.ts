@@ -41,7 +41,16 @@ export function foundationDraft(mode: Mode = "adult"): Draft {
     dimension: "2d",
     library: "1.3",
     mode,
-    content: { scary: 0, violence: 0 },
+    content: {
+      scary: 0,
+      violence: 0,
+      jumpScares: 0,
+      cartoonViolence: 0,
+      realisticViolence: 0,
+      blood: 0,
+      darkThemes: 0,
+      language: 0,
+    },
   });
   draft.text = {
     "game.title": "Tower Knight",

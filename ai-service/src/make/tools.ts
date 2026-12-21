@@ -250,7 +250,7 @@ export function buildTools(ctx: BuildContext): ToolDef[] {
           refused.push(`"${key}" is not a valid key (lower case, digits, . _ -)`);
           continue;
         }
-        const screened = screenText(value, ctx.mode);
+        const screened = screenText(value, ctx.mode, ctx.draft.levels?.language ?? 0);
         if (!screened.allowed) {
           refused.push(`${key}: not allowed in ${ctx.mode} mode (${screened.reasons.join(", ")})`);
           ctx.blocked = [...(ctx.blocked ?? []), ...screened.reasons];
