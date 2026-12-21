@@ -40,6 +40,16 @@ async function storePackage(t: Setup, madeIn: "adult" | "kid", bundle: unknown, 
 }
 
 describe("built-in games and kid mode", () => {
+  it("titles a built-in and a stored package with the manifest's own title, not its id", async () => {
+    const t = await setup();
+    const tiny = (await list(t)).find((g: { id: string }) => g.id === t.id);
+    expect(tiny?.title).toBe("Tiny");
+    const lib = createLibrary(t.platform.stores, t.platform.clock);
+    const made = await lib.createPackage("adult", t.bundle);
+    expect(made.title).toBe("Tiny");
+    expect(made.title).not.toBe("Game");
+  });
+
   it("lists a built-in game for an adult, as a read-only package", async () => {
     const t = await setup();
     const g = (await list(t)).find((x) => x.id === t.id)!;

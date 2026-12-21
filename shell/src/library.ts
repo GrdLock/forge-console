@@ -118,7 +118,7 @@ export function createLibrary(
         out.push({
           kind: "package",
           id: BUILTIN_PREFIX + b.manifest.id,
-          title: b.text[b.manifest.title] ?? b.manifest.id,
+          title: b.text[b.manifest.title] ?? (b.manifest.title || b.manifest.id),
           madeIn: "adult",
           createdAt: 0,
           updatedAt: 0,
@@ -265,7 +265,9 @@ export function createLibrary(
       if (!checked.ok) throw new ShellError("invalid", "That game package is not valid.");
       if (madeIn === "kid" && !(await kidMayCarry(checked.bundle, covers)))
         throw new ShellError("invalid", "Pictures in a kid-made game need the art check.");
-      const title = checked.bundle.text[checked.bundle.manifest.title] ?? "Game";
+      const title =
+        checked.bundle.text[checked.bundle.manifest.title] ??
+        (checked.bundle.manifest.title || "Game");
       const id = `${slug(title) || "game"}-${crypto.randomUUID().slice(0, 8)}`;
       const now = clock.now();
       const stored: Stored = {

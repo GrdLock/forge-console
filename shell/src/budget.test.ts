@@ -1,7 +1,7 @@
 /** Session 17: the month's AI limit, what builds cost, and what a kid may and may not see of it. */
 import { estimateBuild, roughMinutes } from "@forge/ai-service/estimate";
 import type { JobPollData, RemoteMaker } from "@forge/ai-service/remote";
-import { tinyBundle } from "@forge/game-lib/testing";
+import { tinyBundle, tinyFolder } from "@forge/game-lib/testing";
 import { memoryPlatform } from "@forge/platform";
 import { describe, expect, it } from "vitest";
 import { addSpend, loadSpend, monthOf } from "./adult-data.ts";
@@ -9,7 +9,11 @@ import { createShell } from "./shell.ts";
 
 /** A maker whose jobs end on the second poll, reporting what they cost. */
 async function costlyMaker(usd: number, family = "platformer") {
-  const bundle = await tinyBundle();
+  const base = tinyFolder();
+  const bundle = await tinyBundle({
+    manifest: { ...base.manifest, title: "Tower Knight" },
+    text: { ...base.text, "game.title": "Tower Knight" },
+  });
   const started: { mode: unknown; profile?: string; maxUsd?: number }[] = [];
   let polls = 0;
   const maker: RemoteMaker = {
@@ -174,6 +178,16 @@ describe("the month's AI limit (adult)", () => {
     expect(started.build.minutes).toBe(std.minutes);
     const listed = await t.ok("make.builds", {});
     expect(listed.builds[0]!.minutes).toBe(std.minutes);
+  });
+
+  it("lists a finished game under the title the plan promised, not an id or a placeholder", async () => {
+    const f = await costlyMaker(3);
+    const t = await shellWith(f.maker);
+    const plan = await designFor(t);
+    await t.ok("make.start", { designId: plan.designId });
+    await t.shell.buildsIdle();
+    const titles = (await t.ok("games.list", {})).games.map((g: { title: string }) => g.title);
+    expect(titles).toContain("Tower Knight");
   });
 
   it("counts what a build cost against the month, and leaves less for the next", async () => {

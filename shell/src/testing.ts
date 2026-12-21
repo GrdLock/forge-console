@@ -2,7 +2,7 @@
 import type { AiService } from "@forge/ai-service";
 import type { JobPollData, RemoteMaker } from "@forge/ai-service/remote";
 import { sha256Hex } from "@forge/game-lib";
-import { tinyBundle } from "@forge/game-lib/testing";
+import { tinyBundle, tinyFolder } from "@forge/game-lib/testing";
 import type { RomCatalog, RomEntry } from "@forge/emulator";
 import { type Recipe, SAMPLES, validateRecipe } from "@forge/game-kit";
 import { type MemoryPlatform, memoryPlatform } from "@forge/platform";
@@ -13,6 +13,15 @@ import { createGuardServer } from "./guard/server.ts";
 import type { AiAccess } from "./guard/types.ts";
 import type { DataOf, RequestOf, RequestType, Response } from "./protocol.ts";
 import { type Shell, type ShellOptions, createShell } from "./shell.ts";
+
+/** The canned build's game: the tiny package, carrying the design's own title. */
+const madeBundle = () => {
+  const base = tinyFolder();
+  return tinyBundle({
+    manifest: { ...base.manifest, title: "Cloud Hopper" },
+    text: { ...base.text, "game.title": "Cloud Hopper" },
+  });
+};
 
 export function sampleRecipe(name = "cat-cloud-jump"): Recipe {
   const v = validateRecipe(SAMPLES[name]);
@@ -125,7 +134,7 @@ export function fakeMaker(): RemoteMaker {
         ...(events.some((e) => e.kind === "level-ready")
           ? {
               preview: {
-                bundle: await tinyBundle(),
+                bundle: await madeBundle(),
                 levels: ["one", "two"].slice(0, upTo >= 5 ? 2 : 1),
                 of: 2,
                 look: { matchesRequest: "yes", unsuitable: [] },
@@ -135,7 +144,7 @@ export function fakeMaker(): RemoteMaker {
         ...(done
           ? {
               result: {
-                bundle: await tinyBundle(),
+                bundle: await madeBundle(),
                 report: { look: { matchesRequest: "yes" }, cost: { usd: 3.12 } },
               },
             }
