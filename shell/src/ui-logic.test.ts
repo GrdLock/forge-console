@@ -281,7 +281,9 @@ describe("makingProgress", () => {
     expect(left(0)).toBe("About 10 minutes left");
     expect(left(9 * 60000 + 20000)).toBe("About a minute left");
     expect(left(11 * 60000)).toBe("Taking a little longer than usual");
-    expect(makingProgress({ ...base, minutes: undefined, phase: "foundation" }, 0).left).toBe("");
+    expect(makingProgress({ state: "running", startedAt: 0, phase: "foundation" }, 0).left).toBe(
+      "",
+    );
   });
   it("copes with a build that has no level names (counts the preview's levels)", () => {
     const p = makingProgress(
