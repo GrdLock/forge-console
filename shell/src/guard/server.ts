@@ -60,6 +60,10 @@ export const GUARD_ACCESS: Record<GuardRequestType, readonly Role[]> = {
   "accounts.setChoice": ["adult"],
   "accounts.setOllamaHost": ["adult"],
   "ai.access": ["ai"],
+  "home.view": ["adult"],
+  "home.arm": ["adult"],
+  "home.forget": ["adult"],
+  "home.save": ["ai"],
   "art.stamp": ["ai"],
   "art.allow": ["adult"],
   "art.covers": ["adult", "kid"],
@@ -291,6 +295,19 @@ export function createGuardServer(guard: Guard, hooks: GuardServerHooks): GuardS
     },
 
     "ai.access": () => guard.aiAccess(),
+    "home.view": async () => ({ paired: await guard.home.view() }),
+    async "home.arm"() {
+      await guard.home.arm();
+      return {};
+    },
+    async "home.forget"() {
+      await guard.home.forget();
+      return {};
+    },
+    async "home.save"(_role, req) {
+      await guard.home.save(req.pairing);
+      return {};
+    },
   };
 
   const isType = (t: string): t is GuardRequestType => Object.hasOwn(GUARD_ACCESS, t);

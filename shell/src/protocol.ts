@@ -181,6 +181,16 @@ export interface Settings {
   readonly sharing: SharingPolicy;
   /** Kids' drawings may be sent to the AI provider, to be checked and drawn again. */
   readonly kidDrawingsToAi: boolean;
+  /** Where games are made (session 19): the cloud, the home PC, and whether kids may use the PC. */
+  readonly route: RouteSetting;
+}
+
+/** Which tiers an adult allows. All on by default; kids follow the home PC unless turned off. */
+export interface RouteSetting {
+  readonly cloud: boolean;
+  readonly home: boolean;
+  /** "Kids may make games on the home PC". */
+  readonly kidsHomePc: boolean;
 }
 
 export interface AccountsView {
@@ -307,7 +317,7 @@ export interface Protocol {
    */
   "make.start": [
     { designId: string; drawingId?: string; how?: HeroWay; profile?: string; anyway?: boolean },
-    { build: BuildView },
+    { build: BuildView; where?: "cloud" | "home" },
   ];
   /** This mode's builds, with their stage lines. */
   "make.builds": [Empty, { builds: BuildView[] }];
@@ -350,7 +360,7 @@ export interface Protocol {
   "settings.get": [Empty, Settings];
   /** For an adult: the profile, the month's limit and what builds cost so far this month. */
   "budget.get": [Empty, BuildBudget];
-  "settings.set": [Partial<Settings>, Settings];
+  "settings.set": [Partial<Omit<Settings, "route">> & { route?: Partial<RouteSetting> }, Settings];
   "approvals.get": [{ kind: ApprovalKind; childId?: string }, { ids: string[] }];
   "approvals.set": [
     { kind: ApprovalKind; id: string; approved: boolean; childId?: string },
@@ -362,6 +372,35 @@ export interface Protocol {
   "accounts.clearKey": [{ provider: KeyProvider }, AccountsView];
   "accounts.setChoice": [{ main: ProviderName; fallback: ProviderName | null }, AccountsView];
   "accounts.setOllamaHost": [{ host: string }, AccountsView];
+  /**
+   * The home PC (session 19), all adult only: what is paired, the route setting, and what each
+   * tier can do now. Kid mode never sees the PC, its address, the route or money.
+   */
+  "home.get": [Empty, HomeView];
+  /** Looks for Forge Home helpers on the network (one broadcast). */
+  "home.find": [Empty, { found: { id: string; name: string; address: string; port: number }[] }];
+  /** Pairs with the code the PC shows. */
+  "home.pair": [{ address: string; port?: number; code: string }, HomeView];
+  "home.forget": [Empty, HomeView];
+  /** An adult moves a waiting build (theirs or a child's) to the other tier. */
+  "make.retier": [{ id: string; tier: "cloud" | "home" }, { build: BuildView }];
+}
+
+/** The home PC as an adult's launcher sees it: never the token or the certificate. */
+export interface HomeView {
+  readonly paired: {
+    readonly name: string;
+    readonly address: string;
+    readonly pairedAt: number;
+  } | null;
+  readonly route: RouteSetting;
+  /** What can make a game right now. */
+  readonly now: {
+    readonly cloud: boolean;
+    /** none, ready, busy, no-model, starting, no-ollama, away, refused, off. */
+    readonly home: string;
+    readonly model?: string;
+  };
 }
 
 export type RequestType = keyof Protocol;

@@ -32,8 +32,16 @@ function serveSockets(): void {
     const answer = (await guard.send({ type: "art.stamp", stamp })) as { ok?: unknown };
     if (answer?.ok !== true) throw new Error("the guard refused");
   };
+  // a new or moved home PC pairing, likewise: its token never passes through a session
+  const saveHome = async (pairing: unknown): Promise<void> => {
+    const answer = (await guard.send({ type: "home.save", pairing })) as { ok?: unknown };
+    if (answer?.ok !== true) throw new Error("the guard refused");
+  };
   for (const mode of MODES)
-    serveChannel(serverOnFd(fds[mode]), serveAi(fixedResolver(mode, access), { status, stampArt }));
+    serveChannel(
+      serverOnFd(fds[mode]),
+      serveAi(fixedResolver(mode, access), { status, stampArt, saveHome }),
+    );
   log("ready");
 }
 

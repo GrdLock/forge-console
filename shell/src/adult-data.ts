@@ -13,6 +13,7 @@ import {
   MAX_GAMES_PER_MONTH,
   MAX_MONTHLY_CAP_USD,
   type HistoryEntry,
+  type RouteSetting,
   type Settings,
   type SharingPolicy,
 } from "./protocol.ts";
@@ -25,7 +26,14 @@ export const DEFAULT_SETTINGS: Settings = {
   gamesPerMonth: 5,
   sharing: "off",
   kidDrawingsToAi: false,
+  route: { cloud: true, home: true, kidsHomePc: true },
 };
+
+/** A route setting; anything missing or odd is on (the adult turns tiers off, not on). */
+export function routeOf(raw: unknown): RouteSetting {
+  const r = isRecord(raw) ? raw : {};
+  return { cloud: r.cloud !== false, home: r.home !== false, kidsHomePc: r.kidsHomePc !== false };
+}
 
 const SHARING: readonly SharingPolicy[] = ["off", "approved-devices"];
 
@@ -48,6 +56,7 @@ export function sanitizeSettings(raw: unknown): Settings {
       ? (raw.sharing as SharingPolicy)
       : DEFAULT_SETTINGS.sharing,
     kidDrawingsToAi: raw.kidDrawingsToAi === true,
+    route: routeOf(raw.route),
   };
 }
 
@@ -85,7 +94,20 @@ export function checkSettings(raw: unknown): Settings {
     gamesPerMonth: games,
     sharing: raw.sharing as SharingPolicy,
     kidDrawingsToAi: d,
+    route: checkRoute(raw.route),
   };
+}
+
+function checkRoute(raw: unknown): RouteSetting {
+  if (raw === undefined) return DEFAULT_SETTINGS.route;
+  if (
+    !isRecord(raw) ||
+    typeof raw.cloud !== "boolean" ||
+    typeof raw.home !== "boolean" ||
+    typeof raw.kidsHomePc !== "boolean"
+  )
+    throw new ShellError("invalid", "Each way of making games is on or off.");
+  return { cloud: raw.cloud, home: raw.home, kidsHomePc: raw.kidsHomePc };
 }
 
 const SPEND_KEY = "spend";

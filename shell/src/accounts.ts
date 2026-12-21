@@ -3,9 +3,13 @@
  * Keys are encrypted at rest with AES-256-GCM under the platform secret, held in memory only
  * after unlock, and handed out only through the KeySource given to the AI service. They are
  * never part of any response (the launcher sees only "key saved").
+ *
+ * The paired home PC (session 19) is kept the same way: its token is a key like the others, and
+ * the launcher sees only the PC's name, address and when it was paired.
  */
 import type { KeySource } from "@forge/ai-service";
 import type { KeyValueStore, Platform } from "@forge/platform";
+import { type Pairing, type PairingView, parsePairing, viewPairing } from "@forge/home-link";
 import { ShellError, isRecord, parseJson } from "./errors.ts";
 import {
   type AccountsView,
@@ -17,6 +21,7 @@ import {
 
 const KEYS = "keys";
 const CHOICE = "accounts";
+const HOME = "home";
 const MAX_KEY = 400;
 
 const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
@@ -47,6 +52,11 @@ export interface Accounts {
   clearKey(provider: string): Promise<void>;
   setChoice(main: string, fallback: string | null): Promise<void>;
   setOllamaHost(host: string): Promise<void>;
+  /** The paired home PC as the launcher may see it, or null. */
+  homeView(): PairingView | null;
+  /** Keeps a pairing (checked; anything that isn't one is refused). */
+  saveHome(pairing: unknown): Promise<void>;
+  forgetHome(): Promise<void>;
   /** For the AI service. Reads the live in-memory keys. */
   keySource(): KeySource;
   /** Text with any saved key removed, for error messages. */
@@ -56,6 +66,7 @@ export interface Accounts {
 export function createAccounts(store: KeyValueStore, platform: Pick<Platform, "secret">): Accounts {
   let keys: Partial<Record<KeyProvider, string>> = {};
   let choice: Choice = { ...DEFAULT_CHOICE };
+  let home: Pairing | undefined;
 
   const cryptoKey = async () =>
     crypto.subtle.importKey("raw", (await platform.secret()) as BufferSource, "AES-GCM", false, [
@@ -63,35 +74,44 @@ export function createAccounts(store: KeyValueStore, platform: Pick<Platform, "s
       "decrypt",
     ]);
 
-  async function persistKeys(): Promise<void> {
+  async function seal(key: string, value: unknown): Promise<void> {
     const iv = crypto.getRandomValues(new Uint8Array(12));
-    const plain = new TextEncoder().encode(JSON.stringify(keys));
+    const plain = new TextEncoder().encode(JSON.stringify(value));
     const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await cryptoKey(), plain);
-    await store.set(KEYS, JSON.stringify({ v: 1, iv: b64(iv), data: b64(new Uint8Array(sealed)) }));
+    await store.set(key, JSON.stringify({ v: 1, iv: b64(iv), data: b64(new Uint8Array(sealed)) }));
   }
 
-  const persistChoice = () => store.set(CHOICE, JSON.stringify(choice));
-
-  async function loadKeys(): Promise<Partial<Record<KeyProvider, string>>> {
-    const raw = parseJson(await store.get(KEYS));
-    if (!isRecord(raw) || typeof raw.iv !== "string" || typeof raw.data !== "string") return {};
+  /** What was sealed under `key`, or undefined when it can't be read (never a crash). */
+  async function unseal(key: string): Promise<unknown> {
+    const raw = parseJson(await store.get(key));
+    if (!isRecord(raw) || typeof raw.iv !== "string" || typeof raw.data !== "string")
+      return undefined;
     try {
       const plain = await crypto.subtle.decrypt(
         { name: "AES-GCM", iv: unb64(raw.iv) as BufferSource },
         await cryptoKey(),
         unb64(raw.data) as BufferSource,
       );
-      const parsed = JSON.parse(new TextDecoder().decode(plain)) as unknown;
-      const out: Partial<Record<KeyProvider, string>> = {};
-      if (isRecord(parsed))
-        for (const p of KEY_PROVIDERS) {
-          const v = parsed[p];
-          if (typeof v === "string" && v) out[p] = v;
-        }
-      return out;
+      return JSON.parse(new TextDecoder().decode(plain)) as unknown;
     } catch {
-      return {}; // Wrong secret or damaged data: no keys, never a crash.
+      return undefined;
     }
+  }
+
+  const persistKeys = () => seal(KEYS, keys);
+
+  const persistChoice = () => store.set(CHOICE, JSON.stringify(choice));
+
+  async function loadKeys(): Promise<Partial<Record<KeyProvider, string>>> {
+    // a wrong secret or damaged data is no keys
+    const parsed = await unseal(KEYS);
+    const out: Partial<Record<KeyProvider, string>> = {};
+    if (isRecord(parsed))
+      for (const p of KEY_PROVIDERS) {
+        const v = parsed[p];
+        if (typeof v === "string" && v) out[p] = v;
+      }
+    return out;
   }
 
   function loadChoice(raw: unknown): Choice {
@@ -109,6 +129,18 @@ export function createAccounts(store: KeyValueStore, platform: Pick<Platform, "s
     async unlock() {
       keys = await loadKeys();
       choice = loadChoice(parseJson(await store.get(CHOICE)));
+      home = parsePairing(await unseal(HOME)) ?? undefined;
+    },
+    homeView: () => (home ? viewPairing(home) : null),
+    async saveHome(pairing) {
+      const p = parsePairing(pairing);
+      if (!p) throw new ShellError("invalid", "That isn't a pairing.");
+      home = p;
+      await seal(HOME, p);
+    },
+    async forgetHome() {
+      home = undefined;
+      await store.delete(HOME);
     },
     choice: () => ({ ...choice }),
     view: () => ({
@@ -154,10 +186,12 @@ export function createAccounts(store: KeyValueStore, platform: Pick<Platform, "s
       openai: () => keyFor("openai"),
       xai: () => keyFor("xai"),
       ollamaHost: () => (choice.ollamaHost ? choice.ollamaHost : undefined),
+      home: () => home,
     }),
     scrub(text) {
       let out = text;
-      for (const k of Object.values(keys)) if (k) out = out.split(k).join("[key]");
+      for (const k of [...Object.values(keys), home?.token])
+        if (k) out = out.split(k).join("[key]");
       return out;
     },
   };

@@ -19,7 +19,7 @@ import { fileStore } from "@forge/platform/node";
 import { createServer } from "vite";
 import { createShell } from "../src/shell.ts";
 import { readBuiltinCovers } from "../src/builtin-covers.ts";
-import { accessDataOf, remoteMaker } from "@forge/ai-service/remote";
+import { accessDataOf, remoteHome, remoteMaker } from "@forge/ai-service/remote";
 import { serveAi, trustedResolver } from "@forge/ai-service/remote/server";
 import { fakeAi, fakeMaker } from "../src/testing.ts";
 
@@ -83,6 +83,8 @@ const shell = await createShell({
           const server = serveAi(trustedResolver());
           return remoteMaker(server, () => ({ access: accessDataOf(config) }));
         },
+        createHome: (config: Parameters<typeof accessDataOf>[0]) =>
+          remoteHome(serveAi(trustedResolver()), () => ({ access: accessDataOf(config) })),
       }
     : { maker: fakeMaker(), buildWait: () => new Promise<void>((r) => setTimeout(r, 1500)) }),
 });

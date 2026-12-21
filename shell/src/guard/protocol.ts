@@ -20,6 +20,7 @@ import type {
 } from "../protocol.ts";
 import type { ArtStamp } from "./art.ts";
 import type { AiAccess, GuardState } from "./types.ts";
+import type { PairingView } from "@forge/home-link";
 
 /** The three callers the helper knows: the adult session, the kid session and the AI service. */
 export const ROLES = ["adult", "kid", "ai"] as const;
@@ -85,6 +86,13 @@ export interface GuardProtocol {
   "art.allow": [{ hash: string; allowed: boolean }, Empty];
   /** Whether a kid-made game may carry these files. */
   "art.covers": [{ assets: readonly string[] }, { ok: boolean }];
+  /** The paired home PC (session 19): its name and address, never the token. Adults only. */
+  "home.view": [Empty, { paired: PairingView | null }];
+  /** An adult starts pairing: for 10 minutes the AI service may save one. */
+  "home.arm": [Empty, Empty];
+  "home.forget": [Empty, Empty];
+  /** A new or moved pairing. Only the AI service's socket, only while armed in adult mode. */
+  "home.save": [{ pairing: unknown }, Empty];
   /** Providers and keys. Only the AI service's socket gets an answer. */
   "ai.access": [Empty, AiAccess];
 }

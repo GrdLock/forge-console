@@ -41,6 +41,7 @@ import {
   aiProcess,
   remoteAi,
   remoteAiStatus,
+  remoteHome,
   remoteMaker,
 } from "@forge/ai-service/remote";
 import { type RunningRetro, createRetro } from "@forge/emulator";
@@ -170,6 +171,7 @@ async function main(): Promise<void> {
       // Another user's process: it asks the helper for the keys itself, so none ever come here.
       ai: process.env.FORGE_FAKE_AI ? fake.service : remoteAi(channel.send),
       maker: process.env.FORGE_FAKE_AI ? fakeMaker() : remoteMaker(channel.send),
+      ...(process.env.FORGE_FAKE_AI ? {} : { home: remoteHome(channel.send) }),
       // The adult's games are in a folder the kid's user can't read. The helper hands over the
       // approved ones, one at a time, and nothing else of the adult's.
       ...(role === "kid"
@@ -194,6 +196,8 @@ async function main(): Promise<void> {
         : {
             createMaker: (config: Parameters<typeof accessDataOf>[0]) =>
               remoteMaker(child.send, () => ({ access: accessDataOf(config) })),
+            createHome: (config: Parameters<typeof accessDataOf>[0]) =>
+              remoteHome(child.send, () => ({ access: accessDataOf(config) })),
           }),
     };
   }

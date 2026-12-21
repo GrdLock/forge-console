@@ -111,11 +111,12 @@ describe("who may ask the guard for what", () => {
     });
   });
 
-  it("gives the AI service the keys and the art check's stamp, and nothing else", () => {
+  it("gives the AI service the keys, the art check's stamp and a pairing, and nothing else", () => {
     expect(TYPES.filter((t) => GUARD_ACCESS[t].includes("ai")).sort()).toEqual([
       "ai.access",
       "art.stamp",
       "hello",
+      "home.save",
     ]);
     expect(GUARD_ACCESS["art.stamp"]).toEqual(["ai"]);
     expect(GUARD_ACCESS["art.allow"]).toEqual(["adult"]);
@@ -139,6 +140,7 @@ describe("who may ask the guard for what", () => {
       gamesPerMonth: 5,
       sharing: "off",
       kidDrawingsToAi: false,
+      route: { cloud: true, home: true, kidsHomePc: true },
     });
     expect(await h.guard.approvals("games")).toEqual(["approved-game"]);
     expect((await h.guard.aiAccess()).keys.anthropic).toBe(KEY);
@@ -465,6 +467,7 @@ describe("the adult session", () => {
       gamesPerMonth: 5,
       sharing: "off",
       kidDrawingsToAi: false,
+      route: { cloud: true, home: true, kidsHomePc: true },
     });
     expect(
       await h.ask("adult", "settings.save", { settings: { kidDailyMinutes: 15, sharing: "off" } }),

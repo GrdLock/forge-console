@@ -12,7 +12,7 @@ import {
   type ProviderChoice,
   familyAllowed,
 } from "@forge/ai-service";
-import type { HeroData, RemoteMaker } from "@forge/ai-service/remote";
+import type { HeroData, RemoteHome, RemoteMaker } from "@forge/ai-service/remote";
 import { BUILD_BATTERY_PERCENT, type Builds, createBuilds, tooMuchForKids } from "./builds.ts";
 import type { RomCatalog, RomEntry } from "@forge/emulator";
 import { cleanSaveData } from "@forge/game-kit";
@@ -110,8 +110,22 @@ export interface ShellOptions {
     keys: KeySource;
     kidDrawings: boolean;
     kidLevels: { levels: Record<string, number>; band: string };
+    route: AiAccess["route"];
   }) => RemoteMaker;
   readonly maker?: RemoteMaker;
+  /**
+   * The home PC through the AI service (session 19), made like `createMaker` on a PC, or given
+   * over the mode's socket in the OS image. Without one there is no home tier.
+   */
+  readonly createHome?: (config: {
+    main: ProviderChoice;
+    fallback?: ProviderChoice;
+    keys: KeySource;
+    kidDrawings: boolean;
+    kidLevels: { levels: Record<string, number>; band: string };
+    route: AiAccess["route"];
+  }) => RemoteHome;
+  readonly home?: RemoteHome;
   /** Pictures of a made game for the look check (a hidden window); without it there are none. */
   /**
    * Pictures of a made game for the look check (a hidden game window in shell main), given the
@@ -133,6 +147,7 @@ const keySourceOf = (keys: AiAccess["keys"]): KeySource => ({
   openai: () => keys.openai,
   xai: () => keys.xai,
   ollamaHost: () => keys.ollamaHost,
+  home: () => keys.home,
 });
 
 export interface Shell {
@@ -224,6 +239,11 @@ const ACCESS: Record<RequestType, "both" | "adult"> = {
   "accounts.clearKey": "adult",
   "accounts.setChoice": "adult",
   "accounts.setOllamaHost": "adult",
+  "home.get": "adult",
+  "home.find": "adult",
+  "home.pair": "adult",
+  "home.forget": "adult",
+  "make.retier": "adult",
 };
 
 const typesWhere = (who: "both" | "adult") =>
@@ -577,18 +597,98 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     });
   }
 
-  async function maker(): Promise<RemoteMaker> {
-    if (options.maker) return options.maker;
-    if (!options.createMaker)
-      throw new ShellError("ai", "No AI service is set up.", "provider-down");
+  /** What a host is given to reach the AI service with the current accounts. */
+  async function aiConfig() {
     const access = await guard.aiAccess();
-    return options.createMaker({
+    return {
       main: { id: access.main },
       ...(access.fallback ? { fallback: { id: access.fallback } } : {}),
       keys: keySourceOf(access.keys),
       kidDrawings: access.kidDrawings,
       kidLevels: access.kidLevels,
-    });
+      route: access.route,
+    };
+  }
+
+  async function maker(): Promise<RemoteMaker> {
+    if (options.maker) return options.maker;
+    if (!options.createMaker)
+      throw new ShellError("ai", "No AI service is set up.", "provider-down");
+    return options.createMaker(await aiConfig());
+  }
+
+  /** The home PC's side of the AI service, or null where this host has none. */
+  async function homeLink(): Promise<RemoteHome | null> {
+    if (options.home) return options.home;
+    if (!options.createHome) return null;
+    return options.createHome(await aiConfig());
+  }
+
+  /**
+   * Which tiers can make a game now (session 19). A host with no home link has only the cloud, as
+   * before; the AI service holds the route setting and the kids' switch, and says no for them.
+   */
+  async function routeNow(m: Mode): Promise<{ cloud: boolean; home: boolean }> {
+    const link = await homeLink().catch(() => null);
+    if (!link) return { cloud: true, home: false };
+    try {
+      const r = await link.route(m);
+      const h = r.home;
+      const home = h === true || (isRecord(h) && (h.state === "ready" || h.state === "busy"));
+      return { cloud: r.cloud === true, home };
+    } catch {
+      return { cloud: true, home: false };
+    }
+  }
+
+  /**
+   * Where this mode's next game is made: the cloud while the month's limit covers it, else the
+   * home PC (free) when it answers, else the cloud as before (an adult chooses, a kid's build is
+   * held). No tier at all is a plain refusal.
+   */
+  async function tierFor(m: Mode, covered: boolean): Promise<"cloud" | "home"> {
+    const r = await routeNow(m);
+    if (r.cloud && covered) return "cloud";
+    if (r.home) return "home";
+    if (r.cloud) return "cloud";
+    throw new ShellError(
+      "ai",
+      m === "kid"
+        ? "Making games needs the internet or your home computer. Ask a grown-up."
+        : "No AI is reachable: the internet is off and your home PC isn't answering.",
+      "provider-down",
+    );
+  }
+
+  /** The home PC for an adult's screen. */
+  async function homeView() {
+    const [paired, settings] = await Promise.all([guard.home.view(), guard.settings()]);
+    let now: { cloud: boolean; home: string; model?: string } = {
+      cloud: true,
+      home: paired ? "away" : "none",
+    };
+    const link = await homeLink().catch(() => null);
+    if (link)
+      try {
+        const r = await link.route("adult");
+        const h: Record<string, unknown> = isRecord(r.home) ? r.home : {};
+        now = {
+          cloud: r.cloud === true,
+          home: typeof h.state === "string" ? h.state : "away",
+          ...(typeof h.model === "string" ? { model: h.model } : {}),
+        };
+        // the PC moved (DHCP): keep where it is now, on a PC where this process keeps pairings
+        if (r.pairing !== undefined) await guard.home.arm().then(() => guard.home.save(r.pairing));
+      } catch {
+        /* the AI service isn't there: nothing is reachable through it */
+      }
+    return { paired, route: settings.route, now };
+  }
+
+  /** Whether this month's limit covers the adult's profile for one more game. */
+  async function coveredNow(): Promise<boolean> {
+    const b = await guard.budget.get();
+    return coverage(b.profile, b.monthlyCapUsd, b.gamesPerMonth, b.spentUsd).covered;
   }
 
   /**
@@ -620,6 +720,12 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     return createBuilds({
       maker,
       stores,
+      // a build whose tier went away waits for it, where this host can tell (a home link)
+      ...(options.home || options.createHome
+        ? {
+            reachable: async (m: Mode, tier: "cloud" | "home") => (await routeNow(m))[tier],
+          }
+        : {}),
       now: () => clock.now(),
       levels: levelsNow,
       keep: async (m, bundle, design) => {
@@ -903,8 +1009,9 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       const pick = pickOf(m, req.pick);
       await requireTime(m);
       await record(m, { kind: "request", text: request, ok: true });
+      const tier = await tierFor(m, await coveredNow());
       const out = await aiCall(m, request, async () =>
-        (await maker()).questions(request, m, undefined, pick),
+        (await maker()).questions(request, m, undefined, pick, tier),
       );
       return { questions: out.questions };
     },
@@ -928,8 +1035,10 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
           ? (await drawings.get(m, req.drawingId)).seen?.what
           : undefined;
       const wish = what ? `${request}\n\nI drew the hero myself: ${what}.` : request;
+      const tier = await tierFor(m, await coveredNow());
       const out = await aiCall(m, request, async () =>
         (await maker()).design(wish, m, {
+          tier,
           answers,
           // this mode's own earlier games, so a second game is not a copy of the first
           madeBefore: await builds.madeBefore(m),
@@ -997,7 +1106,9 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       const budget = await guard.budget.get();
       const profile = m === "adult" ? pickProfile(req.profile, budget.profile) : budget.profile;
       const c = coverage(profile, budget.monthlyCapUsd, budget.gamesPerMonth, budget.spentUsd);
-      const hold = !c.covered;
+      // over the limit, the home PC (free) goes first; with none, session 17's rule stands
+      const tier = await tierFor(m, c.covered);
+      const hold = !c.covered && tier === "cloud";
       if (hold && m === "adult" && req.anyway !== true)
         throw new ShellError("over-limit", "This month's AI limit doesn't cover a game this big.");
       designs.delete(designId);
@@ -1012,8 +1123,10 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         pitch: pending.pitch,
         meta: pending.meta,
         ...(hold && m === "kid" ? { hold: true } : {}),
+        ...(tier === "home" ? { tier } : {}),
       });
-      return { build };
+      // where it is made is an adult's to know
+      return m === "adult" ? { build, where: tier } : { build };
     },
 
     async "make.builds"(m) {
@@ -1045,10 +1158,11 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     async "make.kidBuilds"() {
       const waiting: BuildView[] = [];
       for (const c of await guard.children.list()) {
-        for (const b of await buildsOf(c.id).list("kid")) {
+        for (const b of await buildsOf(c.id).list("kid", true)) {
           if (
             b.state === "held" ||
             b.state === "needs-approval" ||
+            b.waiting === true ||
             (b.state === "running" && b.preview !== undefined && !b.preview.playable)
           )
             waiting.push({ ...b, child: c.name });
@@ -1060,6 +1174,22 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     async "make.cancel"(m, req) {
       await builds.cancel(m, text(req, "id", 40));
       return {};
+    },
+
+    async "make.retier"(_m, req) {
+      const id = text(req, "id", 40);
+      const tier = req.tier;
+      if (tier !== "cloud" && tier !== "home") throw new ShellError("invalid", "Cloud or home PC.");
+      // an adult's own build, or a child's: kid mode can't ask at all (ACCESS), so a kid's
+      // paused build never moves, to the cloud least of all, without an adult
+      if ((await builds.list("adult")).some((b) => b.id === id))
+        return { build: await buildsOf(child.id).retier("adult", id, tier) };
+      for (const c of await guard.children.list()) {
+        const theirs = buildsOf(c.id);
+        if ((await theirs.list("kid")).some((b) => b.id === id))
+          return { build: await theirs.retier("kid", id, tier) };
+      }
+      throw new ShellError("not-found", "No such build.");
     },
 
     async "make.approve"(_m, req) {
@@ -1268,6 +1398,18 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
           throw new ShellError("invalid", "Sending drawings is on or off.");
         next.kidDrawingsToAi = req.kidDrawingsToAi;
       }
+      if (req.route !== undefined) {
+        const r = req.route;
+        if (!isRecord(r)) throw new ShellError("invalid", "Each way of making games is on or off.");
+        const next_ = { ...current.route };
+        for (const k of ["cloud", "home", "kidsHomePc"] as const) {
+          if (r[k] === undefined) continue;
+          if (typeof r[k] !== "boolean")
+            throw new ShellError("invalid", "Each way of making games is on or off.");
+          next_[k] = r[k];
+        }
+        next.route = next_;
+      }
       if (req.buildProfile !== undefined) {
         if (!BUILD_PROFILES.includes(req.buildProfile as BuildProfile))
           throw new ShellError("invalid", "The build profile is quick, standard or deep.");
@@ -1305,6 +1447,34 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
 
     async "history.list"(_m, req) {
       return { entries: (await guard.history(childArg(req))).slice().reverse() };
+    },
+
+    "home.get": () => homeView(),
+    async "home.find"() {
+      const link = await homeLink();
+      if (!link) throw new ShellError("ai", "No AI service is set up.", "provider-down");
+      return await aiCall("adult", "find the home PC", () => link.discover("adult"));
+    },
+    async "home.pair"(_m, req) {
+      const address = text(req, "address", 64).trim();
+      const code = text(req, "code", 12);
+      const port = req.port;
+      if (port !== undefined && (typeof port !== "number" || !Number.isInteger(port)))
+        throw new ShellError("invalid", "That port doesn't look right.");
+      const link = await homeLink();
+      if (!link) throw new ShellError("ai", "No AI service is set up.", "provider-down");
+      // the guard keeps a pairing only within ten minutes of this
+      await guard.home.arm();
+      const out = await aiCall("adult", "pair with the home PC", () =>
+        link.pair("adult", { address, code, ...(port !== undefined ? { port } : {}) }),
+      );
+      // on a PC the AI service hands it back to keep; on the device it went to the guard itself
+      if (out.pairing !== undefined) await guard.home.save(out.pairing);
+      return homeView();
+    },
+    async "home.forget"() {
+      await guard.home.forget();
+      return homeView();
     },
 
     "accounts.get": () => guard.accounts.view(),

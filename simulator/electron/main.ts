@@ -25,7 +25,13 @@ import {
   utilityProcess,
   type WebContents,
 } from "electron";
-import { accessDataOf, aiProcess, remoteAi, remoteMaker } from "@forge/ai-service/remote";
+import {
+  accessDataOf,
+  aiProcess,
+  remoteAi,
+  remoteHome,
+  remoteMaker,
+} from "@forge/ai-service/remote";
 import { type RunningRetro, createRetro } from "@forge/emulator";
 import { DEVICE_BUTTONS, type Platform, type StoreId } from "@forge/platform";
 import { fileSecret, fileStore, localDate } from "@forge/platform/node";
@@ -156,6 +162,8 @@ async function main(): Promise<void> {
       : {
           createMaker: (config: Parameters<typeof accessDataOf>[0]) =>
             remoteMaker(ai.send, () => ({ access: accessDataOf(config) })),
+          createHome: (config: Parameters<typeof accessDataOf>[0]) =>
+            remoteHome(ai.send, () => ({ access: accessDataOf(config) })),
         }),
   });
   void shell.resumeBuilds();

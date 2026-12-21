@@ -65,7 +65,13 @@ export interface BuildView {
   readonly drawing?: string;
   /** The game so far: how many levels, and whether this mode may play it now. */
   readonly preview?: { readonly levels: number; readonly of: number; readonly playable: boolean };
+  /** Adults only (session 19): where it is made, and whether it waits for that to come back. */
+  readonly where?: Tier;
+  readonly waiting?: boolean;
 }
+
+/** Where a build runs (session 19). A build keeps its tier unless an adult moves it. */
+export type Tier = "cloud" | "home";
 
 /** The game so far, in the store of the build's mode. */
 interface StoredPreview {
@@ -125,6 +131,10 @@ interface StoredBuild {
   art?: string[];
   artPics?: Record<string, string>;
   drawing?: string;
+  /** Where it is made; left out, the cloud (builds from before session 19). */
+  tier?: Tier;
+  /** Its tier went away mid-build: it waits at its checkpoint. */
+  waiting?: boolean;
 }
 
 export interface BuildsDeps {
@@ -160,6 +170,12 @@ export interface BuildsDeps {
    * stops its job and carries on from its last checkpoint once this says null again.
    */
   readonly pausedBy?: () => string | null;
+  /**
+   * Whether a tier can make games now (session 19). Given, a build whose tier went away (the
+   * internet, or the home PC asleep) waits at its checkpoint and carries on when it is back;
+   * left out, such a build fails as before.
+   */
+  readonly reachable?: (mode: Mode, tier: Tier) => Promise<boolean>;
 }
 
 /** A low battery pauses builds: below this percentage and not charging. */
@@ -284,9 +300,17 @@ export interface Builds {
       meta?: string;
       /** Wait for a grown-up before starting (`approve` lets it go). */
       hold?: boolean;
+      /** Where it is made (session 19); left out, the cloud. */
+      tier?: Tier;
     },
   ): Promise<BuildView>;
-  list(mode: Mode): Promise<BuildView[]>;
+  /** This mode's builds; `adultView` adds where each is made (an adult looking at a kid's). */
+  list(mode: Mode, adultView?: boolean): Promise<BuildView[]>;
+  /**
+   * An adult moves a build to another tier ("Finish on the home PC", or back to the cloud). The
+   * shell lets only an adult ask, for their own builds and a child's alike.
+   */
+  retier(mode: Mode, id: string, tier: Tier): Promise<BuildView>;
   /** The games this mode has made, for the design step (only this mode's own, never the other's). */
   madeBefore(mode: Mode): Promise<MadeBefore[]>;
   cancel(mode: Mode, id: string): Promise<void>;
@@ -340,7 +364,7 @@ export function createBuilds(deps: BuildsDeps): Builds {
     }
     return out.sort((a, b) => a.startedAt - b.startedAt);
   }
-  const view = (b: StoredBuild): BuildView => ({
+  const view = (b: StoredBuild, adult = b.mode === "adult"): BuildView => ({
     id: b.id,
     title: b.title,
     state: b.state,
@@ -361,6 +385,8 @@ export function createBuilds(deps: BuildsDeps): Builds {
     ...(b.preview && (b.state === "running" || b.state === "queued") ? { preview: b.preview } : {}),
     ...(b.gameId ? { gameId: b.gameId } : {}),
     ...(b.error ? { error: b.error } : {}),
+    // where a game is made, and that it waits for it, is an adult's business
+    ...(adult ? { where: b.tier ?? "cloud", ...(b.waiting ? { waiting: true } : {}) } : {}),
   });
 
   async function prints(mode: Mode): Promise<unknown[]> {
@@ -498,6 +524,34 @@ export function createBuilds(deps: BuildsDeps): Builds {
     return commit(b);
   }
 
+  /** Its tier is gone: wait at the checkpoint until it (or the tier an adult moved it to) is back. */
+  async function waitForTier(b: StoredBuild): Promise<boolean> {
+    b.waiting = true;
+    const words = (t: Tier) =>
+      b.mode === "kid"
+        ? "Waiting to carry on"
+        : t === "home"
+          ? "Waiting for your home PC"
+          : "Waiting for the internet";
+    b.stage = words(b.tier ?? "cloud");
+    if (!(await commit(b))) return false;
+    for (;;) {
+      await wait();
+      const current = await load(b.mode, b.id);
+      if (!current || current.state === "cancelled") return false;
+      // an adult may have moved it meanwhile
+      if (current.tier && current.tier !== b.tier) {
+        b.tier = current.tier;
+        b.stage = words(b.tier ?? "cloud");
+        if (!(await commit(b))) return false;
+      }
+      if (await deps.reachable!(b.mode, b.tier ?? "cloud").catch(() => false)) break;
+    }
+    delete b.waiting;
+    b.stage = "Carrying on";
+    return commit(b);
+  }
+
   /** Runs one build until it ends or the shell stops polling it. */
   async function run(b: StoredBuild): Promise<void> {
     const maker = await deps.maker();
@@ -510,6 +564,7 @@ export function createBuilds(deps: BuildsDeps): Builds {
         ...(b.maxUsd ? { maxUsd: b.maxUsd } : {}),
         ...(b.checkpoint ? { checkpoint: b.checkpoint } : {}),
         ...(b.hero ? { hero: b.hero } : {}),
+        ...(b.tier ? { tier: b.tier } : {}),
         others: await prints(b.mode),
       });
       b.job = id;
@@ -558,6 +613,12 @@ export function createBuilds(deps: BuildsDeps): Builds {
         await finish(b, poll.result.bundle, poll.result.report);
         await save(b);
         return;
+      }
+      if (poll.state === "failed" && poll.error?.kind === "provider-down" && deps.reachable) {
+        // the checkpoint is kept: the build carries on from it, never from the start
+        delete b.job;
+        if (!(await waitForTier(b))) return;
+        return run(b);
       }
       if (poll.state !== "running") {
         b.state = poll.state === "cancelled" ? "cancelled" : "failed";
@@ -616,6 +677,7 @@ export function createBuilds(deps: BuildsDeps): Builds {
         ...(build.hero ? { hero: build.hero } : {}),
         ...(build.minutes ? { minutes: build.minutes } : {}),
         ...(build.pitch ? { pitch: build.pitch.slice(0, 300) } : {}),
+        ...(build.tier ? { tier: build.tier } : {}),
         ...(build.meta ? { meta: build.meta.slice(0, 80) } : {}),
         ...levelNamesOf(build.design),
         state: build.hold ? "held" : "queued",
@@ -627,8 +689,17 @@ export function createBuilds(deps: BuildsDeps): Builds {
       if (!build.hold) void pump();
       return view(b);
     },
-    async list(mode) {
-      return (await all(mode)).map(view);
+    async list(mode, adultView = mode === "adult") {
+      return (await all(mode)).map((b) => view(b, adultView));
+    },
+    async retier(mode, id, tier) {
+      const b = await load(mode, id);
+      // a build that is making progress keeps its tier: only one not started or waiting moves
+      if (!b || !(b.state === "queued" || b.state === "held" || b.waiting === true))
+        throw new ShellError("not-found", "No build is waiting to be moved.");
+      b.tier = tier;
+      await save(b);
+      return view(b, true);
     },
     async cancel(mode, id) {
       const b = await load(mode, id);

@@ -405,6 +405,9 @@ importers:
       '@forge/game-lib':
         specifier: workspace:*
         version: link:../game-lib
+      '@forge/home-link':
+        specifier: workspace:*
+        version: link:../home-link
       '@forge/platform':
         specifier: workspace:*
         version: link:../platform

@@ -18,6 +18,7 @@
     "@forge/emulator": "workspace:*",
     "@forge/game-kit": "workspace:*",
     "@forge/game-lib": "workspace:*",
+    "@forge/home-link": "workspace:*",
     "@forge/platform": "workspace:*"
   },
   "devDependencies": {

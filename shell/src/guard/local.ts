@@ -33,6 +33,9 @@ import { createTimeTracker } from "../time-limits.ts";
 import { createArtRecords } from "./art.ts";
 import type { Guard } from "./types.ts";
 
+/** How long an adult's "pair a home PC" lets a pairing be saved. */
+export const HOME_ARM_MS = 10 * 60 * 1000;
+
 /** Where the guard keeps its records. On a PC these are the adult, kid and system stores. */
 export interface GuardStores {
   /** PIN, settings, approved lists, history, AI keys and provider choice. */
@@ -119,6 +122,9 @@ export async function createLocalGuard(options: LocalGuardOptions): Promise<Guar
     const { list } = await loadChildren(stores.policy);
     return list.some((c) => c.id === childId) ? childId : undefined;
   }
+
+  /** Until when a pairing may be saved (an adult armed it); 0 is never. */
+  let homeArmedUntil = 0;
 
   // Start in adult mode only when that is clearly right; every doubt means kid mode.
   const pinState = await pin.state();
@@ -294,6 +300,20 @@ export async function createLocalGuard(options: LocalGuardOptions): Promise<Guar
       setChoice: (main, fallback) => accounts.setChoice(main, fallback),
       setOllamaHost: (host) => accounts.setOllamaHost(host),
     },
+    home: {
+      view: async () => accounts.homeView(),
+      async arm() {
+        homeArmedUntil = clock.now() + HOME_ARM_MS;
+      },
+      async save(pairing) {
+        // only in adult mode, and only once, within ten minutes of an adult starting to pair
+        if (mode !== "adult" || clock.now() > homeArmedUntil)
+          throw new ShellError("forbidden", "Not allowed.");
+        homeArmedUntil = 0;
+        await accounts.saveHome(pairing);
+      },
+      forget: () => accounts.forgetHome(),
+    },
     async aiAccess() {
       const choice = accounts.choice();
       const source = accounts.keySource();
@@ -302,11 +322,14 @@ export async function createLocalGuard(options: LocalGuardOptions): Promise<Guar
         openai: source.openai(),
         xai: source.xai(),
         ollamaHost: source.ollamaHost(),
+        home: source.home?.(),
       };
+      const settings = await loadSettings(stores.policy);
       return {
         main: choice.main,
         fallback: choice.fallback,
-        kidDrawings: (await loadSettings(stores.policy)).kidDrawingsToAi,
+        route: settings.route,
+        kidDrawings: settings.kidDrawingsToAi,
         kidLevels: await (async () => {
           const c = await currentOf(await activeChild());
           return { levels: c.levels, band: c.band };

@@ -54,7 +54,7 @@ describe("kid mode is default-deny", () => {
   });
 
   it("covers every request type exactly once", () => {
-    expect(KID_ALLOWED.size + ADULT_ONLY.length).toBe(51);
+    expect(KID_ALLOWED.size + ADULT_ONLY.length).toBe(56);
     for (const t of ADULT_ONLY) expect(KID_ALLOWED.has(t)).toBe(false);
   });
 
@@ -357,6 +357,7 @@ describe("settings", () => {
       gamesPerMonth: 5,
       sharing: "off",
       kidDrawingsToAi: false,
+      route: { cloud: true, home: true, kidsHomePc: true },
     });
     expect(await t.call("settings.set", { kidDailyMinutes: -1 })).toMatchObject({
       code: "invalid",
@@ -375,6 +376,7 @@ describe("settings", () => {
       gamesPerMonth: 5,
       sharing: "approved-devices",
       kidDrawingsToAi: false,
+      route: { cloud: true, home: true, kidsHomePc: true },
     });
   });
 
@@ -388,6 +390,7 @@ describe("settings", () => {
       gamesPerMonth: 5,
       sharing: "off",
       kidDrawingsToAi: false,
+      route: { cloud: true, home: true, kidsHomePc: true },
     });
     t.platform.stores.adult.data.set(
       "settings",
@@ -400,6 +403,7 @@ describe("settings", () => {
       gamesPerMonth: 5,
       sharing: "off",
       kidDrawingsToAi: false,
+      route: { cloud: true, home: true, kidsHomePc: true },
     });
   });
 });

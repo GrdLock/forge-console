@@ -20,11 +20,13 @@ import type {
   HistoryEntry,
   Mode,
   ProviderName,
+  RouteSetting,
   Settings,
   TimeStatus,
 } from "../protocol.ts";
 
 import type { ArtStamp } from "./art.ts";
+import type { Pairing, PairingView } from "@forge/home-link";
 
 export interface GuardState {
   readonly pinSet: boolean;
@@ -43,7 +45,11 @@ export interface AiAccess {
     readonly openai?: string;
     readonly xai?: string;
     readonly ollamaHost?: string;
+    /** The paired home PC with its token (session 19). */
+    readonly home?: Pairing;
   };
+  /** Which tiers the adult allows (session 19). */
+  readonly route: RouteSetting;
   /** Kids' drawings may be shown to the provider. */
   readonly kidDrawings: boolean;
   /** The active child's levels, for a kid's job (see `AiLevels`). Asked again with every message. */
@@ -141,6 +147,18 @@ export interface Guard {
     clearKey(provider: string): Promise<void>;
     setChoice(main: string, fallback: string | null): Promise<void>;
     setOllamaHost(host: string): Promise<void>;
+  };
+  /**
+   * The paired home PC (session 19). Its token is kept like the AI keys and never shown. A
+   * pairing is saved only while an adult has armed it (10 minutes) and the device is in adult
+   * mode; on the device only the AI service saves one, straight from its own socket.
+   */
+  readonly home: {
+    view(): Promise<PairingView | null>;
+    /** An adult is about to pair: a pairing may be saved for the next 10 minutes. */
+    arm(): Promise<void>;
+    save(pairing: unknown): Promise<void>;
+    forget(): Promise<void>;
   };
   /**
    * Providers and keys for an AI service this process starts itself. A session in the OS image

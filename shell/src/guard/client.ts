@@ -149,6 +149,19 @@ export async function createRemoteGuard(send: GuardSend): Promise<RemoteGuard> {
         await call("accounts.setOllamaHost", { host });
       },
     },
+    home: {
+      view: async () => (await call("home.view")).paired,
+      async arm() {
+        await call("home.arm");
+      },
+      // asked like anything else, and refused by the guard: a session isn't the AI service
+      async save(pairing) {
+        await call("home.save", { pairing });
+      },
+      async forget() {
+        await call("home.forget");
+      },
+    },
     aiAccess: () => call("ai.access"),
     // The AI service removes keys from its own error text; this session never had them.
     scrub: async (text) => text,
