@@ -35,6 +35,8 @@ export const PAINTER_PLAN: Readonly<
   quick: { drawings: 4, places: 2, redraws: 1 },
   standard: { drawings: 8, places: 6, redraws: 2 },
   deep: { drawings: 12, places: 8, redraws: 3 },
+  // the home PC: code-made art in the game's medium only (session 19)
+  local: { drawings: 0, places: 0, redraws: 0 },
 };
 /** Drawings made at once. */
 export const PAINTERS_AT_ONCE = 6;

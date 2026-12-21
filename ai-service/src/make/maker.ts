@@ -162,7 +162,7 @@ export function createMaker(config: MakerConfig): Maker {
       ...(artist ? { artist } : {}),
       ...(snapshotter ? { snapshotter } : {}),
       // a local model sees no pictures unless it was set up as a vision model
-      vision: config.main.id !== "ollama",
+      vision: config.main.id !== "ollama" && config.main.id !== "home-pc",
       lastProvider: () => last,
       async runTask(step: Step, stronger: boolean, request: RunRequest) {
         const alias = stronger ? profile.stronger : profile.models[step];

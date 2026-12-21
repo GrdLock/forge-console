@@ -4,10 +4,19 @@ import { agentSdkRunner } from "../loop/agent-sdk-runner.ts";
 import { messagesRunner } from "../loop/messages-runner.ts";
 import type { Runner } from "../loop/runner.ts";
 import { DEFAULT_CLAUDE_MODEL, claudeProvider } from "./claude.ts";
+import { homeProvider } from "./home.ts";
 import { XAI_BASE_URL, ollamaBaseUrl, openAiCompatibleProvider } from "./openai-compatible.ts";
 import { ProviderDownError } from "./types.ts";
 
-export const PROVIDER_IDS = ["claude-subscription", "claude", "openai", "xai", "ollama"] as const;
+export const PROVIDER_IDS = [
+  "claude-subscription",
+  "claude",
+  "openai",
+  "xai",
+  "ollama",
+  /** The paired Forge Home helper (session 19): chosen by the route, never on the accounts screen. */
+  "home-pc",
+] as const;
 export type ProviderId = (typeof PROVIDER_IDS)[number];
 
 export interface ProviderChoice {
@@ -23,7 +32,14 @@ export const DEFAULT_MODELS: Readonly<Record<ProviderId, string | undefined>> = 
   openai: "gpt-5.2",
   xai: "grok-4",
   ollama: "qwen3:32b",
+  "home-pc": "default", // whatever model the helper serves
 };
+
+/** Providers on the internet. `FORGE_NO_CLOUD=1` refuses them all (the offline proof). */
+export const CLOUD_IDS: readonly ProviderId[] = ["claude-subscription", "claude", "openai", "xai"];
+export const isCloud = (id: ProviderId): boolean => CLOUD_IDS.includes(id);
+export const cloudOff = (env: Readonly<Record<string, string | undefined>> = process.env) =>
+  env.FORGE_NO_CLOUD === "1";
 
 export const isProviderId = (v: unknown): v is ProviderId =>
   (PROVIDER_IDS as readonly unknown[]).includes(v);
@@ -32,6 +48,7 @@ export const isProviderId = (v: unknown): v is ProviderId =>
 export function createRunner(choice: ProviderChoice, keys: KeySource): Runner {
   const model = choice.model ?? DEFAULT_MODELS[choice.id];
   const missing = (what: string) => new ProviderDownError(`${choice.id} is not set up: no ${what}`);
+  if (isCloud(choice.id) && cloudOff()) throw new ProviderDownError("cloud is off");
   switch (choice.id) {
     case "claude-subscription":
       return agentSdkRunner(model ? { model } : {});
@@ -63,6 +80,11 @@ export function createRunner(choice: ProviderChoice, keys: KeySource): Runner {
           baseURL: ollamaBaseUrl(host),
         }),
       );
+    }
+    case "home-pc": {
+      const pairing = keys.home?.();
+      if (!pairing) throw missing("paired home PC");
+      return messagesRunner(homeProvider(pairing, model));
     }
   }
 }

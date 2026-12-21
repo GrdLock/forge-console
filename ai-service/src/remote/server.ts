@@ -13,7 +13,16 @@ import type { Audience } from "../prompts/make.ts";
 import { PLAN_STYLES, type PlanStyle } from "../style.ts";
 import { validateRecipe } from "@forge/game-kit";
 import type { KeySource } from "../keys.ts";
-import { isProviderId } from "../providers/index.ts";
+import { cloudOff, isCloud, isProviderId } from "../providers/index.ts";
+import {
+  type Pairing,
+  HomeLinkError,
+  discover,
+  pair,
+  parsePairing,
+  status as helperStatus,
+  viewPairing,
+} from "@forge/home-link";
 import { type AiService, type AiServiceConfig, createAiService } from "../service.ts";
 import { AiError, type Mode, normalizeMode } from "../types.ts";
 import type { AiResponse, AiStatus } from "./protocol.ts";
@@ -42,9 +51,34 @@ export interface AiSession {
   readonly audience?: Audience;
   /** Whether this mode's drawings may be shown to the provider (adults', and kids' once allowed). */
   readonly drawings?: boolean;
+  /** The paired home PC's maker (session 19): the local profile, no fallback. */
+  readonly homeMaker?: Maker;
+  /** The paired home PC, with its token; never sent back in kid mode. */
+  readonly home?: Pairing;
+  /** The adult's route setting (session 19). */
+  readonly route: Route;
+  /** A cloud provider is chosen and allowed (not whether the internet answers). */
+  readonly cloud: boolean;
   /** Removes this session's keys from a text. */
   scrub(text: string): string;
 }
+
+/** Which tiers an adult allows, from the guard; anything missing is on. */
+export interface Route {
+  readonly cloud: boolean;
+  readonly home: boolean;
+  /** "Kids may make games on the home PC" (on with the home route; an adult may turn it off). */
+  readonly kidsHomePc: boolean;
+}
+
+export function routeOf(raw: unknown): Route {
+  const r = isRecord(raw) ? raw : {};
+  return { cloud: r.cloud !== false, home: r.home !== false, kidsHomePc: r.kidsHomePc !== false };
+}
+
+export type Tier = "cloud" | "home";
+const tierOf = (v: unknown): Tier | null | undefined =>
+  v === undefined ? undefined : v === "cloud" || v === "home" ? v : null;
 
 export type AiResolver = (message: Message) => AiSession | Promise<AiSession>;
 export type CreateService = (config: AiServiceConfig) => AiService;
@@ -80,13 +114,16 @@ export function sessionFor(
     optional(k.xai),
     optional(k.ollamaHost),
   ];
+  const home = parsePairing(k.home) ?? undefined;
   const keys: KeySource = {
     anthropic: () => anthropic,
     openai: () => openai,
     xai: () => xai,
     ollamaHost: () => ollamaHost,
+    home: () => home,
   };
-  const secrets = [anthropic, openai, xai].filter((s): s is string => s !== undefined);
+  const secrets = [anthropic, openai, xai, home?.token].filter((s): s is string => s !== undefined);
+  const route = routeOf(raw.route);
   // the child's levels: held to the hard maximum, damaged or missing means Strict
   const audience: Audience | undefined = mode === "kid" ? audienceOf(raw.kidLevels) : undefined;
   const providers = {
@@ -94,10 +131,20 @@ export function sessionFor(
     ...(isProviderId(raw.fallback) ? { fallback: { id: raw.fallback } } : {}),
     keys,
   };
+  // a job keeps its tier: the home PC's maker has no cloud fallback, and the cloud's none at home
+  const homeProviders = { main: { id: "home-pc" as const }, keys };
   return {
     mode,
     service: create(providers),
     maker: createMakerFn(audience ? { ...providers, audience } : providers),
+    ...(home
+      ? {
+          home,
+          homeMaker: createMakerFn(audience ? { ...homeProviders, audience } : homeProviders),
+        }
+      : {}),
+    route,
+    cloud: route.cloud && isCloud(raw.main) && !cloudOff(),
     ...(audience ? { audience } : {}),
     drawings: mode === "adult" || raw.kidDrawings === true,
     scrub: (t) => secrets.reduce((out, s) => out.split(s).join("[key]"), t),
@@ -138,8 +185,17 @@ export interface ServeOptions {
   readonly jobs?: Jobs;
   /** Tells the guard which picture files the art check passed, where this process can reach it. */
   readonly stampArt?: StampArt;
+  /**
+   * Keeps a new or moved pairing in the guard, where this process can reach it (the OS image):
+   * the token then never leaves this process. Left out (a PC), the pairing goes back to shell main,
+   * which is trusted with the keys anyway, in an adult's answer only.
+   */
+  readonly saveHome?: (pairing: Pairing) => Promise<void>;
+  /** For tests: how helpers are found (the real one broadcasts). */
+  readonly discoverHome?: typeof discover;
 }
 
+const HOME_OPS = new Set(["home.discover", "home.pair", "home.status", "make.route"]);
 const MAKE_OPS = new Set([
   "make.questions",
   "make.design",
@@ -203,16 +259,20 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
 
   /** The package ops; null when the message is not valid. */
   async function make(message: Message, session: AiSession): Promise<unknown> {
-    const { maker, mode } = session;
-    if (!maker) throw new AiError("provider-down", "This AI service can't make game packages.");
-    const profile = shortText(message.profile, 12) ? message.profile : undefined;
+    const { mode } = session;
+    const tier = tierOf(message.tier);
+    if (tier === null) return null;
+    const maker = () => makerFor(session, tier);
+    // the home PC runs the local profile, whatever was asked
+    const profile =
+      tier === "home" ? "local" : shortText(message.profile, 12) ? message.profile : undefined;
     switch (message.op) {
       case "make.questions": {
         if (!text(message.request)) return null;
         const qpick =
           message.pick === undefined ? undefined : gamePickSchema.safeParse(message.pick);
         if (qpick && !qpick.success) return null;
-        return maker.questions(message.request, mode, profile, qpick?.data);
+        return maker().questions(message.request, mode, profile, qpick?.data);
       }
       case "make.design": {
         const answers = answersOf(message.answers);
@@ -228,7 +288,7 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
         const pick =
           message.pick === undefined ? undefined : gamePickSchema.safeParse(message.pick);
         if (pick && !pick.success) return null;
-        return maker.design(message.request, mode, {
+        return maker().design(message.request, mode, {
           ...(pick?.success ? { pick: pick.data } : {}),
           answers,
           ...(profile ? { profile } : {}),
@@ -260,7 +320,7 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
           ...(cp ? { checkpoint: cp as unknown as BuildCheckpoint } : {}),
           others: fingerprintsOf(message.others),
         };
-        return { id: jobs.start(maker, mode, job, options.stampArt, session.audience) };
+        return { id: jobs.start(maker(), mode, job, options.stampArt, session.audience) };
       }
       case "make.poll":
         if (!isId(message.id) || typeof message.after !== "number") return null;
@@ -289,7 +349,7 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
         if (!drawing) return null;
         if (!session.drawings)
           throw new AiError("blocked", "A grown-up can turn this on in the settings.");
-        const seen = await maker.drawing(drawing, mode);
+        const seen = await maker().drawing(drawing, mode);
         return {
           ok: seen.fault === undefined,
           ...(seen.fault === undefined ? {} : { message: kindWords(seen.fault) }),
@@ -305,7 +365,7 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
         const others = Array.isArray(message.others) ? message.others.slice(0, 300) : [];
         if (!others.every(isHash)) return null;
         const stamps: ArtStamp[] = [];
-        const out = await maker.hero(hero, mode, {
+        const out = await maker().hero(hero, mode, {
           design: design.data,
           files,
           others,
@@ -315,6 +375,98 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
       }
       case "make.jobs":
         return { jobs: jobs.list(mode) };
+    }
+    return null;
+  }
+
+  /** The home PC as an adult sees it, finding it again if its address changed. */
+  async function reachHome(session: AiSession): Promise<{
+    readonly state: string;
+    readonly name?: string;
+    readonly address?: string;
+    readonly model?: string;
+    readonly pairing?: Pairing;
+  }> {
+    const p = session.home;
+    if (!p) return { state: "none" };
+    const answer = (s: Awaited<ReturnType<typeof helperStatus>>, moved?: Pairing) => ({
+      state: s.state,
+      name: s.name,
+      address: `${(moved ?? p).addresses[0]}:${p.port}`,
+      ...(s.model ? { model: s.model.base } : {}),
+      ...(moved && !options.saveHome ? { pairing: moved } : {}),
+    });
+    try {
+      return answer(await helperStatus(p));
+    } catch (e) {
+      if (!(e instanceof HomeLinkError) || e.kind !== "unreachable" || session.mode !== "adult")
+        return { state: e instanceof HomeLinkError && e.kind === "refused" ? "refused" : "away" };
+    }
+    // DHCP may have moved it: only a reply with the same id, then still the pinned certificate
+    const found = await (options.discoverHome ?? discover)({ waitMs: 2000 }).catch(() => []);
+    for (const f of found.filter((x) => x.id === p.helperId)) {
+      const moved: Pairing = {
+        ...p,
+        port: f.port,
+        addresses: [f.address, ...p.addresses.filter((a) => a !== f.address)].slice(0, 4),
+      };
+      try {
+        const s = await helperStatus(moved);
+        await options.saveHome?.(moved);
+        return answer(s, moved);
+      } catch {
+        /* not it after all */
+      }
+    }
+    return { state: "away" };
+  }
+
+  /** Pairing and the route: the first three are an adult's alone, whatever the message says. */
+  async function homeOp(message: Message, session: AiSession): Promise<unknown> {
+    const adult = session.mode === "adult";
+    if (message.op === "make.route") {
+      const online = options.status?.().online ?? true;
+      const cloud = session.cloud && online;
+      const allowed = session.route.home && (adult || session.route.kidsHomePc);
+      const home = allowed ? await reachHome(session) : { state: "off" };
+      // a kid's app learns only whether each tier can make a game now: no name, address or model
+      if (!adult) return { cloud, home: home.state === "ready" || home.state === "busy" };
+      return { cloud, home };
+    }
+    if (!adult) throw new AiError("blocked", "Only a grown-up can set up the home PC.");
+    switch (message.op) {
+      case "home.discover": {
+        const found = await (options.discoverHome ?? discover)({ waitMs: 2000 });
+        return {
+          found: found.map((f) => ({ id: f.id, name: f.name, address: f.address, port: f.port })),
+        };
+      }
+      case "home.pair": {
+        if (!shortText(message.address, 64) || !shortText(message.code, 12)) return null;
+        const port =
+          typeof message.port === "number" && Number.isInteger(message.port) ? message.port : 47630;
+        if (port < 1 || port > 65535) return null;
+        let p: Pairing;
+        try {
+          p = await pair({ host: message.address, port, code: message.code });
+        } catch (e) {
+          if (e instanceof HomeLinkError)
+            throw new AiError(
+              e.kind === "unreachable" ? "provider-down" : "refused",
+              e.kind === "unreachable"
+                ? "That PC didn't answer."
+                : `That didn't work: ${e.message}.`,
+            );
+          throw e;
+        }
+        if (options.saveHome) {
+          await options.saveHome(p);
+          return { paired: viewPairing(p) };
+        }
+        return { paired: viewPairing(p), pairing: p };
+      }
+      case "home.status":
+        return reachHome(session);
     }
     return null;
   }
@@ -332,14 +484,21 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
       }
     }
     const isMake = typeof message.op === "string" && MAKE_OPS.has(message.op);
-    if (!isMake && message.op !== "plan" && message.op !== "build" && message.op !== "refine")
+    const isHome = typeof message.op === "string" && HOME_OPS.has(message.op);
+    if (
+      !isMake &&
+      !isHome &&
+      message.op !== "plan" &&
+      message.op !== "build" &&
+      message.op !== "refine"
+    )
       return bad();
 
     let session: AiSession | undefined;
     try {
       session = await resolve(message);
-      if (isMake) {
-        const result = await make(message, session);
+      if (isMake || isHome) {
+        const result = await (isMake ? make(message, session) : homeOp(message, session));
         return result === null ? bad() : { ok: true, result };
       }
       const { service, mode } = session;
@@ -411,3 +570,18 @@ export function serveParent(create?: CreateService): boolean {
 
 const isPlanStyle = (v: unknown): v is PlanStyle =>
   typeof v === "string" && (PLAN_STYLES as readonly string[]).includes(v);
+
+/** The maker for a tier: the cloud's (the default) or the home PC's, each only where allowed. */
+function makerFor(session: AiSession, tier: Tier | undefined): Maker {
+  if (tier === "home") {
+    if (!session.route.home || !session.homeMaker)
+      throw new AiError("provider-down", "No home PC is set up.");
+    if (session.mode === "kid" && !session.route.kidsHomePc)
+      throw new AiError("blocked", "Ask a grown-up.");
+    return session.homeMaker;
+  }
+  if (!session.maker)
+    throw new AiError("provider-down", "This AI service can't make game packages.");
+  if (!session.route.cloud) throw new AiError("provider-down", "The cloud is turned off.");
+  return session.maker;
+}

@@ -7,8 +7,8 @@ import { data, testShell } from "./testing.ts";
 const SECRET = "sk-test-0123456789abcdef";
 
 describe("AI accounts", () => {
-  it("lists the same providers as the AI service", () => {
-    expect([...PROVIDERS]).toEqual([...PROVIDER_IDS]);
+  it("lists the same providers as the AI service (the home PC is the route's, not an account)", () => {
+    expect([...PROVIDERS]).toEqual(PROVIDER_IDS.filter((id) => id !== "home-pc"));
     for (const p of KEY_PROVIDERS) expect(PROVIDERS).toContain(p);
   });
 

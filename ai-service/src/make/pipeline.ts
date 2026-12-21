@@ -1233,6 +1233,7 @@ const PAINTERS_WAIT_MS: Readonly<Record<Profile["id"], number>> = {
   quick: 150_000,
   standard: 480_000,
   deep: 900_000,
+  local: 0,
 };
 
 const artPrint = (draft: Draft): string =>

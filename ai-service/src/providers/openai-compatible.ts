@@ -8,7 +8,7 @@ import type { ChatMessage, ChatRequest, ChatResponse, Provider, StopReason } fro
 import { ProviderDownError, scrubSecrets } from "./types.ts";
 
 export interface OpenAiCompatibleOptions {
-  readonly id: "openai" | "xai" | "ollama";
+  readonly id: "openai" | "xai" | "ollama" | "home-pc";
   readonly apiKey: string;
   readonly model: string;
   readonly baseURL?: string;

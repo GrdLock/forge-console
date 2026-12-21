@@ -6,7 +6,9 @@
 import type { Budget, Mode } from "../types.ts";
 
 export const PROFILE_IDS = ["quick", "standard", "deep"] as const;
-export type ProfileId = (typeof PROFILE_IDS)[number];
+/** The profiles an adult picks from; `local` is the route's (session 19), never offered. */
+export type PickedProfileId = (typeof PROFILE_IDS)[number];
+export type ProfileId = PickedProfileId | "local";
 
 /** The steps of a build, each with its own model and budget. */
 export type Step =
@@ -151,16 +153,57 @@ export const PROFILES: Readonly<Record<ProfileId, Profile>> = {
     budgets: budgets(1.5),
     maxJobSeconds: 180 * 60,
   },
+  /**
+   * The home PC's model (session 19): the route picks it, whatever was asked. One model does every
+   * step (the aliases don't matter, the helper serves one), one level at a time, more tries on the
+   * same model instead of a stronger one, no painting, and time instead of money as the limit.
+   */
+  local: {
+    id: "local",
+    levels: [2, 3],
+    models: {
+      questions: "sonnet",
+      design: "sonnet",
+      foundation: "sonnet",
+      core: "sonnet",
+      art: "sonnet",
+      paint: "sonnet",
+      level: "sonnet",
+      fix: "sonnet",
+      look: "sonnet",
+    },
+    parallel: 1,
+    stronger: "sonnet",
+    fixRounds: 2,
+    levelAttempts: 5,
+    shots: 2,
+    flatBlocks: false,
+    flatSubmits: 2,
+    levelSeconds: 240,
+    budgets: Object.fromEntries(
+      Object.entries(budgets(0.75)).map(([k, b]) => [
+        k,
+        {
+          ...b,
+          maxUsd: 1000,
+          maxSeconds: b.maxSeconds * 4,
+          maxTurns: Math.round(b.maxTurns * 1.5),
+        },
+      ]),
+    ) as Record<Step, Budget>,
+    maxJobSeconds: 3 * 60 * 60,
+  },
 };
 
 /** What a build uses when nobody chose (session 14b): first play soon, then the rest. */
-export const DEFAULT_PROFILE: ProfileId = "quick";
+export const DEFAULT_PROFILE: PickedProfileId = "quick";
 
-export const isProfileId = (v: unknown): v is ProfileId =>
+export const isProfileId = (v: unknown): v is PickedProfileId =>
   (PROFILE_IDS as readonly unknown[]).includes(v);
 
 /** Kid mode can't go past Standard (the adult's profile is the ceiling, session 17). */
 export function profileFor(id: unknown, mode: Mode): Profile {
+  if (id === "local") return PROFILES.local;
   const wanted = isProfileId(id) ? id : DEFAULT_PROFILE;
   if (mode === "kid" && wanted === "deep") return PROFILES.standard;
   return PROFILES[wanted];

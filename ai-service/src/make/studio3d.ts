@@ -40,6 +40,7 @@ const LIMITS: Readonly<Record<ProfileId, { one: number; all: number; bytes: numb
   quick: { one: 18_000, all: 110_000, bytes: 7 * 1024 * 1024 },
   standard: { one: 22_000, all: 140_000, bytes: 10 * 1024 * 1024 },
   deep: { one: 26_000, all: 190_000, bytes: 13 * 1024 * 1024 },
+  local: { one: 18_000, all: 110_000, bytes: 7 * 1024 * 1024 },
 };
 
 const LOWPOLY = /\blow[- ]?poly|\bfacet/i;

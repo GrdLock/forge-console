@@ -70,6 +70,8 @@ export function accessDataOf(
     readonly kidDrawings?: boolean;
     /** The active child's levels and age band; never a name or id. */
     readonly kidLevels?: { readonly levels: Record<string, number>; readonly band: string };
+    /** The adult's route setting (session 19). */
+    readonly route?: AiAccessData["route"];
   },
 ): AiAccessData {
   const keys = {
@@ -77,12 +79,14 @@ export function accessDataOf(
     openai: config.keys.openai(),
     xai: config.keys.xai(),
     ollamaHost: config.keys.ollamaHost(),
+    home: config.keys.home?.(),
   };
   return {
     main: config.main.id,
     fallback: config.fallback?.id ?? null,
     ...(config.kidDrawings === true ? { kidDrawings: true } : {}),
     ...(config.kidLevels ? { kidLevels: config.kidLevels } : {}),
+    ...(config.route ? { route: config.route } : {}),
     keys: Object.fromEntries(Object.entries(keys).filter(([, v]) => v !== undefined)),
   };
 }
@@ -95,6 +99,8 @@ export interface RemoteMaker {
     profile?: string,
     /** What the player chose first (2D or 3D, the kind of game, a look). */
     pick?: unknown,
+    /** Where it runs (session 19): the cloud, the default, or the home PC. */
+    tier?: "cloud" | "home",
   ): Promise<{ questions: { question: string; options: string[] }[] }>;
   design(
     request: string,
@@ -106,6 +112,7 @@ export interface RemoteMaker {
       /** Games already made in this mode (session 16). */
       madeBefore?: readonly unknown[];
       pick?: unknown;
+      tier?: "cloud" | "home";
     },
   ): Promise<{ design: unknown; plan: { title: string; summary: string; style: string } }>;
   start(
@@ -118,6 +125,7 @@ export interface RemoteMaker {
       maxUsd?: number;
       checkpoint?: unknown;
       others?: readonly unknown[];
+      tier?: "cloud" | "home";
       hero?: HeroData;
     },
   ): Promise<{ id: string }>;
@@ -268,13 +276,14 @@ export function remoteMaker(send: AiSend, extra?: () => Record<string, unknown>)
     };
   };
   return {
-    questions: (request, mode, profile, pick) =>
+    questions: (request, mode, profile, pick, tier) =>
       call(
         {
           op: "make.questions",
           request,
           ...(profile ? { profile } : {}),
           ...(pick ? { pick } : {}),
+          ...(tier ? { tier } : {}),
         },
         mode,
       ) as never,
@@ -289,5 +298,47 @@ export function remoteMaker(send: AiSend, extra?: () => Record<string, unknown>)
     drawing: (mode, drawing) => call({ op: "make.drawing", drawing }, mode) as never,
     hero: (mode, ask) => call({ op: "make.hero", ...ask }, mode) as never,
     jobs: async (mode) => ((await call({ op: "make.jobs" }, mode)) as { jobs: [] }).jobs,
+  };
+}
+
+/** What can make a game now (session 19). A kid's app gets only the two yes-or-nos. */
+export interface RouteNow {
+  readonly cloud: boolean;
+  readonly home:
+    | boolean
+    | {
+        readonly state: string;
+        readonly name?: string;
+        readonly address?: string;
+        readonly model?: string;
+      };
+  /** A moved pairing to keep, on a PC where shell main keeps it (adult answers only). */
+  readonly pairing?: unknown;
+}
+
+/** The home PC (session 19): pairing is an adult's, and the AI service refuses it to a kid. */
+export interface RemoteHome {
+  route(mode: unknown): Promise<RouteNow>;
+  discover(
+    mode: unknown,
+  ): Promise<{ found: { id: string; name: string; address: string; port: number }[] }>;
+  /** `pairing` comes back only where shell main keeps it (a PC); the device's guard keeps its own. */
+  pair(
+    mode: unknown,
+    ask: { address: string; port?: number; code: string },
+  ): Promise<{ paired: { name: string; address: string; pairedAt: number }; pairing?: unknown }>;
+}
+
+export function remoteHome(send: AiSend, extra?: () => Record<string, unknown>): RemoteHome {
+  const call = (message: Record<string, unknown>, mode: unknown) =>
+    ask(send, { ...extra?.(), mode, ...message });
+  return {
+    route: async (mode) => {
+      const r = await call({ op: "make.route" }, mode);
+      if (!isRecord(r)) throw new AiError("provider-down", "The AI service gave no route.");
+      return r as unknown as RouteNow;
+    },
+    discover: (mode) => call({ op: "home.discover" }, mode) as never,
+    pair: (mode, a) => call({ op: "home.pair", ...a }, mode) as never,
   };
 }

@@ -23,6 +23,7 @@
     "@forge/art-kit": "workspace:*",
     "@forge/game-kit": "workspace:*",
     "@forge/game-lib": "workspace:*",
+    "@forge/home-link": "workspace:*",
     "openai": "^7.72.0",
     "ses": "2.4.1",
     "zod": "^4.6.7"
