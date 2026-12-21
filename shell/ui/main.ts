@@ -9,6 +9,12 @@ import {
   type ApprovalKind,
   type BuildProfile,
   type BuildView,
+  CHILD_COLOURS,
+  type ChildColour,
+  type ChildInput,
+  type ChildProfile,
+  MAX_CHILD_NAME,
+  MAX_CHILDREN,
   type DrawingView,
   type GameSummary,
   type HeroWay,
@@ -27,14 +33,21 @@ import {
   BUILD_STEPS,
   badgeBuild,
   badgeText,
+  canRaise,
   cardActions,
   coverHue,
   elapsedText,
+  gameNote,
+  levelWords,
+  limitText,
   minutesText,
   money,
   planAdvice,
+  presetFor,
+  stepLevel,
   stepOf,
 } from "../src/ui-logic.ts";
+import { AXES, AXIS_NAMES, HARD_MAX, PRESETS, STRICT } from "@forge/game-lib/content";
 import { LOGO_SVG, MARK_SVG, WORDMARK_SVG } from "./brand.generated.ts";
 import { h, hideToast, toast } from "./dom.ts";
 import { drawScreen, thumb } from "./draw.ts";
@@ -79,9 +92,15 @@ type Screen =
   | "kiddrawings"
   | "menu"
   | "build"
-  | "builds";
+  | "builds"
+  | "children"
+  | "child"
+  | "handover"
+  | "who";
 
 let state: ShellState;
+/** The child an adult is looking at (the child screen, its lists and its activity); none = new. */
+let viewChild: string | undefined;
 let screen: Screen = "home";
 let context: {
   game?: GameSummary | undefined;
@@ -122,6 +141,7 @@ export async function go(next: Screen): Promise<void> {
   clearInterval(poller);
   poller = undefined;
   screen = next;
+  if (["home", "menu", "settings", "children", "handover"].includes(next)) viewChild = undefined;
   await refreshState();
   await render();
 }
@@ -144,14 +164,22 @@ const TITLES: Record<Screen, string> = {
   menu: "Menu",
   build: "Your game",
   builds: "Games being made",
+  children: "Children",
+  child: "Child settings",
+  handover: "Hand over to…",
+  who: "Who's playing?",
 };
 
 function back(): void {
   if (screen === "play") return void stopPlay();
   const up: Partial<Record<Screen, Screen>> = {
     refine: "games",
-    approvals: "settings",
+    approvals: viewChild ? "child" : "settings",
     kiddrawings: "settings",
+    children: "menu",
+    child: "children",
+    handover: "menu",
+    who: "menu",
     draw: "drawings",
     drawings: context.heroFor ? "games" : "make",
     menu: "home",
@@ -161,7 +189,7 @@ function back(): void {
     retro: "home",
     settings: "menu",
     accounts: "menu",
-    activity: "menu",
+    activity: viewChild ? "child" : "menu",
   };
   if (screen !== "home") void go(up[screen] ?? "home");
 }
@@ -202,6 +230,9 @@ async function render(): Promise<void> {
       buildBadge(),
       bridge && h("span", { class: "badge", id: "devstatus" }, statusText()),
       kid && h("span", { class: "badge" }, `${time.remainingMinutes} min left today`),
+      kid &&
+        state.children > 1 &&
+        h("span", { class: `badge whobadge ${state.child.colour}` }, state.child.name),
       h("span", { class: `badge ${state.mode}` }, kid ? "Kid mode" : "Adult mode"),
     ),
     ...(deviceStatus?.notices ?? []).map((n) => h("div", { class: "notice" }, n.text)),
@@ -211,7 +242,9 @@ async function render(): Promise<void> {
   const kept = keep ? app.querySelector<HTMLElement>(`[data-key="${keep}"]`) : null;
   (
     kept ??
-    (app.querySelector("main .cover, main button, main input, main select") as HTMLElement | null)
+    (app.querySelector(
+      "main .cover, main button:not(:disabled), main input, main select",
+    ) as HTMLElement | null)
   )?.focus();
   const bootEl = document.getElementById("boot");
   if (bootEl) {
@@ -257,6 +290,14 @@ function build(): Promise<HTMLElement> | HTMLElement {
       return buildScreen();
     case "builds":
       return buildsList();
+    case "children":
+      return childrenList();
+    case "child":
+      return childScreen();
+    case "handover":
+      return handoverScreen();
+    case "who":
+      return whoScreen();
   }
 }
 
@@ -932,22 +973,22 @@ function menu(): HTMLElement {
     tile("Games being made", "See how they are getting on", "builds"),
   ];
   if (kid) {
+    if (state.children > 1) tiles.push(tile("Who's playing?", "Needs your own PIN", "who"));
     tiles.push(tile("Grown-up", "PIN needed", "pin"));
   } else {
     tiles.push(
-      tile("Settings", "PIN, time limit, AI limit", "settings"),
+      tile("Children", "Levels, time and who plays", "children"),
+      tile("Settings", "PIN, AI limit, sharing", "settings"),
       tile("AI accounts", "Keys and providers", "accounts"),
       tile("Activity", "What kids asked for", "activity"),
       h(
         "button",
         {
           class: "tile",
-          onclick: async () => {
-            if (await ask("mode.enterKid")) void go("home");
-          },
+          onclick: () => (state.children > 1 ? void go("handover") : void handOver(undefined)),
         },
-        "Switch to kid mode",
-        h("small", {}, "Leaving it needs the PIN"),
+        state.children > 1 ? "Hand over to a child" : `Hand over to ${state.child.name}`,
+        h("small", {}, "Leaving kid mode needs the PIN"),
       ),
     );
   }
@@ -1130,6 +1171,10 @@ async function games(): Promise<HTMLElement> {
     return root;
   }
   const adult = state.mode === "adult";
+  const active = adult
+    ? (await ask("children.list"))?.children.find((c) => c.id === state.child.id)
+    : undefined;
+  const note = (g: GameSummary) => (active ? gameNote(g.content, active.levels, active.name) : "");
   for (const g of list.games) {
     root.append(
       h(
@@ -1144,6 +1189,7 @@ async function games(): Promise<HTMLElement> {
             { class: "muted" },
             `${g.madeIn === "kid" ? "Made in kid mode" : "Made by a grown-up"} · version ${g.versions}${g.approved ? " · approved for kids" : ""}`,
           ),
+          adult && g.madeIn === "adult" && note(g) && h("small", { class: "muted" }, note(g)),
         ),
         h("button", { class: "primary", onclick: () => void startPlay(g) }, "Play"),
         g.canRefine &&
@@ -1166,6 +1212,7 @@ async function games(): Promise<HTMLElement> {
           ),
         adult &&
           g.madeIn === "adult" &&
+          g.content !== null &&
           h(
             "button",
             {
@@ -1457,12 +1504,10 @@ async function settings(): Promise<HTMLElement> {
   const root = h("div");
   if (!s) return root;
   let current: Settings = s;
-  const minutes = h("strong", {}, String(current.kidDailyMinutes));
   const save = async (patch: Partial<Settings>) => {
     const out = await ask("settings.set", patch);
     if (out) {
       current = out;
-      minutes.textContent = String(out.kidDailyMinutes);
       sharing.textContent = out.sharing === "off" ? "Off" : "Approved devices only";
       sending.textContent = out.kidDrawingsToAi ? "On" : "Off";
       cap.textContent = money(out.monthlyCapUsd);
@@ -1479,28 +1524,9 @@ async function settings(): Promise<HTMLElement> {
   if (spent) spentLine.textContent = `Spent this month: ${money(spent.spentUsd)}.`;
   const sharing = h("strong", {}, current.sharing === "off" ? "Off" : "Approved devices only");
   root.append(
-    h("h3", {}, "Kid time limit"),
-    h(
-      "div",
-      { class: "row" },
-      h(
-        "button",
-        {
-          onclick: () => void save({ kidDailyMinutes: Math.max(0, current.kidDailyMinutes - 15) }),
-        },
-        "−15",
-      ),
-      minutes,
-      " minutes a day",
-      h(
-        "button",
-        {
-          onclick: () =>
-            void save({ kidDailyMinutes: Math.min(1440, current.kidDailyMinutes + 15) }),
-        },
-        "+15",
-      ),
-    ),
+    h("h3", {}, "Children"),
+    h("p", { class: "muted" }, "Each child has their own levels, play time, games and activity."),
+    h("button", { onclick: () => void go("children") }, "Children and their levels"),
     h("h3", {}, "Kid sharing"),
     h(
       "div",
@@ -1620,7 +1646,7 @@ async function settings(): Promise<HTMLElement> {
       "Save PIN",
     ),
     h("h3", {}, "Approved lists"),
-    h("button", { onclick: () => void go("approvals") }, "Emulator games and Android apps"),
+    h("button", { onclick: () => void go("approvals") }, "Games, emulator games and Android apps"),
   );
   return root;
 }
@@ -1632,30 +1658,82 @@ async function approvals(): Promise<HTMLElement> {
     roms: "Emulator games",
     apps: "Android apps",
   };
+  const kids = (await ask("children.list"))?.children ?? [];
+  const who = kids.find((c) => c.id === (viewChild ?? state.child.id)) ?? kids[0];
+  const forChild = who ? { childId: who.id } : {};
+  if (who) root.append(h("h2", {}, `Approved for ${who.name}`));
   const romTitles = new Map(
     ((await ask("retro.list"))?.roms ?? []).map((r) => [r.id, `${r.title} (${r.systemName})`]),
   );
+  const gameList = (await ask("games.list"))?.games ?? [];
+  const gameOf = new Map(gameList.map((g) => [g.id, g]));
   for (const kind of APPROVAL_KINDS) {
-    const got = await ask("approvals.get", { kind });
+    const got = await ask("approvals.get", { kind, ...forChild });
     if (!got) continue;
     root.append(h("h3", {}, kinds[kind]));
     for (const id of got.ids) {
+      const g = kind === "games" ? gameOf.get(id) : undefined;
+      const note = g && who ? gameNote(g.content, who.levels, who.name) : "";
       root.append(
         h(
           "div",
           { class: "card" },
-          h("div", { class: "grow" }, kind === "roms" ? (romTitles.get(id) ?? id) : id),
+          h(
+            "div",
+            { class: "grow" },
+            h("div", {}, kind === "roms" ? (romTitles.get(id) ?? id) : (g?.title ?? id)),
+            note && h("small", { class: "muted" }, note),
+          ),
           h(
             "button",
             {
               onclick: async () => {
-                if (await ask("approvals.set", { kind, id, approved: false })) void go("approvals");
+                if (await ask("approvals.set", { kind, id, approved: false, ...forChild }))
+                  void go("approvals");
               },
             },
             "Remove",
           ),
         ),
       );
+    }
+    if (kind === "games" && who) {
+      // adult games this child doesn't have yet: levels and approval are both needed
+      for (const g of gameList) {
+        if (g.madeIn !== "adult" || got.ids.includes(g.id)) continue;
+        const note = gameNote(g.content, who.levels, who.name);
+        root.append(
+          h(
+            "div",
+            { class: "card" },
+            h(
+              "div",
+              { class: "grow" },
+              h("div", {}, g.title),
+              note && h("small", { class: "muted" }, note),
+            ),
+            g.content === null
+              ? false
+              : h(
+                  "button",
+                  {
+                    onclick: async () => {
+                      if (
+                        await ask("approvals.set", {
+                          kind: "games",
+                          id: g.id,
+                          approved: true,
+                          ...forChild,
+                        })
+                      )
+                        void go("approvals");
+                    },
+                  },
+                  "Approve",
+                ),
+          ),
+        );
+      }
     }
     if (kind === "roms") {
       root.append(
@@ -1677,7 +1755,12 @@ async function approvals(): Promise<HTMLElement> {
               onclick: async () => {
                 if (
                   input.value.trim() &&
-                  (await ask("approvals.set", { kind, id: input.value, approved: true }))
+                  (await ask("approvals.set", {
+                    kind,
+                    id: input.value,
+                    approved: true,
+                    ...forChild,
+                  }))
                 )
                   void go("approvals");
               },
@@ -1686,8 +1769,6 @@ async function approvals(): Promise<HTMLElement> {
           ),
         ),
       );
-    } else if (got.ids.length === 0) {
-      root.append(h("p", { class: "muted" }, "Approve games from My games."));
     }
   }
   return root;
@@ -1805,7 +1886,7 @@ async function accounts(): Promise<HTMLElement> {
 }
 
 async function activity(): Promise<HTMLElement> {
-  const out = await ask("history.list");
+  const out = await ask("history.list", viewChild ? { childId: viewChild } : {});
   const root = h("div");
   if (!out || out.entries.length === 0) {
     root.append(
@@ -1945,3 +2026,341 @@ startNavigation(
 await pollBuilds();
 setInterval(() => void pollBuilds(), 2500);
 await go("home");
+
+// --- children (session 18) ---------------------------------------------------------------------
+
+const dot = (colour: ChildColour) => h("span", { class: `swatch ${colour}` });
+
+async function handOver(childId: string | undefined): Promise<void> {
+  if (await ask("mode.enterKid", childId ? { childId } : {})) void go("home");
+}
+
+async function childrenList(): Promise<HTMLElement> {
+  const out = await ask("children.list");
+  const root = h("div");
+  if (!out) return root;
+  root.append(
+    h(
+      "p",
+      { class: "muted" },
+      "Each child has their own levels, play time, games and activity. Kid mode is strict unless you raise a level here.",
+    ),
+  );
+  for (const c of out.children) {
+    const preset = PRESETS.find((p) => p.id === c.preset);
+    root.append(
+      h(
+        "div",
+        { class: "card" },
+        dot(c.colour),
+        h(
+          "div",
+          { class: "grow" },
+          h("div", {}, c.name),
+          h(
+            "small",
+            { class: "muted" },
+            `${preset ? preset.label : "Custom levels"} · ${limitText(c.dailyMinutes)}${c.hasPlayerPin ? " · has a PIN" : ""}`,
+          ),
+        ),
+        h("button", { onclick: () => ((viewChild = c.id), void go("child")) }, "Change"),
+        h("button", { class: "primary", onclick: () => void handOver(c.id) }, "Hand over"),
+      ),
+    );
+  }
+  if (out.children.length < MAX_CHILDREN)
+    root.append(
+      h(
+        "button",
+        { class: "primary", onclick: () => ((viewChild = undefined), void go("child")) },
+        "Add a child",
+      ),
+    );
+  return root;
+}
+
+async function handoverScreen(): Promise<HTMLElement> {
+  const out = await ask("children.list");
+  const grid = h("div", { class: "grid" });
+  const root = h("div", {}, h("p", { class: "muted" }, "Who is going to play?"), grid);
+  for (const c of out?.children ?? [])
+    grid.append(
+      h(
+        "button",
+        { class: "tile", onclick: () => void handOver(c.id) },
+        h("span", { class: "who" }, dot(c.colour), c.name),
+        h("small", {}, limitText(c.dailyMinutes)),
+      ),
+    );
+  return root;
+}
+
+async function childScreen(): Promise<HTMLElement> {
+  const all = (await ask("children.list"))?.children ?? [];
+  const root = h("div");
+  const existing = viewChild ? all.find((c) => c.id === viewChild) : undefined;
+  const used = new Set(all.map((c) => c.colour));
+  let draft: ChildInput = existing
+    ? {
+        id: existing.id,
+        name: existing.name,
+        colour: existing.colour,
+        preset: existing.preset,
+        levels: existing.levels,
+        dailyMinutes: existing.dailyMinutes,
+      }
+    : {
+        name: "",
+        colour: CHILD_COLOURS.find((c) => !used.has(c)) ?? "orange",
+        preset: "strict",
+        levels: STRICT,
+        dailyMinutes: 60,
+      };
+  const name = h("input", {
+    value: draft.name,
+    placeholder: "Name",
+    maxlength: String(MAX_CHILD_NAME),
+    "data-key": "name",
+  });
+  name.addEventListener("input", () => (draft = { ...draft, name: name.value }));
+
+  const colours = h("div", { class: "row" });
+  const paintColours = () => {
+    colours.replaceChildren(
+      ...CHILD_COLOURS.map((c) =>
+        h(
+          "button",
+          {
+            class: `seg swatchbtn ${c} ${draft.colour === c ? "on" : ""}`,
+            "aria-label": c,
+            onclick: () => ((draft = { ...draft, colour: c }), paintColours()),
+          },
+          dot(c),
+        ),
+      ),
+    );
+  };
+  paintColours();
+
+  const presets = h("div", { class: "row" });
+  const axes = h("div");
+  const paintLevels = () => {
+    presets.replaceChildren(
+      ...PRESETS.map((p) =>
+        h(
+          "button",
+          {
+            class: `seg ${draft.preset === p.id ? "on" : ""}`,
+            onclick: () => ((draft = { ...draft, preset: p.id, levels: p.levels }), paintLevels()),
+          },
+          p.label,
+        ),
+      ),
+    );
+    axes.replaceChildren(
+      ...AXES.map((a) => {
+        const level = draft.levels[a];
+        const locked = HARD_MAX[a] === 0;
+        const change = (by: 1 | -1) => {
+          const levels = stepLevel(draft.levels, a, by);
+          draft = { ...draft, levels, preset: presetFor(levels) };
+          paintLevels();
+        };
+        return h(
+          "div",
+          { class: "row axis" },
+          h("div", { class: "grow" }, h("div", {}, AXIS_NAMES[a])),
+          h("button", { disabled: level <= 0, onclick: () => change(-1) }, "−"),
+          h("strong", { class: "levelwords" }, levelWords(a, level)),
+          h("button", { disabled: !canRaise(draft.levels, a), onclick: () => change(1) }, "+"),
+          h(
+            "small",
+            { class: "muted lock" },
+            locked
+              ? "Always off in kid mode"
+              : !canRaise(draft.levels, a)
+                ? "Most kid mode allows"
+                : "",
+          ),
+        );
+      }),
+    );
+  };
+  paintLevels();
+
+  const minutes = h("strong", {}, "");
+  const paintMinutes = () => (minutes.textContent = limitText(draft.dailyMinutes));
+  paintMinutes();
+  const stepMinutes = (by: number) => {
+    draft = { ...draft, dailyMinutes: Math.max(0, Math.min(1440, draft.dailyMinutes + by)) };
+    paintMinutes();
+  };
+
+  root.append(
+    h("h3", {}, "Name and colour"),
+    h("div", { class: "row" }, name),
+    colours,
+    h("h3", {}, "Age"),
+    h(
+      "p",
+      { class: "muted" },
+      "Pick the age closest to them, then change any level. Kid mode starts strict and never goes past the top of each level.",
+    ),
+    presets,
+    h("h3", {}, "Levels"),
+    axes,
+    h("h3", {}, "Play time"),
+    h(
+      "div",
+      { class: "row" },
+      h("button", { onclick: () => stepMinutes(-15) }, "−15"),
+      minutes,
+      h("button", { onclick: () => stepMinutes(15) }, "+15"),
+    ),
+    h(
+      "div",
+      { class: "row" },
+      h(
+        "button",
+        {
+          class: "primary",
+          onclick: async () => {
+            const out = await ask("children.save", { child: draft });
+            if (out) {
+              toast("Saved.", true);
+              await go("children");
+            }
+          },
+        },
+        existing ? "Save" : "Add this child",
+      ),
+    ),
+  );
+  if (existing) root.append(...childExtras(existing, all.length));
+  return root;
+}
+
+function childExtras(c: ChildProfile, count: number): HTMLElement[] {
+  const pinInput = h("input", {
+    type: "password",
+    inputmode: "numeric",
+    placeholder: "Player PIN (4 to 8 digits)",
+    maxlength: "8",
+  });
+  return [
+    h("h3", {}, "Player PIN"),
+    h(
+      "p",
+      { class: "muted" },
+      `With a player PIN, ${c.name} can choose themselves from kid mode. Without one, only you can hand the device over.`,
+    ),
+    h(
+      "div",
+      { class: "row" },
+      pinInput,
+      h(
+        "button",
+        {
+          onclick: async () => {
+            if (await ask("children.setPin", { id: c.id, pin: pinInput.value })) {
+              toast("Player PIN saved.", true);
+              void go("child");
+            }
+          },
+        },
+        c.hasPlayerPin ? "Change PIN" : "Set PIN",
+      ),
+      c.hasPlayerPin &&
+        h(
+          "button",
+          {
+            onclick: async () => {
+              if (await ask("children.setPin", { id: c.id, pin: null })) void go("child");
+            },
+          },
+          "Remove PIN",
+        ),
+    ),
+    h("h3", {}, "Their things"),
+    h(
+      "div",
+      { class: "row" },
+      h("button", { onclick: () => void go("approvals") }, "Approved lists"),
+      h("button", { onclick: () => void go("activity") }, "Activity"),
+    ),
+    count > 1 &&
+      h(
+        "div",
+        { class: "row" },
+        h(
+          "button",
+          {
+            class: "danger",
+            onclick: async () => {
+              if (
+                confirm(`Remove ${c.name} and everything of theirs (games, saves, lists)?`) &&
+                (await ask("children.remove", { id: c.id }))
+              )
+                void go("children");
+            },
+          },
+          `Remove ${c.name}`,
+        ),
+      ),
+  ].filter((x): x is HTMLElement => x !== false);
+}
+
+/** Kid mode: choose who is playing. A child with a player PIN needs it; others need a grown-up. */
+async function whoScreen(): Promise<HTMLElement> {
+  const out = await ask("children.pick");
+  const root = h("div");
+  if (!out) return root;
+  const pick = (c: (typeof out.children)[number]) => {
+    let entered = "";
+    const dots = h("div", { class: "dots" });
+    const show = () => (dots.textContent = "•".repeat(entered.length));
+    const submit = async () => {
+      const done = await ask("child.switch", { id: c.id, pin: entered });
+      entered = "";
+      show();
+      if (done) await go("home");
+    };
+    const key = (label: string, fn: () => void) => h("button", { onclick: fn }, label);
+    const pad = h("div", { class: "keypad" });
+    for (const d of "123456789")
+      pad.append(key(d, () => entered.length < 8 && ((entered += d), show())));
+    pad.append(
+      key("⌫", () => ((entered = entered.slice(0, -1)), show())),
+      key("0", () => entered.length < 8 && ((entered += "0"), show())),
+      h("button", { class: "primary", onclick: () => void submit() }, "OK"),
+    );
+    root.replaceChildren(
+      h("h2", {}, c.name),
+      h("p", { class: "muted" }, `Enter ${c.name}'s own PIN.`),
+      dots,
+      pad,
+      h("button", { onclick: () => void go("who") }, "Not me"),
+    );
+    (root.querySelector(".keypad button") as HTMLElement | null)?.focus();
+  };
+  const grid = h("div", { class: "grid" });
+  root.append(h("p", { class: "muted" }, "Pick your name. You need your own PIN."), grid);
+  for (const c of out.children)
+    grid.append(
+      h(
+        "button",
+        {
+          class: "tile",
+          disabled: c.current || !c.canPick,
+          onclick: () => pick(c),
+        },
+        h("span", { class: "who" }, dot(c.colour), c.name),
+        h(
+          "small",
+          {},
+          c.current ? "Playing now" : c.canPick ? "Tap, then your PIN" : "A grown-up hands over",
+        ),
+      ),
+    );
+  return root;
+}

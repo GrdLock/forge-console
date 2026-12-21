@@ -1,3 +1,4 @@
+import { PRESETS } from "@forge/game-lib/content";
 import { describe, expect, it } from "vitest";
 import {
   badgeBuild,
@@ -8,6 +9,12 @@ import {
   minutesText,
   money,
   planAdvice,
+  canRaise,
+  gameNote,
+  levelWords,
+  limitText,
+  presetFor,
+  stepLevel,
   stepOf,
 } from "./ui-logic.ts";
 import type { BuildEstimate, BuildView } from "./protocol.ts";
@@ -131,5 +138,48 @@ describe("a game card's X and Y", () => {
   it("lets an adult delete what is theirs to delete, not what ships with Forge", () => {
     expect(cardActions({ canRefine: true, builtin: false }, "adult").remove).toBe(true);
     expect(cardActions({ canRefine: false, builtin: true }, "adult").remove).toBe(false);
+  });
+});
+
+describe("children and content levels", () => {
+  const strict = PRESETS[0]!.levels;
+  it("steps a level and holds it between 0 and the hard maximum", () => {
+    expect(stepLevel(strict, "scary", 1).scary).toBe(2);
+    expect(stepLevel(stepLevel(strict, "scary", 1), "scary", 1).scary).toBe(2);
+    expect(stepLevel(strict, "scary", -1).scary).toBe(0);
+    expect(stepLevel(strict, "scary", -1).scary).toBe(0);
+    // blood can never be raised, and the others stop at their hard maximum
+    expect(canRaise(strict, "blood")).toBe(false);
+    expect(stepLevel(strict, "blood", 1).blood).toBe(0);
+    expect(stepLevel(strict, "realisticViolence", 1).realisticViolence).toBe(1);
+    expect(canRaise(stepLevel(strict, "realisticViolence", 1), "realisticViolence")).toBe(false);
+    expect(stepLevel(strict, "language", 1).language).toBe(1);
+    expect(stepLevel(stepLevel(strict, "language", 1), "language", 1).language).toBe(1);
+  });
+
+  it("names a level in plain words and finds a preset", () => {
+    expect(levelWords("scary", 1)).toBe("a little spooky");
+    expect(levelWords("language", 9)).toBe("strong language");
+    expect(presetFor(strict)).toBe("strict");
+    expect(presetFor(PRESETS[2]!.levels)).toBe("age10");
+    expect(presetFor(stepLevel(PRESETS[2]!.levels, "scary", -1))).toBe("custom");
+  });
+
+  it("tells an adult why a game is not for a child", () => {
+    const loud = { ...strict, scary: 2, language: 1 };
+    expect(gameNote(strict, strict, "Sam")).toBe("");
+    expect(gameNote(undefined, strict, "Sam")).toBe("");
+    expect(gameNote(null, strict, "Sam")).toBe(
+      "Made before content ratings; can't be given to a child yet.",
+    );
+    expect(gameNote(loud, strict, "Sam")).toBe(
+      "Hidden from Sam: scary 2, language 1 is above their levels.",
+    );
+    expect(gameNote(loud, PRESETS[2]!.levels, "Sam")).toBe("");
+  });
+
+  it("says a limit in words", () => {
+    expect(limitText(0)).toBe("no play time");
+    expect(limitText(45)).toBe("45 minutes a day");
   });
 });

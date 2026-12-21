@@ -603,6 +603,74 @@
         font-size: 15px;
         background: var(--panel);
       }
+      .swatch {
+        display: inline-block;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: var(--c, #fb8328);
+        flex: none;
+      }
+      .orange {
+        --c: #fb8328;
+      }
+      .blue {
+        --c: #4aa3ff;
+      }
+      .green {
+        --c: #3ddc97;
+      }
+      .purple {
+        --c: #a98bff;
+      }
+      .pink {
+        --c: #ff7eb6;
+      }
+      .teal {
+        --c: #2ec4c4;
+      }
+      .badge.whobadge {
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+        color: var(--text, #fff);
+      }
+      .badge.whobadge::before {
+        content: "";
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--c);
+      }
+      .card .swatch {
+        margin-right: 6px;
+      }
+      .who {
+        display: inline-flex;
+        gap: 12px;
+        align-items: center;
+      }
+      .swatchbtn {
+        padding: 12px 18px;
+        min-width: 64px;
+        min-height: 64px;
+      }
+      .axis {
+        display: grid;
+        grid-template-columns: 250px 64px 330px 64px 1fr;
+        gap: 12px;
+        align-items: center;
+      }
+      .axis button {
+        min-width: 64px;
+        min-height: 64px;
+      }
+      .axis .levelwords {
+        text-align: center;
+      }
+      .axis .lock {
+        padding-left: 8px;
+      }
     </style>
   </head>
   <body>

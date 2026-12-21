@@ -3,6 +3,17 @@
  * how to say a time or a price, what the plan screen tells an adult about the month's limit, and a
  * colour for a game's cover. Browser-safe, so the launcher page and the tests share it.
  */
+import {
+  AXES,
+  type Axis,
+  fits,
+  HARD_MAX,
+  LEVEL_WORDS,
+  type Levels,
+  needsText,
+  PRESETS,
+  type PresetId,
+} from "@forge/game-lib/content";
 import type { BuildEstimate, BuildView, GameSummary, Mode } from "./protocol.ts";
 
 export const BUILD_STEPS = ["Foundations", "Levels", "Checking", "Ready"] as const;
@@ -127,3 +138,40 @@ export function coverHue(title: string): number {
   for (const ch of title) h = (h * 31 + ch.charCodeAt(0)) % 360;
   return h;
 }
+
+// --- children and content levels (session 18) ----------------------------------------------
+
+/** One axis's level in plain words, for an adult's stepper. */
+export const levelWords = (axis: Axis, level: number): string =>
+  LEVEL_WORDS[axis][Math.max(0, Math.min(3, level))] ?? "";
+
+/** Whether an axis can go up: never past what kid mode allows. */
+export const canRaise = (levels: Levels, axis: Axis): boolean => levels[axis] < HARD_MAX[axis];
+
+/** Steps one axis by one and holds it between 0 and the hard maximum. */
+export function stepLevel(levels: Levels, axis: Axis, by: 1 | -1): Levels {
+  const next = Math.max(0, Math.min(HARD_MAX[axis], levels[axis] + by));
+  return { ...levels, [axis]: next };
+}
+
+/** Which age preset the levels equal, or "custom". */
+export function presetFor(levels: Levels): PresetId | "custom" {
+  return PRESETS.find((p) => AXES.every((a) => p.levels[a] === levels[a]))?.id ?? "custom";
+}
+
+/**
+ * What an adult is told about a game and a child: nothing when it fits, "made before content
+ * ratings" when it declares nothing, and the axes it goes past otherwise.
+ */
+export function gameNote(content: Levels | null | undefined, child: Levels, name: string): string {
+  if (content === undefined) return "";
+  if (content === null) return "Made before content ratings; can't be given to a child yet.";
+  const fit = fits(child, content);
+  return fit.ok
+    ? ""
+    : `Hidden from ${name}: ${needsText(fit.blocked, content)} is above their levels.`;
+}
+
+/** The time a child's limit reads as: "no limit", "45 minutes a day". */
+export const limitText = (minutes: number): string =>
+  minutes === 0 ? "no play time" : `${minutes} minutes a day`;

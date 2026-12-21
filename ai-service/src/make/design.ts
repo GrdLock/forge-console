@@ -204,7 +204,10 @@ export const designSchema = z
         darkThemes: z.number().int().min(0).max(3),
         language: z.number().int().min(0).max(3),
       })
-      .strict(),
+      .strict()
+      .describe(
+        "What the game really holds on each axis, 0 to 3, written honestly (a look check reads the pictures and the higher reading wins): scary, jumpScares (sudden frights), cartoonViolence, realisticViolence, blood (kid mode never allows any), darkThemes, language; violence is the larger of the two fighting axes. Over-declaring is safe, under-declaring is refused",
+      ),
     /** What the request implies the game has, in the family's fact names, for the facts check. */
     expect: z
       .array(

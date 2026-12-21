@@ -125,3 +125,18 @@ describe("device gamepad profile", () => {
     expect(cfg.input_up_btn).toBe("h0up");
   });
 });
+
+describe("per-child folders (session 18)", () => {
+  it("gives each child their own saves and states, and the first child keeps the old folder", () => {
+    const old = modeDirs("/data", "kid");
+    const a = modeDirs("/data", "kid", "c1a2b3c4d");
+    const b = modeDirs("/data", "kid", "c5e6f7a8b");
+    expect(a.saves).not.toBe(old.saves);
+    expect(a.saves).not.toBe(b.saves);
+    expect(a.states).not.toBe(b.states);
+    // an id that could name another place is ignored
+    expect(modeDirs("/data", "kid", "../adult").saves).toBe(old.saves);
+    // adults have no children: the id changes nothing
+    expect(modeDirs("/data", "adult", "c1a2b3c4d").saves).toBe(modeDirs("/data", "adult").saves);
+  });
+});

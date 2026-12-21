@@ -77,7 +77,11 @@ void shell.resumeBuilds();
 
 const server = await createServer({
   root: join(shellDir, "ui"),
-  server: { port: 5174, strictPort: true, fs: { allow: [join(shellDir, "..")] } },
+  server: {
+    port: Number(process.env.FORGE_LAUNCHER_PORT ?? 5174),
+    strictPort: true,
+    fs: { allow: [join(shellDir, "..")] },
+  },
   plugins: [
     {
       name: "forge-shell-ipc",
