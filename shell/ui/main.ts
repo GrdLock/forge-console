@@ -7,7 +7,6 @@ import {
   APPROVAL_KINDS,
   type AccountsView,
   type ApprovalKind,
-  type BuildProfile,
   type BuildView,
   type DrawingView,
   type GameSummary,
@@ -31,13 +30,13 @@ import {
   gameNote,
   minutesText,
   money,
-  planAdvice,
   stepOf,
 } from "../src/ui-logic.ts";
 import { LOGO_SVG, MARK_SVG, WORDMARK_SVG } from "./brand.generated.ts";
 import { h, hideToast, toast } from "./dom.ts";
 import { createChildren } from "./children.ts";
 import { createHome } from "./home.ts";
+import { type Making, createMake } from "./create.ts";
 import { drawScreen, thumb } from "./draw.ts";
 import { startNavigation } from "./nav.ts";
 import { createVoice, isYes } from "./voice.ts";
@@ -366,11 +365,6 @@ function updateBadge(): void {
   else if (!old && next) document.getElementById("headgap")?.after(next);
 }
 
-/** Adds the children that are there (`cond && element` leaves a hole, which append would write as text). */
-function append(parent: HTMLElement, ...kids: (Node | false | null | undefined)[]): void {
-  parent.append(...kids.filter((k): k is Node => !!k));
-}
-
 function svgEl(svg: string, cls: string): HTMLElement {
   const el = h("span", { class: cls });
   el.innerHTML = svg;
@@ -397,7 +391,7 @@ const homeCtl = createHome({
       },
     };
   },
-  go: (to) => go(to as Screen),
+  go: (to) => (to === "make" ? startMaking() : go(to as Screen)),
   play: (g) => void startPlay(g),
   playRetro: (r) => void startRetro(r),
   change: (g) => {
@@ -427,22 +421,6 @@ function home(): Promise<HTMLElement> {
 
 // --- the screens of making a game ---------------------------------------------------------------
 
-type Making = {
-  request: string;
-  questions?: { question: string; options: string[] }[];
-  answers: { question: string; answer: string }[];
-  plan?: {
-    designId: string;
-    title: string;
-    summary: string;
-    style: string;
-    family: string;
-    minutes: number;
-  };
-  /** An adult's pick for this game (the settings' profile when none). */
-  profile?: BuildProfile;
-};
-
 /** Plays the levels made so far, while the build carries on. */
 async function playPartial(b: Pick<BuildView, "id" | "title">): Promise<void> {
   const out = await ask("make.playPartial", { id: b.id });
@@ -471,220 +449,31 @@ async function playMade(gameId: string): Promise<void> {
   }
 }
 
-const EXAMPLES = [
-  "A cat who jumps on clouds and collects fish",
-  "A kart race through a candy city",
-  "A pirate treasure hunt on a tiny island",
-];
+const makeCtl = createMake({
+  ask,
+  isAdult: () => state.mode === "adult",
+  bridge: !!bridge,
+  getMaking: () => context.making,
+  setMaking: (m) => (context.making = m),
+  hasHero: () => !!context.hero,
+  heroLine: () => heroLine(),
+  heroId: () => context.hero?.drawing.id,
+  drawHero: () => ((context.heroFor = undefined), void go("drawings")),
+  go: (to) => go(to),
+  render: () => render(),
+  startBuild: (anyway) => startBuild(anyway),
+  svg: svgEl,
+  onScreen: () => screen === "make",
+});
 
-async function make(): Promise<HTMLElement> {
-  const m = context.making;
-  const next = m?.questions?.[m.answers.length];
-  if (m?.plan) return planScreen(m, m.plan);
-  if (m && next) return questionScreen(m, next);
-  return describeScreen();
+/** Starts a new game from the first step (the kind of game). */
+function startMaking(): void {
+  makeCtl.reset();
+  context.making = undefined;
+  void go("make");
 }
 
-function describeScreen(): HTMLElement {
-  const status = h("p", { class: "muted", id: "makestatus" });
-  const input = h("input", {
-    id: "request",
-    placeholder: "A cat who jumps on clouds and collects fish",
-    maxlength: "500",
-  });
-  const go1 = async () => {
-    const request = input.value.trim();
-    if (!request) return;
-    status.textContent = "Thinking about your game…";
-    await planRequest(request, true);
-    status.textContent = "";
-  };
-  input.addEventListener("keydown", (e) => e.key === "Enter" && void go1());
-  return h(
-    "div",
-    { class: "make-screen" },
-    h("h2", {}, "What game do you want?"),
-    h(
-      "p",
-      { class: "muted" },
-      bridge ? "Hold the Talk button and say it, or type it here." : "Type it here.",
-    ),
-    input,
-    h(
-      "div",
-      { class: "chips" },
-      ...EXAMPLES.map((e) => h("button", { class: "chip", onclick: () => (input.value = e) }, e)),
-    ),
-    h(
-      "div",
-      { class: "row" },
-      h("button", { class: "primary big", onclick: () => void go1() }, "Next"),
-      h(
-        "button",
-        { onclick: () => ((context.heroFor = undefined), void go("drawings")) },
-        context.hero ? "Pick another hero" : "Draw your hero",
-      ),
-    ),
-    heroLine(),
-    status,
-  );
-}
-
-function questionScreen(m: Making, q: { question: string; options: string[] }): HTMLElement {
-  const n = m.questions?.length ?? 0;
-  const i = m.answers.length;
-  return h(
-    "div",
-    { class: "make-screen" },
-    h("p", { class: "muted" }, `“${m.request}”`),
-    h("p", { class: "step" }, `Question ${i + 1} of ${n}`),
-    h("h2", {}, q.question),
-    h(
-      "div",
-      { class: "options" },
-      ...q.options.map((o) => h("button", { class: "option", onclick: () => void answer(o) }, o)),
-    ),
-    h(
-      "div",
-      { class: "row" },
-      h(
-        "button",
-        {
-          onclick: () => {
-            if (i > 0) m.answers.pop();
-            else context.making = undefined;
-            void render();
-          },
-        },
-        i > 0 ? "Back" : "Start again",
-      ),
-      h("button", { onclick: () => void designIt() }, "Skip the rest"),
-    ),
-  );
-}
-
-/** The plan to agree. An adult also sees the profile and what it costs; a kid sees neither. */
-async function planScreen(m: Making, plan: NonNullable<Making["plan"]>): Promise<HTMLElement> {
-  const adult = state.mode === "adult";
-  const styleLine = h(
-    "p",
-    { class: "muted" },
-    `Style: ${plan.style}  ·  ${minutesText(plan.minutes)} to make`,
-  );
-  const root = h(
-    "div",
-    { class: "make-screen" },
-    h("h2", {}, plan.title),
-    h("p", {}, plan.summary),
-    styleLine,
-    heroLine(),
-  );
-  const row = h("div", { class: "row" });
-  const again = h(
-    "button",
-    { onclick: () => ((context.making = undefined), void render()) },
-    "Try something else",
-  );
-  if (!adult) {
-    row.append(
-      h("button", { class: "primary big", onclick: () => void startBuild() }, "Build it"),
-      again,
-    );
-    root.append(row);
-    return root;
-  }
-  const est = await ask("make.estimate", {
-    designId: plan.designId,
-    ...(m.profile ? { profile: m.profile } : {}),
-  });
-  if (!est) {
-    row.append(again);
-    root.append(row);
-    return root;
-  }
-  m.profile = est.profile;
-  // the same rough time the progress screen will give for the profile picked here
-  styleLine.textContent = `Style: ${plan.style}  ·  ${minutesText(est.minutes)} to make`;
-  const advice = planAdvice(est);
-  const pick = (p: BuildProfile, label: string) =>
-    h(
-      "button",
-      {
-        class: `seg ${est.profile === p ? "on" : ""}`,
-        "data-key": `seg-${p}`,
-        onclick: () => ((m.profile = p), void render()),
-      },
-      label,
-    );
-  append(
-    root,
-    h(
-      "div",
-      { class: "segs" },
-      pick("quick", "Quick"),
-      pick("standard", "Standard"),
-      pick("deep", "Deep"),
-    ),
-    h("p", { class: "range" }, advice.range),
-    advice.unmeasured ? h("p", { class: "muted" }, advice.unmeasured) : null,
-    h("p", { class: "muted" }, advice.limit),
-    advice.warning ? h("p", { class: "warn" }, advice.warning) : null,
-  );
-  if (advice.covered) {
-    row.append(h("button", { class: "primary big", onclick: () => void startBuild() }, "Build it"));
-  } else {
-    append(
-      row,
-      h(
-        "button",
-        { class: "primary", onclick: () => void startBuild(true) },
-        "Build it anyway (this once)",
-      ),
-      est.profile !== "quick" &&
-        h("button", { onclick: () => ((m.profile = "quick"), void render()) }, "Use Quick"),
-      h("button", { onclick: () => void go("settings") }, "Change the limit"),
-    );
-  }
-  row.append(again);
-  root.append(row);
-  return root;
-}
-
-/** Start making a game: its questions (unless by voice), then the plan. */
-async function planRequest(request: string, withQuestions: boolean): Promise<void> {
-  context.making = { request, answers: [] };
-  if (withQuestions) {
-    const q = await ask("make.questions", { request });
-    if (!q) return void (context.making = undefined);
-    context.making.questions = q.questions;
-    if (q.questions.length) return void (await go("make"));
-  }
-  await designIt();
-}
-
-async function answer(option: string): Promise<void> {
-  const m = context.making;
-  const q = m?.questions?.[m.answers.length];
-  if (!m || !q) return;
-  m.answers.push({ question: q.question, answer: option });
-  if (m.answers.length < (m.questions?.length ?? 0)) return void (await render());
-  await designIt();
-}
-
-async function designIt(): Promise<void> {
-  const m = context.making;
-  if (!m) return;
-  toast("Thinking up a plan…", true);
-  const plan = await ask("make.design", {
-    request: m.request,
-    answers: m.answers,
-    ...(context.hero ? { drawingId: context.hero.drawing.id } : {}),
-  });
-  hideToast();
-  if (!plan) return void (context.making = undefined);
-  m.plan = plan;
-  await go("make");
-}
+const make = (): Promise<HTMLElement> => makeCtl.make();
 
 /** Build the agreed plan in the background; the progress screen shows how it is getting on. */
 async function startBuild(anyway = false): Promise<void> {
@@ -735,7 +524,7 @@ function buildScreen(): HTMLElement {
       "div",
       { class: "make-screen" },
       h("p", { class: "muted" }, "Nothing is being made right now."),
-      h("button", { class: "primary", onclick: () => void go("make") }, "Make a game"),
+      h("button", { class: "primary", onclick: () => startMaking() }, "Make a game"),
     );
   }
   const going = b.state === "queued" || b.state === "running";
@@ -792,7 +581,7 @@ function buildScreen(): HTMLElement {
         b.gameId &&
         h("button", { class: "primary big", onclick: () => void playMade(b.gameId!) }, "Play it!"),
       b.state === "failed" &&
-        h("button", { class: "primary", onclick: () => void go("make") }, "Try again"),
+        h("button", { class: "primary", onclick: () => startMaking() }, "Try again"),
       h(
         "button",
         { onclick: () => void go("home") },
@@ -1084,7 +873,7 @@ async function games(): Promise<HTMLElement> {
   const root = h("div");
   if (!list || list.games.length === 0) {
     root.append(h("p", { class: "muted" }, "No games yet. Make one!"));
-    root.append(h("button", { class: "primary", onclick: () => void go("make") }, "Make a game"));
+    root.append(h("button", { class: "primary", onclick: () => startMaking() }, "Make a game"));
     return root;
   }
   const adult = state.mode === "adult";
@@ -1861,7 +1650,6 @@ async function onSpeech(text: string): Promise<void> {
       await startBuild();
       return say("");
     }
-    context.making = undefined;
   }
   if (game?.canRefine && (screen === "refine" || screen === "play")) {
     busy("Changing your game…");
@@ -1873,9 +1661,8 @@ async function onSpeech(text: string): Promise<void> {
     return say("");
   }
   if (!["home", "make", "games", "menu"].includes(screen)) return say("");
-  busy("Thinking up a plan…");
-  // by voice there are no questions to tap through: the plan comes straight away
-  await planRequest(text, false);
+  // by voice the idea is filled in; the kind of game and the look are still the player's pick
+  makeCtl.spoken(text);
   say("");
 }
 
