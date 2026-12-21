@@ -330,3 +330,73 @@ describe("thinking off for a local model (session 19)", () => {
     ]);
   });
 });
+
+describe("a local model's unreadable tool call (session 19)", () => {
+  const xmlSlip = () =>
+    new OpenAI.APIError(
+      500,
+      { message: "XML syntax error on line 8: element <function> closed by </parameter>" },
+      "XML syntax error on line 8: element <function> closed by </parameter>",
+      new Headers(),
+    );
+  const req = { system: { stable: "s", extra: "" }, messages: [], tools: [] };
+
+  it("is asked again, not taken for the home PC being down", async () => {
+    let calls = 0;
+    const client = {
+      chat: {
+        completions: {
+          create: async () => {
+            if (++calls < 3) throw xmlSlip();
+            return {
+              choices: [{ finish_reason: "stop", message: { content: "ok" } }],
+              usage: { prompt_tokens: 1, completion_tokens: 1 },
+            };
+          },
+        },
+      },
+    } as never;
+    const out = await openAiCompatibleProvider({
+      id: "home-pc",
+      apiKey: "x",
+      model: "m",
+      client,
+    }).chat(req);
+    expect(calls).toBe(3);
+    expect(out.text).toBe("ok");
+  });
+
+  it("still unreadable, comes back as a cut-off reply so the loop asks for the tools again", async () => {
+    const client = {
+      chat: {
+        completions: {
+          create: async () => {
+            throw xmlSlip();
+          },
+        },
+      },
+    } as never;
+    const out = await openAiCompatibleProvider({
+      id: "home-pc",
+      apiKey: "x",
+      model: "m",
+      client,
+    }).chat(req);
+    expect(out).toMatchObject({ stop: "max_tokens", toolCalls: [] });
+  });
+
+  it("from a cloud provider is still an outage", async () => {
+    const client = {
+      chat: {
+        completions: {
+          create: async () => {
+            throw xmlSlip();
+          },
+        },
+      },
+    } as never;
+    await expect(
+      openAiCompatibleProvider({ id: "openai", apiKey: "x", model: "m", client }).chat(req),
+    ).rejects.toBeInstanceOf(ProviderDownError);
+  });
+});

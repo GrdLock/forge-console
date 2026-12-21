@@ -95,6 +95,18 @@ function mapError(id: string, e: unknown): unknown {
   return e;
 }
 
+/** How many times a local model is asked again when its tool call can't be read. */
+const LOCAL_BAD_REPLY_TRIES = 3;
+
+/** Ollama's 500 for a tool call it could not parse (not an outage). */
+function unreadableToolCall(e: unknown): boolean {
+  return (
+    e instanceof OpenAI.APIError &&
+    e.status === 500 &&
+    /XML syntax error|tool call|parse|unexpected end of JSON|invalid character/i.test(e.message)
+  );
+}
+
 const STOPS: Readonly<Record<string, StopReason>> = {
   tool_calls: "tool",
   length: "max_tokens",
@@ -114,9 +126,9 @@ export function openAiCompatibleProvider(options: OpenAiCompatibleOptions): Prov
     // what a request may hold: the context less the longest reply and a margin for the template
     ...(options.context ? { contextTokens: options.context - LOCAL_MAX_OUTPUT - 1024 } : {}),
     async chat(req: ChatRequest): Promise<ChatResponse> {
-      let completion: OpenAI.Chat.Completions.ChatCompletion;
-      try {
-        completion = await client.chat.completions.create(
+      const local = options.id === "ollama" || options.id === "home-pc";
+      const ask = () =>
+        client.chat.completions.create(
           {
             model: options.model,
             messages: toParams(`${req.system.stable}\n\n${req.system.extra}`, req.messages),
@@ -138,8 +150,25 @@ export function openAiCompatibleProvider(options: OpenAiCompatibleOptions): Prov
           },
           req.signal ? { signal: req.signal } : {},
         );
-      } catch (e) {
-        throw mapError(options.id, e);
+      let completion: OpenAI.Chat.Completions.ChatCompletion | undefined;
+      for (let attempt = 1; !completion; attempt++) {
+        try {
+          completion = await ask();
+        } catch (e) {
+          // Ollama answers 500 when it can't read the tool call the model wrote (a small model's
+          // XML slips); the model was not down, its reply was bad, and a new reply usually reads
+          if (local && unreadableToolCall(e)) {
+            if (attempt < LOCAL_BAD_REPLY_TRIES) continue;
+            // still unreadable: the loop answers a cut-off reply with "use the tools to continue"
+            return {
+              text: "",
+              toolCalls: [],
+              stop: "max_tokens",
+              usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
+            };
+          }
+          throw mapError(options.id, e);
+        }
       }
       const choice = completion.choices[0];
       const msg = choice?.message;
