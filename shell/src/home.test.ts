@@ -1,8 +1,9 @@
 /**
  * Session 19: the home PC on the shell's side. Pairing is an adult's (and the guard keeps the
- * token encrypted, saving one only while armed in adult mode), over the month's limit the home PC
- * goes first, a kid's build follows "Kids may make games on the home PC", a build whose PC went
- * away waits at its checkpoint, only an adult moves it, and a kid never sees any of it.
+ * token encrypted, saving one only while armed in adult mode). Making games on the home PC is
+ * experimental: off until an adult turns it on, then over the month's limit an adult's game goes
+ * there first. A kid's game is never made there, whatever the setting or the AI service says
+ * (rule 3). A build whose PC went away waits at its checkpoint, and a kid never sees any of it.
  */
 import type { JobPollData, RemoteHome, RemoteMaker, RouteNow } from "@forge/ai-service/remote";
 import { tinyBundle } from "@forge/game-lib/testing";
@@ -29,11 +30,13 @@ interface World {
   cloud: boolean;
   home: "ready" | "away";
   /** What the shell handed the AI service, call by call. */
-  configs: { route: { cloud: boolean; home: boolean; kidsHomePc: boolean }; home?: unknown }[];
+  configs: { route: { cloud: boolean; homeBuilds: boolean }; home?: unknown }[];
+  /** The AI service misbehaves and tells kid mode the home PC can make its game. */
+  kidLie?: boolean;
   started: { mode: unknown; tier?: string; checkpoint?: unknown; maxUsd?: number }[];
 }
 
-/** The AI service's answers, as `make.route` gives them (it holds the kids' switch). */
+/** The AI service's answers, as `make.route` gives them. */
 function fakeHome(w: World): NonNullable<Parameters<typeof createShell>[0]["createHome"]> {
   return (config) => {
     const route = config.route;
@@ -42,12 +45,12 @@ function fakeHome(w: World): NonNullable<Parameters<typeof createShell>[0]["crea
       async route(mode): Promise<RouteNow> {
         const paired = config.keys.home?.() !== undefined;
         const cloud = w.cloud && route.cloud;
-        const state: string = !paired ? "none" : !route.home ? "off" : w.home;
-        if (mode === "kid")
-          return { cloud, home: route.kidsHomePc && (state === "ready" || state === "busy") };
+        const state: string = !paired ? "none" : w.home;
+        if (mode === "kid") return { cloud, home: w.kidLie === true, builds: w.kidLie === true };
         return {
           cloud,
           home: { state, ...(paired ? { name: "KYLE01", model: "qwen3.5:9b" } : {}) },
+          builds: route.homeBuilds,
         };
       },
       discover: async () => ({
@@ -149,6 +152,11 @@ async function setUp(opts: { dropAt?: number; cloud?: boolean } = {}) {
   const design = async () =>
     (await ok("make.design", { request: "a knight game" })) as { designId: string };
   const pair = () => ok("home.pair", { address: "192.168.1.107", code: "A57MJDGB" });
+  /** Pairs, and turns on the experimental route. */
+  const pairOn = async () => {
+    await pair();
+    await ok("settings.set", { route: { homeBuilds: true } });
+  };
   const toKid = async (cap?: number, route?: object) => {
     await ok("pin.set", { pin: "1234" });
     if (cap !== undefined) await ok("settings.set", { monthlyCapUsd: cap });
@@ -158,7 +166,7 @@ async function setUp(opts: { dropAt?: number; cloud?: boolean } = {}) {
   const until = async (test: () => Promise<boolean>) => {
     for (let i = 0; i < 500 && !(await test()); i++) await new Promise((r) => setTimeout(r, 2));
   };
-  return { w, shell, platform, call, ok, design, pair, toKid, until };
+  return { w, shell, platform, call, ok, design, pair, pairOn, toKid, until };
 }
 
 describe("pairing the home PC", () => {
@@ -173,10 +181,10 @@ describe("pairing the home PC", () => {
     // sealed at rest, like the AI keys
     for (const store of Object.values(t.platform.stores))
       for (const value of store.data.values()) expect(value).not.toContain(TOKEN);
-    // and handed to the AI service, with the route
+    // and handed to the AI service, with the route: building there is off until an adult says
     expect(t.w.configs.at(-1)).toMatchObject({
       home: { token: TOKEN },
-      route: { cloud: true, home: true, kidsHomePc: true },
+      route: { cloud: true, homeBuilds: false },
     });
     // forgetting it is the adult's too
     expect((await t.ok("home.forget")).paired).toBeNull();
@@ -203,7 +211,7 @@ describe("pairing the home PC", () => {
       expect(
         await t.call(type, { address: "1.2.3.4", code: "A57MJDGB", id: "x", tier: "cloud" }),
       ).toMatchObject({ ok: false, code: "forbidden" });
-    expect(await t.call("settings.set", { route: { kidsHomePc: true } })).toMatchObject({
+    expect(await t.call("settings.set", { route: { homeBuilds: true } })).toMatchObject({
       ok: false,
       code: "forbidden",
     });
@@ -239,9 +247,28 @@ describe("pairing the home PC", () => {
 });
 
 describe("the route", () => {
-  it("over the month's limit an adult's game goes to the home PC, free, with no question", async () => {
+  it("building on the home PC is off by default: pairing alone changes nothing", async () => {
     const t = await setUp();
     await t.pair();
+    expect((await t.ok("home.get")).route).toEqual({ cloud: true, homeBuilds: false });
+    await t.ok("settings.set", { monthlyCapUsd: 0 });
+    const plan = await t.design();
+    expect(await t.call("make.start", { designId: plan.designId })).toMatchObject({
+      ok: false,
+      code: "over-limit",
+    });
+  });
+
+  it("an old record's home route and kids' switch count for nothing", async () => {
+    const { sanitizeSettings } = await import("./adult-data.ts");
+    expect(
+      sanitizeSettings({ route: { cloud: true, home: true, kidsHomePc: true } }).route,
+    ).toEqual({ cloud: true, homeBuilds: false });
+  });
+
+  it("turned on, over the month's limit an adult's game goes to the home PC, free", async () => {
+    const t = await setUp();
+    await t.pairOn();
     await t.ok("settings.set", { monthlyCapUsd: 0 });
     const plan = await t.design();
     const started = await t.ok("make.start", { designId: plan.designId });
@@ -263,33 +290,53 @@ describe("the route", () => {
 
   it("covered builds stay on the cloud", async () => {
     const t = await setUp();
-    await t.pair();
+    await t.pairOn();
     const plan = await t.design();
     expect((await t.ok("make.start", { designId: plan.designId })).where).toBe("cloud");
     await t.shell.buildsIdle();
     expect(t.w.started[0]!.tier).toBeUndefined();
   });
 
-  it("over the limit, a kid's build goes to the home PC when an adult lets kids use it", async () => {
+  it("a kid's build over the limit is held, never sent to the home PC, even with it on", async () => {
     const t = await setUp();
-    await t.pair();
+    await t.pairOn();
     await t.toKid(0);
-    const plan = await t.design();
-    const { build } = await t.ok("make.start", { designId: plan.designId });
-    expect(build.state).toBe("queued");
-    await t.shell.buildsIdle();
-    expect(t.w.started).toEqual([{ mode: "kid", tier: "home", maxUsd: expect.any(Number) }]);
-  });
-
-  it("with 'Kids may make games on the home PC' off, a kid's build over the limit is held", async () => {
-    const t = await setUp();
-    await t.pair();
-    await t.toKid(0, { kidsHomePc: false });
     const plan = await t.design();
     const { build } = await t.ok("make.start", { designId: plan.designId });
     expect(build.state).toBe("held");
     await t.shell.buildsIdle();
     expect(t.w.started).toHaveLength(0);
+  });
+
+  it("a kid's build never goes to the home PC even when the AI service says it may", async () => {
+    const t = await setUp();
+    await t.pairOn();
+    t.w.kidLie = true;
+    await t.toKid(0);
+    const plan = await t.design();
+    const { build } = await t.ok("make.start", { designId: plan.designId });
+    expect(build.state).toBe("held");
+    await t.shell.buildsIdle();
+    expect(t.w.started).toHaveLength(0);
+    // and with the cloud down too, a kid is told to ask a grown-up, not sent to the PC
+    t.w.cloud = false;
+    const r = await t.call("make.design", { request: "a knight game" });
+    expect(r).toMatchObject({ ok: false });
+    expect(JSON.stringify(r)).toContain("Ask a grown-up");
+    expect(t.w.started).toHaveLength(0);
+  });
+
+  it("an adult can't move a kid's build to the home PC", async () => {
+    const t = await setUp();
+    await t.pairOn();
+    await t.toKid(0);
+    const plan = await t.design();
+    const { build } = await t.ok("make.start", { designId: plan.designId });
+    await t.ok("mode.enterAdult", { pin: "1234" });
+    expect(await t.call("make.retier", { id: build.id, tier: "home" })).toMatchObject({
+      ok: false,
+      code: "invalid",
+    });
   });
 
   it("with no tier at all, says so in words a kid can read", async () => {
@@ -302,7 +349,7 @@ describe("the route", () => {
 
   it("a kid never sees the route, the PC, its address or money", async () => {
     const t = await setUp();
-    await t.pair();
+    await t.pairOn();
     await t.toKid(0);
     const plan = await t.design();
     const started = await t.ok("make.start", { designId: plan.designId });
@@ -338,6 +385,10 @@ describe("kinds the home PC can't make", () => {
         .map((x) => x.id);
     expect(await marked()).toEqual([]);
     await t.pair();
+    t.w.cloud = false;
+    expect(await marked()).toEqual([]); // paired, but building there is off
+    t.w.cloud = true;
+    await t.ok("settings.set", { route: { homeBuilds: true } });
     expect(await marked()).toEqual([]); // the cloud is up and covers it
     t.w.cloud = false;
     const online = await marked();
@@ -346,70 +397,53 @@ describe("kinds the home PC can't make", () => {
     expect(online).not.toContain("2d-platformer");
   });
 
-  it("an adult may still try one; a kid is told it needs the internet", async () => {
+  it("an adult may still try one; a kid is told every kind needs the internet", async () => {
     const t = await setUp({ cloud: false });
-    await t.pair();
+    await t.pairOn();
     const pick = { type: "2d-adventure", style: "auto" };
     expect(await t.call("make.design", { request: "a knight game", pick })).toMatchObject({
       ok: true,
     });
     await t.toKid();
-    const r = await t.call("make.design", { request: "a knight game", pick });
-    expect(r).toMatchObject({ ok: false });
-    expect(JSON.stringify(r)).toContain("needs the internet");
-    expect(
-      await t.call("make.design", {
+    for (const type of ["2d-adventure", "2d-platformer"]) {
+      const r = await t.call("make.design", {
         request: "a knight game",
-        pick: { type: "2d-platformer", style: "auto" },
-      }),
-    ).toMatchObject({ ok: true });
+        pick: { type, style: "auto" },
+      });
+      expect(r).toMatchObject({ ok: false });
+      expect(JSON.stringify(r)).toContain("needs the internet");
+    }
   });
 });
 
 describe("a build whose home PC went away", () => {
-  it("waits at its checkpoint, carries on from it, and a kid can't move it to the cloud", async () => {
+  it("waits at its checkpoint and carries on from it on the home PC", async () => {
     const t = await setUp({ dropAt: 3 });
-    await t.pair();
-    await t.toKid(0);
+    await t.pairOn();
+    await t.ok("settings.set", { monthlyCapUsd: 0 });
     const plan = await t.design();
     const { build } = await t.ok("make.start", { designId: plan.designId });
-    const kidView = async () =>
+    const view = async () =>
       (await t.ok("make.builds")).builds.find((b: { id: string }) => b.id === build.id);
-    await t.until(async () => (await kidView())?.stage === "Waiting to carry on");
-    const waiting = await kidView();
-    expect(waiting.state).toBe("running");
-    expect(JSON.stringify(waiting)).not.toMatch(/home|PC|cloud|internet|where|waiting/);
+    await t.until(async () => (await view())?.waiting === true);
+    expect(await view()).toMatchObject({ where: "home", waiting: true });
     expect(t.w.started).toHaveLength(1);
-
-    // the kid can't move it
-    expect(await t.call("make.retier", { id: build.id, tier: "cloud" })).toMatchObject({
-      ok: false,
-      code: "forbidden",
-    });
-
-    // an adult sees it waiting, and where
-    await t.ok("mode.enterAdult", { pin: "1234" });
-    const listed = (await t.ok("make.kidBuilds")).builds.find(
-      (b: { id: string }) => b.id === build.id,
-    );
-    expect(listed).toMatchObject({ where: "home", waiting: true });
 
     // the PC comes back: the build starts again from its checkpoint, still on the home PC
     t.w.home = "ready";
     await t.until(async () => t.w.started.length === 2);
-    expect(t.w.started[1]).toMatchObject({ mode: "kid", tier: "home", checkpoint: CHECKPOINT });
+    expect(t.w.started[1]).toMatchObject({ mode: "adult", tier: "home", checkpoint: CHECKPOINT });
     await t.shell.buildsIdle();
   });
 
-  it("an adult may move a waiting kid's build to the cloud, and it carries on from its checkpoint", async () => {
+  it("an adult may move a waiting build to the cloud, and it carries on from its checkpoint", async () => {
     const t = await setUp({ dropAt: 3 });
-    await t.pair();
-    await t.toKid(0);
+    await t.pairOn();
+    await t.ok("settings.set", { monthlyCapUsd: 0 });
     const plan = await t.design();
     const { build } = await t.ok("make.start", { designId: plan.designId });
-    await t.ok("mode.enterAdult", { pin: "1234" });
     await t.until(async () =>
-      (await t.ok("make.kidBuilds")).builds.some(
+      (await t.ok("make.builds")).builds.some(
         (b: { id: string; waiting?: boolean }) => b.id === build.id && b.waiting,
       ),
     );
@@ -417,7 +451,7 @@ describe("a build whose home PC went away", () => {
     expect(moved.build.where).toBe("cloud");
     t.w.cloud = true;
     await t.until(async () => t.w.started.length === 2);
-    expect(t.w.started[1]).toMatchObject({ mode: "kid", tier: "cloud", checkpoint: CHECKPOINT });
+    expect(t.w.started[1]).toMatchObject({ mode: "adult", tier: "cloud", checkpoint: CHECKPOINT });
     await t.shell.buildsIdle();
   });
 });

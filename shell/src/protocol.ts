@@ -185,12 +185,14 @@ export interface Settings {
   readonly route: RouteSetting;
 }
 
-/** Which tiers an adult allows. All on by default; kids follow the home PC unless turned off. */
+/**
+ * Which tiers an adult allows. The cloud is on by default. Building on the home PC is
+ * experimental (session 19 left it unfinished): off by default, adults only, and a kid's game is
+ * never made there whatever this says.
+ */
 export interface RouteSetting {
   readonly cloud: boolean;
-  readonly home: boolean;
-  /** "Kids may make games on the home PC". */
-  readonly kidsHomePc: boolean;
+  readonly homeBuilds: boolean;
 }
 
 export interface AccountsView {

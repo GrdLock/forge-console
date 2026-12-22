@@ -1,6 +1,7 @@
 /**
  * The home PC screen (session 19), adults only: pair the handheld with a PC running Forge Home,
- * see what it can do now, choose which ways of making games are on, and forget it. Kid mode has
+ * see what it can do now, choose which ways of making games are on, and forget it. Making games
+ * on the home PC is experimental (unfinished, off by default) and never offered for a kid's game. Kid mode has
  * no way here (the menu has no tile for it and the shell refuses every request it makes).
  */
 import type { HomeView } from "../src/protocol.ts";
@@ -30,7 +31,7 @@ function status(view: HomeView): HTMLElement {
         { class: "muted" },
         p
           ? `${p.address} · paired ${new Date(p.pairedAt).toLocaleDateString()}`
-          : "A PC running Forge Home can make games for free when the internet is off or this month's AI limit is used up.",
+          : "Pair a PC running Forge Home. Making games on it is an experiment for now.",
       ),
     ),
     p &&
@@ -181,14 +182,11 @@ function route(ask: Ask, view: HomeView, reload: () => Promise<void>): HTMLEleme
       r.cloud,
       () => ask("settings.set", { route: { cloud: !r.cloud } }),
     ),
-    line("2. Home PC", "Free and private. Smaller games, slower to make.", r.home, () =>
-      ask("settings.set", { route: { home: !r.home } }),
-    ),
     line(
-      "Kids may make games on the home PC",
-      "When the cloud is off or over the limit. Off: a kid's game waits for you instead.",
-      r.home && r.kidsHomePc,
-      () => ask("settings.set", { route: { kidsHomePc: !r.kidsHomePc } }),
+      "2. Home PC (experimental)",
+      "Unfinished: the PC's model can't yet make a whole game reliably. Your games only; a kid's game is never made here.",
+      r.homeBuilds,
+      () => ask("settings.set", { route: { homeBuilds: !r.homeBuilds } }),
     ),
     line(
       "3. On the handheld",

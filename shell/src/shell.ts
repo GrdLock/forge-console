@@ -626,7 +626,8 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
 
   /**
    * Which tiers can make a game now (session 19). A host with no home link has only the cloud, as
-   * before; the AI service holds the route setting and the kids' switch, and says no for them.
+   * before; the AI service holds the route setting. Building on the home PC is experimental and
+   * an adult's alone.
    */
   async function routeNow(m: Mode): Promise<{ cloud: boolean; home: boolean }> {
     const link = await homeLink().catch(() => null);
@@ -635,16 +636,18 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       const r = await link.route(m);
       const h = r.home;
       const home = h === true || (isRecord(h) && (h.state === "ready" || h.state === "busy"));
-      return { cloud: r.cloud === true, home };
+      // a kid's game is never made on the home PC (experimental, adults only): the AI service
+      // says so too, and this holds even if it didn't. An adult's only with the switch on.
+      return { cloud: r.cloud === true, home: m === "adult" && r.builds === true && home };
     } catch {
       return { cloud: true, home: false };
     }
   }
 
   /**
-   * Where this mode's next game is made: the cloud while the month's limit covers it, else the
-   * home PC (free) when it answers, else the cloud as before (an adult chooses, a kid's build is
-   * held). No tier at all is a plain refusal.
+   * Where this mode's next game is made: the cloud while the month's limit covers it, else (an
+   * adult who turned on the experimental home PC route) the home PC when it answers, else the
+   * cloud as before (an adult chooses, a kid's build is held). No tier at all is a plain refusal.
    */
   async function tierFor(m: Mode, covered: boolean): Promise<"cloud" | "home"> {
     const r = await routeNow(m);
@@ -654,7 +657,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     throw new ShellError(
       "ai",
       m === "kid"
-        ? "Making games needs the internet or your home computer. Ask a grown-up."
+        ? "Making games needs the internet. Ask a grown-up."
         : "No AI is reachable: the internet is off and your home PC isn't answering.",
       "provider-down",
     );
@@ -1212,8 +1215,11 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         return { build: await buildsOf(child.id).retier("adult", id, tier) };
       for (const c of await guard.children.list()) {
         const theirs = buildsOf(c.id);
-        if ((await theirs.list("kid")).some((b) => b.id === id))
-          return { build: await theirs.retier("kid", id, tier) };
+        if (!(await theirs.list("kid")).some((b) => b.id === id)) continue;
+        // making games on the home PC is experimental and an adult's alone
+        if (tier === "home")
+          throw new ShellError("invalid", "A kid's game is never made on the home PC.");
+        return { build: await theirs.retier("kid", id, tier) };
       }
       throw new ShellError("not-found", "No such build.");
     },
@@ -1428,7 +1434,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         const r = req.route;
         if (!isRecord(r)) throw new ShellError("invalid", "Each way of making games is on or off.");
         const next_ = { ...current.route };
-        for (const k of ["cloud", "home", "kidsHomePc"] as const) {
+        for (const k of ["cloud", "homeBuilds"] as const) {
           if (r[k] === undefined) continue;
           if (typeof r[k] !== "boolean")
             throw new ShellError("invalid", "Each way of making games is on or off.");

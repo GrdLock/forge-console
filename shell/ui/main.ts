@@ -618,7 +618,7 @@ function menu(): HTMLElement {
       tile("Children", "Levels, time and who plays", "children"),
       tile("Settings", "PIN, AI limit, sharing", "settings"),
       tile("AI accounts", "Keys and providers", "accounts"),
-      tile("Home PC", "Make games free on your own PC", "homepc"),
+      tile("Home PC", "Pair a PC running Forge Home", "homepc"),
       tile("Activity", "What kids asked for", "activity"),
       h(
         "button",
@@ -1190,7 +1190,11 @@ async function settings(): Promise<HTMLElement> {
       "div",
       { class: "row" },
       h("button", { onclick: () => void go("homepc") }, "Home PC and ways of making games"),
-      h("span", { class: "muted" }, "Make games free on your own PC, with no internet."),
+      h(
+        "span",
+        { class: "muted" },
+        "Pair a PC running Forge Home. Making games on it is an experiment.",
+      ),
     ),
     h(
       "div",

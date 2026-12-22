@@ -1,8 +1,8 @@
 /**
- * The home PC on the AI service's side (session 19): only an adult pairs, a kid's app learns only
- * whether a game can be made, and what reaches the PC about a child is what `kidLevels` carries
- * (levels and an age band), never a name or an id. The helper here is a stand-in that speaks the
- * real pairing and keeps every request body it is sent.
+ * The home PC on the AI service's side (session 19): only an adult pairs, and making games there is
+ * experimental: an adult's alone, off until the adult turns it on. A kid's app learns nothing about
+ * the PC and a kid's request never reaches it, whatever the route says (rule 3). The helper here is
+ * a stand-in that speaks the real pairing and keeps every request body it is sent.
  */
 import { createServer, type Server } from "node:https";
 import type { AddressInfo } from "node:net";
@@ -187,7 +187,7 @@ describe("the home PC in the AI service", () => {
     expect(r.result.paired).toMatchObject({ name: "Test PC" });
   });
 
-  it("tells an adult about the PC, and a kid only whether a game can be made", async () => {
+  it("tells an adult about the PC and the experimental switch, and a kid nothing", async () => {
     const p = await pairWith(helper);
     const server = serverFor();
     const access = (route?: object) => ({
@@ -196,7 +196,7 @@ describe("the home PC in the AI service", () => {
       ...(route ? { route } : {}),
     });
     const adult = (await server({ op: "make.route", mode: "adult", access: access() })) as {
-      result: { cloud: boolean; home: Record<string, unknown> };
+      result: { cloud: boolean; home: Record<string, unknown>; builds: boolean };
     };
     expect(adult.result.home).toMatchObject({
       state: "ready",
@@ -204,57 +204,97 @@ describe("the home PC in the AI service", () => {
       model: "qwen3.5:9b",
     });
     expect(adult.result.home.pairing).toBeUndefined();
+    // building there is off until an adult turns it on
+    expect(adult.result.builds).toBe(false);
+    const on = (await server({
+      op: "make.route",
+      mode: "adult",
+      access: access({ homeBuilds: true }),
+    })) as { result: { builds: boolean } };
+    expect(on.result.builds).toBe(true);
 
-    const kid = (await server({ op: "make.route", mode: "kid", access: access() })) as {
-      result: Record<string, unknown>;
-    };
-    expect(kid.result).toEqual({ cloud: true, home: true });
-    const said = JSON.stringify(kid);
-    for (const secret of ["Test PC", "127.0.0.1", "qwen", p.token, String(helper.port)])
-      expect(said).not.toContain(secret);
+    // a kid: no home tier, even with the switch on and an old record's kids' switch
+    for (const route of [undefined, { homeBuilds: true }, { home: true, kidsHomePc: true }]) {
+      const kid = (await server({ op: "make.route", mode: "kid", access: access(route) })) as {
+        result: Record<string, unknown>;
+      };
+      expect(kid.result).toEqual({ cloud: true, home: false });
+      const said = JSON.stringify(kid);
+      for (const secret of ["Test PC", "127.0.0.1", "qwen", p.token, String(helper.port)])
+        expect(said).not.toContain(secret);
+    }
+  });
 
-    // "Kids may make games on the home PC" off: no home tier for a kid, and a build is refused
-    const off = { kidsHomePc: false };
-    const kidOff = (await server({ op: "make.route", mode: "kid", access: access(off) })) as {
-      result: Record<string, unknown>;
-    };
-    expect(kidOff.result.home).toBe(false);
-    const refused = (await server({
+  it("an adult's request goes to the PC only with the switch on", async () => {
+    const p = await pairWith(helper);
+    const server = serverFor();
+    const access = (route?: object) => ({
+      main: "claude",
+      keys: { home: p },
+      ...(route ? { route } : {}),
+    });
+    const off = (await server({
       op: "make.questions",
-      mode: "kid",
+      mode: "adult",
       tier: "home",
       request: "a game about a dragon",
-      access: access(off),
+      access: access(),
     })) as { ok: boolean; kind?: string };
-    expect(refused).toMatchObject({ ok: false, kind: "blocked" });
+    expect(off).toMatchObject({ ok: false, kind: "provider-down" });
+    expect(helper.bodies).toHaveLength(0);
+
+    await server({
+      op: "make.questions",
+      mode: "adult",
+      tier: "home",
+      request: "a game about a dragon",
+      access: access({ homeBuilds: true }),
+    });
+    expect(helper.bodies.length).toBeGreaterThanOrEqual(1);
+    for (const b of helper.bodies) expect(JSON.parse(b).model).toBe("default");
+    // the token is the bearer, never in a body
+    expect(helper.bodies.join("\n")).not.toContain(p.token);
+    expect(helper.auth.every((a) => a === `Bearer ${p.token}`)).toBe(true);
+  });
+
+  it("a kid's request never reaches the PC, whatever the route says", async () => {
+    const p = await pairWith(helper);
+    const server = serverFor();
+    for (const route of [undefined, { homeBuilds: true }, { home: true, kidsHomePc: true }]) {
+      const access = {
+        main: "claude",
+        keys: { home: p },
+        ...(route ? { route } : {}),
+        kidLevels: { levels: STRICT, band: "about 7 to 9" },
+      };
+      for (const op of ["make.questions", "make.design", "make.start"]) {
+        const r = (await server({
+          op,
+          mode: "kid",
+          tier: "home",
+          request: "a game about a dragon",
+          access,
+        })) as { ok: boolean; kind?: string };
+        expect(r).toMatchObject({ ok: false, kind: "blocked" });
+      }
+    }
     expect(helper.bodies).toHaveLength(0);
   });
 
-  it("sends the PC a kid's levels and age band, never the child's name or id", async () => {
+  it("a kid's session has no home PC maker at all", async () => {
     const p = await pairWith(helper);
-    const server = serverFor();
-    const access = {
-      main: "claude",
-      keys: { home: p },
-      // whatever a broken shell adds is not even read
-      kidLevels: { levels: STRICT, band: "about 7 to 9", name: "Ada Lovelace", id: "c-7f3a" },
-      childName: "Ada Lovelace",
-      childId: "c-7f3a",
-    };
-    for (const op of ["make.questions", "make.design"])
-      await server({ op, mode: "kid", tier: "home", request: "a game about a dragon", access });
-
-    expect(helper.bodies.length).toBeGreaterThanOrEqual(2);
-    const wire = helper.bodies.join("\n");
-    expect(wire).toContain("dragon");
-    expect(wire).toContain("about 7 to 9");
-    for (const b of helper.bodies) expect(JSON.parse(b).model).toBe("default");
-    expect(wire).not.toContain("Ada");
-    expect(wire).not.toContain("Lovelace");
-    expect(wire).not.toContain("c-7f3a");
-    // the token is the bearer, never in a body
-    expect(wire).not.toContain(p.token);
-    expect(helper.auth.every((a) => a === `Bearer ${p.token}`)).toBe(true);
+    const kid = sessionFor(
+      { main: "claude", keys: { home: p }, route: { homeBuilds: true } },
+      "kid",
+      fakeService,
+    );
+    expect(kid.homeMaker).toBeUndefined();
+    const adult = sessionFor(
+      { main: "claude", keys: { home: p }, route: { homeBuilds: true } },
+      "adult",
+      fakeService,
+    );
+    expect(adult.homeMaker).toBeDefined();
   });
 
   it("keeps the home PC's token out of anything it says", async () => {
@@ -289,6 +329,6 @@ describe("FORGE_NO_CLOUD", () => {
       mode: "adult",
       access: { main: "claude", keys: { anthropic: "k" } },
     })) as { result: { cloud: boolean; home: { state: string } } };
-    expect(r.result).toEqual({ cloud: false, home: { state: "none" } });
+    expect(r.result).toEqual({ cloud: false, home: { state: "none" }, builds: false });
   });
 });

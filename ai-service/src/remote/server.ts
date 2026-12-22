@@ -63,17 +63,18 @@ export interface AiSession {
   scrub(text: string): string;
 }
 
-/** Which tiers an adult allows, from the guard; anything missing is on. */
+/**
+ * Which tiers an adult allows, from the guard. The cloud is on unless turned off; building on the
+ * home PC is experimental and on only when an adult turned it on. A kid's game is never made there.
+ */
 export interface Route {
   readonly cloud: boolean;
-  readonly home: boolean;
-  /** "Kids may make games on the home PC" (on with the home route; an adult may turn it off). */
-  readonly kidsHomePc: boolean;
+  readonly homeBuilds: boolean;
 }
 
 export function routeOf(raw: unknown): Route {
   const r = isRecord(raw) ? raw : {};
-  return { cloud: r.cloud !== false, home: r.home !== false, kidsHomePc: r.kidsHomePc !== false };
+  return { cloud: r.cloud !== false, homeBuilds: r.homeBuilds === true };
 }
 
 export type Tier = "cloud" | "home";
@@ -137,7 +138,8 @@ export function sessionFor(
     mode,
     service: create(providers),
     maker: createMakerFn(audience ? { ...providers, audience } : providers),
-    ...(home
+    // only an adult's session can make games on the home PC
+    ...(home && mode === "adult"
       ? {
           home,
           homeMaker: createMakerFn(audience ? { ...homeProviders, audience } : homeProviders),
@@ -262,6 +264,8 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
     const { mode } = session;
     const tier = tierOf(message.tier);
     if (tier === null) return null;
+    // the home PC is an adult's, experimentally: refused before anything else is read
+    if (tier === "home") makerFor(session, tier);
     const maker = () => makerFor(session, tier);
     // the home PC runs the local profile, whatever was asked
     const profile =
@@ -427,11 +431,12 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
     if (message.op === "make.route") {
       const online = options.status?.().online ?? true;
       const cloud = session.cloud && online;
-      const allowed = session.route.home && (adult || session.route.kidsHomePc);
-      const home = allowed ? await reachHome(session) : { state: "off" };
-      // a kid's app learns only whether each tier can make a game now: no name, address or model
-      if (!adult) return { cloud, home: home.state === "ready" || home.state === "busy" };
-      return { cloud, home };
+      // a kid's game is never made on the home PC (experimental, adults only), and a kid's app
+      // learns nothing about it: no name, address or model
+      if (!adult) return { cloud, home: false };
+      // an adult sees the PC as it is (Forge Home does more than make games); whether games are
+      // made there is the experimental switch, `builds`
+      return { cloud, home: await reachHome(session), builds: session.route.homeBuilds };
     }
     if (!adult) throw new AiError("blocked", "Only a grown-up can set up the home PC.");
     switch (message.op) {
@@ -574,10 +579,9 @@ const isPlanStyle = (v: unknown): v is PlanStyle =>
 /** The maker for a tier: the cloud's (the default) or the home PC's, each only where allowed. */
 function makerFor(session: AiSession, tier: Tier | undefined): Maker {
   if (tier === "home") {
-    if (!session.route.home || !session.homeMaker)
+    if (session.mode !== "adult") throw new AiError("blocked", "Ask a grown-up.");
+    if (!session.route.homeBuilds || !session.homeMaker)
       throw new AiError("provider-down", "No home PC is set up.");
-    if (session.mode === "kid" && !session.route.kidsHomePc)
-      throw new AiError("blocked", "Ask a grown-up.");
     return session.homeMaker;
   }
   if (!session.maker)

@@ -26,13 +26,16 @@ export const DEFAULT_SETTINGS: Settings = {
   gamesPerMonth: 5,
   sharing: "off",
   kidDrawingsToAi: false,
-  route: { cloud: true, home: true, kidsHomePc: true },
+  route: { cloud: true, homeBuilds: false },
 };
 
-/** A route setting; anything missing or odd is on (the adult turns tiers off, not on). */
+/**
+ * A route setting. The cloud is on unless turned off; building on the home PC is experimental and
+ * off unless an adult turned it on (an old record's `home` and `kidsHomePc` count for nothing).
+ */
 export function routeOf(raw: unknown): RouteSetting {
   const r = isRecord(raw) ? raw : {};
-  return { cloud: r.cloud !== false, home: r.home !== false, kidsHomePc: r.kidsHomePc !== false };
+  return { cloud: r.cloud !== false, homeBuilds: r.homeBuilds === true };
 }
 
 const SHARING: readonly SharingPolicy[] = ["off", "approved-devices"];
@@ -100,14 +103,9 @@ export function checkSettings(raw: unknown): Settings {
 
 function checkRoute(raw: unknown): RouteSetting {
   if (raw === undefined) return DEFAULT_SETTINGS.route;
-  if (
-    !isRecord(raw) ||
-    typeof raw.cloud !== "boolean" ||
-    typeof raw.home !== "boolean" ||
-    typeof raw.kidsHomePc !== "boolean"
-  )
+  if (!isRecord(raw) || typeof raw.cloud !== "boolean" || typeof raw.homeBuilds !== "boolean")
     throw new ShellError("invalid", "Each way of making games is on or off.");
-  return { cloud: raw.cloud, home: raw.home, kidsHomePc: raw.kidsHomePc };
+  return { cloud: raw.cloud, homeBuilds: raw.homeBuilds };
 }
 
 const SPEND_KEY = "spend";

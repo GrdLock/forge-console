@@ -357,7 +357,7 @@ describe("settings", () => {
       gamesPerMonth: 5,
       sharing: "off",
       kidDrawingsToAi: false,
-      route: { cloud: true, home: true, kidsHomePc: true },
+      route: { cloud: true, homeBuilds: false },
     });
     expect(await t.call("settings.set", { kidDailyMinutes: -1 })).toMatchObject({
       code: "invalid",
@@ -376,7 +376,7 @@ describe("settings", () => {
       gamesPerMonth: 5,
       sharing: "approved-devices",
       kidDrawingsToAi: false,
-      route: { cloud: true, home: true, kidsHomePc: true },
+      route: { cloud: true, homeBuilds: false },
     });
   });
 
@@ -390,7 +390,7 @@ describe("settings", () => {
       gamesPerMonth: 5,
       sharing: "off",
       kidDrawingsToAi: false,
-      route: { cloud: true, home: true, kidsHomePc: true },
+      route: { cloud: true, homeBuilds: false },
     });
     t.platform.stores.adult.data.set(
       "settings",
@@ -403,7 +403,7 @@ describe("settings", () => {
       gamesPerMonth: 5,
       sharing: "off",
       kidDrawingsToAi: false,
-      route: { cloud: true, home: true, kidsHomePc: true },
+      route: { cloud: true, homeBuilds: false },
     });
   });
 });

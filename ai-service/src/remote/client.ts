@@ -312,6 +312,8 @@ export interface RouteNow {
         readonly address?: string;
         readonly model?: string;
       };
+  /** Adult answers: whether the experimental "make games on the home PC" switch is on. */
+  readonly builds?: boolean;
   /** A moved pairing to keep, on a PC where shell main keeps it (adult answers only). */
   readonly pairing?: unknown;
 }

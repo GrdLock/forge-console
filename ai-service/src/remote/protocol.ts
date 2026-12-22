@@ -19,9 +19,8 @@ export interface AiAccessData {
   /** Which tiers an adult allows (session 19); left out, all are on. */
   readonly route?: {
     readonly cloud?: boolean;
-    readonly home?: boolean;
-    /** "Kids may make games on the home PC". */
-    readonly kidsHomePc?: boolean;
+    /** Experimental: an adult's games may be made on the home PC. Never a kid's. */
+    readonly homeBuilds?: boolean;
   };
   /** An adult allowed kids' drawings to be sent to the provider. Anything but true is no. */
   readonly kidDrawings?: boolean;

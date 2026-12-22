@@ -140,7 +140,7 @@ describe("who may ask the guard for what", () => {
       gamesPerMonth: 5,
       sharing: "off",
       kidDrawingsToAi: false,
-      route: { cloud: true, home: true, kidsHomePc: true },
+      route: { cloud: true, homeBuilds: false },
     });
     expect(await h.guard.approvals("games")).toEqual(["approved-game"]);
     expect((await h.guard.aiAccess()).keys.anthropic).toBe(KEY);
@@ -467,7 +467,7 @@ describe("the adult session", () => {
       gamesPerMonth: 5,
       sharing: "off",
       kidDrawingsToAi: false,
-      route: { cloud: true, home: true, kidsHomePc: true },
+      route: { cloud: true, homeBuilds: false },
     });
     expect(
       await h.ask("adult", "settings.save", { settings: { kidDailyMinutes: 15, sharing: "off" } }),
