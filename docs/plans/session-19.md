@@ -283,3 +283,36 @@ Every heavy job runs alone, at below-normal priority, on cores 0 to 5, with more
 - Making games on the handheld's own NPU (Phase 1, dev board).
 - 3D families on a home PC with a small card; the adventure family's reliability on 7 to 9 GB.
 - A local judge for quality scores, if the owner wants scoring with no cloud at all.
+
+## 14. Where it stands (2026-12-22): Forge Home done, making games locally open
+
+The owner paused local game making to finish Forge Home as an app of its own. Its other uses (session 20's transfers, session 24's Forge Studio) need the app, the pairing and the channel, not local game making.
+
+**Done:**
+
+- Forge Home: the window and tray in the brand, the PC's specs and the model recommendation, the Ollama manager (reuse or start, the checked installer, derived models, unload on quit and after 10 minutes idle), discovery, pairing and status, the queue and keep-awake, and a packaged folder (`pnpm helper:build`).
+- `home-link/`.
+- The handheld's Home PC screen, with kid mode refused every part of it.
+- The OS test that the AI service listens on nothing, and the VM `wall` step with a stand-in helper.
+
+**Open: making games on the home PC.** The code stays as an experiment:
+
+- **Who may use it:** an adult's switch, "Home PC (experimental)", off by default (`Settings.route.homeBuilds`). A kid's game is never routed there. That replaces section 4's "a kid's over-limit build goes to the home PC" and section 5.3's kid route, and it is proved by tests in `shell/src/home.test.ts` and `ai-service/src/remote/home.test.ts`.
+- **What runs:** the local profile and the fixes from the run.
+- **What happened:** the partial results are in `docs/benchmark.md`, "Session 19". With `qwen3.5:9b` on a 10 GB card, no game was finished in eleven attempts.
+
+What it fails at:
+
+- **Platformer levels:** levels that fail the checks (no goal `G`, not exactly one start `P`, too few rows), or that the bot can't finish. After the run's fixes the model submits often, but every level is refused.
+- **The context:** a build went over the 32k context, and Ollama refused it with error 400. The shortening of older turns doesn't bound a single large turn, such as a big tool result or the foundation's first prompt.
+- **The schema families:** the shooter's foundation and the adventure's areas never fit their schemas.
+- **Custom games:** the core code was too long and kept failing the code check.
+- **The design step:** flaky before the mends.
+
+Next, when the owner picks it up again:
+
+1. Bound every request below the context: measure each prompt before sending, and cut tool results and the oldest turns to fit.
+2. Make platformer levels easier for a small model. Have code write the level frame (start, goal, floor and size) so the model fills in the middle. Return the level check's findings as a short list of exact fixes. Let a level that the bot finishes with the assist pass as the "easy" band.
+3. Try the comparison models (gemma4:12b, qwen3:8b) on that easier task, and record the time and the levels passed.
+4. Turn the experimental switch into a real route only when a family passes on the measured model; `LOCAL_FAMILIES` then lists just the families that pass.
+5. Kids on the home PC need a separate decision by the owner after that, with the look red-team gate (section 5.3) built first.

@@ -160,11 +160,31 @@ Cloud AI costs a little every time a game is made or changed; for one household 
 
 ### The home PC (session 19)
 
-When the cloud can't make a game (no internet, the cloud turned off, or this month's limit used up), a PC at home running **Forge Home** can. Forge Home is a small branded app with a tray icon in the launcher's look: it reads the PC's graphics card, memory, processor and disk, recommends the best local model for that machine with the reasons (a table in data, tested against made-up machines), uses the owner's Ollama (or starts its own) and serves that one model with a 32k context. An adult pairs a handheld from the handheld's Home PC screen (Settings, "Home PC and ways of making games"): find the PC or type its address, then type the 8-letter code the PC shows. The handheld always calls the PC, never the other way round; the link is TLS pinned to the PC's certificate, and the handheld's token is kept sealed by the guard.
+**Forge Home** is a small branded app for the owner's PC, with a tray icon, in the launcher's look. It reads the PC's graphics card, memory, processor and disk, and recommends the best local model for that machine, with the reasons (a table in data, tested against made-up machines). It uses the owner's Ollama, or starts its own, and serves that one model with a 32k context. It unloads the model after ten minutes with no request, so the graphics card is free again. `pnpm helper:build` makes a folder that runs on its own (an installer comes later).
 
-The **route** is an adult setting with three switches: Cloud, Home PC, and "Kids may make games on the home PC". A build goes to the cloud when it is on, reachable and covered by the month's limit, otherwise to the home PC when one answers, otherwise the cloud as before (held or over the limit), otherwise a plain "Ask a grown-up". A build keeps the place it started; if the PC goes away it waits at its checkpoint and carries on when the PC answers, and only an adult may move it to the cloud. A kid never sees the route, the PC, its address or money. The PC sees only the request, the content levels and an age band, never which child.
+An adult pairs a handheld from the handheld's Home PC screen (Settings, "Home PC and ways of making games"): find the PC or type its address, then type the 8-letter code the PC shows. The handheld always calls the PC, never the other way round. The link is TLS pinned to the PC's certificate, and the guard keeps the handheld's token sealed. Kid mode has no way to the screen, and the shell and the AI service refuse every home PC request a kid's app makes. The pairing and the helper are for more than making games: session 20's transfers and session 24's Forge Studio use them.
 
-A home PC game is made by the **local profile**: two or three levels, one task at a time, a lean prompt, no painting (code-made art in the game's medium), and every kid check as on the cloud. A local model can't see pictures, so a kid's game made at home waits for an adult to look before the kid plays it. Kinds of game the local model can't make well are greyed "Needs the internet" while the home PC is the route; an adult may try one anyway. On this project's PC (RTX 3080 10 GB) the recommended model is `qwen3.5:9b`; results are in `docs/benchmark.md`, "Session 19".
+**Making games on the home PC is open and unfinished** (the owner paused it on 2026-12-22). What is built:
+
+- the route: cloud, then home PC, then the handheld;
+- the local profile: two or three levels, one task at a time, a lean prompt, no painting, every kid check as on the cloud;
+- the fixes from the end-to-end run (`docs/benchmark.md`, "Session 19").
+
+What doesn't work yet: on this project's PC (an RTX 3080 10 GB), `qwen3.5:9b` didn't finish a single game in eleven attempts across six requests.
+
+- It now designs games and builds their foundations.
+- Its platformer levels keep failing the level checks: no goal, no single start, too few rows, or the bot can't finish them.
+- The shooter's foundation never came together, and the adventure's areas never fit the schema.
+- One build went over the 32k context, and Ollama refused it with error 400.
+
+Until it works:
+
+- **Building on the home PC is an adult's experimental switch, "Home PC (experimental)", and it is off by default.**
+- **A kid's game is never made on the home PC**, whatever the setting says. The shell, the AI service and a kid's session each refuse it, and an adult can't move a kid's build there.
+- With the switch on, an adult's game over the month's limit goes to the home PC. A build keeps the place it started, waits at its checkpoint if the PC goes away, and only an adult moves it.
+- The PC sees only the request, never who asked.
+
+What's next is in the plan's section 14.
 
 ### Children and content levels (session 18)
 

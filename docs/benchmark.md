@@ -244,3 +244,40 @@ What changed: the names stopped being the judge's reason (no more Coral/Coralie,
 **Games of their own are shallow: no custom game was scored 4 or 5 for depth** (11 judged: 2 on Kite Hills and Stormkeep Light, 3 on the rest). Judge's reasons, again and again: levels have a named twist but "the core loop barely changes" (walk to an object, read a caption, collect it); the bot wins each level in 20 to 60 seconds with no losses, damage or facts recorded, so the variety is "unproven"; 4 levels of a familiar genre, about 2 to 5 minutes in all (the 8-floor Deep lighthouse, about 10 minutes, still "varied and atmospheric, but short and shallow per level"). Because the rule was to derive bands only if at least 70 percent of the 4 to 5 games meet them, and there are none, **no bands were added**. That is itself the finding: the general route makes games that are pleasant and short, and a Quick, Standard or Deep profile does not change that (Deep adds levels, not depth per level). The next step is a depth target the general route writes toward, not a band to check after.
 
 **Horror is the costliest and least reliable family.** Rounds at the Corwen Institute (`tr-wexley`, Standard) cost $26.62 and 58 minutes and kept only 4 of 6 nights (nights 3 and 6 never worked and were dropped); The Marble Vigil kept 5 of 6 nights at $13.53 and 27 minutes after two failed tries ($17.29 and $0). The fix rounds were softlocks ("no progress for 40 s" in night 1), invalid level data (a furniture kind that is not on the list) and playtest losses, not variety. The 90th percentile of Standard is a horror game. A horror estimate on the plan screen should say so: `estimate.ts` carries it as $13.5 to $26.6 and 27 to 58 minutes, and no Quick horror game was measured.
+
+## Session 19: making games on a home PC (open, unfinished)
+
+Partial results, recorded when the owner paused the work on 2026-12-22 to finish Forge Home as an app of its own. **No game was finished**, so nothing was played end to end or judged.
+
+**The setup:**
+
+- the PC: an RTX 3080 10 GB, 32 GB of RAM and a Ryzen 7 3700X;
+- the model: `qwen3.5:9b`, served by the headless helper (`pc-helper/scripts/serve.ts`) as `forge/qwen3.5-9b` with a 32k context over pinned TLS on loopback;
+- the run: `FORGE_NO_CLOUD=1` (no cloud AI at any step), the local profile, requests from session 16's quality set, one game at a time at below-normal priority on 6 cores.
+
+The fixes made during the run are committed: `840500f`, `d9a7c5d`, `6eb0664`, `9f669fe`, `15bae55` and `a2a54c8`. Each attempt below ran with the fixes made before it.
+
+| Request | Family | Run | Time | Levels | Bot | Judged | How it ended |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| st-gritty-racer | racing (3D) | 1 | 6 min | 0 | – | – | Design failed after 12 turns: the 2D and 3D look fields mixed up, keys nested in `style` |
+| st-pixel-knight | platformer | 1 | 17 min | 0 | Level 1 finished once (1.1 s), never submitted | – | Ollama's 500 "token repeat limit"; the model playtested but never submitted |
+| st-pixel-knight | platformer | 2 | 6 min | 0 | – | – | Design failed after 12 turns |
+| st-pixel-knight | platformer | 3 | 26 min | 1 playable at 13½ min | level 1 passed | – | Ollama's 400 on an empty assistant turn (`content: null`) |
+| st-robot (kid) | platformer | 1 | 11 min | 0 | – | – | The same 400 |
+| st-retro-space | shooter | 1 | 16 min | 0 | – | – | Foundation failed after 102 turns: weapons, bosses and enemies kept failing the schema |
+| st-wasteland | adventure | 1 | 55 min | 0 | – | – | 38 area writes refused by the schema, no playtest reached |
+| st-pixel-tactics | custom 2D | 1 | 33 min | 0 | – | – | The core code (10 to 14k characters) kept failing its checks, e.g. template literals; then the GPU was taken by another program and Ollama answered 502 |
+| st-pixel-knight | platformer | 4 | 69 min | 0 of 3 | none passed | – | Design and foundation passed in 2 minutes; then 453 turns and 355 submits, every level refused: no goal `G` (the most common), not exactly one start `P`, fewer than 4 rows, or the bot couldn't finish without the assist |
+| st-robot (kid) | platformer | 2 | 6 min | 0 | – | – | Foundation: Ollama's 400 "the prompt is longer than the context length" (the context shrinking didn't keep it under 32k) |
+| st-pixel-tactics | custom 2D | 2 | 28 min | 0 | – | – | Stopped by the owner while on the foundation and level 1 |
+| tr-wexley | horror (3D) | – | – | – | – | – | Not run |
+
+**Run 4 of the knight shows the fixes worked:** the design mends, more design turns, the submit nudges, and the null-content and repeat-limit handling all did their jobs. What's left is the model's own ability: a 9B model can't yet draw a platformer level that passes the checks and that the bot can finish.
+
+Not done, because local building was paused:
+
+- the model comparison (gemma4:12b, qwen3:8b, qwen3.5:4b; no new pull, since the catalog's only other model, `qwen3.8:27b`, doesn't fit 10 GB with a 32k context);
+- the local-model language red-team (the filter's own red-team passed, 40 cases at levels 0 and 1);
+- the cloud judging of finished games.
+
+What's next is in `docs/plans/session-19.md`, section 14.
