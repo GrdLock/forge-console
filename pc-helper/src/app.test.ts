@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import os from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { pair, status } from "@forge/home-link";
+import { helperBaseUrl, pair, pinnedFetch, status } from "@forge/home-link";
 import { type HelperApp, createHelperApp, lanAddresses } from "./app.ts";
 import type { OllamaApi } from "./llm/ollama.ts";
 import type { HelperView } from "./protocol.ts";
@@ -39,10 +39,11 @@ function fakeApi(): OllamaApi & { unloaded: string[]; pulled: string[] } {
   };
 }
 
-async function start() {
+async function start(extra: Partial<Parameters<typeof createHelperApp>[0]> = {}) {
   const dir = mkdtempSync(join(os.tmpdir(), "forge-home-"));
   const api = fakeApi();
   const app = createHelperApp({
+    ...extra,
     store: fileStore(join(dir, "helper.json")),
     api,
     ensure: async () => ({ how: "reused", version: "0.40.24", stop: async () => {} }),
@@ -101,6 +102,33 @@ describe("Forge Home's core", () => {
     await expect(status(p)).rejects.toMatchObject({ kind: "refused" });
     await app.stop();
     expect(api.unloaded).toContain("forge/qwen3.5-9b");
+  });
+
+  it("unloads the model after a while with no request, and not while one runs", async () => {
+    let release = () => {};
+    const fetchOllama = (async () => {
+      await new Promise<void>((r) => (release = r));
+      return new Response(JSON.stringify({ choices: [{ message: { content: "hi" } }] }));
+    }) as unknown as typeof fetch;
+    const { app, api } = await start({ idleUnloadMs: 60, fetchOllama });
+    await app.handle({ type: "model.choose", tag: "qwen3.5:9b" });
+    await until(() => app.view().state === "ready");
+    const code = (await app.handle({ type: "pair.open" })) as { data: string };
+    const p = await pair({ host: "127.0.0.1", port: app.port(), code: code.data, rounds: 1000 });
+    const asking = pinnedFetch(p, { maxBytes: 1 << 20, timeoutMs: 10000 })(
+      `${helperBaseUrl(p)}/chat/completions`,
+      {
+        method: "POST",
+        body: JSON.stringify({ model: "default", messages: [{ role: "user", content: "hi" }] }),
+      },
+    );
+    await until(() => app.view().activity.busy);
+    await new Promise((r) => setTimeout(r, 150));
+    expect(api.unloaded).toEqual([]); // busy: kept
+    release();
+    expect((await asking).status).toBe(200);
+    await until(() => api.unloaded.length > 0);
+    expect(api.unloaded).toEqual(["forge/qwen3.5-9b"]);
   });
 
   it("lists only addresses a handheld could reach", () => {

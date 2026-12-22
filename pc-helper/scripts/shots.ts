@@ -2,7 +2,8 @@
  * `pnpm --filter @forge/pc-helper shots [outDir]`: starts Forge Home as `pnpm helper` does,
  * attaches Playwright over the debugging port (like `games:e2e`), and saves 1280 x 720 pictures
  * of its pages (Home, This PC, Handhelds with a pairing code, Settings), drawn in software. Uses
- * the dev data folder unless FORGE_HELPER_DATA says otherwise.
+ * the dev data folder unless FORGE_HELPER_DATA says otherwise. `--packaged` runs the folder
+ * `pnpm helper:build` made instead (give it FORGE_HELPER_DATA, or it uses %APPDATA%\Forge Home).
  */
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
@@ -10,19 +11,29 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { type Browser, type Page, chromium } from "playwright";
 
-process.env.FORGE_BUILD_ONLY = "1";
-await import("./run.ts");
+const packaged = process.argv.includes("--packaged");
+const args = process.argv.slice(2).filter((a) => a !== "--packaged");
+if (!packaged) {
+  process.env.FORGE_BUILD_ONLY = "1";
+  await import("./run.ts");
+}
 
 const dir = resolve(import.meta.dirname, "..");
 const root = resolve(dir, "..");
-const out = resolve(process.argv[2] ?? join(root, ".forge", "shots", "helper"));
+const out = resolve(args[0] ?? join(root, ".forge", "shots", "helper"));
 mkdirSync(out, { recursive: true });
 
 const PORT = 9344;
-const exe = createRequire(join(dir, "package.json"))("electron") as string;
+const exe = packaged
+  ? join(dir, "dist", "Forge Home", process.platform === "win32" ? "Forge Home.exe" : "electron")
+  : (createRequire(join(dir, "package.json"))("electron") as string);
 const child = spawn(
   exe,
-  ["--disable-gpu", `--remote-debugging-port=${PORT}`, join(dir, "electron", "main.ts")],
+  [
+    "--disable-gpu",
+    `--remote-debugging-port=${PORT}`,
+    ...(packaged ? [] : [join(dir, "electron", "main.ts")]),
+  ],
   {
     env: { ...process.env, FORGE_ROOT: root, FORGE_HELPER_QUIT_ON_CLOSE: "1" },
     stdio: "ignore",
@@ -40,7 +51,7 @@ try {
     page = browser
       .contexts()
       .flatMap((c) => c.pages())
-      .find((p) => p.url().includes("pc-helper/ui"));
+      .find((p) => /pc-helper\/ui|app\/ui\/index\.html/.test(p.url()));
     if (!page) await new Promise((r) => setTimeout(r, 500));
   }
   if (!page) throw new Error("no Forge Home window");

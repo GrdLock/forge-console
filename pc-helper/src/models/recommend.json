@@ -10,22 +10,22 @@
     {
       "id": "cpu",
       "upToGb": 0,
-      "expect": "There's no graphics card Forge can use, so the model runs on the processor. A game will take an hour or more, and only the simpler kinds of game can be made."
+      "expect": "There's no graphics card Forge can use, so the model runs on the processor, slowly. Making games here is an experiment: expect it to fail."
     },
     {
       "id": "small",
       "upToGb": 6,
-      "expect": "A small card: 2D games, kept small, about an hour each."
+      "expect": "A small card: small models only. Making games here is an experiment: expect it to fail."
     },
     {
       "id": "mid",
       "upToGb": 12,
-      "expect": "Enough for 2D games of most kinds. 3D games still need the internet."
+      "expect": "Fine for a 9B model. Making games on it is still an experiment: in testing, it didn't yet finish a whole game. 3D games need the internet."
     },
     {
       "id": "large",
       "upToGb": 26,
-      "expect": "Room for a stronger model: 2D games made more reliably, and some 3D."
+      "expect": "Room for a stronger model, which should do better at the experiment of making games here."
     },
     {
       "id": "huge",
@@ -38,7 +38,7 @@
     "unified": "Your {gpu} shares the computer's {memory} GB of memory; about {usable} GB of it can hold a model.",
     "busy": "Other programs are using {used} GB of the card right now, so it may be slower until they close.",
     "noGpu": "Forge didn't find a graphics card it can use, so models run on the {cpu} with {ram} GB of memory.",
-    "fits": "{model} needs about {need} GB with room for a game's instructions, so it fits on the card.",
+    "fits": "{model} needs about {need} GB with room for a long conversation, so it fits on the card.",
     "spills": "{model} needs about {need} GB, more than the card has free, so part of it would run on the processor and games would take much longer.",
     "cpu": "{model} needs about {need} GB of memory and runs on the processor.",
     "tooBig": "{model} needs about {need} GB, more than this PC can hold.",

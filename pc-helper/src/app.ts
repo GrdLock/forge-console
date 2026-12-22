@@ -37,7 +37,17 @@ export interface HelperAppOptions {
   readonly allowFirewall?: () => Promise<void>;
   /** Tests only: fewer pairing rounds. */
   readonly rounds?: number;
+  /** Tests only: how chats reach Ollama. */
+  readonly fetchOllama?: typeof fetch;
+  /**
+   * How long the model stays loaded with no handheld asking anything (default 10 minutes); then
+   * it is unloaded so the PC's graphics card is free for its owner. The next request loads it again.
+   */
+  readonly idleUnloadMs?: number;
 }
+
+/** The model is unloaded after this long with no request. */
+export const IDLE_UNLOAD_MS = 10 * 60 * 1000;
 
 export interface HelperApp {
   start(): Promise<void>;
@@ -77,6 +87,20 @@ export function createHelperApp(o: HelperAppOptions): HelperApp {
   let error: string | undefined;
   const recent: LogLine[] = [];
   const changed = () => o.onChange?.();
+  let idle: ReturnType<typeof setTimeout> | undefined;
+  const stopIdle = () => {
+    if (idle) clearTimeout(idle);
+    idle = undefined;
+  };
+  // after the last request, the model waits a while for the next, then gives the card back
+  const startIdle = () => {
+    stopIdle();
+    idle = setTimeout(() => {
+      idle = undefined;
+      if (served && !server?.busy()) void api.unload(served.id).catch(() => undefined);
+    }, o.idleUnloadMs ?? IDLE_UNLOAD_MS);
+    idle.unref?.();
+  };
 
   const window = pairingWindow({
     helperId: store.get().id,
@@ -194,9 +218,12 @@ export function createHelperApp(o: HelperAppOptions): HelperApp {
           changed();
         },
         onBusy: (b) => {
+          if (b) stopIdle();
+          else startIdle();
           o.onBusy?.(b);
           changed();
         },
+        ...(o.fetchOllama ? { fetchOllama: o.fetchOllama } : {}),
         onPaired: () => changed(),
       });
       responder = await startResponder({
@@ -275,6 +302,7 @@ export function createHelperApp(o: HelperAppOptions): HelperApp {
       }
     },
     async stop() {
+      stopIdle();
       downloadAbort?.abort();
       if (served) await api.unload(served.id);
       served = null;

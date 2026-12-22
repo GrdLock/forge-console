@@ -7,6 +7,7 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   BrowserWindow,
   Menu,
@@ -17,18 +18,19 @@ import {
   powerSaveBlocker,
   safeStorage,
 } from "electron";
-import { createServer } from "vite";
 import { createHelperApp } from "../src/app.ts";
 import { installOllama } from "../src/llm/install.ts";
 import type { HelperRequest } from "../src/protocol.ts";
 import { fileStore } from "../src/server/store.ts";
 
 const root = process.env.FORGE_ROOT ?? resolve(import.meta.dirname, "..", "..");
-const dev = process.env.FORGE_HELPER_PACKAGED !== "1";
+// `pnpm helper:build` runs it from resources/app/, where Electron counts it as packaged
+const dev = !app.isPackaged && process.env.FORGE_HELPER_PACKAGED !== "1";
 const dataDir =
   process.env.FORGE_HELPER_DATA ?? (dev ? join(root, ".forge", "helper") : app.getPath("userData"));
 const quitOnClose = process.env.FORGE_HELPER_QUIT_ON_CLOSE === "1";
-const brand = (f: string) => join(root, "assets", "brand", f);
+const brand = (f: string) =>
+  dev ? join(root, "assets", "brand", f) : join(import.meta.dirname, "brand", f);
 
 app.setName("Forge Home");
 // one place for Electron's own data, so safeStorage reads back what it wrote
@@ -132,9 +134,10 @@ async function main(): Promise<void> {
 
   // --- the page: a dev server in development, built files when packaged ------------------------
   let pageUrl: string;
-  let vite: Awaited<ReturnType<typeof createServer>> | null = null;
+  let vite: { close(): Promise<void> } | null = null;
   if (dev) {
-    vite = await createServer({
+    const { createServer } = await import("vite");
+    const server = await createServer({
       root,
       configFile: false,
       appType: "mpa",
@@ -142,11 +145,12 @@ async function main(): Promise<void> {
       logLevel: "warn",
       server: { port: 5190, strictPort: false, hmr: false },
     });
-    await vite.listen();
-    const address = vite.httpServer?.address();
+    await server.listen();
+    vite = server;
+    const address = server.httpServer?.address();
     pageUrl = `http://localhost:${typeof address === "object" && address ? address.port : 5190}/pc-helper/ui/index.html`;
   } else {
-    pageUrl = `file://${join(import.meta.dirname, "ui", "index.html").replace(/\\/g, "/")}`;
+    pageUrl = pathToFileURL(join(import.meta.dirname, "ui", "index.html")).href;
   }
 
   const preload = join(dev ? join(root, "pc-helper", "dist") : import.meta.dirname, "preload.cjs");

@@ -72,10 +72,10 @@ const STATE_WORDS: Record<HelperView["state"], [string, string]> = {
     "Ollama isn't installed",
     "Forge Home runs games' AI with Ollama. Install it to start.",
   ],
-  "no-model": ["Choose a model", "Pick the AI model this PC will make games with."],
-  preparing: ["Getting the model ready", "Downloading and preparing it for game building."],
-  ready: ["Ready to make games", "Handhelds you've paired can make games on this PC."],
-  busy: ["Making a game", "A handheld is using this PC's model right now."],
+  "no-model": ["Choose a model", "Pick the AI model this PC will run for your handhelds."],
+  preparing: ["Getting the model ready", "Downloading it and preparing it for the handhelds."],
+  ready: ["Ready", "Handhelds you've paired can use this PC's model."],
+  busy: ["Working", "A handheld is using this PC's model right now."],
 };
 
 function homePage(v: HelperView): HTMLElement {
@@ -370,7 +370,7 @@ function handheldsPage(v: HelperView): HTMLElement {
     el(
       "p",
       { class: "lede" },
-      "Handhelds paired with this PC can make games with its model. They only ever reach out to this PC; nothing reaches into them.",
+      "Handhelds paired with this PC can use its model (making games with it is still an experiment). They only ever reach out to this PC; nothing reaches into them.",
     ),
     el(
       "div",

@@ -41,6 +41,7 @@
     "os:run": "node scripts/os.ts run",
     "os:test": "node scripts/os.ts test",
     "helper": "pnpm --filter @forge/pc-helper start",
+    "helper:build": "pnpm --filter @forge/pc-helper build",
     "helper:serve": "pnpm --filter @forge/pc-helper serve"
   },
   "devDependencies": {
