@@ -435,6 +435,10 @@ function setAside(
 }
 
 /** The design step alone (the unstyled set): the style it picked and why. */
+/** An entry's profile; on the home PC every game is made on the local profile, as the route does. */
+const profileFor = (entry: SuiteEntry, args: { provider: string; profile: string }): string =>
+  args.provider === "home-pc" ? "local" : (entry.profile ?? args.profile);
+
 async function designOnly(
   entry: SuiteEntry,
   runDir: string,
@@ -455,7 +459,7 @@ async function designOnly(
   const maker = createMaker({ main: { id: args.provider }, keys: envKeys() });
   try {
     const { design, cost } = await maker.design(entry.request, entry.mode, {
-      profile: entry.profile ?? args.profile,
+      profile: profileFor(entry, args),
     });
     mkdirSync(join(runDir, entry.id), { recursive: true });
     writeFileSync(join(runDir, entry.id, "design.json"), JSON.stringify(design, null, 2));
@@ -486,7 +490,7 @@ async function runOne(
   args: { provider: string; profile: string; port: number; full: boolean },
   all: readonly SuiteEntry[] = [],
 ): Promise<SuiteRow> {
-  const profile = entry.profile ?? args.profile;
+  const profile = profileFor(entry, args);
   if (entry.designOnly && !args.full) {
     const row = await designOnly(entry, runDir, args);
     writeFileSync(join(runDir, `${entry.id}.row.json`), JSON.stringify(row));
