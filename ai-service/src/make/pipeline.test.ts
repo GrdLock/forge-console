@@ -155,8 +155,8 @@ describe("building a game package", () => {
   }, 120000);
 
   it("on the local profile, a playtest that would pass submit_level is the submit", async () => {
-    const neverSubmits: TaskScript = (prompt) =>
-      levelScript()(prompt).filter(([name]) => name !== "submit_level");
+    const neverSubmits: TaskScript = (prompt, stronger) =>
+      levelScript()(prompt, stronger).filter(([name]) => name !== "submit_level");
     const run = (p: typeof profile) =>
       buildGame(
         scriptedDeps(

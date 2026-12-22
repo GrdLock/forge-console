@@ -1,4 +1,5 @@
 /** The questions and design steps' tools (session 14): each records a checked, screened result. */
+import { mendDesign } from "./mend-design.ts";
 import type { Levels } from "@forge/game-lib/content";
 import { z } from "zod";
 import { screenText } from "../safety/filter.ts";
@@ -68,6 +69,8 @@ export interface DesignRules {
   readonly levelRange: readonly [number, number];
   /** Games already made here, screened for this mode (session 16). */
   readonly madeBefore?: readonly import("./before.ts").MadeBefore[];
+  /** A small local model writes it (session 19): its design's shape is mended when it fails. */
+  readonly smallModel?: boolean;
 }
 
 export function designTools(state: DesignState, rules: DesignRules): ToolDef[] {
@@ -79,10 +82,18 @@ export function designTools(state: DesignState, rules: DesignRules): ToolDef[] {
       input: { design: z.record(z.string(), z.unknown()).describe("The design object") },
       run({ design }) {
         const first = designSchema.safeParse(design);
+        // a small model's slips of shape (keys at the wrong level, the other dimension's look)
+        const mendedDesign =
+          !first.success && rules.smallModel
+            ? mendDesign(design as Record<string, unknown>).value
+            : design;
+        const second = mendedDesign === design ? first : designSchema.safeParse(mendedDesign);
         const parsed =
-          !first.success && hasNulls(design)
-            ? ((m) => (m.success ? m : first))(designSchema.safeParse(withoutNulls(design)))
-            : first;
+          !second.success && hasNulls(mendedDesign)
+            ? ((m) => (m.success ? m : first))(designSchema.safeParse(withoutNulls(mendedDesign)))
+            : second.success
+              ? second
+              : first;
         if (!parsed.success)
           return {
             content: `The design doesn't fit its shape:\n${parsed.error.issues

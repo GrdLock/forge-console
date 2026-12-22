@@ -190,7 +190,8 @@ export const PROFILES: Readonly<Record<ProfileId, Profile>> = {
           ...b,
           maxUsd: 1000,
           maxSeconds: b.maxSeconds * 4,
-          maxTurns: Math.round(b.maxTurns * 1.5),
+          // a small model often needs a few tries to get the design's shape right
+          maxTurns: k === "design" ? 20 : Math.round(b.maxTurns * 1.5),
         },
       ]),
     ) as Record<Step, Budget>,

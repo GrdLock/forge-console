@@ -328,6 +328,7 @@ export async function designGame(
       levelRange: profile.levels,
       ...(audience ? { levels: audience.levels } : {}),
       ...(options.madeBefore?.length ? { madeBefore: options.madeBefore } : {}),
+      ...(profile.id === "local" ? { smallModel: true } : {}),
     });
     const { run, record } = await task(deps, "design", "design", stronger, {
       system: { stable: designInstructions(), extra: modeNote(mode, audience) },
