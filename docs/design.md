@@ -148,7 +148,7 @@ A hybrid: a strong cloud model writes and edits games; small on-device models ha
 | --- | --- | --- |
 | Speech to text | On device | Whisper-family small model |
 | Safety screening | On device, then again in the cloud | Small classifier + rules; provider moderation |
-| Writing and editing games | Cloud (or home PC offline) | Claude, OpenAI or xAI; local model via Ollama on a PC |
+| Writing and editing games | Cloud, then the home PC (session 19) | Claude, OpenAI or xAI; a local model on a PC running Forge Home (Ollama; `qwen3.5:9b` on a 10 GB card) |
 | Quick offline tweaks | On device | A 1 to 4 billion parameter quantized model on the NPU |
 | 3D models and art | Cloud first | Built-in low-poly library; cloud text-to-3D |
 
@@ -157,6 +157,14 @@ AI accounts are covered in [ai-providers.md](ai-providers.md).
 ### Running costs
 
 Cloud AI costs a little every time a game is made or changed; for one household likely a few dollars to a few tens of dollars a month (approximate). Use a monthly spending cap and cache the game kit's docs in each request. The 20-request benchmark compares cost per game across models; the cheapest model that passes wins.
+
+### The home PC (session 19)
+
+When the cloud can't make a game (no internet, the cloud turned off, or this month's limit used up), a PC at home running **Forge Home** can. Forge Home is a small branded app with a tray icon in the launcher's look: it reads the PC's graphics card, memory, processor and disk, recommends the best local model for that machine with the reasons (a table in data, tested against made-up machines), uses the owner's Ollama (or starts its own) and serves that one model with a 32k context. An adult pairs a handheld from the handheld's Home PC screen (Settings, "Home PC and ways of making games"): find the PC or type its address, then type the 8-letter code the PC shows. The handheld always calls the PC, never the other way round; the link is TLS pinned to the PC's certificate, and the handheld's token is kept sealed by the guard.
+
+The **route** is an adult setting with three switches: Cloud, Home PC, and "Kids may make games on the home PC". A build goes to the cloud when it is on, reachable and covered by the month's limit, otherwise to the home PC when one answers, otherwise the cloud as before (held or over the limit), otherwise a plain "Ask a grown-up". A build keeps the place it started; if the PC goes away it waits at its checkpoint and carries on when the PC answers, and only an adult may move it to the cloud. A kid never sees the route, the PC, its address or money. The PC sees only the request, the content levels and an age band, never which child.
+
+A home PC game is made by the **local profile**: two or three levels, one task at a time, a lean prompt, no painting (code-made art in the game's medium), and every kid check as on the cloud. A local model can't see pictures, so a kid's game made at home waits for an adult to look before the kid plays it. Kinds of game the local model can't make well are greyed "Needs the internet" while the home PC is the route; an adult may try one anyway. On this project's PC (RTX 3080 10 GB) the recommended model is `qwen3.5:9b`; results are in `docs/benchmark.md`, "Session 19".
 
 ### Children and content levels (session 18)
 

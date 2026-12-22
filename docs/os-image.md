@@ -103,6 +103,8 @@ RetroArch is the one part that can't run inside Chromium's sandbox, so it gets i
 
 Nothing on the device accepts a connection from the network: no SSH, no print server (CUPS comes along as a library Electron needs; its server and socket are removed), and name lookups only go out. The only open sockets are the resolver on the loopback address and the DHCP client. The boot test checks this.
 
+The home PC (session 19) keeps this rule: the handheld finds Forge Home with one UDP broadcast to port 47631 from an ephemeral port (bound to port 0, like a DNS lookup), listens for two seconds on that same socket for replies, and closes it; then it opens an outgoing TLS 1.3 connection to the PC's port 47630, pinned to the certificate fingerprint it learned when an adult paired. The PC never calls the handheld. Only the AI service (`forge-ai`) does any of this, so it stays the one Forge program with a network. `tests/os.test.ts` checks that the code the AI service is built from never listens, makes no server and binds only port 0. The pairing (the PC's address, fingerprint and the handheld's token) is kept sealed by the guard; the AI service may save a pairing only within ten minutes of an adult pressing Pair (`home.arm`, adult socket only, then `home.save` on the AI socket).
+
 In the VMs the screen is drawn in software, for RetroArch too, so games run slowly there. The real GPU driver comes with the dev board (Phase 1).
 
 ### Dev and release variants
