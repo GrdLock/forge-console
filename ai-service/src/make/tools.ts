@@ -635,7 +635,15 @@ export function levelTools(ctx: BuildContext, path: string): ToolDef[] {
       async run() {
         if (!exists()) return err(`Write ${path} first.`);
         const r = await checkAndPlay(ctx, [id], strictFlat());
-        return r.ok ? ok(r.text) : (stuck(ctx, r) ?? err(r.text));
+        if (!r.ok) return stuck(ctx, r) ?? err(r.text);
+        // a small local model can playtest a good level again and again and never submit it:
+        // a playtest that would pass submit_level is the submit (session 19)
+        if (ctx.smallModel && !tooShort(ctx, r.reports)) {
+          ctx.submits = (ctx.submits ?? 0) + 1;
+          ctx.accepted = true;
+          return { content: `Accepted.\n${r.text}\nYou are done; reply with "done".`, done: true };
+        }
+        return ok(r.text);
       },
     },
     {

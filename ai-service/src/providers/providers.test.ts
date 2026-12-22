@@ -385,6 +385,37 @@ describe("a local model's unreadable tool call (session 19)", () => {
     expect(out).toMatchObject({ stop: "max_tokens", toolCalls: [] });
   });
 
+  it("a reply Ollama cut off for repeating is asked again too", async () => {
+    let calls = 0;
+    const client = {
+      chat: {
+        completions: {
+          create: async () => {
+            if (++calls < 2)
+              throw new OpenAI.APIError(
+                500,
+                { message: "prediction aborted, token repeat limit reached" },
+                "prediction aborted, token repeat limit reached",
+                new Headers(),
+              );
+            return {
+              choices: [{ finish_reason: "stop", message: { content: "ok" } }],
+              usage: { prompt_tokens: 1, completion_tokens: 1 },
+            };
+          },
+        },
+      },
+    } as never;
+    const out = await openAiCompatibleProvider({
+      id: "home-pc",
+      apiKey: "x",
+      model: "m",
+      client,
+    }).chat(req);
+    expect(calls).toBe(2);
+    expect(out.text).toBe("ok");
+  });
+
   it("from a cloud provider is still an outage", async () => {
     const client = {
       chat: {

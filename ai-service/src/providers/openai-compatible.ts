@@ -98,12 +98,14 @@ function mapError(id: string, e: unknown): unknown {
 /** How many times a local model is asked again when its tool call can't be read. */
 const LOCAL_BAD_REPLY_TRIES = 3;
 
-/** Ollama's 500 for a tool call it could not parse (not an outage). */
+/** Ollama's 500 for a tool call it could not parse, or a reply it cut off for repeating (not an outage). */
 function unreadableToolCall(e: unknown): boolean {
   return (
     e instanceof OpenAI.APIError &&
     e.status === 500 &&
-    /XML syntax error|tool call|parse|unexpected end of JSON|invalid character/i.test(e.message)
+    /XML syntax error|tool call|parse|unexpected end of JSON|invalid character|repeat limit|prediction aborted/i.test(
+      e.message,
+    )
   );
 }
 

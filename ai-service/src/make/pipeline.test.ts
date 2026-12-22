@@ -154,6 +154,24 @@ describe("building a game package", () => {
     expect(capped.result.report.levels).toHaveLength(3);
   }, 120000);
 
+  it("on the local profile, a playtest that would pass submit_level is the submit", async () => {
+    const neverSubmits: TaskScript = (prompt) =>
+      levelScript()(prompt).filter(([name]) => name !== "submit_level");
+    const run = (p: typeof profile) =>
+      buildGame(
+        scriptedDeps(
+          { art: artScript, foundation: foundationScript(), level: neverSubmits, fix: fixScript },
+          inProcessPlaytester(),
+        ),
+        { design: testDesign(), mode: "adult", profile: p },
+      );
+    const local = await run({ ...profile, id: "local" });
+    expect(local.report.levels).toHaveLength(3);
+    expect(local.report.levels.every((l) => l.won)).toBe(true);
+    // a cloud model's playtest is only a playtest: the level is never accepted
+    await expect(run(profile)).rejects.toThrow();
+  }, 120000);
+
   it("keeps a game that plays but has less than its plan promised, once no fix round is left", async () => {
     const deps = scriptedDeps(
       { art: artScript, foundation: foundationScript(), level: levelScript(), fix: fixScript },
