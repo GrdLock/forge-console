@@ -27,7 +27,12 @@ export const ollamaBaseUrl = (host: string): string => `${host.replace(/\/+$/, "
 
 type Param = OpenAI.Chat.Completions.ChatCompletionMessageParam;
 
-function toParams(system: string, messages: readonly ChatMessage[]): Param[] {
+export function toParams(
+  system: string,
+  messages: readonly ChatMessage[],
+  /** Ollama refuses an assistant turn whose content is null ("invalid message content type"). */
+  local = false,
+): Param[] {
   const out: Param[] = [{ role: "system", content: system }];
   for (const m of messages) {
     if (m.role === "user")
@@ -46,7 +51,7 @@ function toParams(system: string, messages: readonly ChatMessage[]): Param[] {
     else if (m.role === "assistant")
       out.push({
         role: "assistant",
-        content: m.text || null,
+        content: m.text || (local ? "" : null),
         ...(m.toolCalls.length
           ? {
               tool_calls: m.toolCalls.map((c) => ({
@@ -133,7 +138,7 @@ export function openAiCompatibleProvider(options: OpenAiCompatibleOptions): Prov
         client.chat.completions.create(
           {
             model: options.model,
-            messages: toParams(`${req.system.stable}\n\n${req.system.extra}`, req.messages),
+            messages: toParams(`${req.system.stable}\n\n${req.system.extra}`, req.messages, local),
             tools: req.tools.map((t) => ({
               type: "function" as const,
               function: { name: t.name, description: t.description, parameters: t.inputSchema },

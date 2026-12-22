@@ -431,3 +431,16 @@ describe("a local model's unreadable tool call (session 19)", () => {
     ).rejects.toBeInstanceOf(ProviderDownError);
   });
 });
+
+describe("an empty reply from a local model", () => {
+  it("goes back to Ollama with empty text, never null", async () => {
+    const { toParams } = await import("./openai-compatible.ts");
+    const messages = [
+      { role: "user" as const, text: "go" },
+      { role: "assistant" as const, text: "", toolCalls: [] },
+      { role: "user" as const, text: "use the tools" },
+    ];
+    expect(toParams("s", messages, true)[2]).toMatchObject({ role: "assistant", content: "" });
+    expect(toParams("s", messages)[2]).toMatchObject({ role: "assistant", content: null });
+  });
+});
