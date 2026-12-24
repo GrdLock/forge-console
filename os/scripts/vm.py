@@ -11,6 +11,8 @@ Only the Python standard library is used.
 """
 
 import argparse
+import hashlib
+import hmac
 import functools
 import http.server
 import json
@@ -19,6 +21,7 @@ import re
 import secrets
 import shlex
 import shutil
+import ssl
 import socket
 import subprocess
 import sys
@@ -631,6 +634,98 @@ def mostly_green(vm: Vm) -> bool:
     return green == len(points)
 
 
+class FakeHelper:
+    """A stand-in for Forge Home on the PC side (session 19), in Python because WSL has no Node.
+
+    Speaks the pairing protocol of `home-link/` (hello and confirm with PBKDF2 and HMAC proofs over
+    the fingerprint of its own self-signed certificate) and answers `/v1/status` to the paired
+    token. It serves no model: the test is about who can pair and what the device listens on.
+    """
+
+    NAME = "Wall PC"
+
+    def __init__(self, folder: Path) -> None:
+        self.code = "".join(secrets.choice("0123456789ABCDEFGHJKMNPQRSTVWXYZ") for _ in range(8))
+        self.id = secrets.token_hex(16)
+        self.token: str | None = None
+        self.pending: dict[str, dict] = {}
+        cert, key = folder / "helper.pem", folder / "helper.key"
+        subprocess.run(
+            ["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes",
+             "-days", "2", "-subj", "/CN=forge-home", "-keyout", str(key), "-out", str(cert)],
+            check=True, capture_output=True,
+        )  # fmt: skip
+        der = ssl.PEM_cert_to_DER_cert(cert.read_text())
+        self.fingerprint = hashlib.sha256(der).hexdigest()
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.minimum_version = ssl.TLSVersion.TLSv1_3
+        context.load_cert_chain(cert, key)
+        helper = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, format: str, *args: object) -> None:
+                pass
+
+            def answer(self, status: int, body: dict) -> None:
+                data = json.dumps(body).encode()
+                self.send_response(status)
+                self.send_header("content-type", "application/json")
+                self.send_header("content-length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def read_body(self) -> bytes:
+                if self.headers.get("transfer-encoding", "").lower() != "chunked":
+                    return self.rfile.read(int(self.headers.get("content-length") or 0))
+                data = b""
+                while size := int(self.rfile.readline().split(b";")[0].strip() or b"0", 16):
+                    data += self.rfile.read(size)
+                    self.rfile.readline()
+                self.rfile.readline()
+                return data
+
+            def do_GET(self) -> None:
+                if self.path != "/v1/status":
+                    return self.answer(404, {})
+                if not helper.token or self.headers.get("authorization") != f"Bearer {helper.token}":
+                    return self.answer(401, {})
+                model = {"id": "forge/wall", "base": "wall:1b", "vision": False, "tools": True, "thinking": False, "context": 32768}
+                self.answer(200, {"v": 1, "id": helper.id, "name": helper.NAME, "state": "ready", "model": model, "queue": 0})
+
+            def do_POST(self) -> None:
+                body = json.loads(self.read_body() or b"{}")
+                if self.path == "/v1/pair/hello":
+                    t = {"deviceNonce": body["deviceNonce"], "helperNonce": secrets.token_hex(32)}
+                    pairing = secrets.token_hex(16)
+                    key = hashlib.pbkdf2_hmac("sha256", helper.code.encode(), f"{t['deviceNonce']}.{t['helperNonce']}".encode(), 300_000, 32)
+                    helper.pending[pairing] = {**t, "key": key}
+                    proof = helper.mac(key, "helper", t)
+                    return self.answer(200, {"pairing": pairing, "helperNonce": t["helperNonce"], "helperId": helper.id, "helperName": helper.NAME, "fingerprint": helper.fingerprint, "proof": proof})
+                if self.path == "/v1/pair/confirm":
+                    t = helper.pending.pop(body.get("pairing", ""), None)
+                    if not t or not hmac.compare_digest(helper.mac(t["key"], "device", t), str(body.get("confirm", ""))):
+                        return self.answer(403, {})
+                    helper.token = secrets.token_hex(32)
+                    return self.answer(200, {"token": helper.token})
+                self.answer(404, {})
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.socket = context.wrap_socket(self.server.socket, server_side=True)
+        self.port = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def mac(self, key: bytes, who: str, t: dict) -> str:
+        text = "\n".join(["forge-home/1", who, t["deviceNonce"], t["helperNonce"], self.id, self.fingerprint])
+        return hmac.new(key, text.encode(), hashlib.sha256).hexdigest()
+
+
+def listening(vm: "Vm") -> list[str]:
+    """Every listening TCP socket and bound UDP socket on the device's network, from /proc."""
+    tcp = vm.ok("cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | awk '$4 == \"0A\" {print $2}'").split()
+    udp = vm.ok("cat /proc/net/udp /proc/net/udp6 2>/dev/null | awk '$1 ~ /:$/ {print $2}'").split()
+    return sorted(set(tcp) | {f"udp {a}" for a in udp})
+
+
 def refused(answer: dict) -> bool:
     return answer.get("ok") is False and answer.get("code") == "forbidden"
 
@@ -643,6 +738,7 @@ def test_wall(target: str) -> None:
     (files / "good.nes").write_bytes(test_rom(GREEN))
     (files / "other.nes").write_bytes(test_rom(0x16))
     server, port = serve(files)
+    helper = FakeHelper(files)
     vm = Vm(target, working_disk(target, fresh=True, name="test-wall.img"))
     adult = lambda request, **kw: vm.ask("forge-adult", GUARD % "adult", request, **kw)  # noqa: E731
     kid = lambda request, **kw: vm.ask("forge-kid", GUARD % "kid", request, **kw)  # noqa: E731
@@ -690,6 +786,36 @@ def test_wall(target: str) -> None:
         expect(answer.get("data", {}).get("ids") == [ROM_ID], "approves one of two ROMs")
         expect(vm.names("/data/forge/kid-roms/nes") == ["Wall Test.nes"], "only the approved ROM is in the kid's ROM folder")
         expect(vm.sh(f"grep -c {FAKE_KEY} /data/forge/guard/policy.json")[1] == "0", "the key is encrypted even in root's own file")
+
+        print(" 1b. a home PC (session 19): only an adult pairs, and the device still listens on nothing")
+        before = listening(vm)
+        ai_adult = lambda request, **kw: vm.ask("forge-adult", AI % "adult", request, **kw)  # noqa: E731
+        ai_kid = lambda request, **kw: vm.ask("forge-kid", AI % "kid", request, **kw)  # noqa: E731
+        offer = {"op": "home.pair", "address": "10.0.2.2", "port": helper.port, "code": helper.code}
+        answer = ai_kid(offer, timeout=120)
+        expect(answer.get("ok") is False and helper.token is None, f"the kid's socket can't pair, even with the right code ({answer.get('kind')})")
+        expect(ai_kid({"op": "home.discover"}).get("ok") is False, "or look for a PC")
+        expect(ai_kid({"op": "home.status"}).get("ok") is False, "or read the PC's status")
+        for request in ({"type": "home.view"}, {"type": "home.arm"}, {"type": "home.forget"}, {"type": "home.save", "pairing": {}}):
+            expect(refused(kid(request)), f"the kid's guard socket can't do {request['type']}")
+        expect(refused(adult({"type": "home.save", "pairing": {}})), "and even the adult's can't save a pairing: only the AI service's can")
+        answer = ai_adult(offer, timeout=120)
+        unarmed = adult({"type": "home.view"}).get("data", {}).get("paired")
+        expect(answer.get("ok") is False and unarmed is None, f"an adult's pairing isn't kept until an adult presses Pair ({answer.get('kind')})")
+        expect(adult({"type": "home.arm"}).get("ok") is True, "the adult presses Pair")
+        answer = ai_adult(offer, timeout=120)
+        paired = answer.get("result", {}).get("paired") or {}
+        expect(answer.get("ok") is True and paired.get("name") == FakeHelper.NAME and helper.token, f"and the device pairs with the PC over TLS ({answer})")
+        expect(helper.token not in json.dumps(answer) and "pairing" not in answer.get("result", {}), "the token stays in the AI service and the guard")
+        view = adult({"type": "home.view"}).get("data", {}).get("paired") or {}
+        expect(view.get("name") == FakeHelper.NAME and helper.token not in json.dumps(view), "the adult sees the PC, never its token")
+        expect(vm.sh(f"grep -rl {helper.token} /data/forge 2>/dev/null")[1] == "", "the token is sealed even in root's own files")
+        status = ai_adult({"op": "home.status"}, timeout=60).get("result", {})
+        expect(status.get("state") == "ready", f"the AI service reaches the paired PC ({status})")
+        route = json.dumps(ai_kid({"op": "make.route"}, timeout=60))
+        expect(all(s not in route for s in ("10.0.2.2", FakeHelper.NAME, helper.id, "wall:1b")), f"the kid's app learns only whether the home PC can make a game ({route})")
+        after = listening(vm)
+        expect(after == before, f"after pairing the device listens on nothing new (before {before}, after {after})")
 
         expect(adult({"type": "mode.enterKid"}).get("ok") is True, "the adult switches to kid mode")
         vm.wait_until("the kid session", lambda: session_up("kid"), 240 * scale)
@@ -809,14 +935,10 @@ def test_wall(target: str) -> None:
         online = [line.strip() for line in features if re.search(r"net|http|ssl|cheevos|discord|translat", line)]
         expect(all(line.endswith(": no") for line in online), f"and none of it is networking ({online})")
         vm.screenshot(shots / "wall-kid-home.png")
-        # The launcher's home screen: Make a game, My games, Retro games. Then the one game's Play.
-        for name in ("right", "right", "ret"):
-            vm.key(name)
+        # The launcher's home (session 17b): R moves from the My Games shelf to the Retro shelf,
+        # where the one approved game is the card in front, and A plays it.
+        vm.key("e")
         time.sleep(4 * scale)
-        # Nothing has the focus on a new screen: the first press takes it to Back, the second
-        # to the game's Play button.
-        for name in ("down", "down"):
-            vm.key(name)
         vm.screenshot(shots / "wall-kid-retro-list.png")
         vm.key("ret")
         pid = vm.wait_until(
@@ -879,6 +1001,7 @@ def test_wall(target: str) -> None:
     finally:
         vm.stop()
         server.shutdown()
+        helper.server.shutdown()
         shutil.rmtree(files, ignore_errors=True)
     print("PASS: kid mode is walled off, and a retro game runs with no network")
 
