@@ -190,7 +190,13 @@ const SPIKE_AREAS = [
   { dir: "spikes/*/render", banned: [SIMULATOR, SPIKE_BANNED, PROVIDER_SDKS] },
 ];
 
-const AREAS = [...BASE_AREAS.map((a) => ({ ...a, banned: [...a.banned, SPIKES, ...(a.dir === "pc-helper" ? [] : [PC_HELPER])] })), ...SPIKE_AREAS];
+const AREAS = [
+  ...BASE_AREAS.map((a) => ({
+    ...a,
+    banned: [...a.banned, SPIKES, ...(a.dir === "pc-helper" ? [] : [PC_HELPER])],
+  })),
+  ...SPIKE_AREAS,
+];
 
 // The one program that runs as root in the OS image, and the file that does its work.
 const ROOT_HELPER_FILES = ["device/helper/guard.ts", "device/src/guard-host.ts"];
