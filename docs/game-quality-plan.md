@@ -90,7 +90,7 @@ One session per row, in order. When a session is done and checked, its ⬜ becom
 | ✅ | 17 | Launcher: new home screen, guided creation, questions and plan, progress screen, playing another game while one builds (see Building in the background), and the new logo (see Brand below) | Sonnet |
 | ✅ | 18 | Kid mode content settings per child | Sonnet, plan mode |
 | ✅ | 19 | Offline AI on a home PC (**done: Forge Home, pairing and the route; open: making games on the home PC**, paused by the owner on 2026-12-22, an adult-only experimental switch, off by default and never for a kid; see `docs/plans/session-19.md` section 14 and `docs/benchmark.md` "Session 19"): a small Forge PC helper (installs Ollama and a model, shows up on the home network), a pairing screen on the device, and the fallback order cloud, then home PC, then on-device. The helper is a proper app, branded and themed to match the handheld (the new logo, the launcher's colours, type and style). It reads the PC's specs (GPU and its memory, RAM, CPU, disk space) and recommends the best local model and size to download for that machine, explaining why, with the choice left to the user. Done when games are made end to end from the simulator through the helper's local model, with no cloud AI: several benchmark requests from the game families, played and checked, with quality, time and failures recorded in `docs/benchmark.md` | Opus, plan mode |
-| ⬜ | 20 | Getting games and ROMs onto the device: import from microSD, and from the PC helper over Wi-Fi (its screens in the same branded design as session 19's). The device fetches from the helper; nothing on the device accepts connections (see os-image.md). Imports land unapproved for kid mode | Sonnet, plan mode |
+| ✅ | 20 | Getting games and ROMs onto the device: import from microSD, and from the PC helper over Wi-Fi (its screens in the same branded design as session 19's). The device fetches from the helper; nothing on the device accepts connections (see os-image.md). Imports land unapproved for kid mode | Sonnet, plan mode |
 | ⬜ | 21 | Updates screen: check, download, verify the signature, install to the other slot, restart. Never during play; the adult chooses when | Sonnet |
 | ⬜ | 22 | Recovery mode and factory reset in the OS image, tested in the VMs (see [install-and-recovery.md](install-and-recovery.md)) | Opus, high, plan mode |
 | ⬜ | 23 | Claude sign-in in the device app (works in the x86-64 VM: the AI service has the network). The talk button waits for the dev board, which has a mic | Sonnet |
@@ -120,7 +120,7 @@ One session per row, in order. When a session is done and checked, its ⬜ becom
 - [x] 17. Launcher, guided creation and the new logo
 - [x] 18. Kid mode content settings per child
 - [x] 19. Offline AI on a home PC (Forge Home done; making games locally is open)
-- [ ] 20. Games and ROMs onto the device
+- [x] 20. Games and ROMs onto the device (microSD and Forge Home; proved in the simulator and the x86-64 VM)
 - [ ] 21. Updates screen
 - [ ] 22. Recovery mode and factory reset
 - [ ] 23. Claude sign-in in the device app

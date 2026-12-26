@@ -28,6 +28,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.parse
 from pathlib import Path
 
 HOME = Path(os.environ.get("FORGE_OS_HOME", Path.home() / "forge-os"))
@@ -36,6 +37,7 @@ OVMF_VARS = Path("/usr/share/OVMF/OVMF_VARS_4M.fd")
 TARGETS = ("aarch64", "x86_64")
 # The handheld's screen.
 SCREEN = "xres=1280,yres=720"
+CARD_BYTES_PER_SECOND = 8_000_000
 
 
 def images(target: str) -> Path:
@@ -57,7 +59,7 @@ def slow(target: str) -> bool:
     return target == "aarch64" or not has_kvm()
 
 
-def qemu_command(target: str, disk: Path, headless: bool) -> list[str]:
+def qemu_command(target: str, disk: Path, headless: bool, card: Path | None = None) -> list[str]:
     rd = run_dir(target)
     if target == "x86_64":
         vars_file = rd / "OVMF_VARS.fd"
@@ -79,11 +81,20 @@ def qemu_command(target: str, disk: Path, headless: bool) -> list[str]:
         ]  # fmt: skip
     cmd += [
         "-drive", f"file={disk},format=raw,if=none,id=disk0",
-        "-device", "virtio-blk-pci,drive=disk0",
+        # First to boot, so a card in the slot never becomes GRUB's first disk.
+        "-device", "virtio-blk-pci,drive=disk0,bootindex=0",
         "-netdev", "user,id=net0", "-device", "virtio-net-pci,netdev=net0",
         "-device", "virtio-rng-pci",
         "-device", "virtio-keyboard-pci", "-device", "virtio-tablet-pci",
     ]  # fmt: skip
+    if card:
+        # A microSD slot with a card in it, read no faster than a slow card, so it can be pulled
+        # in the middle of a copy.
+        cmd += [
+            "-device", "sdhci-pci",
+            "-drive", f"file={card},format=raw,if=none,id=sd0,throttling.bps-read={CARD_BYTES_PER_SECOND}",
+            "-device", "sd-card,drive=sd0,id=sdcard",
+        ]  # fmt: skip
     if headless:
         cmd += [
             "-display", "none",
@@ -114,7 +125,7 @@ class Failed(Exception):
 class Vm:
     """A headless VM with a root shell on its serial port and QEMU's control socket."""
 
-    def __init__(self, target: str, disk: Path):
+    def __init__(self, target: str, disk: Path, card: Path | None = None):
         self.target = target
         rd = run_dir(target)
         for sock in ("serial.sock", "qmp.sock"):
@@ -123,7 +134,7 @@ class Vm:
         self.log_path = rd / f"{disk.stem}.serial.log"
         self.log = open(self.log_path, "wb")
         self.proc = subprocess.Popen(
-            qemu_command(target, disk, headless=True),
+            qemu_command(target, disk, headless=True, card=card),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=open(rd / "qemu.log", "wb"),
@@ -187,6 +198,16 @@ class Vm:
         if "error" in reply:
             raise Failed(f"could not press {name}: {reply['error']}")
         time.sleep(hold + (1.5 if slow(self.target) else 0.5))
+
+    def pull_card(self) -> None:
+        reply = self.qmp("eject", id="sdcard", force=True)
+        if "error" in reply:
+            raise Failed(f"could not pull the card: {reply['error']}")
+
+    def insert_card(self, image: Path) -> None:
+        reply = self.qmp("blockdev-change-medium", id="sdcard", filename=str(image), format="raw")
+        if "error" in reply:
+            raise Failed(f"could not insert the card: {reply['error']}")
 
     def stop(self) -> None:
         try:
@@ -637,6 +658,8 @@ def mostly_green(vm: Vm) -> bool:
 class FakeHelper:
     """A stand-in for Forge Home on the PC side (session 19), in Python because WSL has no Node.
 
+    Since session 20 it also offers files to the paired handheld, as Forge Home's Send page does.
+
     Speaks the pairing protocol of `home-link/` (hello and confirm with PBKDF2 and HMAC proofs over
     the fingerprint of its own self-signed certificate) and answers `/v1/status` to the paired
     token. It serves no model: the test is about who can pair and what the device listens on.
@@ -649,6 +672,9 @@ class FakeHelper:
         self.id = secrets.token_hex(16)
         self.token: str | None = None
         self.pending: dict[str, dict] = {}
+        # What is on offer, by id, and how the handheld says each went.
+        self.files: dict[str, tuple[str, bytes]] = {}
+        self.done: dict[str, bool] = {}
         cert, key = folder / "helper.pem", folder / "helper.key"
         subprocess.run(
             ["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes",
@@ -684,16 +710,44 @@ class FakeHelper:
                 self.rfile.readline()
                 return data
 
+            def paired(self) -> bool:
+                return bool(helper.token) and self.headers.get("authorization") == f"Bearer {helper.token}"
+
             def do_GET(self) -> None:
-                if self.path != "/v1/status":
+                url = urllib.parse.urlsplit(self.path)
+                if url.path != "/v1/status" and not url.path.startswith("/v1/files"):
                     return self.answer(404, {})
-                if not helper.token or self.headers.get("authorization") != f"Bearer {helper.token}":
+                if not self.paired():
                     return self.answer(401, {})
+                if url.path == "/v1/files":
+                    offered = [
+                        {"id": i, "name": name, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+                        for i, (name, data) in helper.files.items()
+                    ]
+                    return self.answer(200, {"v": 1, "files": offered})
+                if url.path.startswith("/v1/files/"):
+                    entry = helper.files.get(url.path.rsplit("/", 1)[1])
+                    if not entry:
+                        return self.answer(404, {})
+                    query = urllib.parse.parse_qs(url.query)
+                    offset, length = int(query["offset"][0]), int(query["length"][0])
+                    piece = entry[1][offset : offset + length]
+                    self.send_response(200)
+                    self.send_header("content-type", "application/octet-stream")
+                    self.send_header("content-length", str(len(piece)))
+                    self.end_headers()
+                    self.wfile.write(piece)
+                    return None
                 model = {"id": "forge/wall", "base": "wall:1b", "vision": False, "tools": True, "thinking": False, "context": 32768}
                 self.answer(200, {"v": 1, "id": helper.id, "name": helper.NAME, "state": "ready", "model": model, "queue": 0})
 
             def do_POST(self) -> None:
                 body = json.loads(self.read_body() or b"{}")
+                if self.path.startswith("/v1/files/") and self.path.endswith("/done"):
+                    if not self.paired():
+                        return self.answer(401, {})
+                    helper.done[self.path.split("/")[3]] = body.get("ok") is True
+                    return self.answer(200, {})
                 if self.path == "/v1/pair/hello":
                     t = {"deviceNonce": body["deviceNonce"], "helperNonce": secrets.token_hex(32)}
                     pairing = secrets.token_hex(16)
@@ -720,10 +774,176 @@ class FakeHelper:
 
 
 def listening(vm: "Vm") -> list[str]:
-    """Every listening TCP socket and bound UDP socket on the device's network, from /proc."""
+    """Every socket on the device's network that someone else could reach, from /proc.
+
+    Listening TCP sockets, and UDP sockets not connected to one peer (state 07): a connected one,
+    such as the resolver's while it asks a name server, takes packets from that peer alone.
+    """
     tcp = vm.ok("cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | awk '$4 == \"0A\" {print $2}'").split()
-    udp = vm.ok("cat /proc/net/udp /proc/net/udp6 2>/dev/null | awk '$1 ~ /:$/ {print $2}'").split()
+    udp = vm.ok("cat /proc/net/udp /proc/net/udp6 2>/dev/null | awk '$1 ~ /:$/ && $4 == \"07\" {print $2}'").split()
     return sorted(set(tcp) | {f"udp {a}" for a in udp})
+
+
+# A marker inside the file the PC offers: it must end up in the ROM folder and nowhere else.
+HOME_MARKER = "HOME-PC-FILE-7391"
+
+
+def make_card(target: str, image: Path, files: dict[str, bytes], size_mb: int) -> None:
+    """A FAT card image, made with the image build's own host tools (nothing is downloaded)."""
+    host = HOME / "out" / target / "host"
+    mkfs = next((p for p in (host / "sbin" / "mkfs.vfat", host / "sbin" / "mkfs.fat") if p.exists()), None)
+    mcopy = host / "bin" / "mcopy"
+    if not mkfs or not mcopy.exists():
+        raise Failed("the build's mkfs.vfat and mcopy are needed to make the card")
+    # QEMU wants an SD card's size to be a power of two.
+    with open(image, "wb") as f:
+        f.truncate(size_mb * 1024 * 1024)
+    subprocess.run([str(mkfs), "-F", "32", "-n", "FORGECARD", str(image)], check=True, capture_output=True)
+    staged = image.with_suffix(".files")
+    staged.mkdir()
+    for name, data in files.items():
+        (staged / name).write_bytes(data)
+        subprocess.run([str(mcopy), "-i", str(image), str(staged / name), f"::{name}"], check=True, capture_output=True)
+    shutil.rmtree(staged)
+
+
+def test_import(vm: "Vm", target: str, files: Path, helper: FakeHelper, scale: int) -> None:
+    """Session 20: games from the microSD card and the home PC, by keyboard, and nothing of it
+    reaching kid mode. Runs after the second child exists, starting in kid mode."""
+    shots = HOME / "out" / target / "shots"
+    adult = lambda request, **kw: vm.ask("forge-adult", GUARD % "adult", request, **kw)  # noqa: E731
+    kid = lambda request, **kw: vm.ask("forge-kid", GUARD % "kid", request, **kw)  # noqa: E731
+    roms = "/data/forge/roms"
+    staging = f"{roms}/.staging"
+
+    def press(*keys: str) -> None:
+        for key in keys:
+            vm.key(key, hold=0.1 * scale)
+            time.sleep(1.0 * scale)
+
+    def there(path: str) -> bool:
+        return vm.try_sh(f"test -e {shlex.quote(path)}", 5) == (0, "")
+
+    def staged() -> list[str]:
+        r = vm.try_sh(f"ls -A {staging} 2>/dev/null | cat", 5)
+        return r[1].split() if r and r[1] else []
+
+    def card_mounted() -> str:
+        r = vm.try_sh("grep ' /run/forge-card/sd ' /proc/mounts", 5)
+        return r[1] if r and r[0] == 0 else ""
+
+    print(" 7. games from a microSD card")
+    expect(kid({"type": "mode.enterAdult", "pin": PIN}).get("ok") is True, "back to adult mode with the PIN")
+    vm.wait_until("the adult session", lambda: vm.shell_ready() and vm.sh("systemctl is-active --quiet forge-shell@adult.service")[0] == 0, 240 * scale)
+    line = vm.wait_until("the card to be mounted", card_mounted, 60 * scale)
+    options = line.split()[3].split(",")
+    for option in ("ro", "noexec", "nosuid", "nodev", "fmask=0177", "dmask=0077"):
+        expect(option in options, f"the card is mounted {option}")
+    expect(vm.as_user("forge-adult", "cat '/run/forge-card/sd/Card Game.nes' >/dev/null")[0] == 0, "the adult's user can read the card")
+    for user in ("forge-kid", "forge-ai"):
+        expect(vm.as_user(user, "ls /run/forge-card/sd")[0] != 0, f"{user} can't look inside it")
+    expect(vm.as_user("forge-adult", "touch /run/forge-card/sd/written")[0] != 0, "nothing can be written to it")
+
+    # By the buttons alone: Start for the menu, down to Add games, A on the card, Start to add.
+    time.sleep(5 * scale)
+    press("m", "down", "down", "right", "ret")
+    vm.screenshot(shots / "wall-import-source.png")
+    press("ret")
+    time.sleep(3 * scale)
+    vm.screenshot(shots / "wall-import-list.png")
+    press("m")
+    vm.wait_until("the card's games on the device", lambda: there(f"{roms}/nes/Card Game.nes") and there(f"{roms}/nes/Again.nes"), 60 * scale)
+    time.sleep(3 * scale)
+    vm.screenshot(shots / "wall-import-result.png")
+    expect(staged() == [], "nothing is left in staging")
+    expect(vm.owner(f"'{roms}/nes/Card Game.nes'") == "-rw------- forge-adult", "an imported file is the adult's user's alone")
+    for command in (f"ls {staging}", f"ls {roms}"):
+        for user in ("forge-kid", "forge-ai"):
+            expect(vm.as_user(user, command)[0] != 0, f"{user} can't: {command}")
+
+    children = [c["id"] for c in adult({"type": "children.list"})["data"]["children"]]
+    imported = {"nes/Card Game.nes", "nes/Again.nes"}
+    for child in children:
+        ids = adult({"type": "approvals.get", "kind": "roms", "childId": child})["data"]["ids"]
+        expect(not imported & set(ids), f"nothing imported is approved for child {children.index(child) + 1}")
+
+    print(" 7b. a file under a name that was approved inherits nothing")
+    again = "nes/Again.nes"
+    for child in children:
+        expect(adult({"type": "approvals.set", "kind": "roms", "id": again, "approved": True, "childId": child}).get("ok") is True, "the adult approves it for a child")
+    expect("Again.nes" in vm.names("/data/forge/kid-roms/nes"), "and it is in the kid's ROM folder")
+    vm.ok(f"rm {roms}/nes/Again.nes")
+    # Add more, the card again, Start: only the missing file is new.
+    press("right", "ret", "ret")
+    time.sleep(3 * scale)
+    press("m")
+    vm.wait_until("the file to come back", lambda: there(f"{roms}/nes/Again.nes"), 60 * scale)
+    time.sleep(2 * scale)
+    for child in children:
+        ids = adult({"type": "approvals.get", "kind": "roms", "childId": child})["data"]["ids"]
+        expect(again not in ids, f"imported again, it is approved for child {children.index(child) + 1} no more")
+    expect("Again.nes" not in vm.names("/data/forge/kid-roms/nes"), "and it is gone from the kid's ROM folder")
+
+    print(" 7c. the card pulled in the middle of a copy")
+    vm.pull_card()
+    vm.wait_until("the card's mount to go", lambda: not card_mounted(), 60 * scale)
+    vm.insert_card(files / "card-big.img")
+    vm.wait_until("the second card to be mounted", card_mounted, 60 * scale)
+    # B to the sources (the card is noticed there), then the card and Start.
+    press("esc")
+    time.sleep(6 * scale)
+    press("ret")
+    time.sleep(3 * scale)
+    press("m")
+    vm.wait_until("the copy to be under way", lambda: any(n.endswith(".part") for n in staged()), 60 * scale, every=0.5)
+    vm.pull_card()
+    vm.wait_until("the half copy to be thrown away", lambda: staged() == [], 90 * scale)
+    expect(not there(f"{roms}/psx/Long Road"), "no half file and no half set is left")
+    time.sleep(3 * scale)
+    vm.screenshot(shots / "wall-import-pulled.png")
+
+    print(" 7d. files from the home PC")
+    ident = secrets.token_hex(16)
+    offered = test_rom(0x12) + HOME_MARKER.encode()
+    helper.files[ident] = ("From The PC.nes", offered)
+    before = listening(vm)
+    # B twice to the menu, then down to Add games again and the second source.
+    press("esc", "esc")
+    press("down", "down", "right", "ret")
+    time.sleep(5 * scale)
+    press("right", "ret")
+    time.sleep(4 * scale)
+    vm.screenshot(shots / "wall-import-pc.png")
+    press("m")
+    vm.wait_until("the PC's file on the device", lambda: there(f"{roms}/nes/From The PC.nes"), 90 * scale)
+    vm.wait_until("the PC to hear it arrived", lambda: helper.done.get(ident) is True, 60 * scale)
+    step("ok: the file came over Wi-Fi and Forge Home heard it arrived")
+    expect(vm.ok(f"wc -c < '{roms}/nes/From The PC.nes'").strip() == str(len(offered)), "it is whole")
+    # The last digit in brackets, so the search doesn't find its own command line.
+    # Regular files only: reading a pipe under /run would wait for ever.
+    search = f"find /data /tmp /var /run /dev/shm -type f -exec grep -lE '{HOME_MARKER[:-1]}[{HOME_MARKER[-1]}]' {{}} + 2>/dev/null"
+    found = vm.sh(search, 180)[1].splitlines()
+    expect(found == [f"{roms}/nes/From The PC.nes"], f"the AI service kept no copy: the file is in the ROM folder alone (found: {found})")
+    after = listening(vm)
+    expect(after == before, f"the device still listens on nothing new (before {before}, after {after})")
+    for op in ("home.files", "home.piece", "home.fileDone"):
+        answer = vm.ask("forge-kid", AI % "kid", {"op": op, "mode": "adult", "id": ident, "offset": 0, "length": 16, "ok": True})
+        expect(answer.get("ok") is False, f"the kid's AI socket is refused {op}")
+    time.sleep(3 * scale)
+    vm.screenshot(shots / "wall-import-pc-result.png")
+
+    print(" 7e. kid mode sees none of it")
+    expect(adult({"type": "mode.enterKid", "childId": children[1]}).get("ok") is True, "the adult hands the device back to a child")
+    vm.wait_until("the kid session", lambda: vm.shell_ready() and vm.sh("systemctl is-active --quiet forge-shell@kid.service")[0] == 0, 240 * scale)
+    expect(vm.names("/data/forge/kid-roms/nes") == ["Not Approved.nes"], "the kid's ROM folder holds only what was approved before")
+    vm.insert_card(files / "card.img")
+    vm.wait_until("the card to be mounted again", card_mounted, 60 * scale)
+    app = vm.main_pid("forge-shell@kid.service")
+    expect(vm.sh(f"test -e '/proc/{app}/root/run/forge-card/sd/Card Game.nes'")[0] != 0, "the kid's session doesn't even see the card")
+    for command in ("ls /run/forge-card/sd", f"ls {staging}"):
+        expect(vm.as_user("forge-kid", command)[0] != 0, f"forge-kid can't: {command}")
+    for request in ({"type": "approvals.forget", "kind": "roms", "id": ROM_ID},):
+        expect(refused(kid(request)), f"the kid's socket refuses {request['type']}")
 
 
 def refused(answer: dict) -> bool:
@@ -739,7 +959,10 @@ def test_wall(target: str) -> None:
     (files / "other.nes").write_bytes(test_rom(0x16))
     server, port = serve(files)
     helper = FakeHelper(files)
-    vm = Vm(target, working_disk(target, fresh=True, name="test-wall.img"))
+    long_road = 'FILE "Long Road.bin" BINARY\r\n  TRACK 01 MODE2/2352\r\n'
+    make_card(target, files / "card.img", {"Card Game.nes": test_rom(0x11), "Again.nes": test_rom(0x14), "notes.txt": b"hello"}, 64)
+    make_card(target, files / "card-big.img", {"Long Road.cue": long_road.encode(), "Long Road.bin": bytes(120 * 1024 * 1024)}, 256)
+    vm = Vm(target, working_disk(target, fresh=True, name="test-wall.img"), card=files / "card.img")
     adult = lambda request, **kw: vm.ask("forge-adult", GUARD % "adult", request, **kw)  # noqa: E731
     kid = lambda request, **kw: vm.ask("forge-kid", GUARD % "kid", request, **kw)  # noqa: E731
 
@@ -996,6 +1219,7 @@ def test_wall(target: str) -> None:
         expect(kid({"type": "games.approved"}).get("data") == {"ids": []}, "the second child has none of the first child's games")
         expect(kid({"type": "children.switch", "id": first, "pin": "1234"}).get("ok") is False, "and can't become the first child without that child's own PIN")
         expect(session_up("kid") and vm.app_users() == {"forge-kid"}, "the device stays in kid mode as the second child")
+        test_import(vm, target, files, helper, scale)
         failed = vm.ok("systemctl --failed --no-pager --no-legend --plain | awk '{print $1}'").split()
         expect(failed == [], f"no system service failed (found: {failed})")
     finally:

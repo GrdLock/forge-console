@@ -122,6 +122,10 @@ In the VMs the screen is drawn in software, for RetroArch too, so games run slow
 
 Neither variant ever shows a login prompt on the screen. The VM tests need the dev variant; a release build was checked by booting it and looking at the screen (launcher up in adult mode, nothing on the serial port answers, and the socket test tool is not in the image).
 
+![Adding games from a microSD card in the x86-64 VM](images/os-image-import.png)
+
+![What was added, in the x86-64 VM](images/os-image-imported.png)
+
 ## Updates
 
 An update is a RAUC bundle: the new system image with a manifest, signed. The device checks the signature against the certificate in its image before it writes anything, and writes only to the slot that is not running. The running system is never changed.
