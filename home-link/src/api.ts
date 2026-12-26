@@ -19,7 +19,15 @@ export const PATHS = {
   hello: "/v1/pair/hello",
   confirm: "/v1/pair/confirm",
   chat: "/v1/chat/completions",
+  /** Session 20: the files an adult put on the PC for the handheld to fetch. */
+  files: "/v1/files",
 } as const;
+
+/** The most of a file one request may carry, the most files listed, and that list's size. */
+export const MAX_PIECE_BYTES = 1024 * 1024;
+export const MAX_OFFERED_FILES = 200;
+export const MAX_LIST_BYTES = 128 * 1024;
+export const MAX_OFFERED_SIZE = 2 * 1024 * 1024 * 1024;
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -180,6 +188,34 @@ export function parseStatus(v: unknown): HelperStatus | null {
     ...(model ? { model } : {}),
     queue: v.queue,
   };
+}
+
+// ---- offered files (session 20) ----
+
+export interface OfferedFile {
+  /** Random; the only thing the handheld ever sends back to name a file. */
+  readonly id: string;
+  /** The file's name, never a path. */
+  readonly name: string;
+  readonly size: number;
+  readonly sha256: string;
+}
+
+export const isOfferId = (v: unknown): v is string => hex(v, 32, 32);
+
+export function parseFileList(v: unknown): OfferedFile[] | null {
+  if (!isRecord(v) || v.v !== 1 || !Array.isArray(v.files)) return null;
+  if (v.files.length > MAX_OFFERED_FILES) return null;
+  const out: OfferedFile[] = [];
+  for (const f of v.files) {
+    if (!isRecord(f) || !isOfferId(f.id) || !label(f.name, 160) || !hex(f.sha256, 64, 64))
+      return null;
+    const size = f.size;
+    if (typeof size !== "number" || !Number.isInteger(size)) return null;
+    if (size <= 0 || size > MAX_OFFERED_SIZE || /[/\\]/.test(f.name)) return null;
+    out.push({ id: f.id, name: f.name, size, sha256: f.sha256 });
+  }
+  return out;
 }
 
 // ---- the pairing the device keeps (in the guard) ----

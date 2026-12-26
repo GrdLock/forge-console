@@ -11,6 +11,11 @@ import type { TLSSocket } from "node:tls";
 import {
   HELPER_UDP_PORT,
   MAX_CONTROL_BYTES,
+  MAX_LIST_BYTES,
+  MAX_PIECE_BYTES,
+  type OfferedFile,
+  isOfferId,
+  parseFileList,
   PATHS,
   type DiscoveryReply,
   type HelperStatus,
@@ -276,6 +281,73 @@ export async function status(
   if (!s || s.id !== p.helperId)
     throw new HomeLinkError("bad-answer", "that isn't the paired helper");
   return s;
+}
+
+/** A request on the pinned channel; the answers a file request can't use become errors. */
+async function fileRequest(
+  p: Pairing,
+  method: string,
+  path: string,
+  options: { readonly maxBytes: number; readonly timeoutMs: number; readonly body?: string },
+): Promise<Buffer> {
+  const a = await send(p.addresses[0]!, p.port, method, path, {
+    pin: p,
+    token: p.token,
+    ...options,
+  });
+  if (a.status === 401)
+    throw new HomeLinkError("refused", "the helper no longer knows this handheld");
+  if (a.status === 404)
+    throw new HomeLinkError(
+      "refused",
+      "that file isn't offered: update Forge Home or add it again",
+    );
+  if (a.status === 409) throw new HomeLinkError("refused", "that file changed on the PC");
+  if (a.status !== 200) throw new HomeLinkError("refused", `the helper said no (${a.status})`);
+  return a.body;
+}
+
+/** The files the PC offers. */
+export async function listFiles(p: Pairing, timeoutMs = 5000): Promise<OfferedFile[]> {
+  const body = await fileRequest(p, "GET", PATHS.files, { maxBytes: MAX_LIST_BYTES, timeoutMs });
+  const files = parseFileList(json(body));
+  if (!files) throw new HomeLinkError("bad-answer", "the helper's list is not right");
+  return files;
+}
+
+/** Part of one offered file, at most `MAX_PIECE_BYTES`. */
+export async function readPiece(
+  p: Pairing,
+  id: string,
+  offset: number,
+  length: number,
+  timeoutMs = 30000,
+): Promise<Buffer> {
+  if (!isOfferId(id) || !Number.isSafeInteger(offset) || offset < 0)
+    throw new HomeLinkError("bad-answer", "not a piece of a file");
+  const want = Math.min(Math.max(1, Math.floor(length)), MAX_PIECE_BYTES);
+  const piece = await fileRequest(
+    p,
+    "GET",
+    `${PATHS.files}/${id}?offset=${offset}&length=${want}`,
+    {
+      // room for a refusal's words too: a short last piece must not hide why it was refused
+      maxBytes: Math.max(want, MAX_CONTROL_BYTES),
+      timeoutMs,
+    },
+  );
+  if (piece.length > want) throw new HomeLinkError("bad-answer", "more than was asked for");
+  return piece;
+}
+
+/** Tells the helper how a file went, for its list. */
+export async function reportDone(p: Pairing, id: string, ok: boolean): Promise<void> {
+  if (!isOfferId(id)) return;
+  await fileRequest(p, "POST", `${PATHS.files}/${id}/done`, {
+    body: JSON.stringify({ ok }),
+    maxBytes: MAX_CONTROL_BYTES,
+    timeoutMs: 5000,
+  });
 }
 
 /**
