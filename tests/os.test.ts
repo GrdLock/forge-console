@@ -259,7 +259,7 @@ describe("the AI service", () => {
     expect(unitValues(unit, "NoNewPrivileges")).toEqual(["yes"]);
     expect(unitValues(unit, "ProtectSystem")).toEqual(["strict"]);
     expect(unitValues(unit, "ReadWritePaths")).toEqual([]);
-    expect(unitValues(unit, "InaccessiblePaths")).toEqual(["/data"]);
+    expect(unitValues(unit, "InaccessiblePaths")).toEqual(["/data", "-/run/forge-card"]);
   });
 
   it("is the only Forge service that keeps the network", () => {
@@ -686,5 +686,46 @@ describe("the game test hook stays out of release images (test 55)", () => {
       expect(text, file).toMatch(/testHookAllowed\(\{[^}]*mode: shell\.mode\(\)/s);
       expect(text, file).toMatch(/preload: testHook \? testPreload/);
     }
+  });
+});
+
+describe("the microSD card (session 20)", () => {
+  const overlay = path.join(board, "rootfs-overlay");
+  const rules = read(overlay, "etc", "udev", "rules.d", "80-forge-card.rules")
+    .split(/\r?\n/)
+    .filter((line) => line && !line.startsWith("#"));
+  const mount = read(overlay, "usr", "libexec", "forge", "card-mount");
+
+  it("is mounted only for SD cards with FAT or exFAT on them, never the Forge boot partition", () => {
+    expect(rules).toHaveLength(1);
+    for (const part of [
+      'ATTRS{type}=="SD"',
+      'ENV{ID_FS_TYPE}=="vfat|exfat"',
+      'ENV{ID_FS_LABEL}!="FORGEBOOT"',
+      'ENV{SYSTEMD_WANTS}+="forge-card@%k.service"',
+    ])
+      expect(rules[0]).toContain(part);
+    expect(mount).toMatch(/grep -q "\^\$disk" \/proc\/mounts && exit 0/);
+  });
+
+  it("is read-only, runs nothing, and is the adult's user's alone", () => {
+    for (const option of ["ro", "noexec", "nosuid", "nodev", "dmask=0077", "fmask=0177"])
+      expect(mount).toMatch(new RegExp(`[",]${option}[,"]`));
+    expect(mount).toContain("uid=$(id -u forge-adult)");
+    expect(mount).toContain('exec mount -t "$type"');
+  });
+
+  it("is out of the kid's session's sight, and the AI service's", () => {
+    const kid = read(units, "forge-shell@kid.service.d", "paths.conf");
+    expect(unitValues(kid, "InaccessiblePaths")[0]!.split(" ")).toContain("-/run/forge-card");
+    expect(unitValues(read(units, "forge-ai.service"), "InaccessiblePaths")).toContain(
+      "-/run/forge-card",
+    );
+  });
+
+  it("has its drivers in the kernel", () => {
+    const fragment = read(board, "linux.fragment");
+    for (const option of ["MMC", "MMC_BLOCK", "MMC_SDHCI_PCI", "VFAT_FS", "EXFAT_FS"])
+      expect(fragment).toMatch(new RegExp(`^CONFIG_${option}=y`, "m"));
   });
 });

@@ -116,7 +116,7 @@ Each mode is its own profile with its own games and settings. Leaving kid mode a
 | --- | --- | --- |
 | Getting in | Default profile, optional PIN | Own profile; leaving it needs the adult PIN |
 | AI content rules | The cloud model's normal limits | Strict filter on requests and output; age-appropriate only |
-| Game library | All games, plus imports from a PC or microSD | Only games made in kid mode or approved by an adult |
+| Game library | All games, plus games and ROMs brought in from a microSD card or the home PC (**Add games**) | Only games made in kid mode or approved by an adult |
 | Emulator and Android | Everything | Only games and apps an adult has approved |
 | Sharing | Anything | Off, or to approved devices only |
 | Settings and dev tools | Full access: Wi-Fi, terminal, file transfer, AI accounts | Hidden |

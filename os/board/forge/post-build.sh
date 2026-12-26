@@ -33,7 +33,7 @@ mkdir -p "$TARGET_DIR/data" "$TARGET_DIR/boot/efi"
 
 # Scripts and units from the overlay: fixed modes, whatever the checkout had.
 chmod 0755 "$TARGET_DIR"/usr/libexec/forge/*
-for dir in systemd/system systemd/network forge sysctl.d; do
+for dir in systemd/system systemd/network forge sysctl.d udev/rules.d; do
 	find "$TARGET_DIR/etc/$dir" -type d -exec chmod 0755 {} +
 	find "$TARGET_DIR/etc/$dir" -type f -exec chmod 0644 {} +
 done

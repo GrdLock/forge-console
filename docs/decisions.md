@@ -144,3 +144,7 @@ Newest first. When a decision changes, add a new entry rather than editing the o
 | 2026-12-09 | Must run **decent 3D games** | Drove the switch to RK3588S, 16 GB RAM, fan, bigger battery |
 | 2026-12-09 | Processor: **RK3588S compute module**, 16 GB RAM | Raspberry Pi CM5 rejected as too weak for 3D |
 | 2026-12-09 | AI builds from a hand-tuned **game kit**, never whole games from scratch | Plus an auto-test bot on every game |
+| 2026-12-25 | Games and ROMs come onto the device from a **microSD card** or from **Forge Home over Wi-Fi**, adults only (session 20) | ROMs, `.forge.json` bundles and zips of them; files are known by content, not name; PC Engine and headerless files need the adult to confirm the console |
+| 2026-12-25 | The card is **FAT32 or exFAT only**, mounted read-only by systemd | No Forge code runs as root for it, and the guard gains no power |
+| 2026-12-25 | Imports arrive **approved for no child**; an approved ROM id is forgotten before a file lands under it | Otherwise different bytes could arrive already approved |
+| 2026-12-25 | The handheld **fetches** from the PC; the AI service pipes the pieces and keeps nothing | The device still accepts no connection, and no program gets both a network and `/data` |

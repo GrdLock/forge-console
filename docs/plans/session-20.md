@@ -1,6 +1,6 @@
 # Session 20 plan: getting games and ROMs onto the device
 
-Written 2026-12-25. Plan only; nothing is built yet. Row 20 of [../game-quality-plan.md](../game-quality-plan.md). Kid mode stays the strict default: only an adult can import, and whatever is imported is in no child's approved list.
+Written 2026-12-25. Built as planned; where the build differs, the text below says so. Row 20 of [../game-quality-plan.md](../game-quality-plan.md). Kid mode stays the strict default: only an adult can import, and whatever is imported is in no child's approved list.
 
 ## 1. What exists
 
@@ -103,7 +103,7 @@ The card is scanned to depth 5, at most 3000 entries, skipping hidden files, `Sy
 ## 4. Kid mode
 
 - **Only adults.** New shell requests `import.sources`, `import.scan`, `import.start`, `import.status`, `import.cancel` are `adult` in `ACCESS` (kid mode is default-deny). The launcher draws no way to the screen in kid mode.
-- **The AI service refuses** `transfer.*` on the kid socket, whatever the message claims, as it does `home.*`.
+- **The AI service refuses** `home.files`, `home.piece` and `home.fileDone` on the kid socket, whatever the message claims, as it does `home.*`.
 - **The card** is unreadable to the kid's Linux user.
 - **Unapproved, for every child.** Packages get a new id. For a ROM, before the file appears, the importer removes its id from **every** child's approved list: otherwise a game approved once, deleted and imported again under the same name would arrive already approved, with different bytes. If the guard can't be reached, the item fails.
 - **Switching to kid mode cancels** a running import (on the device the session stops anyway; the `.part` is swept).
@@ -121,10 +121,10 @@ The handheld always calls; the helper only answers.
 
 ```
 adult app (no network)            AI service (network, no /data)         Forge Home
-  import.scan  ── transfer.list ──▶  GET /v1/files            ──────────▶ offered list
-  import.start ── transfer.read ──▶  GET /v1/files/<id>?offset&length ──▶ bytes
+  import.scan  ── home.files   ──▶  GET /v1/files            ──────────▶ offered list
+  import.start ── home.piece   ──▶  GET /v1/files/<id>?offset&length ──▶ bytes
   writes .staging, hashes            (keeps nothing)
-  done         ── transfer.done ──▶  POST /v1/files/<id>/done ──────────▶ "Received"
+  done         ── home.fileDone ──▶  POST /v1/files/<id>/done ──────────▶ "Received"
 ```
 
 The AI service is only a pipe: one piece in memory at a time, base64 over its socket (well under the 8 MB line cap). The shell writes the file, so no new program gets both a network and `/data`.
@@ -173,7 +173,7 @@ Out of scope: deleting a ROM from the handheld, USB sticks, sending from the han
 - `import/zip`, hostile archives built in the test: `../x`, absolute and drive paths, backslashes, symlink entries, a huge declared size, a lying small declared size, a high ratio, overlapping entries, too many entries, encrypted, zip64, truncated, a bad CRC, a nested zip.
 - `import/copy` with a fake card: pulled mid-copy (read error) leaves no `.part` and no final file; over the cap; disk full; cancel; the start-up sweep; duplicates; never overwrites; `.staging` is never listed by the ROM catalog.
 - Bundles: a good one lands adult-made and unapproved; a tampered hash, banned code, unscreened data string, newer library and oversize are refused; `madeIn: "kid"` in the file is ignored.
-- **(kid)** every `import.*` request is refused in kid mode; a ROM id already approved for a child is removed from all children's lists before the file appears, and the item fails if the guard does; an imported game is invisible to every child; approving one with bad words is refused; one without all seven axes is never visible to a child; switching to kid mode cancels; `transfer.*` is refused on the kid socket even when the message claims adult. The shell ones also run in `paired.test.ts`.
+- **(kid)** every `import.*` request is refused in kid mode; a ROM id already approved for a child is removed from all children's lists before the file appears, and the item fails if the guard does; an imported game is invisible to every child; approving one with bad words is refused; one without all seven axes is never visible to a child; switching to kid mode cancels; `home.files`, `home.piece` and `home.fileDone` is refused on the kid socket even when the message claims adult. The shell ones also run in `paired.test.ts`.
 - `home-link` and helper server: no token, wrong token, unknown id, a path in the id, offset past the end, oversize piece, a changed file, a removed file; resume from a half `.part`; a wrong hash is thrown away; a certificate other than the pinned one.
 - `tests/os.test.ts`: the card unit's mount options; the udev rule's `SD` and file system conditions; the kid session can't reach `/run/forge-card`; the guard's capabilities are unchanged; the AI service bundle still opens nothing that listens. `tests/architecture.test.ts`: `shell` may use `@forge/ai-service/safety`.
 
@@ -184,7 +184,7 @@ Out of scope: deleting a ROM from the handheld, USB sticks, sending from the han
 - QEMU gets an SD card (`sdhci-pci` + `sd-card`); the card image is made on the host with the tools Buildroot already built. No downloads.
 - Card mounted `ro,noexec,nosuid,nodev`; the kid's user can't list it; the adult imports from it by keyboard through the launcher.
 - The card is pulled during a large copy (QMP medium removal; if QEMU's card can't, the driver is unbound in the guest): nothing half-written remains.
-- The stand-in helper in `vm.py` gains the file routes; the adult imports over the network; the kid socket is refused `transfer.*`.
+- The stand-in helper in `vm.py` gains the file routes; the adult imports over the network; the kid socket is refused `home.files`, `home.piece` and `home.fileDone`.
 - Imported ROMs are not in `kid-roms`; kid mode lists none; the device still listens on nothing.
 
 Then `pnpm check` (2 Vitest workers). The image is rebuilt once (the kernel config changes), alone and at low priority. Heavy jobs run one at a time on at most 6 cores with more than 4 GB free; only processes this session started are stopped.

@@ -1,0 +1,4 @@
+# The microSD card (session 20): its FAT or exFAT partitions are mounted read-only for the
+# adult's app. Only real SD cards (the eMMC is "MMC"), only those two file systems, so no other
+# file system driver ever reads a card, and never the Forge boot partition of a system on SD.
+ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="mmcblk*", ATTRS{type}=="SD", ENV{ID_FS_TYPE}=="vfat|exfat", ENV{ID_FS_LABEL}!="FORGEBOOT", TAG+="systemd", ENV{SYSTEMD_WANTS}+="forge-card@%k.service"

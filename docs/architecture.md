@@ -155,6 +155,7 @@ Kid mode is the stricter default. Every point below needs tests before it is cal
 | Shell main | PIN to leave kid mode; daily time limits; kid library shows only kid-made or adult-approved games; settings, dev tools and AI accounts hidden; sharing off or approved devices only | Session 5, done: default-deny request table, PIN with lockout, per-day time limit, kid library, approved lists, strict fallbacks (tests in `shell/src/*.test.ts`) |
 | AI service | Strict on-device filter on requests and output; kid-specific instructions on every request; provider moderation; the mode always comes from the shell, never from the request text | Session 4 |
 | game-kit / bot | Text and art in a game are checked before it can be played (`collectPlayerText` gives the filter every player-visible string; a test fails if a new free-text field is missed). The bot runs on every recipe the AI makes, in both modes, and a game it finds broken is never handed over | Sessions 2 and 7, done |
+| Imports (session 20) | Only an adult imports (`import.*` is adult only; the AI service refuses `home.files`, `home.piece` and `home.fileDone` on the kid socket). Whatever arrives is approved for no child, and a ROM's id is taken off every child's list before its file appears. Claims inside a file (who made it, approvals, stamps) are ignored. The card is the adult's Linux user's alone | Session 20 (`shell/src/import/*.test.ts`, `shell/src/guard/guard.test.ts`, `tests/os.test.ts`, and the VM wall test) |
 | Emulator | Kid mode lists and launches only adult-approved ROMs; an unapproved or missing ROM is the same "not found"; the launch re-checks the approval; RetroArch's own menu is unreachable in kid mode (no key, no button combo, kiosk mode), so it can't load another file; saves are separate per mode; the kid time limit counts retro play | Session 8, done (`emulator/src/*.test.ts`, `shell/src/retro.test.ts`) |
 | Android | Only adult-approved apps are listed and can be launched | Phase 1 |
 | Activity history | The adult can see what was asked for and made in kid mode | Session 5, done |
@@ -224,6 +225,14 @@ flowchart LR
 | AI service | Its own process (Electron `utilityProcess`), started by the app | Its own Linux user and systemd service, the only Forge program with a network |
 | AI providers | The same providers; keys from `.env` in development | Keys stored encrypted in the guard's root-only folder |
 
+## Getting games and ROMs onto the device (session 20)
+
+The shell's `import/` does all of it, in the adult app: `sniff.ts` knows a file by its content, `zip.ts` unpacks safely (an entry's path never becomes a destination), `importer.ts` scans, copies and places. A host passes it `importHost({ romsDir, card })`; `Platform.card()` is the inserted card's folder. The launcher asks with `import.sources`, `import.scan`, `import.start`, `import.status` and `import.cancel`, all adult only.
+
+Everything is written to `<roms>/.staging` first, checked, and only then renamed into place. An import never overwrites a file. A game bundle goes through the same `checkPackage` as any package and is stored as an adult game, marked `imported`.
+
+From the home PC the handheld still only calls. The adult app has the files and no network; the AI service has the network and no files, so it is only a pipe: `home.files` (the list), `home.piece` (at most 1 MiB, one at a time in memory) and `home.fileDone`, adult socket only, over the pinned channel of `home-link/` (`/v1/files`). The shell writes the file, resumes a half one and throws away one whose SHA-256 isn't the offered one. Forge Home offers only regular files the owner added on its Send page, checked again each time they are listed or read, and the handheld names a file by id, never by path.
+
 ## Security
 
 - **Keys** are stored encrypted at rest: in the shell's store on a PC, in the guard's root-only folder on the device. They are handed to the AI service with each request and to nothing else: never to the launcher, a game or a kid session. In development they come from `.env`, which is gitignored. Keys are never logged, printed or sent anywhere but their own provider (CLAUDE.md rule 4).
@@ -248,5 +257,5 @@ Each package keeps its source in `src/`, with `index.ts` as its public entry poi
 - **The key-encryption secret** is a root-only file until the hardware's secure storage (Phase 1).
 - **The on-device model on the NPU** and how offline mode picks between it and the home PC: Phase 1.
 - **Waydroid** integration: Phase 1.
-- **RetroArch on the device:** in the OS image since session 9b, built without networking, with seven cores, always inside bubblewrap, and proved in both VMs with a test game. Still open for the dev board (Phase 1): the device gamepad's evdev codes (`emulator/src/controls.ts`), sound, the cores that need the real GPU (N64, Dreamcast, PSP), and a way to get game files onto the device. RetroArch's menu combo values are written for the 1.x releases and should be checked against the installed version.
+- **RetroArch on the device:** in the OS image since session 9b, built without networking, with seven cores, always inside bubblewrap, and proved in both VMs with a test game. Still open for the dev board (Phase 1): the device gamepad's evdev codes (`emulator/src/controls.ts`), sound, and the cores that need the real GPU (N64, Dreamcast, PSP). RetroArch's menu combo values are written for the 1.x releases and should be checked against the installed version.
 - **TypeScript 7:** the repo uses TypeScript 6.0 because typescript-eslint doesn't support 7 yet. Move up once it does.

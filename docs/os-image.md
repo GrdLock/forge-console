@@ -105,6 +105,12 @@ Nothing on the device accepts a connection from the network: no SSH, no print se
 
 The home PC (session 19) keeps this rule: the handheld finds Forge Home with one UDP broadcast to port 47631 from an ephemeral port (bound to port 0, like a DNS lookup), listens for two seconds on that same socket for replies, and closes it; then it opens an outgoing TLS 1.3 connection to the PC's port 47630, pinned to the certificate fingerprint it learned when an adult paired. The PC never calls the handheld. Only the AI service (`forge-ai`) does any of this, so it stays the one Forge program with a network. `tests/os.test.ts` checks that the code the AI service is built from never listens, makes no server and binds only port 0. The pairing (the PC's address, fingerprint and the handheld's token) is kept sealed by the guard; the AI service may save a pairing only within ten minutes of an adult pressing Pair (`home.arm`, adult socket only, then `home.save` on the AI socket).
 
+### The microSD card (session 20)
+
+No Forge code runs as root for it, and the guard has no part in it. A udev rule (`80-forge-card.rules`) picks the partitions of a real SD card (`ATTRS{type}=="SD"`, which the eMMC is not) that hold FAT or exFAT, never one labelled `FORGEBOOT`, and starts `forge-card@<dev>.service`, which mounts it on `/run/forge-card/sd` `ro,noexec,nosuid,nodev`, owned by `forge-adult` with nobody else allowed in. The system's own disk is never mounted, one card is mounted at a time, and the unit is bound to the device, so pulling the card drops the mount. The kid session and the AI service also have `/run/forge-card` in `InaccessiblePaths`. ext4 and NTFS cards are not mounted: format the card as exFAT or FAT32. What remains is that the kernel parses a file system from an unknown card, as with any card slot.
+
+Imports are staged in `/data/forge/roms/.staging` (the adult's alone, and on the same mount as the ROM folder, so a finished file is renamed into place). Files from the home PC reach the adult app through the AI service a piece at a time, over its socket: the AI service writes none of it.
+
 In the VMs the screen is drawn in software, for RetroArch too, so games run slowly there. The real GPU driver comes with the dev board (Phase 1).
 
 ### Dev and release variants
@@ -145,6 +151,8 @@ To install a bundle by hand in a dev image: copy it to `/data`, then `rauc insta
   3. Five wrong PINs are refused and lock the PIN; the device stays in kid mode.
   4. The approved game is started from the launcher with the keyboard. RetroArch runs as `forge-kid` inside bubblewrap, in a network namespace of its own with only loopback, sees that one game and nothing of the adult's, the guard's or the app's, and the screen shows the game's picture. Esc goes back to the launcher.
   5. The right PIN brings the adult session back.
+  6. A second child gets lists of their own.
+  7. Imports (session 20). The VM has an SD card slot; the card images are made with the build's own `mkfs.vfat` and `mcopy`. The card is mounted read-only and only the adult's user can read it; the adult imports from it by keyboard; nothing is approved for any child; a ROM approved, deleted and imported again under the same name is approved for no child; the card is pulled in the middle of a large copy and nothing half-written remains; files come from the stand-in Forge Home and no copy stays anywhere but the ROM folder; the kid's sockets, user and session get none of it.
 
   Screenshots go to `~/forge-os/out/<target>/shots/wall-*.png`.
 - **Update** (`test-update.sh`): builds three bundles, then
@@ -169,7 +177,6 @@ CI does not build images. `tests/os.test.ts` checks what must stay true without 
 - **The kid time limit is counted by the app.** The guard keeps the minutes used, so a kid session can't reset them, but a broken-into kid app could stop counting. The wall is about data, keys and the network.
 - **The real device:** its bootloader build, GPU driver, screen, buttons, sound, and a data partition that grows to fill the storage. Phase 1, on the dev board. RetroArch's sound and the device pad's button codes can't be proved in a VM (it has no sound card and no pad).
 - **N64, Dreamcast and PSP cores** need the real GPU driver: Phase 1.
-- **Getting game files onto the device** (microSD or Wi-Fi) has no screen yet; in a dev image they are copied to `/data/forge/roms/<console>/` by hand.
 - **Talk button and Claude sign-in** are not in the device app yet (they work in the simulator). API-key providers and the home PC work.
 - **Getting updates to the device** (download, a settings screen): later. Today a bundle is installed by hand.
 

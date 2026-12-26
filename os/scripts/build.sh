@@ -72,7 +72,15 @@ export FORGE_VERSION="$version" FORGE_VARIANT="$variant" FORGE_BROKEN="$broken" 
 # The app is a local folder: have Buildroot take the current copy.
 [ ! -d "$out/build/forge-app-local" ] || br forge-app-dirclean >/dev/null
 
+# Nor does a changed kernel fragment rebuild a kernel that is already built.
+kernel_sum="$(cat "$SRC_DIR"/os/board/forge/linux*.fragment | sha256sum)"
+if compgen -G "$out/build/linux-[0-9]*" >/dev/null &&
+	[ "$(cat "$out/forge-kernel.sum" 2>/dev/null)" != "$kernel_sum" ]; then
+	br linux-reconfigure >/dev/null
+fi
+
 label="$variant"
 [ "$broken" = 0 ] || label="$variant, broken on purpose"
 echo "Building Forge $version ($label) for $target in $out"
 br
+echo "$kernel_sum" >"$out/forge-kernel.sum"

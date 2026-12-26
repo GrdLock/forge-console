@@ -26,6 +26,8 @@ RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 ProtectSystem=strict
 # Nothing of anyone's data, and nowhere to write but its own scratch space.
 InaccessiblePaths=/data
+# Nor the microSD card (session 20): files from the home PC pass through memory only.
+InaccessiblePaths=-/run/forge-card
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
