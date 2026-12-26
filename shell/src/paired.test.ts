@@ -9,3 +9,4 @@ usePairedShell();
 await import("./shell.test.ts");
 await import("./retro.test.ts");
 await import("./accounts.test.ts");
+await import("./import-shell.test.ts");

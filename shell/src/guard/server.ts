@@ -53,6 +53,7 @@ export const GUARD_ACCESS: Record<GuardRequestType, readonly Role[]> = {
   "budget.get": ["adult", "kid"],
   "budget.spend": ["adult", "kid"],
   "approvals.set": ["adult"],
+  "approvals.forget": ["adult"],
   "history.list": ["adult"],
   "accounts.view": ["adult"],
   "accounts.setKey": ["adult"],
@@ -194,6 +195,14 @@ export function createGuardServer(guard: Guard, hooks: GuardServerHooks): GuardS
     },
     async "approvals.get"(role, req) {
       return { ids: await guard.approvals(approvalKind(req), childOf(role, req)) };
+    },
+    async "approvals.forget"(_role, req) {
+      const kind = approvalKind(req);
+      const id = str(req, "id", 200);
+      if (!id.trim()) return invalid();
+      await guard.forgetApproval(kind, id);
+      await hooks.approvalsChanged?.(kind);
+      return {};
     },
     async "approvals.set"(role, req) {
       const kind = approvalKind(req);

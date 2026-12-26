@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./remote": "./src/remote/index.ts",
     "./estimate": "./src/make/estimate.ts",
-    "./remote/server": "./src/remote/server.ts"
+    "./remote/server": "./src/remote/server.ts",
+    "./safety": "./src/safety/filter.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

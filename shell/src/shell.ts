@@ -16,7 +16,19 @@ import type { HeroData, RemoteHome, RemoteMaker } from "@forge/ai-service/remote
 import { BUILD_BATTERY_PERCENT, type Builds, createBuilds, tooMuchForKids } from "./builds.ts";
 import type { RomCatalog, RomEntry } from "@forge/emulator";
 import { cleanSaveData } from "@forge/game-kit";
-import { type Bundle, checkPackage, cleanPackageSave, heroFile, putHero } from "@forge/game-lib";
+import {
+  type Bundle,
+  canonicalJson,
+  checkPackage,
+  cleanPackageSave,
+  collectPackageText,
+  heroFile,
+  putHero,
+  sha256Hex,
+} from "@forge/game-lib";
+import { screenText } from "@forge/ai-service/safety";
+import { MAX_PIECE_BYTES, parseFileList } from "@forge/home-link";
+import type { ImportDeps, ImportHost, ImportSource, Importer } from "./import/types.ts";
 import type { KeyValueStore, Platform } from "@forge/platform";
 import { coverage, estimateBuild, madeLocally, roughMinutes } from "@forge/ai-service/estimate";
 import {
@@ -100,6 +112,8 @@ export interface ShellOptions {
   readonly builtinCovers?: Readonly<Record<string, string>>;
   /** The retro games (ROM files) on the device. Without one there are none to list or play. */
   readonly retro?: RomCatalog;
+  /** Getting games and ROMs onto the device (session 20); without it there is no importing. */
+  readonly imports?: ImportHost;
   /**
    * Builds the package maker for the current accounts (session 14). On a PC it is the AI
    * service's utility process; in the OS image `maker` is given instead, over the mode's socket.
@@ -192,6 +206,11 @@ const ACCESS: Record<RequestType, "both" | "adult"> = {
   "games.list": "both",
   "game.cover": "both",
   "game.play": "both",
+  "import.sources": "adult",
+  "import.scan": "adult",
+  "import.start": "adult",
+  "import.status": "adult",
+  "import.cancel": "adult",
   "retro.list": "both",
   "retro.play": "both",
   "play.check": "both",
@@ -450,8 +469,102 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
   const designed = async (m: Mode): Promise<ReadonlySet<string>> =>
     new Set((await storeOf(m).keys(designKey(""))).map((k) => k.slice(designKey("").length)));
 
+  // ---- importing (session 20) ----
+
+  /** A game that came from a card or the PC is marked in the adult store by its bundle's hash. */
+  const IMPORTED = "imported/";
+  const importedKey = (id: string) => `${IMPORTED}${id}`;
+  const importedIds = async (m: Mode): Promise<ReadonlySet<string>> =>
+    m === "adult"
+      ? new Set((await adultStore.keys(IMPORTED)).map((k) => k.slice(IMPORTED.length)))
+      : new Set();
+
+  /** The bundle's own parts and nothing else: no claimed mode, approval, stamp or child. */
+  function importable(raw: unknown): Record<string, unknown> {
+    if (!isRecord(raw) || !isRecord(raw.manifest))
+      throw new ShellError("invalid", "That isn't a Forge game.");
+    const { madeIn: _mine, ...manifest } = raw.manifest;
+    void _mine;
+    const { format, text, data, sources, code, assets } = raw;
+    return { format, manifest, text, data, sources, code, assets };
+  }
+
+  async function addImported(raw: unknown): Promise<{ state: "added" | "here"; title: string }> {
+    const checked = await checkPackage(importable(raw));
+    if (!checked.ok) {
+      const newer = checked.errors.some((e) => e.startsWith("written for library"));
+      throw new ShellError(
+        "invalid",
+        newer ? "It was made for a newer Forge." : "It didn't pass Forge's checks.",
+      );
+    }
+    const b = checked.bundle;
+    const title = b.text[b.manifest.title] ?? (b.manifest.title || "Game");
+    const hash = await sha256Hex(canonicalJson(b));
+    for (const id of await importedIds("adult"))
+      if ((await adultStore.get(importedKey(id))) === hash && (await library.get(id)))
+        return { state: "here", title };
+    const game = await library.createPackage("adult", b);
+    await adultStore.set(importedKey(game.id), hash);
+    return { state: "added", title: game.title };
+  }
+
+  const importDeps: ImportDeps = {
+    forgetRom: (id) => guard.forgetApproval("roms", id),
+    addGame: addImported,
+    adult: () => guard.mode() === "adult",
+    async offers() {
+      const [link, paired] = [await homeLink().catch(() => null), await guard.home.view()];
+      if (!link || !paired) return null;
+      return {
+        name: paired.name,
+        offers: {
+          async list() {
+            const answer = await link.files("adult");
+            const files = parseFileList({ v: 1, files: answer.files });
+            if (!files) throw new Error("the list from the PC is not right");
+            return files;
+          },
+          piece: (id, offset, length) =>
+            link.piece("adult", id, offset, Math.min(length, MAX_PIECE_BYTES)),
+          done: (id, ok) => link.fileDone("adult", id, ok),
+        },
+      };
+    },
+  };
+  const importer: Importer | undefined = options.imports?.(importDeps);
+  const imports = (): Importer => {
+    if (!importer) throw new ShellError("unavailable", "This device can't import games.");
+    return importer;
+  };
+  const sourceOf = (v: unknown): ImportSource => {
+    if (v !== "card" && v !== "home") throw new ShellError("invalid", "Unknown source.");
+    return v;
+  };
+
+  /**
+   * An imported game's ratings and words are its maker's: before a child is given one, its words
+   * pass the kid filter at that child's language level.
+   */
+  async function screenImported(id: string, childId: string | undefined): Promise<void> {
+    if ((await adultStore.get(importedKey(id))) === undefined) return;
+    const game = await library.get(id);
+    if (game?.kind !== "package") return;
+    const levels =
+      childId === undefined
+        ? (await guard.children.current()).levels
+        : (await guard.children.list()).find((c) => c.id === childId)?.levels;
+    if (!levels) throw new ShellError("not-found", "No such child.");
+    for (const words of collectPackageText(game.bundle))
+      if (!screenText(words, "kid", levels.language).allowed)
+        throw new ShellError(
+          "invalid",
+          "Some of this game's words aren't right for this child, so it can't be approved.",
+        );
+  }
+
   async function summarise(m: Mode, g: GameInfo): Promise<GameSummary> {
-    return summary(m, g, await approvedGames(), await designed(m));
+    return summary(m, g, await approvedGames(), await designed(m), await importedIds(m));
   }
 
   function summary(
@@ -459,6 +572,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     g: GameInfo,
     approved: readonly string[],
     known: ReadonlySet<string> = new Set(),
+    imported: ReadonlySet<string> = new Set(),
   ): GameSummary {
     const own = !g.builtin && g.madeIn === m;
     // Recipes only: refining packages comes with the AI service's package builder.
@@ -471,6 +585,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       madeIn: g.madeIn,
       approved: approved.includes(g.id),
       ...(m === "adult" ? { content: g.rated ? g.levels : null } : {}),
+      ...(m === "adult" && imported.has(g.id) ? { imported: true as const } : {}),
       versions: g.versions,
       canRefine,
       canUndo: (canRefine || (own && g.kind === "package")) && g.head > 0,
@@ -898,11 +1013,45 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
   const handlers: Handlers = {
     state: () => state(),
 
+    "import.sources": () => imports().sources(),
+    async "import.scan"(_m, req) {
+      return { items: [...(await imports().scan(sourceOf(req.source)))] };
+    },
+    async "import.start"(_m, req) {
+      const picks = req.picks;
+      if (
+        !Array.isArray(picks) ||
+        picks.length === 0 ||
+        picks.length > 500 ||
+        !picks.every(
+          (p) =>
+            isRecord(p) &&
+            typeof p.key === "string" &&
+            p.key.length <= 1000 &&
+            (p.system === undefined || (typeof p.system === "string" && p.system.length <= 20)),
+        )
+      )
+        throw new ShellError("invalid", "Pick what to add.");
+      return imports().start(
+        sourceOf(req.source),
+        picks.map((p: Record<string, unknown>) => ({
+          key: p.key as string,
+          ...(typeof p.system === "string" ? { system: p.system } : {}),
+        })),
+      );
+    },
+    "import.status": async () => imports().status(),
+    async "import.cancel"() {
+      await imports().cancel();
+      return imports().status();
+    },
+
     async "games.list"(m) {
       const approved = await approvedGames();
       const games = (await library.all()).filter((g) => visible(m, g, approved));
       const known = await designed(m);
-      return { games: games.map((g) => summary(m, g, approved, known)) };
+      const from = await importedIds(m);
+      return { games: games.map((g) => summary(m, g, approved, known, from)) };
     },
 
     async "game.cover"(m, req) {
@@ -1337,6 +1486,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       const id = gameId(req);
       await library.remove(id);
       await adultStore.delete(designKey(id));
+      await adultStore.delete(importedKey(id));
       await kidStore.delete(designKey(id));
       await adultStore.delete(saveKey(id));
       await kidStore.delete(saveKey(id));
@@ -1347,6 +1497,8 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       const id = req.childId;
       if (id !== undefined && (typeof id !== "string" || id.length > 40))
         throw new ShellError("invalid", "Pick a child.");
+      // an import is an adult's: it stops, and leaves no half file, before the kid's turn
+      await importer?.cancel();
       await guard.enterKid(id);
       await leaveMode();
       return state();
@@ -1472,6 +1624,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         throw new ShellError("invalid", "Say approved or not.");
       if (kind === "games" && req.approved && !(await library.get(id)))
         throw new ShellError("not-found", "No such game.");
+      if (kind === "games" && req.approved) await screenImported(id, childArg(req));
       if (kind === "roms" && req.approved && !(await options.retro?.get(id)))
         throw new ShellError("not-found", "No such game.");
       return { ids: await guard.setApproval(kind, id, req.approved, childArg(req)) };

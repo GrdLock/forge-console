@@ -259,6 +259,7 @@ export interface TestShellOptions {
   ai?: ReturnType<typeof fakeAi>;
   createAi?: ShellOptions["createAi"];
   retro?: RomCatalog;
+  imports?: ShellOptions["imports"];
   builtinGames?: readonly unknown[];
   builtinCovers?: Record<string, string>;
 }
@@ -282,6 +283,7 @@ export async function testShell(opts: TestShellOptions = {}): Promise<TestShell>
     platform,
     createAi: opts.createAi ?? (() => ai.service),
     ...(opts.retro ? { retro: opts.retro } : {}),
+    ...(opts.imports ? { imports: opts.imports } : {}),
     ...(opts.builtinGames ? { builtinGames: opts.builtinGames } : {}),
     ...(opts.builtinCovers ? { builtinCovers: opts.builtinCovers } : {}),
     pinIterations: 2,
@@ -371,6 +373,7 @@ async function pairedShell(opts: TestShellOptions): Promise<TestShell> {
         kid: platform.stores.kid,
       },
       ...(opts.retro ? { retro: opts.retro } : {}),
+      ...(opts.imports ? { imports: opts.imports } : {}),
       ...(opts.builtinGames ? { builtinGames: opts.builtinGames } : {}),
       ...(opts.builtinCovers ? { builtinCovers: opts.builtinCovers } : {}),
     });

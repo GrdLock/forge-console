@@ -102,6 +102,11 @@ export interface Guard {
     approved: boolean,
     childId?: string,
   ): Promise<string[]>;
+  /**
+   * Takes one id off every child's approved list (session 20: before an import puts a file under
+   * it, so an approval of an older file can't fall on a new one).
+   */
+  forgetApproval(kind: ApprovalKind, id: string): Promise<void>;
   /** What the active child asked for and made. The guard stamps the time. */
   addHistory(entry: Omit<HistoryEntry, "at">): Promise<void>;
   /** A child's history (default: the active child's). */

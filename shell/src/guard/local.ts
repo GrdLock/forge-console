@@ -20,6 +20,7 @@ import {
   type ChildRecord,
   GUEST,
   childScope,
+  scoped,
   isChildId,
   loadChildren,
   migrateFirstChild,
@@ -203,6 +204,20 @@ export async function createLocalGuard(options: LocalGuardOptions): Promise<Guar
       const child = await scopeOf(childId);
       if (!child) throw new ShellError("not-found", "No such child.");
       return setApproval(childScope(stores.policy, child), kind, id, approved);
+    },
+    async forgetApproval(kind, id) {
+      // every stored list, not only the children in today's records: a list left by a removed or
+      // damaged record must not bring the approval back. The top one is from before children.
+      const prefixes = new Set([""]);
+      for (const key of await stores.policy.keys("child/")) {
+        const m = /^(child\/[^/]+\/)approved\//.exec(key);
+        if (m) prefixes.add(m[1]!);
+      }
+      for (const prefix of prefixes) {
+        const list = scoped(stores.policy, () => prefix);
+        if ((await loadApprovals(list, kind)).includes(id))
+          await setApproval(list, kind, id, false);
+      }
     },
     async addHistory(entry) {
       const child = await scopeOf(undefined);

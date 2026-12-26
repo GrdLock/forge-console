@@ -576,3 +576,45 @@ describe("a session's client", () => {
     expect(h.platform.stores.adult.data.get("games/approved-game")).toBe(APPROVED_GAME);
   });
 });
+
+describe("forgetting an approval (session 20: an import takes over an id)", () => {
+  const ID = "nes/Jumper.nes";
+
+  async function twoChildren() {
+    const h = await helper();
+    await h.guard.children.save({ ...(await h.guard.children.list())[0]!, name: "A" });
+    await h.guard.children.save({
+      name: "B",
+      colour: (await h.guard.children.list())[0]!.colour,
+      preset: "strict",
+      levels: (await h.guard.children.list())[0]!.levels,
+      dailyMinutes: 60,
+    });
+    const ids = (await h.guard.children.list()).map((c) => c.id);
+    expect(ids).toHaveLength(2);
+    for (const childId of ids)
+      await h.ask("adult", "approvals.set", { kind: "roms", id: ID, approved: true, childId });
+    // what the first start left as the backup of the old single kid
+    await h.platform.stores.adult.set("approved/roms", JSON.stringify([ID]));
+    return { ...h, ids };
+  }
+
+  it("takes the id off every child's list, and tells the host to take the link away", async () => {
+    const h = await twoChildren();
+    expect(h.ids).toHaveLength(2);
+    h.changed.length = 0;
+    expect((await h.ask("adult", "approvals.forget", { kind: "roms", id: ID })).ok).toBe(true);
+    for (const childId of h.ids) expect(await h.guard.approvals("roms", childId)).toEqual([]);
+    for (const value of h.platform.stores.adult.data.values()) expect(value).not.toContain(ID);
+    expect(h.changed).toEqual(["roms"]);
+  });
+
+  it("is refused to a kid session and the AI service", async () => {
+    const h = await twoChildren();
+    for (const role of ["kid", "ai"])
+      expect(await h.ask(role, "approvals.forget", { kind: "roms", id: ID })).toMatchObject({
+        ok: false,
+      });
+    expect(await h.guard.approvals("roms", h.ids[0]!)).toEqual([ID]);
+  });
+});

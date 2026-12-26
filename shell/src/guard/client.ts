@@ -93,6 +93,9 @@ export async function createRemoteGuard(send: GuardSend): Promise<RemoteGuard> {
     },
     approvals: async (kind, childId) =>
       (await call("approvals.get", { kind, ...(childId === undefined ? {} : { childId }) })).ids,
+    forgetApproval: async (kind, id) => {
+      await call("approvals.forget", { kind, id });
+    },
     setApproval: async (kind, id, approved, childId) =>
       (
         await call("approvals.set", {

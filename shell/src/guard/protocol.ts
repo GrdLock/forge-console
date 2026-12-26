@@ -50,6 +50,8 @@ export interface GuardProtocol {
     { kind: ApprovalKind; id: string; approved: boolean; childId?: string },
     { ids: string[] },
   ];
+  /** Off every child's list (session 20). Adults only. */
+  "approvals.forget": [{ kind: ApprovalKind; id: string }, Empty];
   "history.add": [{ entry: Omit<HistoryEntry, "at"> }, Empty];
   "history.list": [{ childId?: string }, { entries: HistoryEntry[] }];
   /** Children (session 18). The full list is the adult session's; a kid session gets the picker. */

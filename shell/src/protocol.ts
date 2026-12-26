@@ -4,6 +4,13 @@
  * request: shell main knows it, and every request is checked against it.
  */
 
+import type {
+  ImportItem,
+  ImportPick,
+  ImportSource,
+  ImportSources,
+  ImportStatus,
+} from "./import/types.ts";
 import type { Drawing } from "@forge/game-lib";
 import type { Levels, PresetId } from "./content.ts";
 
@@ -96,6 +103,8 @@ export interface GameSummary {
   readonly kind: "recipe" | "package";
   /** Ships with the device. Can't be refined, undone or deleted. */
   readonly builtin: boolean;
+  /** Adult view only: it came from a card or the home PC, so its ratings weren't checked here. */
+  readonly imported?: true;
   /**
    * Adult view only: the game's declared content levels, or null when it was made before
    * content ratings ("can't be given to a child yet").
@@ -271,6 +280,12 @@ export interface Protocol {
     },
   ];
   /** Retro games this mode may see: all of them for an adult, only approved ones for a kid. */
+  /** Session 20: games and ROMs from the microSD card or the home PC. Adults only. */
+  "import.sources": [Empty, ImportSources];
+  "import.scan": [{ source: ImportSource }, { items: ImportItem[] }];
+  "import.start": [{ source: ImportSource; picks: ImportPick[] }, ImportStatus];
+  "import.status": [Empty, ImportStatus];
+  "import.cancel": [Empty, ImportStatus];
   "retro.list": [Empty, { available: boolean; roms: RomSummary[] }];
   "retro.play": [{ id: string }, { playId: string; title: string }];
   "play.check": [{ playId: string }, { allowed: boolean; time: TimeStatus }];
@@ -457,3 +472,13 @@ export function createClient(send: Send) {
   };
 }
 export type Client = ReturnType<typeof createClient>;
+
+export type {
+  ConsoleChoice,
+  ImportItem,
+  ImportPick,
+  ImportResult,
+  ImportSource,
+  ImportSources,
+  ImportStatus,
+} from "./import/types.ts";
