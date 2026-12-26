@@ -10,6 +10,7 @@ import os from "node:os";
 import { dirname } from "node:path";
 import type { PairedDevice } from "@forge/home-link";
 import { makeCertSync } from "@forge/home-link/cert";
+import type { StoredOffer } from "./offers.ts";
 
 export interface HelperData {
   readonly id: string;
@@ -19,6 +20,8 @@ export interface HelperData {
   /** The private key, protected. */
   readonly key: string;
   readonly devices: readonly PairedDevice[];
+  /** Files waiting for a handheld to fetch (session 20). */
+  readonly offers: readonly StoredOffer[];
   /** The model chosen to serve ("qwen3.5:9b"), once chosen. */
   readonly model?: string;
   /** The user asked for this PC's CPU work to be kept gentle (default on). */
@@ -55,7 +58,19 @@ function parse(v: unknown): HelperData | null {
       typeof d.tokenHash === "string" &&
       typeof d.pairedAt === "number",
   );
+  const offers = (Array.isArray(v.offers) ? v.offers : []).filter(
+    (o): o is StoredOffer =>
+      isRecord(o) &&
+      typeof o.id === "string" &&
+      /^[0-9a-f]{32}$/.test(o.id) &&
+      typeof o.name === "string" &&
+      typeof o.path === "string" &&
+      typeof o.size === "number" &&
+      typeof o.mtimeMs === "number" &&
+      typeof o.sha256 === "string",
+  );
   return {
+    offers,
     id,
     name,
     cert,
@@ -100,6 +115,7 @@ export function fileStore(
       fingerprint: c.fingerprint,
       key: crypto.protect(c.key),
       devices: [],
+      offers: [],
       gentle: true,
     };
     save(data);

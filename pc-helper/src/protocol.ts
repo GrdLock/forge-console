@@ -4,6 +4,7 @@
  */
 import type { PairedDevice, ServedModel } from "@forge/home-link";
 import type { Advice } from "./models/fit.ts";
+import type { OfferView } from "./server/offers.ts";
 import type { LogLine } from "./server/server.ts";
 import type { Specs } from "./specs/specs.ts";
 
@@ -33,6 +34,8 @@ export interface HelperView {
     readonly installed: readonly string[];
   };
   readonly download?: Download;
+  /** Files waiting for a handheld, and how each is going (session 20). */
+  readonly offers: readonly OfferView[];
   readonly pairing: { readonly code: string | null; readonly secondsLeft: number };
   readonly devices: readonly Pick<PairedDevice, "id" | "name" | "pairedAt">[];
   readonly activity: {
@@ -49,6 +52,11 @@ export type HelperRequest =
   | { readonly type: "specs" }
   | { readonly type: "model.choose"; readonly tag: string }
   | { readonly type: "model.cancel" }
+  /** Only the main process may send this: the window can't name paths of its own. */
+  | { readonly type: "offer.add"; readonly paths: readonly string[] }
+  /** Opens the file chooser (handled by the main process). */
+  | { readonly type: "offer.choose" }
+  | { readonly type: "offer.remove"; readonly id: string }
   | { readonly type: "pair.open" }
   | { readonly type: "pair.close" }
   | { readonly type: "device.remove"; readonly id: string }
@@ -69,4 +77,6 @@ export type HelperAnswer =
 export interface HelperBridge {
   ask(request: HelperRequest): Promise<HelperAnswer>;
   onChange(listener: () => void): void;
+  /** Offers files dropped on the window; the preload takes their paths, the page never does. */
+  addDropped(files: readonly File[]): Promise<HelperAnswer>;
 }

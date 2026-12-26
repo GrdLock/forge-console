@@ -1,4 +1,5 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -6,12 +7,16 @@ import {
   PATHS,
   type Pairing,
   discover,
+  listFiles,
   pair,
   pairingWindow,
   pinnedFetch,
+  readPiece,
+  reportDone,
   status,
 } from "@forge/home-link";
 import { type HelperServer, type LogLine, startHelperServer } from "./server.ts";
+import { createOffers } from "./offers.ts";
 import { startResponder } from "./discovery.ts";
 import { fileStore } from "./store.ts";
 
@@ -44,7 +49,9 @@ async function helper(o: { served?: typeof MODEL | null; slowMs?: number } = {})
   const forwarded: string[] = [];
   let busy = 0;
   let maxBusy = 0;
+  const offers = createOffers(store);
   const server = await startHelperServer({
+    offers,
     store,
     window,
     served: () => (o.served === undefined ? MODEL : o.served),
@@ -66,7 +73,7 @@ async function helper(o: { served?: typeof MODEL | null; slowMs?: number } = {})
   running.push(server);
   const pairNow = () =>
     pair({ host: "127.0.0.1", port: server.port, code: window.open(), rounds: ROUNDS });
-  return { dir, store, window, server, log, forwarded, pairNow, maxBusy: () => maxBusy };
+  return { dir, offers, store, window, server, log, forwarded, pairNow, maxBusy: () => maxBusy };
 }
 
 const chat = (p: Pairing, body: unknown) =>
@@ -166,5 +173,78 @@ describe("the discovery responder", () => {
     } finally {
       r.close();
     }
+  });
+});
+
+describe("the files it offers (session 20)", () => {
+  const BYTES = Buffer.from(Array.from({ length: 3000 }, (_, i) => i % 251));
+
+  async function offering() {
+    const h = await helper();
+    const file = join(h.dir, "Far.nes");
+    writeFileSync(file, BYTES);
+    expect((await h.offers.add([file])).added).toBe(1);
+    const p = await h.pairNow();
+    const get = (path: string, as: Pairing = p) =>
+      pinnedFetch(as, { maxBytes: 1 << 22, timeoutMs: 5000 })(
+        `https://127.0.0.1:${as.port}${path}`,
+      );
+    return { ...h, p, file, get };
+  }
+
+  it("lists them and hands them out in pieces, from any place", async () => {
+    const h = await offering();
+    const [offer] = await listFiles(h.p);
+    expect(offer).toEqual({
+      id: offer!.id,
+      name: "Far.nes",
+      size: BYTES.length,
+      sha256: createHash("sha256").update(BYTES).digest("hex"),
+    });
+    expect(JSON.stringify(offer)).not.toContain(h.dir);
+    const pieces = [
+      await readPiece(h.p, offer!.id, 0, 1000),
+      await readPiece(h.p, offer!.id, 1000, 1 << 20),
+    ];
+    expect(Buffer.concat(pieces)).toEqual(BYTES);
+    expect(await readPiece(h.p, offer!.id, 9999, 10)).toHaveLength(0);
+    await reportDone(h.p, offer!.id, true);
+    expect(h.offers.views()).toMatchObject([{ state: "received" }]);
+  });
+
+  it("gives nothing without the token, or to a wrong certificate", async () => {
+    const h = await offering();
+    const [offer] = await listFiles(h.p);
+    for (const token of ["", "0".repeat(64)]) {
+      const wrong = { ...h.p, token };
+      await expect(listFiles(wrong)).rejects.toMatchObject({ kind: "refused" });
+      await expect(readPiece(wrong, offer!.id, 0, 10)).rejects.toMatchObject({ kind: "refused" });
+    }
+    const other = await offering();
+    await expect(
+      listFiles({ ...h.p, cert: other.p.cert, fingerprint: other.p.fingerprint }),
+    ).rejects.toThrow();
+  });
+
+  it("knows a file only by its id, and refuses odd pieces", async () => {
+    const h = await offering();
+    const [offer] = await listFiles(h.p);
+    const base = `${PATHS.files}/${offer!.id}`;
+    for (const path of [
+      `${PATHS.files}/../helper.json`,
+      `${PATHS.files}/${encodeURIComponent(h.file)}?offset=0&length=10`,
+      `${PATHS.files}/${"0".repeat(32)}?offset=0&length=10`,
+    ])
+      expect((await h.get(path)).status, path).toBe(404);
+    for (const query of ["offset=-1&length=10", "offset=0&length=0", `offset=0&length=${1 << 21}`])
+      expect((await h.get(`${base}?${query}`)).status, query).toBe(400);
+  });
+
+  it("says so when the file changed on the PC, and stops listing it", async () => {
+    const h = await offering();
+    const [offer] = await listFiles(h.p);
+    writeFileSync(h.file, "something else");
+    await expect(readPiece(h.p, offer!.id, 0, 10)).rejects.toThrow("changed");
+    expect(await listFiles(h.p)).toEqual([]);
   });
 });

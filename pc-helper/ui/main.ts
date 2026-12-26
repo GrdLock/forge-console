@@ -12,9 +12,10 @@ declare global {
   }
 }
 
-type Page = "home" | "pc" | "handhelds" | "settings";
+type Page = "home" | "send" | "pc" | "handhelds" | "settings";
 const PAGES: readonly [Page, string][] = [
   ["home", "Home"],
+  ["send", "Send"],
   ["pc", "This PC"],
   ["handhelds", "Handhelds"],
   ["settings", "Settings"],
@@ -412,6 +413,108 @@ function handheldsPage(v: HelperView): HTMLElement {
   );
 }
 
+const OFFER_WORDS: Record<HelperView["offers"][number]["state"], string> = {
+  waiting: "Waiting",
+  sending: "Sending",
+  received: "Received",
+  refused: "Not accepted by the handheld",
+  changed: "Changed on this PC: add it again",
+};
+
+const bytes = (n: number) =>
+  n >= GB / 10
+    ? gb(n)
+    : n >= 1024 ** 2
+      ? `${(n / 1024 ** 2).toFixed(1)} MB`
+      : `${Math.ceil(n / 1024)} KB`;
+
+async function added(answer: unknown) {
+  const out = answer as { added: number; refused: string[] } | undefined;
+  if (!out) return;
+  if (out.refused.length) toast(out.refused.slice(0, 2).join(" · "));
+  else if (out.added) toast(out.added === 1 ? "Added." : `Added ${out.added} files.`);
+  await refresh();
+}
+
+/** Offered files (session 20): the handheld fetches them; nothing is pushed to it. */
+function sendPage(v: HelperView): HTMLElement {
+  const drop = el(
+    "section",
+    { class: "drop" },
+    el("h2", {}, "Drop games here"),
+    el(
+      "p",
+      { class: "muted" },
+      "Game files for retro consoles, Forge games (.forge.json) or zips.",
+    ),
+    button("Add files…", () => void ask({ type: "offer.choose" }).then(added), "primary"),
+  );
+  const rows = v.offers.map((o) => {
+    const pct = o.state === "sending" ? Math.min(99, Math.round((o.sent / o.size) * 100)) : 0;
+    return el(
+      "li",
+      {},
+      el(
+        "span",
+        { class: "grow" },
+        o.name,
+        el("div", { class: "muted" }, bytes(o.size)),
+        o.state === "sending"
+          ? el("div", { class: "bar" }, el("div", { style: `width:${pct}%` }))
+          : null,
+      ),
+      el(
+        "span",
+        { class: `offer-state ${o.state}` },
+        o.state === "sending" ? `Sending ${pct}%` : OFFER_WORDS[o.state],
+      ),
+      button("Remove", () => void ask({ type: "offer.remove", id: o.id }).then(refresh), "small"),
+    );
+  });
+  return el(
+    "div",
+    {},
+    el("h1", {}, "Send to handheld"),
+    el(
+      "p",
+      { class: "lede" },
+      v.devices.length
+        ? "On the handheld, a grown-up opens Add games, then Home PC. Games arrive hidden from kid mode."
+        : "Pair a handheld first. Then add files here and fetch them from the handheld's Add games screen.",
+    ),
+    el(
+      "div",
+      { class: "cols send" },
+      drop,
+      el(
+        "section",
+        { class: "card" },
+        el("h2", {}, `Files offered${v.offers.length ? ` (${v.offers.length})` : ""}`),
+        rows.length
+          ? el("ul", { class: "list offers" }, ...rows)
+          : el("p", { class: "empty" }, "Nothing yet."),
+      ),
+    ),
+  );
+}
+
+// a file dropped anywhere on the window is offered; the window never opens it
+window.addEventListener("dragover", (e) => {
+  e.preventDefault();
+  document.body.classList.add("dragging");
+});
+window.addEventListener("dragleave", (e) => {
+  if (!e.relatedTarget) document.body.classList.remove("dragging");
+});
+window.addEventListener("drop", (e) => {
+  e.preventDefault();
+  document.body.classList.remove("dragging");
+  const files = [...(e.dataTransfer?.files ?? [])];
+  if (!files.length) return;
+  go("send");
+  void window.forgeHome.addDropped(files).then((a) => (a.ok ? added(a.data) : toast(a.message)));
+});
+
 function settingsPage(v: HelperView): HTMLElement {
   const name = el("input", { type: "text", value: v.name, maxlength: "40" });
   const gentle = el("input", { type: "checkbox" });
@@ -471,11 +574,13 @@ function render() {
   p.replaceChildren(
     page === "home"
       ? homePage(view)
-      : page === "pc"
-        ? pcPage(view)
-        : page === "handhelds"
-          ? handheldsPage(view)
-          : settingsPage(view),
+      : page === "send"
+        ? sendPage(view)
+        : page === "pc"
+          ? pcPage(view)
+          : page === "handhelds"
+            ? handheldsPage(view)
+            : settingsPage(view),
   );
   p.scrollTop = keep;
 }

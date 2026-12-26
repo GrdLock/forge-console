@@ -13,6 +13,7 @@ import {
   Menu,
   Tray,
   app,
+  dialog,
   ipcMain,
   nativeImage,
   powerSaveBlocker,
@@ -126,10 +127,27 @@ async function main(): Promise<void> {
   ipcMain.handle("home:ask", async (e, request: HelperRequest) => {
     if (!win || e.sender !== win.webContents) return { ok: false, message: "not allowed" };
     try {
+      // the window never names paths: they come from the file chooser here or a real drop
+      if (request?.type === "offer.add") return { ok: false, message: "not allowed" };
+      if (request?.type === "offer.choose") {
+        const picked = await dialog.showOpenDialog(win, {
+          title: "Send to your handheld",
+          properties: ["openFile", "multiSelections"],
+        });
+        return await helper.handle({ type: "offer.add", paths: picked.filePaths });
+      }
       return await helper.handle(request);
     } catch (err) {
       return { ok: false, message: (err as Error).message };
     }
+  });
+  ipcMain.handle("home:offer-dropped", async (e, paths: unknown) => {
+    if (!win || e.sender !== win.webContents || !Array.isArray(paths))
+      return { ok: false, message: "not allowed" };
+    return helper.handle({
+      type: "offer.add",
+      paths: paths.filter((p): p is string => typeof p === "string").slice(0, 200),
+    });
   });
 
   // --- the page: a dev server in development, built files when packaged ------------------------

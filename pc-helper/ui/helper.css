@@ -375,3 +375,48 @@ input[type="text"]:focus {
   display: inline-block;
   margin-top: 8px;
 }
+
+/* Send to handheld (session 20) */
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 380px;
+  text-align: center;
+  padding: 28px;
+  border: 3px dashed rgba(251, 131, 40, 0.55);
+  border-radius: 20px;
+  background: rgba(27, 33, 54, 0.55);
+}
+body.dragging .drop {
+  border-color: var(--accent);
+  background: rgba(251, 131, 40, 0.14);
+}
+.cols.send {
+  grid-template-columns: 1fr 1.25fr;
+}
+.offers {
+  max-height: 440px;
+  overflow: auto;
+}
+.offers li {
+  align-items: center;
+  gap: 14px;
+}
+.offers .grow {
+  overflow-wrap: anywhere;
+}
+.offer-state {
+  color: var(--muted);
+  white-space: nowrap;
+  font-weight: 700;
+}
+.offer-state.received {
+  color: var(--good);
+}
+.offer-state.refused,
+.offer-state.changed {
+  color: var(--accent);
+}

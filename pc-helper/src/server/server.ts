@@ -1,6 +1,6 @@
 /**
  * The helper's HTTPS server on the home network (session 19): pairing while the window is open,
- * the status, and a proxy to Ollama for paired handhelds only. Requests run one at a time; bodies
+ * the status, the offered files (session 20) and a proxy to Ollama, for paired handhelds only. Requests run one at a time; bodies
  * and answers have caps; only the served model may be asked for, never a cloud model. The log
  * keeps the path, the sizes, the status and the time: never a prompt or an answer.
  */
@@ -14,6 +14,7 @@ import {
   MAX_CHAT_ANSWER_BYTES,
   MAX_CHAT_REQUEST_BYTES,
   MAX_CONTROL_BYTES,
+  MAX_PIECE_BYTES,
   PATHS,
   type PairingWindow,
   type ServedModel,
@@ -22,6 +23,7 @@ import {
   tokenHash,
 } from "@forge/home-link";
 import { OLLAMA_URL, isCloudModel } from "../llm/ollama.ts";
+import { type Offers, createOffers } from "./offers.ts";
 import type { Store } from "./store.ts";
 
 export interface LogLine {
@@ -37,6 +39,8 @@ export interface LogLine {
 
 export interface HelperServerOptions {
   readonly store: Store;
+  /** The offered files; by default those the store keeps. */
+  readonly offers?: Offers;
   readonly window: PairingWindow;
   /** The model served now, when one is ready. */
   readonly served: () => ServedModel | null;
@@ -105,6 +109,7 @@ function limiter(perMinute: number) {
 export async function startHelperServer(o: HelperServerOptions): Promise<HelperServer> {
   const ollama = o.ollamaUrl ?? OLLAMA_URL;
   const fetchOllama = o.fetchOllama ?? fetch;
+  const offers = o.offers ?? createOffers(o.store);
   const pairLimit = limiter(10);
   let running = 0;
   let waiting = 0;
@@ -183,8 +188,43 @@ export async function startHelperServer(o: HelperServerOptions): Promise<HelperS
         if (!d) code = send(401, { error: "not paired" });
         else {
           device = d.name;
+          const file = /^\/v1\/files\/([0-9a-f]{32})(\/done)?$/.exec(path);
           if (req.method === "GET" && path === PATHS.status) code = send(200, status());
-          else if (req.method === "GET" && path === "/v1/models") {
+          else if (req.method === "GET" && path === PATHS.files)
+            code = send(200, { v: 1, files: await offers.list() });
+          else if (req.method === "GET" && file && !file[2]) {
+            const query = new URL(req.url!, "https://helper").searchParams;
+            const offset = Number(query.get("offset"));
+            const length = Number(query.get("length"));
+            if (
+              !Number.isSafeInteger(offset) ||
+              !Number.isSafeInteger(length) ||
+              offset < 0 ||
+              length < 1 ||
+              length > MAX_PIECE_BYTES
+            )
+              code = send(400, { error: "not a piece" });
+            else {
+              const piece = await offers.piece(file[1]!, offset, length);
+              if (!piece.ok) code = send(piece.why === "gone" ? 404 : 409, { error: piece.why });
+              else {
+                bytesOut = piece.data.length;
+                res.writeHead(200, {
+                  "content-type": "application/octet-stream",
+                  "cache-control": "no-store",
+                });
+                res.end(piece.data);
+                code = 200;
+              }
+            }
+          } else if (req.method === "POST" && file?.[2]) {
+            const body = await readBody(req, MAX_CONTROL_BYTES);
+            bytesIn = body.length;
+            const report = parseJson(body) as { ok?: unknown } | undefined;
+            code = offers.done(file[1]!, report?.ok === true)
+              ? send(200, {})
+              : send(404, { error: "gone" });
+          } else if (req.method === "GET" && path === "/v1/models") {
             const m = o.served();
             code = send(200, { object: "list", data: m ? [{ id: m.id, object: "model" }] : [] });
           } else if (req.method === "POST" && path === PATHS.chat) {

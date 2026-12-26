@@ -19,6 +19,7 @@ import { CATALOG, advise } from "./models/fit.ts";
 import type { Download, HelperAnswer, HelperRequest, HelperView } from "./protocol.ts";
 import { type Responder, startResponder } from "./server/discovery.ts";
 import { type HelperServer, type LogLine, startHelperServer } from "./server/server.ts";
+import { createOffers } from "./server/offers.ts";
 import type { Store } from "./server/store.ts";
 import { type ReadOptions, readSpecs } from "./specs/specs.ts";
 
@@ -102,6 +103,7 @@ export function createHelperApp(o: HelperAppOptions): HelperApp {
     idle.unref?.();
   };
 
+  const offers = createOffers(store, changed);
   const window = pairingWindow({
     helperId: store.get().id,
     helperName: () => store.get().name,
@@ -180,6 +182,7 @@ export function createHelperApp(o: HelperAppOptions): HelperApp {
       },
       model: { ...(d.model ? { chosen: d.model } : {}), ...(served ? { served } : {}), installed },
       ...(download ? { download } : {}),
+      offers: offers.views(),
       pairing: { code: window.code(), secondsLeft: window.secondsLeft() },
       devices: d.devices.map((x) => ({ id: x.id, name: x.name, pairedAt: x.pairedAt })),
       activity: {
@@ -207,6 +210,7 @@ export function createHelperApp(o: HelperAppOptions): HelperApp {
     async start() {
       server = await startHelperServer({
         store,
+        offers,
         window,
         served: () => served,
         state: () => (ollama ? "no-model" : ollamaChecked ? "no-ollama" : "starting"),
@@ -258,6 +262,15 @@ export function createHelperApp(o: HelperAppOptions): HelperApp {
         }
         case "model.cancel":
           downloadAbort?.abort();
+          return { ok: true };
+        case "offer.add": {
+          const out = await offers.add(r.paths);
+          return { ok: true, data: out };
+        }
+        case "offer.choose":
+          return { ok: false, message: "Choosing files isn't available here." };
+        case "offer.remove":
+          offers.remove(r.id);
           return { ok: true };
         case "pair.open":
           return { ok: true, data: window.open() };
