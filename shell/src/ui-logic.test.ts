@@ -26,6 +26,8 @@ import {
   presetFor,
   stepLevel,
   stepOf,
+  importSummary,
+  sizeWords,
 } from "./ui-logic.ts";
 import type { BuildEstimate, BuildView } from "./protocol.ts";
 
@@ -301,5 +303,19 @@ describe("kidTip", () => {
     expect(kidTip({ scary: 1 })).toContain("never scary");
     expect(kidTip({ scary: 2 })).not.toContain("never scary");
     expect(kidTip({ scary: 3 })).not.toContain("never scary");
+  });
+});
+
+describe("importing words (session 20)", () => {
+  it("says sizes and how an import went", () => {
+    expect(sizeWords(10)).toBe("1 KB");
+    expect(sizeWords(3 * 1024 * 1024)).toBe("3.0 MB");
+    expect(sizeWords(700 * 1024 * 1024)).toBe("700 MB");
+    expect(sizeWords(2048 * 1024 * 1024)).toBe("2.0 GB");
+    const r = (state: "added" | "here" | "failed") => ({ key: state, name: state, state });
+    expect(importSummary([r("added")])).toBe("Added 1 game");
+    expect(importSummary([r("added"), r("added"), r("here"), r("failed")])).toBe(
+      "Added 2 games · 1 already here · 1 not added",
+    );
   });
 });

@@ -1069,3 +1069,96 @@ button.hintbtn:focus {
   font-weight: 700;
   color: var(--text);
 }
+
+/* Add games (session 20). */
+.imsources .imrow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin: 18px 0;
+}
+.tile.imsource {
+  min-height: 220px;
+  font-size: 34px;
+}
+.tile.imsource small {
+  font-size: 20px;
+}
+.tile.imsource.off {
+  opacity: 0.55;
+}
+.imlist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.imbar {
+  position: sticky;
+  top: -18px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 8px 0;
+  background: var(--bg);
+}
+.imitem {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 56px;
+  text-align: left;
+  border: 2px solid transparent;
+  scroll-margin: 80px 0 16px;
+}
+.imitem .tick {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: #0a0d18;
+  font-weight: 800;
+}
+.imitem.on .tick {
+  background: var(--accent);
+  color: #0e1220;
+}
+.imitem.no {
+  opacity: 0.6;
+}
+.imitem .name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.imchoose {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px 12px 58px;
+}
+.improgress {
+  align-items: flex-end;
+  padding: 28px;
+}
+.imtrack {
+  height: 16px;
+  margin: 10px 0 22px;
+  border-radius: 999px;
+  background: #0a0d18;
+  overflow: hidden;
+}
+.imtrack i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+}
+.imtrack.all {
+  height: 10px;
+}

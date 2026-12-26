@@ -3,6 +3,7 @@
  * how to say a time or a price, what the plan screen tells an adult about the month's limit, and a
  * colour for a game's cover. Browser-safe, so the launcher page and the tests share it.
  */
+import type { ImportItem, ImportResult } from "./import/types.ts";
 import {
   AXES,
   type Axis,
@@ -404,4 +405,47 @@ export function homeStateWords(state: string, model?: string): string {
     default:
       return "Not answering";
   }
+}
+
+// --- importing (session 20) ---------------------------------------------------------------------
+
+/** A file's size in words. */
+export function sizeWords(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  const mb = bytes / (1024 * 1024);
+  return mb < 1000
+    ? `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`
+    : `${(mb / 1024).toFixed(1)} GB`;
+}
+
+/** The word on a row of the import list. */
+export function importState(item: ImportItem, picked: boolean): string {
+  if (item.state === "no") return item.note ?? "Can't be added";
+  if (item.state === "here") return "Already here";
+  if (item.state === "choose") return picked ? "New" : "Choose a console";
+  return "New";
+}
+
+export function importCounts(results: readonly ImportResult[]) {
+  const of = (state: ImportResult["state"]) => results.filter((r) => r.state === state).length;
+  return {
+    added: of("added"),
+    here: of("here"),
+    failed: of("failed"),
+    choose: of("choose"),
+    stopped: of("stopped"),
+  };
+}
+
+/** The result screen's headline. */
+export function importSummary(results: readonly ImportResult[]): string {
+  const c = importCounts(results);
+  const games = (n: number) => `${n} ${n === 1 ? "game" : "games"}`;
+  const rest = [
+    c.here && `${c.here} already here`,
+    c.failed && `${c.failed} not added`,
+    c.choose && `${c.choose} need a console`,
+    c.stopped && "stopped",
+  ].filter(Boolean);
+  return [`Added ${games(c.added)}`, ...rest].join(" · ");
 }

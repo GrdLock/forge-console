@@ -27,6 +27,7 @@ import { LOGO_SVG, MARK_SVG, WORDMARK_SVG } from "./brand.generated.ts";
 import { h, hideToast, toast } from "./dom.ts";
 import { createChildren } from "./children.ts";
 import { homePcScreen } from "./homepc.ts";
+import { createImportScreen } from "./import.ts";
 import { createHome } from "./home.ts";
 import { createMaking } from "./making.ts";
 import { type Making, createMake } from "./create.ts";
@@ -67,6 +68,7 @@ type Screen =
   | "approvals"
   | "accounts"
   | "homepc"
+  | "import"
   | "activity"
   | "drawings"
   | "draw"
@@ -102,6 +104,9 @@ let context: {
   /** The player's drawing that the next game's hero will be. */
   hero?: { drawing: DrawingView; how: HeroWay } | undefined;
 } = {};
+// --- importing (session 20): the screen lives in import.ts ---
+const importCtl = createImportScreen({ ask, redraw: () => go("import"), go });
+
 let poller: number | undefined;
 
 const app = document.getElementById("app")!;
@@ -119,6 +124,7 @@ async function refreshState(): Promise<void> {
 }
 
 export async function go(next: Screen): Promise<void> {
+  if (next !== "import") importCtl.leave();
   clearInterval(poller);
   poller = undefined;
   screen = next;
@@ -139,6 +145,7 @@ const TITLES: Record<Screen, string> = {
   approvals: "Approved lists",
   accounts: "AI accounts",
   homepc: "Home PC",
+  import: "Add games",
   activity: "Activity",
   drawings: "My drawings",
   draw: "Draw your hero",
@@ -156,6 +163,7 @@ function back(): void {
   if (screen === "play") return void stopPlay();
   if (screen === "make" && makeCtl.back()) return;
   if (screen === "build" && makingCtl.back()) return;
+  if (screen === "import" && importCtl.back()) return;
   const up: Partial<Record<Screen, Screen>> = {
     refine: "games",
     approvals: viewChild ? "child" : "settings",
@@ -174,6 +182,7 @@ function back(): void {
     settings: "menu",
     accounts: "menu",
     homepc: "settings",
+    import: "menu",
     activity: viewChild ? "child" : "menu",
   };
   if (screen !== "home") void go(up[screen] ?? "home");
@@ -200,7 +209,10 @@ async function render(): Promise<void> {
     return;
   }
   const keep = document.activeElement?.getAttribute("data-key");
+  const drawing = screen;
   const body = await build();
+  // a slow screen (asking the home PC) must not draw over one opened after it
+  if (drawing !== screen) return;
   const kid = state.mode === "kid";
   const time = state.time;
   const home = screen === "home";
@@ -275,6 +287,8 @@ function build(): Promise<HTMLElement> | HTMLElement {
       return accounts();
     case "homepc":
       return homePcScreen(ask, () => go("homepc"));
+    case "import":
+      return importCtl.screen();
     case "activity":
       return activity();
     case "drawings":
@@ -618,6 +632,7 @@ function menu(): HTMLElement {
       tile("Children", "Levels, time and who plays", "children"),
       tile("Settings", "PIN, AI limit, sharing", "settings"),
       tile("AI accounts", "Keys and providers", "accounts"),
+      tile("Add games", "From a microSD card or your PC", "import"),
       tile("Home PC", "Pair a PC running Forge Home", "homepc"),
       tile("Activity", "What kids asked for", "activity"),
       h(
@@ -1300,6 +1315,9 @@ async function settings(): Promise<HTMLElement> {
   return root;
 }
 
+const IMPORTED_NOTE =
+  "Added from a card or your PC. Its ratings and pictures weren't checked by Forge. Play it first.";
+
 async function approvals(): Promise<HTMLElement> {
   const root = h("div");
   const kinds: Record<ApprovalKind, string> = {
@@ -1332,6 +1350,7 @@ async function approvals(): Promise<HTMLElement> {
             { class: "grow" },
             h("div", {}, kind === "roms" ? (romTitles.get(id) ?? id) : (g?.title ?? id)),
             note && h("small", { class: "muted" }, note),
+            g?.imported && h("small", { class: "muted" }, IMPORTED_NOTE),
           ),
           h(
             "button",
@@ -1360,6 +1379,7 @@ async function approvals(): Promise<HTMLElement> {
               { class: "grow" },
               h("div", {}, g.title),
               note && h("small", { class: "muted" }, note),
+              g.imported && h("small", { class: "muted imported" }, IMPORTED_NOTE),
             ),
             g.content === null
               ? false
@@ -1665,6 +1685,7 @@ startNavigation(
   // Start opens the menu from anywhere in the launcher, and closes it again
   () => {
     if (screen === "play") return;
+    if (screen === "import") return importCtl.start();
     void go(screen === "menu" ? "home" : "menu");
   },
 );
