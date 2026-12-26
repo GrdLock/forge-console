@@ -329,6 +329,10 @@ export interface RemoteHome {
     mode: unknown,
     ask: { address: string; port?: number; code: string },
   ): Promise<{ paired: { name: string; address: string; pairedAt: number }; pairing?: unknown }>;
+  /** Session 20: the files the home PC offers, and pieces of them. Adults only, as pairing is. */
+  files(mode: unknown): Promise<{ name: string; files: unknown }>;
+  piece(mode: unknown, id: string, offset: number, length: number): Promise<Uint8Array>;
+  fileDone(mode: unknown, id: string, ok: boolean): Promise<void>;
 }
 
 export function remoteHome(send: AiSend, extra?: () => Record<string, unknown>): RemoteHome {
@@ -342,5 +346,15 @@ export function remoteHome(send: AiSend, extra?: () => Record<string, unknown>):
     },
     discover: (mode) => call({ op: "home.discover" }, mode) as never,
     pair: (mode, a) => call({ op: "home.pair", ...a }, mode) as never,
+    files: (mode) => call({ op: "home.files" }, mode) as never,
+    async piece(mode, id, offset, length) {
+      const r = await call({ op: "home.piece", id, offset, length }, mode);
+      if (!isRecord(r) || typeof r.data !== "string")
+        throw new AiError("provider-down", "The AI service gave no file.");
+      return Buffer.from(r.data, "base64");
+    },
+    async fileDone(mode, id, ok) {
+      await call({ op: "home.fileDone", id, ok }, mode);
+    },
   };
 }

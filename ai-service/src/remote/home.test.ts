@@ -24,6 +24,7 @@ import type { AiService } from "../service.ts";
 import { type AiServer, serveAi, sessionFor, trustedResolver } from "./server.ts";
 
 const HELPER_ID = "a1".repeat(16);
+const OFFER = "b".repeat(32);
 const cert = makeCertSync("Test PC");
 
 interface FakeHelper {
@@ -103,6 +104,19 @@ async function fakeHelper(): Promise<FakeHelper> {
               ],
               usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 },
             });
+          }
+          if (path === PATHS.files)
+            return send(200, {
+              v: 1,
+              files: [{ id: OFFER, name: "Far.nes", size: 4, sha256: "c".repeat(64) }],
+            });
+          if (path === `${PATHS.files}/${OFFER}`) {
+            res.writeHead(200, { "content-type": "application/octet-stream" });
+            return res.end("NES!");
+          }
+          if (path === `${PATHS.files}/${OFFER}/done`) {
+            bodies.push(body);
+            return send(200, {});
           }
           send(404, {});
         })();
@@ -295,6 +309,33 @@ describe("the home PC in the AI service", () => {
       fakeService,
     );
     expect(adult.homeMaker).toBeDefined();
+  });
+
+  it("passes offered files to an adult, a piece at a time, and to a kid not at all", async () => {
+    const p = await pairWith(helper);
+    const server = serverFor();
+    const ask = async (op: string, mode: string, fields: object = {}) =>
+      (await server({ op, mode, access: { main: "claude", keys: { home: p } }, ...fields })) as {
+        ok: boolean;
+        kind?: string;
+        result?: Record<string, unknown>;
+      };
+    const listed = await ask("home.files", "adult");
+    expect(listed.result).toMatchObject({ name: "Test PC", files: [{ id: OFFER }] });
+    const piece = await ask("home.piece", "adult", { id: OFFER, offset: 0, length: 4 });
+    expect(Buffer.from(piece.result!.data as string, "base64").toString()).toBe("NES!");
+    expect(await ask("home.fileDone", "adult", { id: OFFER, ok: true })).toMatchObject({
+      ok: true,
+    });
+    for (const id of ["../helper", "", 5])
+      expect((await ask("home.piece", "adult", { id, offset: 0, length: 4 })).ok).toBe(false);
+    for (const op of ["home.files", "home.piece", "home.fileDone"])
+      expect(await ask(op, "kid", { id: OFFER, offset: 0, length: 4, ok: true }), op).toMatchObject(
+        {
+          ok: false,
+          kind: "blocked",
+        },
+      );
   });
 
   it("keeps the home PC's token out of anything it says", async () => {

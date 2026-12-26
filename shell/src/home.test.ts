@@ -56,6 +56,9 @@ function fakeHome(w: World): NonNullable<Parameters<typeof createShell>[0]["crea
       discover: async () => ({
         found: [{ id: PAIRING.helperId, name: "KYLE01", address: "192.168.1.107", port: 47630 }],
       }),
+      files: async () => ({ name: "KYLE01", files: [] }),
+      piece: async () => new Uint8Array(),
+      fileDone: async () => undefined,
       async pair(mode, a) {
         if (mode !== "adult" || a.code !== "A57MJDGB") throw new Error("refused");
         return {

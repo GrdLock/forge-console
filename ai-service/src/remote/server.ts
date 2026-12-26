@@ -18,8 +18,12 @@ import {
   type Pairing,
   HomeLinkError,
   discover,
+  isOfferId,
+  listFiles,
   pair,
   parsePairing,
+  readPiece,
+  reportDone,
   status as helperStatus,
   viewPairing,
 } from "@forge/home-link";
@@ -197,7 +201,15 @@ export interface ServeOptions {
   readonly discoverHome?: typeof discover;
 }
 
-const HOME_OPS = new Set(["home.discover", "home.pair", "home.status", "make.route"]);
+const HOME_OPS = new Set([
+  "home.discover",
+  "home.pair",
+  "home.status",
+  "home.files",
+  "home.piece",
+  "home.fileDone",
+  "make.route",
+]);
 const MAKE_OPS = new Set([
   "make.questions",
   "make.design",
@@ -425,6 +437,32 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
     return { state: "away" };
   }
 
+  /** Where each paired PC was last reached, when it moved (a PC keeps that only now and then). */
+  const movedTo = new Map<string, Pairing>();
+  async function offered<T>(session: AiSession, run: (p: Pairing) => Promise<T>): Promise<T> {
+    const paired = session.home;
+    if (!paired) throw new AiError("provider-down", "No home PC is paired.");
+    const current = () => {
+      const moved = movedTo.get(paired.helperId);
+      return moved && moved.token === paired.token ? moved : paired;
+    };
+    const failed = (e: unknown): never => {
+      if (!(e instanceof HomeLinkError)) throw e;
+      throw new AiError(
+        e.kind === "unreachable" ? "provider-down" : "refused",
+        e.kind === "unreachable" ? "That PC didn't answer." : `${e.message}.`,
+      );
+    };
+    try {
+      return await run(current());
+    } catch (e) {
+      if (!(e instanceof HomeLinkError) || e.kind !== "unreachable") return failed(e);
+      const found = await reachHome(session);
+      if (found.pairing) movedTo.set(paired.helperId, found.pairing);
+      return run(current()).catch(failed);
+    }
+  }
+
   /** Pairing and the route: the first three are an adult's alone, whatever the message says. */
   async function homeOp(message: Message, session: AiSession): Promise<unknown> {
     const adult = session.mode === "adult";
@@ -472,6 +510,26 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
       }
       case "home.status":
         return reachHome(session);
+      // Session 20: the files offered on the PC. This service only passes them on, a piece at a
+      // time, to the adult app that writes them; it keeps nothing.
+      case "home.files":
+        return offered(session, async (p) => ({ name: p.name, files: await listFiles(p) }));
+      case "home.piece": {
+        const { id, offset, length } = message;
+        if (!isOfferId(id) || !Number.isSafeInteger(offset) || !Number.isSafeInteger(length))
+          return null;
+        return offered(session, async (p) => ({
+          data: (await readPiece(p, id, offset as number, length as number)).toString("base64"),
+        }));
+      }
+      case "home.fileDone": {
+        const { id, ok } = message;
+        if (!isOfferId(id)) return null;
+        return offered(session, async (p) => {
+          await reportDone(p, id, ok === true);
+          return {};
+        });
+      }
     }
     return null;
   }
