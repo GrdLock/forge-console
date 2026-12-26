@@ -7,7 +7,7 @@
  * which the launcher and game pages read themselves; the real button codes, the mic and
  * speech to text come with the dev board (Phase 1).
  */
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type {
   BatteryStatus,
@@ -103,6 +103,20 @@ export interface LinuxPlatformOptions {
    * app has no network at all, and the AI service says.
    */
   readonly online?: () => boolean;
+  /**
+   * Where the microSD card shows up. With `mounts` (the image: `/proc/mounts`) it counts as in
+   * only while something is mounted there; without it (a PC) the folder is enough.
+   */
+  readonly card?: { readonly dir: string; readonly mounts?: string };
+}
+
+/** The card's folder when a card is in. */
+export function readCard(card: { dir: string; mounts?: string }): string | undefined {
+  if (card.mounts === undefined) return existsSync(card.dir) ? card.dir : undefined;
+  const mounted = readText(card.mounts)
+    ?.split("\n")
+    .some((line) => line.split(" ")[1] === card.dir);
+  return mounted ? card.dir : undefined;
 }
 
 export interface LinuxPlatform extends Platform {
@@ -148,6 +162,7 @@ export function createLinuxPlatform(options: LinuxPlatformOptions): LinuxPlatfor
     ...(readBattery(sys) ? { battery: () => readBattery(sys) ?? MAINS } : {}),
     ...(readThermal(sys) ? { thermal: () => readThermal(sys) ?? COOL } : {}),
     wifi: network,
+    ...(options.card ? { card: async () => readCard(options.card!) } : {}),
     onStatusChange(listener): Unsubscribe {
       listeners.add(listener);
       return () => void listeners.delete(listener);

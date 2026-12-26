@@ -17,6 +17,7 @@ import { createRomCatalog } from "@forge/emulator";
 import type { Platform } from "@forge/platform";
 import { fileStore } from "@forge/platform/node";
 import { createServer } from "vite";
+import { importHost } from "../src/import/importer.ts";
 import { createShell } from "../src/shell.ts";
 import { readBuiltinCovers } from "../src/builtin-covers.ts";
 import { accessDataOf, remoteHome, remoteMaker } from "@forge/ai-service/remote";
@@ -74,6 +75,11 @@ const shell = await createShell({
   builtinGames,
   builtinCovers: readBuiltinCovers(join(shellDir, "..", "assets", "covers")),
   retro: createRomCatalog({ romsDir }),
+  // FORGE_CARD=<folder> stands in for a microSD card
+  imports: importHost({
+    romsDir,
+    card: async () => process.env.FORGE_CARD || undefined,
+  }),
   createAi: process.env.FORGE_REAL_AI ? createAiService : () => fake.service,
   // game packages: the real AI service in this process (as it would answer over its socket), or
   // the canned maker

@@ -57,6 +57,7 @@ import {
   routeGameRequest,
 } from "@forge/shell/host";
 import { readBuiltinCovers } from "@forge/shell/covers";
+import { importHost } from "@forge/shell/import";
 import { buildBundle } from "@forge/game-lib/build";
 import { checkPackage } from "@forge/game-lib";
 import { createServer } from "vite";
@@ -83,8 +84,12 @@ async function readBuiltinGames(): Promise<unknown[]> {
 // RetroArch (session 8). The ROM folder holds one folder per console (roms/snes/Game.sfc); none of
 // it is ever committed. Without RetroArch the launcher still lists the games, but can't play them.
 const retroExe = process.env.FORGE_RETROARCH || undefined;
+const romsDir = process.env.FORGE_ROMS ?? join(root, "emulator", "roms");
+// The fake microSD card: a folder, with the frame's "SD card" switch to put it in and out.
+const cardDir = process.env.FORGE_CARD ?? join(dataDir, "sdcard");
+let cardIn = true;
 const retro = createRetro({
-  romsDir: process.env.FORGE_ROMS ?? join(root, "emulator", "roms"),
+  romsDir,
   biosDir: process.env.FORGE_BIOS ?? join(root, "emulator", "bios"),
   coresDir:
     process.env.FORGE_RETRO_CORES ??
@@ -130,6 +135,11 @@ async function main(): Promise<void> {
     store: (id) => stores[id],
     secret: async () => secret,
     clock: { now: () => Date.now(), localDate: () => localDate() },
+    card: async () => {
+      if (!cardIn) return undefined;
+      await mkdir(cardDir, { recursive: true });
+      return cardDir;
+    },
     battery: device.battery,
     wifi: device.wifi,
     thermal: device.thermal,
@@ -151,6 +161,7 @@ async function main(): Promise<void> {
       shots.take ? shots.take(bundle, list, gentle) : Promise.resolve(null),
     platform,
     retro: retro.catalog,
+    imports: importHost({ romsDir, card: () => platform.card!() }),
     builtinGames: await readBuiltinGames(),
     builtinCovers: readBuiltinCovers(join(root, "assets", "covers")),
     createAi: process.env.FORGE_FAKE_AI
@@ -262,6 +273,9 @@ async function main(): Promise<void> {
   });
   ipcMain.on("forge-frame:wifi", (e, on: boolean) => {
     if (fromFrame(e)) device.setWifi(Boolean(on));
+  });
+  ipcMain.on("forge-frame:card", (e, on: boolean) => {
+    if (fromFrame(e)) cardIn = Boolean(on);
   });
   ipcMain.on("forge-frame:input", (e, ev: unknown) => {
     if (!fromFrame(e) || typeof ev !== "object" || ev === null) return;

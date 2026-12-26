@@ -24,7 +24,7 @@
  */
 import { existsSync, readFileSync, readdirSync, writeSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import {
   BrowserWindow,
   Menu,
@@ -72,6 +72,7 @@ import { READY_FILE_ENV, markReady } from "../src/health.ts";
 import { createLinuxPlatform } from "../src/linux-platform.ts";
 import { contentType, insideDir } from "../src/paths.ts";
 import { retroOptionsFromEnv } from "../src/retro.ts";
+import { importHost } from "@forge/shell/import";
 import { type Channel, connectChannel } from "../src/socket-channel.ts";
 import { DEVICE_SCALE_FACTOR, deviceWindowOptions, isWindowed } from "../src/window.ts";
 
@@ -137,13 +138,26 @@ async function main(): Promise<void> {
 
   // --- platform and shell --------------------------------------------------------------------
   const walled = guardSocket !== undefined;
-  const retro = createRetro(retroOptionsFromEnv(process.env, { dataDir, walled }));
   const fake = fakeAi();
+  /** Getting games on (session 20): into the same ROM folder RetroArch lists. */
+  const imports = () =>
+    importHost({
+      romsDir: retroOptions.romsDir,
+      ...(platform.card ? { card: () => platform.card!() } : {}),
+    });
   let aiChild: AiProcess | undefined;
   let aiChannel: Channel | undefined;
   let online = false;
+  const card = walled
+    ? { dir: "/run/forge-card/sd", mounts: "/proc/mounts" }
+    : process.env.FORGE_CARD
+      ? { dir: resolve(process.env.FORGE_CARD) }
+      : undefined;
+  const retroOptions = retroOptionsFromEnv(process.env, { dataDir, walled });
+  const retro = createRetro(retroOptions);
   const platform = createLinuxPlatform({
     dataDir,
+    ...(card ? { card } : {}),
     // In the image the kid's games are in the kid user's folder, which the adult's session
     // shares through a group. This app has no network there; the AI service says if there is one.
     ...(walled
@@ -171,6 +185,8 @@ async function main(): Promise<void> {
       // Another user's process: it asks the helper for the keys itself, so none ever come here.
       ai: process.env.FORGE_FAKE_AI ? fake.service : remoteAi(channel.send),
       maker: process.env.FORGE_FAKE_AI ? fakeMaker() : remoteMaker(channel.send),
+      // a kid's session can't reach the ROM folder or the card at all
+      ...(role === "adult" ? { imports: imports() } : {}),
       ...(process.env.FORGE_FAKE_AI ? {} : { home: remoteHome(channel.send) }),
       // The adult's games are in a folder the kid's user can't read. The helper hands over the
       // approved ones, one at a time, and nothing else of the adult's.
@@ -188,6 +204,7 @@ async function main(): Promise<void> {
     shellOptions = {
       platform,
       retro: retro.catalog,
+      imports: imports(),
       createAi: process.env.FORGE_FAKE_AI
         ? () => fake.service
         : (config) => remoteAi(child.send, () => ({ access: accessDataOf(config) })),

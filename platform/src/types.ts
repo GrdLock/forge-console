@@ -93,6 +93,8 @@ export interface Platform {
    * the simulator keeps it in a file. It never leaves the shell's main process.
    */
   secret(): Promise<Uint8Array>;
+  /** The folder of the inserted microSD card (read-only), or nothing when there is none. */
+  card?(): Promise<string | undefined>;
   battery?(): BatteryStatus;
   wifi?(): WifiStatus;
   thermal?(): ThermalStatus;

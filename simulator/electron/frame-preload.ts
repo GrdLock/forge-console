@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld("forgeFrame", {
     ipcRenderer.send("forge-frame:battery", { percent, charging }),
   setTemperature: (celsius: number) => ipcRenderer.send("forge-frame:temperature", celsius),
   setWifi: (connected: boolean) => ipcRenderer.send("forge-frame:wifi", connected),
+  setCard: (inserted: boolean) => ipcRenderer.send("forge-frame:card", inserted),
   status: () => ipcRenderer.invoke("forge:device-status"),
   onStatus: (listener: (status: unknown) => void) => {
     ipcRenderer.on("forge:status", (_e, s) => listener(s));

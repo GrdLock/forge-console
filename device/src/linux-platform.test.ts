@@ -2,7 +2,13 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createLinuxPlatform, readBattery, readNetwork, readThermal } from "./linux-platform.ts";
+import {
+  createLinuxPlatform,
+  readBattery,
+  readCard,
+  readNetwork,
+  readThermal,
+} from "./linux-platform.ts";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -181,5 +187,24 @@ describe("linux platform", () => {
     expect(await second.store("system").get("mode")).toBe("kid");
     expect(await second.secret()).toEqual(await first.secret());
     expect(await second.secret()).toHaveLength(32);
+  });
+});
+
+describe("the microSD card (session 20)", () => {
+  it("counts as in only while something is mounted on its folder", () => {
+    const root = sysfs({
+      mounts: "/dev/vda / ext4 ro 0 0\n/dev/sda1 /run/forge-card/sd vfat ro,noexec 0 0",
+      none: "/dev/vda / ext4 ro 0 0",
+    });
+    const dir = "/run/forge-card/sd";
+    expect(readCard({ dir, mounts: join(root, "mounts") })).toBe(dir);
+    expect(readCard({ dir, mounts: join(root, "none") })).toBeUndefined();
+    expect(readCard({ dir, mounts: join(root, "gone") })).toBeUndefined();
+  });
+
+  it("is a plain folder on a PC", () => {
+    const root = sysfs({});
+    expect(readCard({ dir: root })).toBe(root);
+    expect(readCard({ dir: join(root, "no") })).toBeUndefined();
   });
 });

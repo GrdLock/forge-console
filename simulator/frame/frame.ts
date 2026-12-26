@@ -12,6 +12,7 @@ interface Frame {
   setBattery(percent: number, charging: boolean): void;
   setTemperature(c: number): void;
   setWifi(on: boolean): void;
+  setCard(inserted: boolean): void;
   status(): Promise<Status>;
   onStatus(fn: (s: Status) => void): void;
 }
@@ -108,6 +109,8 @@ charging.addEventListener("change", () =>
 );
 heat.addEventListener("input", () => frame.setTemperature(Number(heat.value)));
 wifi.addEventListener("change", () => frame.setWifi(wifi.checked));
+const card = $<HTMLInputElement>("card");
+card.addEventListener("change", () => frame.setCard(card.checked));
 const render = (s: Status) => {
   $("batteryV").textContent = `${s.battery.percent}%`;
   $("heatV").textContent = `${s.thermal.celsius}°C`;
