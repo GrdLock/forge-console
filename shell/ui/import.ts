@@ -26,8 +26,8 @@ export interface ImportScreen {
   screen(): Promise<HTMLElement>;
   /** B: true when it moved within this screen. */
   back(): boolean;
-  /** Start: add what is picked. */
-  start(): void;
+  /** Start: add what is picked. False where there is nothing to add, so Start means the menu. */
+  start(): boolean;
   /** Leaving for another screen. */
   leave(): void;
 }
@@ -387,7 +387,9 @@ export function createImportScreen({ ask, redraw, go }: ImportDeps): ImportScree
       return true;
     },
     start() {
-      if (view === "list") void add(picks());
+      if (view !== "list" || picked.size === 0) return false;
+      void add(picks());
+      return true;
     },
     leave() {
       visit++;

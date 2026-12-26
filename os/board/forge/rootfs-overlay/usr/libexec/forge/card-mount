@@ -1,0 +1,20 @@
+#!/bin/sh
+# Mounts a card partition read-only, for the adult's app only: nothing on it can run, hold a
+# device file or gain privileges, and the kid's and the AI service's users can't look inside.
+set -eu
+dev="$1"
+dir=/run/forge-card/sd
+disk="${dev%p[0-9]*}"
+
+# never the disk the system runs from, and one card at a time
+grep -q "^$disk" /proc/mounts && exit 0
+grep -q " $dir " /proc/mounts && exit 0
+
+case "$(udevadm info --query=property --property=ID_FS_TYPE --value --name="$dev")" in
+vfat) type=vfat names=utf8 ;;
+exfat) type=exfat names=iocharset=utf8 ;;
+*) exit 0 ;;
+esac
+exec mount -t "$type" -o \
+	"ro,noexec,nosuid,nodev,uid=$(id -u forge-adult),gid=$(id -g forge-adult),dmask=0077,fmask=0177,$names" \
+	"$dev" "$dir"

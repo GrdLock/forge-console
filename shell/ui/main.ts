@@ -1685,7 +1685,7 @@ startNavigation(
   // Start opens the menu from anywhere in the launcher, and closes it again
   () => {
     if (screen === "play") return;
-    if (screen === "import") return importCtl.start();
+    if (screen === "import" && importCtl.start()) return;
     void go(screen === "menu" ? "home" : "menu");
   },
 );

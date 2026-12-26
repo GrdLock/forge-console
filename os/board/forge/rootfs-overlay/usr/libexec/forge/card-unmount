@@ -1,0 +1,5 @@
+#!/bin/sh
+# Drops the card's mount, if it is this partition's: the card may already be gone, so lazily.
+set -eu
+grep -q "^$1 /run/forge-card/sd " /proc/mounts || exit 0
+exec umount -l /run/forge-card/sd
