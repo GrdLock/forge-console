@@ -317,5 +317,6 @@ describe("importing words (session 20)", () => {
     expect(importSummary([r("added"), r("added"), r("here"), r("failed")])).toBe(
       "Added 2 games · 1 already here · 1 not added",
     );
+    expect(importSummary([r("failed")])).toBe("Nothing added · 1 not added");
   });
 });

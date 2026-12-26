@@ -447,5 +447,6 @@ export function importSummary(results: readonly ImportResult[]): string {
     c.choose && `${c.choose} need a console`,
     c.stopped && "stopped",
   ].filter(Boolean);
-  return [`Added ${games(c.added)}`, ...rest].join(" · ");
+  const head = c.added === 0 && rest.length ? "Nothing added" : `Added ${games(c.added)}`;
+  return [head, ...rest].join(" · ");
 }
