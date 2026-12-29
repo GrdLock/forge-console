@@ -187,6 +187,15 @@ async function main(): Promise<void> {
       maker: process.env.FORGE_FAKE_AI ? fakeMaker() : remoteMaker(channel.send),
       // a kid's session can't reach the ROM folder or the card at all
       ...(role === "adult" ? { imports: imports() } : {}),
+      // updating is the adult's too; the download stays in the adult's own folder
+      ...(role === "adult"
+        ? {
+            updates: {
+              dir: join(dataDir, "updates"),
+              ...(platform.card ? { card: () => platform.card!() } : {}),
+            },
+          }
+        : {}),
       ...(process.env.FORGE_FAKE_AI ? {} : { home: remoteHome(channel.send) }),
       // The adult's games are in a folder the kid's user can't read. The helper hands over the
       // approved ones, one at a time, and nothing else of the adult's.

@@ -38,6 +38,12 @@ mkdir -p "$BUNDLE_DIR"
 cp --reflink=auto -L "$BINARIES_DIR/rootfs.ext4" "$BUNDLE_DIR/rootfs.ext4"
 sed -e "s|@COMPATIBLE@|$COMPATIBLE|" -e "s|@VERSION@|$FORGE_VERSION|" \
 	"$BOARD_DIR/rauc/manifest.raucm.in" >"$BUNDLE_DIR/manifest.raucm"
+# The release notes are part of the signed manifest: the updates screen shows them.
+if [ -n "${FORGE_NOTES:-}" ]; then
+	awk -v notes="$FORGE_NOTES" '{ print } /^version=/ { print "description=" notes }' \
+		"$BUNDLE_DIR/manifest.raucm" >"$BUNDLE_DIR/manifest.new"
+	mv "$BUNDLE_DIR/manifest.new" "$BUNDLE_DIR/manifest.raucm"
+fi
 "$HOST_DIR/bin/rauc" bundle --cert "$FORGE_KEYS/cert.pem" --key "$FORGE_KEYS/key.pem" \
 	"$BUNDLE_DIR" "$BUNDLE"
 rm -rf "$BUNDLE_DIR"

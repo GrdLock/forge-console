@@ -12,6 +12,8 @@ import {
 } from "@forge/shell/guard";
 import { type RomMirrorResult, syncRomMirror } from "./rom-mirror.ts";
 import { type Systemctl, createSessions } from "./sessions.ts";
+import { createRecordControl } from "./update-record.ts";
+import { UPDATE_DIR, bootId, releaseVersion } from "./update-system.ts";
 
 export interface GuardHostOptions {
   /** Root's own folder: the PIN, the mode, the adult's records, the AI keys and their secret. */
@@ -23,6 +25,8 @@ export interface GuardHostOptions {
   readonly kidRomsDir: string;
   readonly systemctl: Systemctl;
   readonly log?: (line: string) => void;
+  /** Root's update folder, the running version and boot (session 21); the image's by default. */
+  readonly updates?: { dir: string; version: () => Promise<string>; boot: () => Promise<string> };
   /** Tests only. */
   readonly pinIterations?: number;
   readonly switchDelayMs?: number;
@@ -50,6 +54,11 @@ export async function createGuardHost(options: GuardHostOptions): Promise<GuardH
     clock: { now: () => Date.now(), localDate: () => localDate() },
     secret: async () => fileSecret(dir),
     pinIterations: options.pinIterations,
+    updates: createRecordControl({
+      ...(options.updates ?? { dir: UPDATE_DIR, version: releaseVersion, boot: bootId }),
+      // root units of their own: the guard has neither the disks nor the rights to install
+      start: (unit) => options.systemctl(["start", "--no-block", unit]),
+    }),
   });
 
   const sessions = createSessions(options.systemctl, {

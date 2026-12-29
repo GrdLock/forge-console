@@ -53,8 +53,17 @@ RELEASE
 # --- updates -----------------------------------------------------------------------------------
 mkdir -p "$TARGET_DIR/etc/rauc"
 sed -e "s|@COMPATIBLE@|$COMPATIBLE|" -e "s|@BOOTLOADER@|$BOOTLOADER|" \
-	-e "s|@BOOTLOADER_OPTIONS@|$BOOTLOADER_OPTIONS|" \
+	-e "s|@BOOTLOADER_OPTIONS@|$BOOTLOADER_OPTIONS|" -e "s|@VERSION@|$FORGE_VERSION|" \
 	"$BOARD_DIR/rauc/system.conf.in" >"$TARGET_DIR/etc/rauc/system.conf"
+# A release image trusts its release certificate and no other: never the development one.
+if [ "$FORGE_VARIANT" = release ]; then
+	case "$(openssl x509 -noout -subject -in "$FORGE_KEYS/cert.pem" 2>/dev/null || true)" in
+	*development*)
+		echo "post-build: a release image must not trust the development certificate" >&2
+		exit 1
+		;;
+	esac
+fi
 install -m 0644 "$FORGE_KEYS/cert.pem" "$TARGET_DIR/etc/rauc/keyring.pem"
 if [ "$BOOTLOADER" = uboot ]; then
 	# Where Linux finds U-Boot's environment: the file U-Boot keeps on the boot partition.

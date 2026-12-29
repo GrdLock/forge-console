@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 # Builds the Forge OS image for one target.
 #
-#   os/scripts/build.sh <aarch64|x86_64> [--version V] [--variant dev|release] [--broken]
+#   os/scripts/build.sh <aarch64|x86_64> [--version V] [--variant dev|release] [--keys DIR]
+#                       [--notes TEXT] [--broken]
 #
 #   --version V   the version in /etc/forge-release and the bundle (default: os/VERSION)
+#   --keys DIR    cert.pem and key.pem to sign with; the image trusts that certificate alone.
+#                 A release build needs it and refuses the development key. A dev build uses
+#                 the development key by default.
+#   --notes TEXT  one line of release notes, signed into the bundle (default: os/NOTES)
 #   --variant     dev (default): root console on the serial port, for the VM tests
 #                 release: no console and no login
 #   --broken      a test build whose shell never starts; its bundle stands in for a bad update
@@ -18,19 +23,32 @@ shift
 version="$(cat "$OS_DIR/VERSION")"
 variant=dev
 broken=0
+keys=""
+notes="$(head -n 1 "$OS_DIR/NOTES" 2>/dev/null || true)"
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--version) version="$2"; shift 2 ;;
 	--variant) variant="$2"; shift 2 ;;
+	--keys) keys="$2"; shift 2 ;;
+	--notes) notes="$2"; shift 2 ;;
 	--broken) broken=1; shift ;;
 	*) die "unknown option '$1'" ;;
 	esac
 done
 case "$variant" in dev | release) ;; *) die "variant must be dev or release" ;; esac
-case "$version" in *[!A-Za-z0-9._-]* | "") die "version may only use letters, digits, '.', '_' and '-'" ;; esac
+# RAUC compares versions to refuse downgrades, so they are plain MAJOR.MINOR.PATCH.
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "version must be MAJOR.MINOR.PATCH"
+notes="$(printf '%s' "$notes" | tr -d '\\\r\n' | cut -c1-600)"
+if [ "$variant" = release ]; then
+	[ -n "$keys" ] || die "a release build needs --keys <folder> with the release certificate and key"
+	[ -f "$keys/cert.pem" ] && [ -f "$keys/key.pem" ] || die "no cert.pem and key.pem in $keys"
+	case "$(openssl x509 -noout -subject -in "$keys/cert.pem")" in
+	*development*) die "a release build refuses the development key" ;;
+	esac
+fi
 
 [ -f "$BUILDROOT_DIR/Makefile" ] || "$OS_DIR/scripts/setup.sh"
-"$OS_DIR/scripts/make-dev-keys.sh"
+[ -n "$keys" ] || "$OS_DIR/scripts/make-dev-keys.sh"
 [ -f "$REPO_DIR/device/dist/app/main.mjs" ] ||
 	die "no built app in device/dist/app: run 'pnpm device:build' on the PC first"
 
@@ -67,7 +85,7 @@ done < <(grep -hE '^BR2_[A-Z0-9_]+=' "${fragments[@]}" |
 	awk -F= '{ last[$1] = $0 } END { for (k in last) print last[k] }')
 [ "$missing" = 0 ] || die "fix os/configs so every setting takes effect"
 
-export FORGE_VERSION="$version" FORGE_VARIANT="$variant" FORGE_BROKEN="$broken" FORGE_KEYS="$KEYS_DIR"
+export FORGE_VERSION="$version" FORGE_VARIANT="$variant" FORGE_BROKEN="$broken" FORGE_KEYS="${keys:-$KEYS_DIR}" FORGE_NOTES="$notes"
 
 # The app is a local folder: have Buildroot take the current copy.
 [ ! -d "$out/build/forge-app-local" ] || br forge-app-dirclean >/dev/null

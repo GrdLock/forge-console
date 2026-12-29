@@ -1,6 +1,6 @@
 # Installing, updating and recovering the device
 
-Written 2026-12-11. A plan, not built yet: how the system gets onto a handheld, how it is updated, wiped and reinstalled, and how a device is brought back when software breaks it. Today only signed A/B updates with rollback exist (see [os-image.md](os-image.md)).
+Written 2026-12-11. A plan, not built yet: how the system gets onto a handheld, how it is updated, wiped and reinstalled, and how a device is brought back when software breaks it. Today signed A/B updates with rollback and the Updates screen exist (see [os-image.md](os-image.md)); recovery and reset don't yet.
 
 ## The layers, and what can break
 
@@ -21,7 +21,7 @@ The point of the layers: every one can be repaired by the one below it, and the 
 
 ## Updates
 
-- **System:** as today. Signed bundles, written to the slot that isn't running, marked good only once the launcher answers, otherwise rolled back. The updates screen (session 21 in [game-quality-plan.md](game-quality-plan.md)) adds download and timing.
+- **System:** built (session 21). Signed bundles from the microSD card or Forge Home, written to the slot that isn't running, started only when an adult presses Restart, marked good only once the launcher answers, otherwise rolled back. An older version is refused; going back on purpose is recovery's job (session 22).
 - **Bootloader:** rare, never automatic, and never by a normal update. Only through recovery or the PC tool, with a warning first.
 
 ## When software goes wrong

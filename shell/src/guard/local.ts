@@ -170,7 +170,7 @@ export async function createLocalGuard(options: LocalGuardOptions): Promise<Guar
     },
     async enterKid(childId) {
       // not while a new system is going in: a kid never sees any of it
-      const phase = (await options.updates?.status())?.phase;
+      const phase = (await options.updates?.status().catch(() => undefined))?.phase;
       if (phase === "installing" || phase === "restarting")
         throw new ShellError("forbidden", "Wait until the update is done.");
       if ((await pin.state()) !== "set")

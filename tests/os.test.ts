@@ -588,6 +588,60 @@ describe.skipIf(process.platform === "win32")("image variants (post-build.sh)", 
   const linkTarget = (file: string): string | null =>
     existsSync(file) || lstatSync(file, { throwIfNoEntry: false }) ? readlinkSync(file) : null;
 
+  /** A throwaway signing certificate, made here and never kept. */
+  function signer(name: string, subject: string): string {
+    const dir = path.join(work, name);
+    mkdirSync(dir, { recursive: true });
+    execFileSync(
+      "sh",
+      [
+        "-c",
+        `MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 2 -subj "$1" -keyout key.pem -out cert.pem 2>/dev/null`,
+        "sh",
+        subject,
+      ],
+      { cwd: dir },
+    );
+    return dir;
+  }
+
+  it("release: trusts its release certificate alone, and nothing the dev key signed", () => {
+    const dev = signer("dev-keys", "/O=Forge/CN=Forge development update signing");
+    const release = signer("release-keys", "/O=Forge/CN=Forge release update signing");
+    expect(() => build("release", { FORGE_KEYS: dev })).toThrow(/development certificate/);
+
+    const target = build("release", { FORGE_KEYS: release });
+    const keyring = path.join(target, "etc", "rauc", "keyring.pem");
+    expect(read(keyring)).toBe(read(release, "cert.pem"));
+    // what the development key signed does not verify against that keyring, as on the device
+    writeFileSync(path.join(dev, "bundle"), "an update");
+    const signed = (keys: string) => () =>
+      execFileSync(
+        "sh",
+        [
+          "-c",
+          'openssl cms -sign -binary -in "$1/bundle" -signer "$2/cert.pem" -inkey "$2/key.pem" -outform DER -out "$1/sig" 2>/dev/null && openssl cms -verify -binary -inform DER -in "$1/sig" -content "$1/bundle" -CAfile "$3" -purpose any -out /dev/null 2>/dev/null',
+          "sh",
+          dev.replaceAll("\\", "/"),
+          keys.replaceAll("\\", "/"),
+          keyring.replaceAll("\\", "/"),
+        ],
+        { stdio: "pipe" },
+      );
+    expect(signed(release)).not.toThrow();
+    expect(signed(dev)).toThrow();
+  });
+
+  it("writes an update but starts it only on Restart, and never an older one", () => {
+    const conf = read(build("dev"), "etc", "rauc", "system.conf");
+    for (const line of [
+      "activate-installed=false",
+      "min-bundle-version=1.2.3",
+      "use-bundle-signing-time=true",
+    ])
+      expect(conf).toContain(`\n${line}\n`);
+  });
+
   it("release: no console, no login", () => {
     const target = build("release");
     for (const unit of ["getty@.service", "serial-getty@.service", "console-getty.service"]) {
@@ -727,5 +781,48 @@ describe("the microSD card (session 20)", () => {
     const fragment = read(board, "linux.fragment");
     for (const option of ["MMC", "MMC_BLOCK", "MMC_SDHCI_PCI", "VFAT_FS", "EXFAT_FS"])
       expect(fragment).toMatch(new RegExp(`^CONFIG_${option}=y`, "m"));
+  });
+});
+
+describe("updating in the image (session 21)", () => {
+  const unit = (name: string) => read(units, name);
+
+  it("installs and restarts from fixed units only the guard starts, with no network", () => {
+    for (const [name, word] of [
+      ["forge-update-install.service", "install"],
+      ["forge-update-restart.service", "restart"],
+    ] as const) {
+      const text = unit(name);
+      expect(unitValues(text, "ExecStart")).toEqual([
+        `/opt/forge/electron/electron /opt/forge/app/update.mjs ${word}`,
+      ]);
+      expect(unitValues(text, "PrivateNetwork")).toEqual(["yes"]);
+      expect(unitValues(text, "NoNewPrivileges")).toEqual(["yes"]);
+      // no user can start it: nothing enables it and no socket or path leads to it
+      expect(text).not.toContain("[Install]");
+      expect(read(board, "post-build.sh")).not.toContain(name);
+    }
+    expect(unitValues(unit("forge-update-install.service"), "ExecStopPost")).toEqual([
+      "/opt/forge/electron/electron /opt/forge/app/update.mjs settle",
+    ]);
+  });
+
+  it("gives RAUC no service anyone could call", () => {
+    const config = read(os, "configs", "forge_common.config");
+    expect(config).not.toMatch(/^BR2_PACKAGE_RAUC_DBUS=y$/m);
+  });
+
+  it("keeps the update folder root's, and out of the kid's sight", () => {
+    const data = read(board, "rootfs-overlay", "usr", "libexec", "forge", "prepare-data");
+    expect(data).toContain("install -d -m 0700 -o root -g root /data/forge/update");
+    expect(unit("forge-shell@kid.service.d/paths.conf")).toContain("-/data/forge/update");
+  });
+
+  it("builds a release only with a release key, and only numbered versions", () => {
+    const script = read(os, "scripts", "build.sh");
+    expect(script).toContain("a release build needs --keys");
+    expect(script).toContain("a release build refuses the development key");
+    expect(script).toContain("version must be MAJOR.MINOR.PATCH");
+    expect(read(os, "VERSION").trim()).toMatch(/^\d+\.\d+\.\d+$/);
   });
 });

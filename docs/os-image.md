@@ -128,21 +128,48 @@ Neither variant ever shows a login prompt on the screen. The VM tests need the d
 
 ## Updates
 
-An update is a RAUC bundle: the new system image with a manifest, signed. The device checks the signature against the certificate in its image before it writes anything, and writes only to the slot that is not running. The running system is never changed.
+An update is a RAUC bundle: the new system image with a manifest (its version and release notes), signed. The device checks the signature against the certificate in its image before it writes anything, and writes only to the slot that is not running. The running system is never changed.
 
-A new system has to prove itself:
+### From the screen to the slot (session 21)
 
-1. After the update the bootloader starts the new slot and counts the try.
+An adult opens **Updates**, and everything happens when they press something. The bundle comes from the microSD card (a `.raucb` in its top folder) or from Forge Home (added on its Send page).
+
+| Step | Who | What |
+| --- | --- | --- |
+| Look and fetch | the adult app; `forge-ai` pipes Forge Home's pieces | Into `/data/forge/adult/store/updates/`, resumable. The kid's user can't open it |
+| Ask | the adult app, to the guard | `update.install` / `update.restart`: adult socket only, no field in either |
+| Install | `forge-update-install.service`, root, started by the guard | Copies the file to `/data/forge/update` (root's), so what is verified is what is installed; `rauc info` checks the signature; wrong `compatible` or a version that isn't newer is refused; `rauc install` |
+| Restart | `forge-update-restart.service`, root | `rauc status mark-active other`, then reboot |
+
+- Installing does **not** make the new slot active (`activate-installed=false`). Only Restart does, so switching off, a flat battery or a crash starts the old system, and the new one starts only when an adult says.
+- **No downgrade**, twice over: the helper wants a newer version, and RAUC itself refuses an older one (`min-bundle-version` is the running version), by hand too. Versions are `MAJOR.MINOR.PATCH`.
+- `use-bundle-signing-time=true`: a console with a wrong clock still takes a good bundle.
+- No listener, D-Bus service (RAUC is built without one), setuid program or new right for any running program: the guard only starts two fixed units, and they have no network.
+- Nothing is looked for, fetched or installed while a game or retro game runs. A download waits under 20% battery, and install and restart need 50%, unless on the charger. Kid mode has no part of it, and the device can't be handed to a kid while an install runs.
+
+### A new system has to prove itself
+
+1. After Restart the bootloader starts the new slot and counts the try.
 2. When the launcher has answered its first request, the app writes its session's ready file (`/run/forge-adult/ready` or `/run/forge-kid/ready`). `forge-mark-good` sees it and tells the bootloader the system is good. Nothing else marks a system good.
-3. If the app does not come up in time or keeps crashing, the device restarts. When the tries are used up the bootloader starts the old slot again, and the failed slot is marked bad. A dev image prints the app's last log lines on the serial port first, so you can see why.
+3. If the app does not come up in time or keeps crashing, the device restarts. When the tries are used up the bootloader starts the old slot again, and the failed slot is marked bad. A dev image prints the app's last log lines on the serial port first, so you can see why. The Updates screen then says the version didn't start.
 
 An app that crashes later, after the system was marked good, is simply started again, in the same mode.
 
 U-Boot (ARM64) gives a new system three tries; GRUB (x86-64) gives it one.
 
-The signing key is made by `os/scripts/make-dev-keys.sh` in `~/forge-os/keys/` and never enters the repo; the image carries only the certificate. It is a development key. A real device gets its own, kept offline (Phase 1).
+### Keys
 
-To install a bundle by hand in a dev image: copy it to `/data`, then `rauc install /data/<file>.raucb` and `reboot`. `rauc status` shows both slots.
+An image trusts one certificate, the one it was built with. The keys never enter the repo.
+
+- **Dev builds** use the development key that `os/scripts/make-dev-keys.sh` makes in `~/forge-os/keys/`.
+- **Release builds** need `--keys <folder>` with a release `cert.pem` and `key.pem`, and refuse the development certificate (`build.sh` and `post-build.sh` both check). So a release console refuses anything the development key signed. There is no switch in the running system.
+- The real release key, kept offline, is Phase 1. Rotating a key is an update whose keyring holds the old and the new certificate.
+
+`build.sh --notes "…"` sets the release notes (default: the line in `os/NOTES`).
+
+To install a bundle by hand in a dev image: copy it to `/data`, then `rauc install /data/<file>.raucb`, `rauc status mark-active other` and `reboot`. `rauc status` shows both slots.
+
+**Open:** an update server. Nothing publishes bundles yet, so the device has no URL setting and no code that asks a server. `UpdateSource` (`shell/src/updates/types.ts`) is where one plugs in; see [plans/session-21.md](plans/session-21.md).
 
 ## The tests
 
@@ -182,7 +209,7 @@ CI does not build images. `tests/os.test.ts` checks what must stay true without 
 - **The real device:** its bootloader build, GPU driver, screen, buttons, sound, and a data partition that grows to fill the storage. Phase 1, on the dev board. RetroArch's sound and the device pad's button codes can't be proved in a VM (it has no sound card and no pad).
 - **N64, Dreamcast and PSP cores** need the real GPU driver: Phase 1.
 - **Talk button and Claude sign-in** are not in the device app yet (they work in the simulator). API-key providers and the home PC work.
-- **Getting updates to the device** (download, a settings screen): later. Today a bundle is installed by hand.
+- **An update server** and the release signing key: see Updates.
 
 ## Before AI-written code runs on the device
 

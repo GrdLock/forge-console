@@ -1,0 +1,28 @@
+# Installs the update an adult's session downloaded (session 21). Only forge-guard starts it, on
+# that session's request, and nothing is passed to it: the helper's paths are fixed. It verifies
+# root's own copy of the file and writes the slot that isn't running; it does not restart.
+[Unit]
+Description=Forge update: verify and install
+RequiresMountsFor=/boot/efi /data
+After=data.mount boot-efi.mount forge-data.service
+
+[Service]
+Type=oneshot
+Environment=ELECTRON_RUN_AS_NODE=1
+ExecStart=/opt/forge/electron/electron /opt/forge/app/update.mjs install
+ExecStopPost=/opt/forge/electron/electron /opt/forge/app/update.mjs settle
+TimeoutStartSec=45min
+
+# Root with the disks, and no way out of the console: no network at all.
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectClock=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+UMask=0077

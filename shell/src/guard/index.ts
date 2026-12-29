@@ -6,3 +6,4 @@ export * from "./protocol.ts";
 export * from "./server.ts";
 export * from "./types.ts";
 export * from "../updates/record.ts";
+export { ShellError } from "../errors.ts";

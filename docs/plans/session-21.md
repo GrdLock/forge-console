@@ -1,6 +1,6 @@
 # Session 21 plan: the updates screen
 
-Written 2026-12-28. **For review; nothing is built yet.** Row 21 of [../game-quality-plan.md](../game-quality-plan.md). This is the one path from the network to a root install, so it adds as little as it can.
+Written 2026-12-28. **Approved the same day with the recommended answers** (section 10). Row 21 of [../game-quality-plan.md](../game-quality-plan.md). This is the one path from the network to a root install, so it adds as little as it can.
 
 ## 1. What exists
 
@@ -40,7 +40,7 @@ No new setuid program, D-Bus policy, socket or listener: the guard's three socke
 - RAUC checks the signature **before anything is written to a slot**. Nothing from a download, a file name or a list is trusted: version and notes are read from the signed manifest (`[update] version`, `description`).
 - **Downgrades are refused twice**: by the helper (must be newer), and by RAUC itself (`min-bundle-version=<running version>` in `system.conf`, which also covers a hand-typed `rauc install`). There is no "allow downgrade" on the device; going back is recovery's job (session 22). Versions are `MAJOR.MINOR.PATCH`; the update test's `0.9.0-update` becomes `0.9.1`.
 - `use-bundle-signing-time=true`: an offline device with a wrong clock must not refuse a good bundle.
-- **Keys.** An image trusts only the certificate it was built with, so a dev image refuses release-signed bundles and the other way round. The keys stay outside the repo. `build.sh` gets `--keys <folder>`; a `release` build refuses the development certificate unless `--dev-key` says so. Rotating a key is an update whose keyring holds old and new. Making the real release key is Phase 1.
+- **Keys.** An image trusts only the certificate it was built with, so a dev image refuses release-signed bundles and the other way round. The keys stay outside the repo. `build.sh` gets `--keys <folder>`; a `release` build needs one and refuses the development certificate. Rotating a key is an update whose keyring holds old and new. Making the real release key is Phase 1.
 
 ## 4. Where updates come from
 
@@ -98,3 +98,12 @@ The result is worked out from a record the helper keeps (from, to, phase) and th
 2. **New slot active only on Restart?** Recommended yes. The other choice (RAUC's default) starts the new system at the next power-on.
 3. **Release builds refuse the development key** unless `--dev-key`? Recommended yes.
 4. **Battery limits** 20% to download, 50% to install: all right?
+
+## 10. Decided
+
+1. **No update server this session.** Forge Home and microSD only. **Open:** the URL source, for when there is somewhere to publish and a release key. `UpdateSource` is the interface it implements.
+2. The new system starts only when an adult presses Restart.
+3. Release images carry only the release certificate. There is no override, at build time or in the running system.
+4. 20% to download, 50% to install or restart, unless on the charger.
+
+The restart itself shows a neutral "Updating" screen to whoever is holding the console.

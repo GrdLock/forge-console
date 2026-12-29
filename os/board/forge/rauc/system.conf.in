@@ -7,9 +7,15 @@ data-directory=/data/rauc
 # Where a bundle is mounted while it installs. The default is on the read-only system.
 mountprefix=/run/rauc
 bundle-formats=verity
+# A new system is written but not started: only an adult's Restart makes its slot the active one.
+activate-installed=false
+# Nothing older than what is running is ever installed, by the screen or by hand.
+min-bundle-version=@VERSION@
 
 [keyring]
 path=/etc/rauc/keyring.pem
+# A console that was off for years, or whose clock is wrong, still takes a good update.
+use-bundle-signing-time=true
 
 [slot.rootfs.0]
 device=/dev/disk/by-partlabel/rootfs_a

@@ -5,6 +5,7 @@
  *   main.mjs               the main process, one file with every Forge module and dependency in it
  *   ai.mjs                 the AI service: its own process, and the only file with provider code
  *   guard.mjs              the OS image's root helper (PIN, mode, adult records, AI keys)
+ *   update.mjs             the OS image's root update helper (install, restart)
  *   guardctl.mjs           a test tool for the image's VM tests; release images leave it out
  *   launcher-preload.cjs   the launcher's bridge to main
  *   game-preload.cjs       the narrow game API
@@ -46,6 +47,7 @@ const programs: { name: string; entry: string; alias?: Record<string, string> }[
   },
   { name: "guard", entry: join(device, "helper", "guard.ts") },
   { name: "guardctl", entry: join(device, "helper", "guardctl.ts") },
+  { name: "update", entry: join(device, "helper", "update.ts") },
 ];
 for (const program of programs) {
   await build({
