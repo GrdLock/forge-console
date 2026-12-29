@@ -31,6 +31,7 @@ import { ShellError } from "../errors.ts";
 import { createPinService, isValidPin } from "../pin.ts";
 import type { ChildCurrent, ChildProfile, Mode } from "../protocol.ts";
 import { createTimeTracker } from "../time-limits.ts";
+import type { UpdateControl } from "../updates/record.ts";
 import { createArtRecords } from "./art.ts";
 import type { Guard } from "./types.ts";
 
@@ -47,6 +48,11 @@ export interface GuardStores {
   readonly system: KeyValueStore;
 }
 
+const noUpdates = async (): Promise<never> => {
+  throw new ShellError("unavailable", "This console can't update itself.");
+};
+const NO_UPDATES: UpdateControl = { status: noUpdates, install: noUpdates, restart: noUpdates };
+
 export interface LocalGuardOptions {
   readonly stores: GuardStores;
   readonly clock: Clock;
@@ -54,6 +60,8 @@ export interface LocalGuardOptions {
   readonly secret: Platform["secret"];
   /** PBKDF2 rounds for the PIN. Tests use a small number. */
   readonly pinIterations?: number | undefined;
+  /** Installing updates and restarting (the OS image, and stand-ins). Without it there are none. */
+  readonly updates?: UpdateControl | undefined;
 }
 
 /** The stores the guard uses when it shares a platform with the shell (PC hosts and tests). */
@@ -161,6 +169,10 @@ export async function createLocalGuard(options: LocalGuardOptions): Promise<Guar
       };
     },
     async enterKid(childId) {
+      // not while a new system is going in: a kid never sees any of it
+      const phase = (await options.updates?.status())?.phase;
+      if (phase === "installing" || phase === "restarting")
+        throw new ShellError("forbidden", "Wait until the update is done.");
       if ((await pin.state()) !== "set")
         throw new ShellError("pin", "Set a PIN first, so only you can leave kid mode.");
       const { list } = await loadChildren(stores.policy);
@@ -305,6 +317,8 @@ export async function createLocalGuard(options: LocalGuardOptions): Promise<Guar
         return t.tracker.pause(t.limit);
       },
     },
+
+    update: options.updates ?? NO_UPDATES,
 
     art: createArtRecords(stores.policy, () => clock.now()),
 

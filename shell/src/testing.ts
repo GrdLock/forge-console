@@ -260,6 +260,7 @@ export interface TestShellOptions {
   createAi?: ShellOptions["createAi"];
   retro?: RomCatalog;
   imports?: ShellOptions["imports"];
+  updates?: ShellOptions["updates"];
   builtinGames?: readonly unknown[];
   builtinCovers?: Record<string, string>;
 }
@@ -284,6 +285,7 @@ export async function testShell(opts: TestShellOptions = {}): Promise<TestShell>
     createAi: opts.createAi ?? (() => ai.service),
     ...(opts.retro ? { retro: opts.retro } : {}),
     ...(opts.imports ? { imports: opts.imports } : {}),
+    ...(opts.updates ? { updates: opts.updates } : {}),
     ...(opts.builtinGames ? { builtinGames: opts.builtinGames } : {}),
     ...(opts.builtinCovers ? { builtinCovers: opts.builtinCovers } : {}),
     pinIterations: 2,
@@ -317,6 +319,7 @@ async function pairedShell(opts: TestShellOptions): Promise<TestShell> {
     clock: platform.clock,
     secret: () => platform.secret(),
     pinIterations: 2,
+    updates: opts.updates?.control,
   });
   let switched = false;
   const server = createGuardServer(helper, {
@@ -374,6 +377,8 @@ async function pairedShell(opts: TestShellOptions): Promise<TestShell> {
       },
       ...(opts.retro ? { retro: opts.retro } : {}),
       ...(opts.imports ? { imports: opts.imports } : {}),
+      // as on the device: only the adult's session is given the updating
+      ...(opts.updates && role === "adult" ? { updates: opts.updates } : {}),
       ...(opts.builtinGames ? { builtinGames: opts.builtinGames } : {}),
       ...(opts.builtinCovers ? { builtinCovers: opts.builtinCovers } : {}),
     });

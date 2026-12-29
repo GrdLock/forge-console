@@ -68,6 +68,9 @@ export const GUARD_ACCESS: Record<GuardRequestType, readonly Role[]> = {
   "art.stamp": ["ai"],
   "art.allow": ["adult"],
   "art.covers": ["adult", "kid"],
+  "update.status": ["adult"],
+  "update.install": ["adult"],
+  "update.restart": ["adult"],
 };
 
 export interface GuardServerHooks {
@@ -301,6 +304,16 @@ export function createGuardServer(guard: Guard, hooks: GuardServerHooks): GuardS
     },
     async "art.covers"(_role, req) {
       return { ok: await guard.art.covers(req.assets as string[]) };
+    },
+
+    "update.status": () => guard.update.status(),
+    async "update.install"() {
+      await guard.update.install();
+      return {};
+    },
+    async "update.restart"() {
+      await guard.update.restart();
+      return {};
     },
 
     "ai.access": () => guard.aiAccess(),

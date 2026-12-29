@@ -618,3 +618,25 @@ describe("forgetting an approval (session 20: an import takes over an id)", () =
     expect(await h.guard.approvals("roms", h.ids[0]!)).toEqual([ID]);
   });
 });
+
+describe("updating through the guard (session 21)", () => {
+  const UPDATE = ["update.status", "update.install", "update.restart"] as const;
+
+  it("is the adult session's alone", async () => {
+    for (const type of UPDATE) expect(GUARD_ACCESS[type], type).toEqual(["adult"]);
+    const h = await filled();
+    for (const type of UPDATE)
+      for (const role of ["kid", "ai"])
+        expect(await h.ask(role, type), `${role} ${type}`).toEqual({
+          ok: false,
+          code: "forbidden",
+          message: "Not allowed.",
+        });
+  });
+
+  it("says a host without it can't update", async () => {
+    const h = await helper();
+    for (const type of UPDATE)
+      expect(await h.ask("adult", type), type).toMatchObject({ ok: false, code: "unavailable" });
+  });
+});

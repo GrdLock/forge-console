@@ -165,6 +165,15 @@ export async function createRemoteGuard(send: GuardSend): Promise<RemoteGuard> {
         await call("home.forget");
       },
     },
+    update: {
+      status: () => call("update.status"),
+      async install() {
+        await call("update.install");
+      },
+      async restart() {
+        await call("update.restart");
+      },
+    },
     aiAccess: () => call("ai.access"),
     // The AI service removes keys from its own error text; this session never had them.
     scrub: async (text) => text,

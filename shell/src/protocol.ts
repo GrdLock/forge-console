@@ -13,6 +13,7 @@ import type {
 } from "./import/types.ts";
 import type { Drawing } from "@forge/game-lib";
 import type { Levels, PresetId } from "./content.ts";
+import type { UpdateView } from "./updates/types.ts";
 
 export type Mode = "adult" | "kid";
 type Empty = Record<never, never>;
@@ -286,6 +287,14 @@ export interface Protocol {
   "import.start": [{ source: ImportSource; picks: ImportPick[] }, ImportStatus];
   "import.status": [Empty, ImportStatus];
   "import.cancel": [Empty, ImportStatus];
+  /** Updating (session 21), adults only. Refused while a game runs, all but `update.state`. */
+  "update.state": [Empty, UpdateView];
+  "update.check": [Empty, UpdateView];
+  "update.download": [{ key: string }, UpdateView];
+  "update.cancel": [Empty, UpdateView];
+  "update.install": [Empty, UpdateView];
+  "update.restart": [Empty, UpdateView];
+  "update.seen": [{ id: string }, UpdateView];
   "retro.list": [Empty, { available: boolean; roms: RomSummary[] }];
   "retro.play": [{ id: string }, { playId: string; title: string }];
   "play.check": [{ playId: string }, { allowed: boolean; time: TimeStatus }];
@@ -482,3 +491,4 @@ export type {
   ImportSources,
   ImportStatus,
 } from "./import/types.ts";
+export type { UpdateSourceId, UpdateView } from "./updates/types.ts";

@@ -29,6 +29,9 @@ import {
 import { screenText } from "@forge/ai-service/safety";
 import { MAX_PIECE_BYTES, parseFileList } from "@forge/home-link";
 import type { ImportDeps, ImportHost, ImportSource, Importer } from "./import/types.ts";
+import { createUpdates } from "./updates/manager.ts";
+import { type HomeOffers, cardSource, homeSource } from "./updates/sources.ts";
+import type { UpdateHost } from "./updates/types.ts";
 import type { KeyValueStore, Platform } from "@forge/platform";
 import { coverage, estimateBuild, madeLocally, roughMinutes } from "@forge/ai-service/estimate";
 import {
@@ -114,6 +117,8 @@ export interface ShellOptions {
   readonly retro?: RomCatalog;
   /** Getting games and ROMs onto the device (session 20); without it there is no importing. */
   readonly imports?: ImportHost;
+  /** Updating the console (session 21): the adult session only. Without it there are no updates. */
+  readonly updates?: UpdateHost;
   /**
    * Builds the package maker for the current accounts (session 14). On a PC it is the AI
    * service's utility process; in the OS image `maker` is given instead, over the mode's socket.
@@ -211,6 +216,13 @@ const ACCESS: Record<RequestType, "both" | "adult"> = {
   "import.start": "adult",
   "import.status": "adult",
   "import.cancel": "adult",
+  "update.state": "adult",
+  "update.check": "adult",
+  "update.download": "adult",
+  "update.cancel": "adult",
+  "update.install": "adult",
+  "update.restart": "adult",
+  "update.seen": "adult",
   "retro.list": "both",
   "retro.play": "both",
   "play.check": "both",
@@ -345,6 +357,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       clock,
       secret: () => platform.secret(),
       pinIterations: options.pinIterations,
+      updates: options.updates?.control,
     }));
   /**
    * The child in force, refreshed at the start of every request (the guard decides it, never a
@@ -509,27 +522,33 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     return { state: "added", title: game.title };
   }
 
+  /** The files the paired home PC offers, over the AI service's pinned channel. */
+  async function homeOffers(): Promise<{ name: string; offers: HomeOffers } | null> {
+    const [link, paired] = [await homeLink().catch(() => null), await guard.home.view()];
+    if (!link || !paired) return null;
+    return {
+      name: paired.name,
+      offers: {
+        async list() {
+          const answer = await link.files("adult");
+          const files = parseFileList({ v: 1, files: answer.files });
+          if (!files) throw new Error("the list from the PC is not right");
+          return files;
+        },
+        piece: (id, offset, length) =>
+          link.piece("adult", id, offset, Math.min(length, MAX_PIECE_BYTES)),
+        done: (id, ok) => link.fileDone("adult", id, ok),
+      },
+    };
+  }
+
   const importDeps: ImportDeps = {
     forgetRom: (id) => guard.forgetApproval("roms", id),
     addGame: addImported,
     adult: () => guard.mode() === "adult",
     async offers() {
-      const [link, paired] = [await homeLink().catch(() => null), await guard.home.view()];
-      if (!link || !paired) return null;
-      return {
-        name: paired.name,
-        offers: {
-          async list() {
-            const answer = await link.files("adult");
-            const files = parseFileList({ v: 1, files: answer.files });
-            if (!files) throw new Error("the list from the PC is not right");
-            return files;
-          },
-          piece: (id, offset, length) =>
-            link.piece("adult", id, offset, Math.min(length, MAX_PIECE_BYTES)),
-          done: (id, ok) => link.fileDone("adult", id, ok),
-        },
-      };
+      const home = await homeOffers();
+      return home ? { name: home.name, offers: home.offers } : null;
     },
   };
   const importer: Importer | undefined = options.imports?.(importDeps);
@@ -561,6 +580,33 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
           "invalid",
           "Some of this game's words aren't right for this child, so it can't be approved.",
         );
+  }
+
+  // ---- updating (session 21) ----
+
+  const updater = options.updates
+    ? createUpdates({
+        dir: options.updates.dir,
+        control: guard.update,
+        sources: [
+          cardSource(async () => options.updates?.card?.()),
+          homeSource(async () => (await homeOffers())?.offers ?? null),
+        ],
+        store: adultStore,
+        playing: () => active !== undefined,
+        battery: () => platform.battery?.(),
+        building: async () =>
+          (await buildsOf(child.id).list("adult")).some((b) => b.state === "running"),
+      })
+    : undefined;
+  const updates = () => {
+    if (!updater) throw new ShellError("unavailable", "This console can't update itself.");
+    return updater;
+  };
+  /** No game starts while the new system is going in. */
+  async function requireNoUpdate(): Promise<void> {
+    if (await updater?.busy())
+      throw new ShellError("unavailable", "Wait until the update is done.");
   }
 
   async function summarise(m: Mode, g: GameInfo): Promise<GameSummary> {
@@ -1013,6 +1059,17 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
   const handlers: Handlers = {
     state: () => state(),
 
+    "update.state": () => updates().view(),
+    "update.check": () => updates().check(),
+    "update.download": (_m, req) => updates().download(text(req, "key", 64)),
+    async "update.cancel"() {
+      await updates().cancel();
+      return updates().view();
+    },
+    "update.install": () => updates().install(),
+    "update.restart": () => updates().restart(),
+    "update.seen": (_m, req) => updates().seen(text(req, "id", 64)),
+
     "import.sources": () => imports().sources(),
     async "import.scan"(_m, req) {
       return { items: [...(await imports().scan(sourceOf(req.source)))] };
@@ -1062,6 +1119,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     async "game.play"(m, req) {
       const { game } = await visibleGame(m, gameId(req));
       const gentle = game.kind === "package" && gentleFor(m, game.bundle);
+      await requireNoUpdate();
       await requireTime(m);
       await stopPlay();
       const playId = randomId();
@@ -1110,6 +1168,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       const rom = await visibleRom(m, text(req, "id", 200));
       if (!rom.playable)
         throw new ShellError("unavailable", "This game can't run on this device yet.");
+      await requireNoUpdate();
       await requireTime(m);
       await stopPlay();
       const playId = randomId();
@@ -1315,6 +1374,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       const id = text(req, "id", 40);
       const { bundle, title } = await builds.preview(m, id);
       const gentle = gentleFor(m, bundle);
+      await requireNoUpdate();
       await requireTime(m);
       await stopPlay();
       const playId = randomId();
@@ -1499,6 +1559,8 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
         throw new ShellError("invalid", "Pick a child.");
       // an import is an adult's: it stops, and leaves no half file, before the kid's turn
       await importer?.cancel();
+      // and so does a download; it carries on when an adult asks again
+      await updater?.cancel();
       await guard.enterKid(id);
       await leaveMode();
       return state();

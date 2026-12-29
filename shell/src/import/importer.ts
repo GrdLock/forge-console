@@ -37,6 +37,7 @@ import {
   sniff,
 } from "./sniff.ts";
 import { extractEntry, readZip, type ZipEntry, ZipError } from "./zip.ts";
+import { isBundleName } from "../updates/sources.ts";
 import type {
   ConsoleChoice,
   ImportDeps,
@@ -297,7 +298,8 @@ export function createImporter(options: ImporterOptions, deps: ImportDeps): Retu
   async function scanCard(): Promise<Found[]> {
     const root = await options.card?.();
     if (!root) throw new ShellError("unavailable", "There's no card in the device.");
-    const files = await walk(root);
+    // updates are the Updates screen's, not games
+    const files = (await walk(root)).filter((f) => !isBundleName(f.name));
     const byRel = new Map(files.map((f) => [f.rel.toLowerCase(), f]));
     const out: Found[] = [];
     const taken = new Set<string>();
@@ -353,7 +355,8 @@ export function createImporter(options: ImporterOptions, deps: ImportDeps): Retu
       );
     }
     offering = home.offers;
-    return list.slice(0, SCAN_LIMITS.items).map((offer) => ({
+    const games = list.filter((o) => !isBundleName(o.name));
+    return games.slice(0, SCAN_LIMITS.items).map((offer) => ({
       offer,
       item: {
         key: offer.id,

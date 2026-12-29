@@ -18,6 +18,7 @@ import type {
   Settings,
   TimeStatus,
 } from "../protocol.ts";
+import type { UpdateStatus } from "../updates/record.ts";
 import type { ArtStamp } from "./art.ts";
 import type { AiAccess, GuardState } from "./types.ts";
 import type { PairingView } from "@forge/home-link";
@@ -95,6 +96,13 @@ export interface GuardProtocol {
   "home.forget": [Empty, Empty];
   /** A new or moved pairing. Only the AI service's socket, only while armed in adult mode. */
   "home.save": [{ pairing: unknown }, Empty];
+  /**
+   * Updating (session 21). Adults only, and none of them takes a field: what is installed is the
+   * one file the adult's session downloaded, verified by root.
+   */
+  "update.status": [Empty, UpdateStatus];
+  "update.install": [Empty, Empty];
+  "update.restart": [Empty, Empty];
   /** Providers and keys. Only the AI service's socket gets an answer. */
   "ai.access": [Empty, AiAccess];
 }

@@ -233,6 +233,10 @@ Everything is written to `<roms>/.staging` first, checked, and only then renamed
 
 From the home PC the handheld still only calls. The adult app has the files and no network; the AI service has the network and no files, so it is only a pipe: `home.files` (the list), `home.piece` (at most 1 MiB, one at a time in memory) and `home.fileDone`, adult socket only, over the pinned channel of `home-link/` (`/v1/files`). The shell writes the file, resumes a half one and throws away one whose SHA-256 isn't the offered one. Forge Home offers only regular files the owner added on its Send page, checked again each time they are listed or read, and the handheld names a file by id, never by path.
 
+## Updating (session 21)
+
+The one path from the network to a root install, so it adds no listener, bus name, setuid program or new right. The shell's `updates/` does the adult's side: it looks only when asked, reads a bundle a piece at a time from a source (the microSD card or Forge Home; `UpdateSource` is the interface an update server would implement), and writes it into the adult's own folder. It asks the guard three things, `update.status`, `update.install` and `update.restart`, which are the adult socket's alone and take no field. The guard starts fixed root units that verify and install (`device/src/update-install.ts`) and restart. Nothing of it runs while a game or retro game does, a low battery holds it back, and kid mode has none of it. See [plans/session-21.md](plans/session-21.md) and [os-image.md](os-image.md).
+
 ## Security
 
 - **Keys** are stored encrypted at rest: in the shell's store on a PC, in the guard's root-only folder on the device. They are handed to the AI service with each request and to nothing else: never to the launcher, a game or a kid session. In development they come from `.env`, which is gitignored. Keys are never logged, printed or sent anywhere but their own provider (CLAUDE.md rule 4).

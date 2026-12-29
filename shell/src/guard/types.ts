@@ -25,6 +25,7 @@ import type {
   TimeStatus,
 } from "../protocol.ts";
 
+import type { UpdateControl } from "../updates/record.ts";
 import type { ArtStamp } from "./art.ts";
 import type { Pairing, PairingView } from "@forge/home-link";
 
@@ -145,6 +146,9 @@ export interface Guard {
     /** Whether a kid-made game may carry exactly these files. */
     covers(assets: readonly string[]): Promise<boolean>;
   };
+
+  /** The root side of updating (session 21). */
+  readonly update: UpdateControl;
 
   readonly accounts: {
     view(): Promise<AccountsView>;
