@@ -107,3 +107,15 @@ The result is worked out from a record the helper keeps (from, to, phase) and th
 4. 20% to download, 50% to install or restart, unless on the charger.
 
 The restart itself shows a neutral "Updating" screen to whoever is holding the console.
+
+## 11. Built
+
+Built 2026-12-28. `pnpm os:test x86_64 update` drives the screen by keyboard from a card and a stand-in Forge Home; boot and wall still pass. aarch64 was not run.
+
+Differences from the plan:
+
+- The shell code is `shell/src/updates/` behind an `UpdateHost`; the root helper's logic is `device/src/update-install.ts`.
+- The "Updating" screen shows only for the moment before the console reboots; the PC hosts' stand-in holds it long enough to look at.
+- A console that has a PIN and has never switched modes starts in kid mode (session 9b's rule), so after Restart the result waits until an adult switches back.
+
+Not proved in the VM, covered by unit tests only: the refusals while a game runs, the battery limits, a broken-off download, a wrong `compatible`, a link in place of the bundle and no room.
