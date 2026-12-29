@@ -97,8 +97,23 @@ if compgen -G "$out/build/linux-[0-9]*" >/dev/null &&
 	br linux-reconfigure >/dev/null
 fi
 
+# Nor do new GRUB modules or a changed U-Boot fragment rebuild a bootloader that is already
+# built (session 22 added squashfs and search to both): start it over when they change.
+if [ "$target" = x86_64 ]; then
+	loader=grub2
+	loader_sum="$(grep -E '^BR2_TARGET_GRUB2' "$out/forge.config" | sha256sum)"
+else
+	loader=uboot
+	loader_sum="$( (grep -E '^BR2_TARGET_UBOOT' "$out/forge.config"; cat "$SRC_DIR"/os/board/forge/uboot*.fragment) | sha256sum)"
+fi
+if compgen -G "$out/build/$loader-[0-9]*" >/dev/null &&
+	[ "$(cat "$out/forge-loader.sum" 2>/dev/null)" != "$loader_sum" ]; then
+	br "$loader-dirclean" >/dev/null
+fi
+
 label="$variant"
 [ "$broken" = 0 ] || label="$variant, broken on purpose"
 echo "Building Forge $version ($label) for $target in $out"
 br
 echo "$kernel_sum" >"$out/forge-kernel.sum"
+echo "$loader_sum" >"$out/forge-loader.sum"
