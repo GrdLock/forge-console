@@ -848,6 +848,15 @@ describe("updating in the image (session 21)", () => {
 });
 
 describe("recovery and factory reset (session 22)", () => {
+  it("never waits for Electron's ready at the top of an app file main.mjs imports", () => {
+    // main.mjs awaits the import, and Electron fires ready only once main.mjs has loaded
+    for (const file of ["main.ts", "recovery-main.ts"]) {
+      const text = read("device", "electron", file);
+      expect(text, file).not.toMatch(/^await app\.whenReady\(\)/m);
+      expect(text, file).toMatch(/^void main\(\)/m);
+    }
+  });
+
   const unit = (name: string) => read(units, name);
   const genimage = (target: string) => read(board, `genimage-${target}.cfg`);
 

@@ -39,61 +39,70 @@ if (!isWindowed(process.env))
   app.commandLine.appendSwitch("force-device-scale-factor", DEVICE_SCALE_FACTOR);
 Menu.setApplicationMenu(null);
 
-await app.whenReady();
-const helper = connectChannel(socket);
+// Not awaited at the top: Electron fires "ready" only once main.mjs has finished loading, and
+// main.mjs is waiting on this file, so a top-level await here would never return.
+async function main(): Promise<void> {
+  await app.whenReady();
+  const helper = connectChannel(socket);
 
-protocol.handle(SCHEME, async (req) => {
-  const url = new URL(req.url);
-  if (url.host !== "recovery") return new Response("Forbidden", { status: 403 });
-  let path: string;
-  try {
-    path = decodeURIComponent(url.pathname).replace(/^\/+/, "");
-  } catch {
-    return new Response("Forbidden", { status: 403 });
-  }
-  const file = insideDir(pageDir, path || "index.html");
-  if (!file) return new Response("Forbidden", { status: 403 });
-  try {
-    return new Response(await readFile(file), { headers: { "content-type": contentType(file) } });
-  } catch {
-    return new Response("Not found", { status: 404 });
-  }
+  protocol.handle(SCHEME, async (req) => {
+    const url = new URL(req.url);
+    if (url.host !== "recovery") return new Response("Forbidden", { status: 403 });
+    let path: string;
+    try {
+      path = decodeURIComponent(url.pathname).replace(/^\/+/, "");
+    } catch {
+      return new Response("Forbidden", { status: 403 });
+    }
+    const file = insideDir(pageDir, path || "index.html");
+    if (!file) return new Response("Forbidden", { status: 403 });
+    try {
+      return new Response(await readFile(file), { headers: { "content-type": contentType(file) } });
+    } catch {
+      return new Response("Not found", { status: 404 });
+    }
+  });
+  session.defaultSession.setPermissionRequestHandler((_wc, _p, cb) => cb(false));
+  session.defaultSession.setPermissionCheckHandler(() => false);
+
+  const win = new BrowserWindow({
+    ...deviceWindowOptions(isWindowed(process.env)),
+    title: "Forge recovery",
+    webPreferences: {
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      webviewTag: false,
+      spellcheck: false,
+      preload: join(appDir, "recovery-preload.cjs"),
+    },
+  });
+  const page = win.webContents;
+  page.setWindowOpenHandler(() => ({ action: "deny" }));
+  page.on("will-navigate", (e, url) => url.startsWith(URL_) || e.preventDefault());
+  page.on("render-process-gone", () => void win.loadURL(URL_));
+  win.on("closed", () => app.quit());
+
+  ipcMain.handle("forge-recovery:ask", async (e, request: unknown) => {
+    if (e.sender !== page) return { ok: false, code: "forbidden", message: "Not allowed." };
+    const type =
+      typeof request === "object" && request !== null && !Array.isArray(request)
+        ? (request as { type?: unknown }).type
+        : undefined;
+    if (typeof type !== "string" || !ALLOWED.has(type))
+      return { ok: false, code: "forbidden", message: "Not allowed." };
+    try {
+      return await helper.send(request);
+    } catch {
+      // the helper restarts on its own; the page asks again
+      return { ok: false, code: "unavailable", message: "Recovery is starting. Try again." };
+    }
+  });
+
+  void win.loadURL(URL_);
+}
+
+void main().catch((error: unknown) => {
+  console.error("forge-recovery-screen:", error instanceof Error ? error.message : error);
+  app.exit(1);
 });
-session.defaultSession.setPermissionRequestHandler((_wc, _p, cb) => cb(false));
-session.defaultSession.setPermissionCheckHandler(() => false);
-
-const win = new BrowserWindow({
-  ...deviceWindowOptions(isWindowed(process.env)),
-  title: "Forge recovery",
-  webPreferences: {
-    sandbox: true,
-    contextIsolation: true,
-    nodeIntegration: false,
-    webviewTag: false,
-    spellcheck: false,
-    preload: join(appDir, "recovery-preload.cjs"),
-  },
-});
-const page = win.webContents;
-page.setWindowOpenHandler(() => ({ action: "deny" }));
-page.on("will-navigate", (e, url) => url.startsWith(URL_) || e.preventDefault());
-page.on("render-process-gone", () => void win.loadURL(URL_));
-win.on("closed", () => app.quit());
-
-ipcMain.handle("forge-recovery:ask", async (e, request: unknown) => {
-  if (e.sender !== page) return { ok: false, code: "forbidden", message: "Not allowed." };
-  const type =
-    typeof request === "object" && request !== null && !Array.isArray(request)
-      ? (request as { type?: unknown }).type
-      : undefined;
-  if (typeof type !== "string" || !ALLOWED.has(type))
-    return { ok: false, code: "forbidden", message: "Not allowed." };
-  try {
-    return await helper.send(request);
-  } catch {
-    // the helper restarts on its own; the page asks again
-    return { ok: false, code: "unavailable", message: "Recovery is starting. Try again." };
-  }
-});
-
-void win.loadURL(URL_);
