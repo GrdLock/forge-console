@@ -79,6 +79,10 @@ const shell = await createShell({
     card: async () => process.env.FORGE_CARD || undefined,
     control: standInUpdates({ dir: updatesDir, installMs: 4000 }),
   },
+  // Factory reset (session 22): a stand-in that erases nothing, so the screen can be tried here.
+  reset: {
+    request: async () => console.log("factory reset asked (a stand-in here: nothing is erased)"),
+  },
   platform,
   builtinGames,
   builtinCovers: readBuiltinCovers(join(shellDir, "..", "assets", "covers")),

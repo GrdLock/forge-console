@@ -29,6 +29,7 @@ import { createChildren } from "./children.ts";
 import { homePcScreen } from "./homepc.ts";
 import { createImportScreen } from "./import.ts";
 import { createUpdatesScreen } from "./updates.ts";
+import { recoveryCodeSection, resetScreen } from "./reset.ts";
 import { createHome } from "./home.ts";
 import { createMaking } from "./making.ts";
 import { type Making, createMake } from "./create.ts";
@@ -71,6 +72,7 @@ type Screen =
   | "homepc"
   | "import"
   | "updates"
+  | "reset"
   | "activity"
   | "drawings"
   | "draw"
@@ -152,6 +154,7 @@ const TITLES: Record<Screen, string> = {
   homepc: "Home PC",
   import: "Add games",
   updates: "Updates",
+  reset: "Factory reset",
   activity: "Activity",
   drawings: "My drawings",
   draw: "Draw your hero",
@@ -191,6 +194,7 @@ function back(): void {
     homepc: "settings",
     import: "menu",
     updates: "menu",
+    reset: "settings",
     activity: viewChild ? "child" : "menu",
   };
   if (screen !== "home") void go(up[screen] ?? "home");
@@ -299,6 +303,8 @@ function build(): Promise<HTMLElement> | HTMLElement {
       return importCtl.screen();
     case "updates":
       return updatesCtl.screen();
+    case "reset":
+      return resetScreen(resetDeps());
     case "activity":
       return activity();
     case "drawings":
@@ -1313,7 +1319,8 @@ async function settings(): Promise<HTMLElement> {
             ...(state.pinSet ? { oldPin: oldPin.value } : {}),
           });
           if (out) {
-            toast("PIN saved.", true);
+            const first = !state.pinSet;
+            toast(first ? "PIN saved. Now make a recovery code below." : "PIN saved.", true);
             await go("settings");
           }
         },
@@ -1322,9 +1329,12 @@ async function settings(): Promise<HTMLElement> {
     ),
     h("h3", {}, "Approved lists"),
     h("button", { onclick: () => void go("approvals") }, "Games, emulator games and Android apps"),
+    ...(await recoveryCodeSection(resetDeps())),
   );
   return root;
 }
+
+const resetDeps = () => ({ ask, pinSet: state.pinSet, toast, go: (s: Screen) => go(s) });
 
 const IMPORTED_NOTE =
   "Added from a card or your PC. Its ratings and pictures weren't checked by Forge. Play it first.";
