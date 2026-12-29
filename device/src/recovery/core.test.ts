@@ -27,6 +27,8 @@ interface FakeOptions {
   readonly env?: Record<string, string>;
   readonly manifest?: { compatible: string; version: string } | "unsigned";
   readonly mkfsFails?: boolean;
+  /** fsck waits for this, as a slow repair does. */
+  readonly fsckGate?: Promise<void>;
 }
 
 function fake(platform: MemoryPlatform, o: FakeOptions = {}) {
@@ -42,7 +44,11 @@ function fake(platform: MemoryPlatform, o: FakeOptions = {}) {
   const data: DataPartition = {
     exists: async () => o.exists ?? true,
     mounted: async () => mounted,
-    fsck: async (how) => (calls.push(`fsck ${how}`), 1),
+    fsck: async (how) => {
+      calls.push(`fsck ${how}`);
+      await o.fsckGate;
+      return 1;
+    },
     mount: async () => {
       calls.push("mount");
       mounted = mounts.length > 1 ? mounts.shift()! : (mounts[0] ?? true);
@@ -248,6 +254,38 @@ describe("what recovery asks for", () => {
     ok(await f.ask("log"));
     refused(await f.ask("reset"));
     ok(await f.ask("reset", { held: true }));
+  });
+
+  it("answers nothing while the data partition is still being checked", async () => {
+    // a broken superblock: the first mount fails, and the repair (fsck -y) takes a while
+    const platform = memoryPlatform(new Uint8Array(32).fill(5));
+    const guard = await createLocalGuard({
+      stores: guardStoresOf(platform),
+      clock: platform.clock,
+      secret: () => platform.secret(),
+      pinIterations: 2,
+    });
+    await guard.setPin(PIN);
+    let repaired!: () => void;
+    const f = fake(platform, {
+      mounts: [false, true],
+      fsckGate: new Promise((r) => (repaired = r)),
+    });
+    const starting = f.recovery.start();
+    // asked while fsck runs: neither a held reset nor the state is answered yet...
+    const reset = f.ask("reset", { held: true });
+    const view = f.state();
+    let answered = false;
+    void reset.then(() => (answered = true));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(answered).toBe(false);
+    repaired();
+    await starting;
+    // ...and once it mounts, the PIN applies: the held reset is refused and nothing is erased
+    refused(await reset);
+    expect((await view).data).toBe("ok");
+    expect(f.calls).not.toContain("mkfs");
+    expect(f.calls).not.toContain("discard");
   });
 
   it("refuses anything it doesn't know", async () => {

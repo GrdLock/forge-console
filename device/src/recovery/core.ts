@@ -145,6 +145,10 @@ export async function prepareData(data: DataPartition): Promise<DataState> {
 export function createRecovery(sys: RecoverySystem): Recovery {
   const log = sys.log ?? (() => undefined);
   let data: DataState = "damaged";
+  // No request is answered before the data partition was checked: until then "damaged" is only
+  // a placeholder, and a held reset would be let through while fsck is still running.
+  let checked!: () => void;
+  const ready = new Promise<void>((resolve) => (checked = resolve));
   let job: JobView | undefined;
   let running: Promise<void> = Promise.resolve();
 
@@ -347,7 +351,11 @@ export function createRecovery(sys: RecoverySystem): Recovery {
 
   return {
     async start() {
-      data = await prepareData(sys.data);
+      try {
+        data = await prepareData(sys.data);
+      } finally {
+        checked();
+      }
       log(`data partition: ${data}`);
       // a reset an adult asked for (with the PIN) waits in the bootloader's environment
       if ((await sys.env.get(RESET_REQUEST)) === "reset") {
@@ -359,6 +367,7 @@ export function createRecovery(sys: RecoverySystem): Recovery {
       }
     },
     async handle(request) {
+      await ready;
       try {
         if (typeof request !== "object" || request === null || Array.isArray(request))
           throw new ShellError("invalid", "Not a valid request.");
