@@ -2,17 +2,22 @@
  * `pnpm device:build`: builds the device app into device/dist/app/, the folder the OS image
  * installs as /opt/forge/app and Electron runs as it is.
  *
- *   main.mjs               the main process, one file with every Forge module and dependency in it
+ *   main.mjs               what Electron runs: starts the launcher, or the recovery screen in recovery
+ *   launcher-main.mjs      the main process, one file with every Forge module and dependency in it
+ *   recovery-screen.mjs    the recovery screen's main process (session 22)
  *   ai.mjs                 the AI service: its own process, and the only file with provider code
  *   guard.mjs              the OS image's root helper (PIN, mode, adult records, AI keys)
  *   update.mjs             the OS image's root update helper (install, restart)
+ *   recovery.mjs           the recovery system's root helper (erase, reinstall, the PIN's lock)
  *   guardctl.mjs           a test tool for the image's VM tests; release images leave it out
  *   launcher-preload.cjs   the launcher's bridge to main
+ *   recovery-preload.cjs   the recovery screen's bridge to its main
  *   game-preload.cjs       the narrow game API
  *   game-test-preload.cjs  the bot's test hook for a game page (left out by --release)
  *   game-shots-preload.cjs the look check's hidden picture window
  *   games/                 the built-in game packages (checked bundles)
  *   launcher/              the launcher page (shell/ui)
+ *   recovery/              the recovery screen's page (device/recovery)
  *   game/                  the game page: index.html and assets/ (adapter, game kit, Havok)
  *   library/               the built-in models, sounds and music
  *   icon.png               the window icon (the logo's mark)
@@ -38,7 +43,9 @@ mkdirSync(out, { recursive: true });
 // Programs that run on Node: each one file, so the image needs no node_modules. `main` runs in
 // Electron; the helpers are run by the same Electron binary as plain Node (ELECTRON_RUN_AS_NODE).
 const programs: { name: string; entry: string; alias?: Record<string, string> }[] = [
-  { name: "main", entry: join(device, "electron", "main.ts") },
+  { name: "main", entry: join(device, "electron", "entry.ts") },
+  { name: "launcher-main", entry: join(device, "electron", "main.ts") },
+  { name: "recovery-screen", entry: join(device, "electron", "recovery-main.ts") },
   {
     name: "ai",
     entry: join(device, "helper", "ai.ts"),
@@ -48,6 +55,7 @@ const programs: { name: string; entry: string; alias?: Record<string, string> }[
   { name: "guard", entry: join(device, "helper", "guard.ts") },
   { name: "guardctl", entry: join(device, "helper", "guardctl.ts") },
   { name: "update", entry: join(device, "helper", "update.ts") },
+  { name: "recovery", entry: join(device, "helper", "recovery.ts") },
 ];
 for (const program of programs) {
   await build({
@@ -81,6 +89,7 @@ await build({
     lib: {
       entry: {
         "launcher-preload": join(device, "electron", "launcher-preload.ts"),
+        "recovery-preload": join(device, "electron", "recovery-preload.ts"),
         "game-preload": join(device, "electron", "game-preload.ts"),
         "game-shots-preload": join(device, "electron", "game-shots-preload.ts"),
         ...(release
@@ -100,6 +109,14 @@ await build({
   root: join(root, "shell", "ui"),
   base: "./",
   build: { outDir: join(out, "launcher"), emptyOutDir: true },
+});
+
+// Recovery screen's page (session 22), on forge-app://recovery/. Its stand-in helper is dev only.
+await build({
+  ...common,
+  root: join(device, "recovery"),
+  base: "./",
+  build: { outDir: join(out, "recovery"), emptyOutDir: true },
 });
 
 // Game page. Its script is named from the repo root (the simulator's dev server needs that), so
