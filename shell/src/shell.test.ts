@@ -54,8 +54,11 @@ describe("kid mode is default-deny", () => {
   });
 
   it("covers every request type exactly once", () => {
-    expect(KID_ALLOWED.size + ADULT_ONLY.length).toBe(68);
+    expect(KID_ALLOWED.size + ADULT_ONLY.length).toBe(71);
     for (const t of ADULT_ONLY) expect(KID_ALLOWED.has(t)).toBe(false);
+    // session 22: the factory reset and the recovery code are the adult's alone
+    for (const t of ["reset.factory", "recovery.code.make", "recovery.code.state"])
+      expect(ADULT_ONLY).toContain(t);
   });
 
   it("lets a kid make package games but not approve them (session 14)", () => {
