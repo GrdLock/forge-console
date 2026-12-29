@@ -237,6 +237,10 @@ From the home PC the handheld still only calls. The adult app has the files and 
 
 The one path from the network to a root install, so it adds no listener, bus name, setuid program or new right. The shell's `updates/` does the adult's side: it looks only when asked, reads a bundle a piece at a time from a source (the microSD card or Forge Home; `UpdateSource` is the interface an update server would implement), and writes it into the adult's own folder. It asks the guard three things, `update.status`, `update.install` and `update.restart`, which are the adult socket's alone and take no field. The guard starts fixed root units that verify and install (`device/src/update-install.ts`) and restart. Nothing of it runs while a game or retro game does, a low battery holds it back, and kid mode has none of it. See [plans/session-21.md](plans/session-21.md) and [os-image.md](os-image.md).
 
+## Recovery (session 22)
+
+Recovery is the factory system started with its own systemd target, so nothing of the normal system runs: no guard, AI service, app session or network. `main.mjs` (`device/electron/entry.ts`) starts the recovery screen (`recovery-main.ts`, the page in `device/recovery/`) instead of the launcher when `FORGE_RECOVERY_SOCKET` is set; the screen is its own user and only asks. The root helper (`device/helper/recovery.ts` on `device/src/recovery/`: `core.ts` decides, `system.ts` binds RAUC, the bootloader's environment, the data partition and the card) answers on that user's one socket, checks the PIN and the recovery code with the guard's own records (`@forge/shell/guard`), and never changes the mode, the settings, the children or the approved lists. A factory reset from the launcher is `reset.factory` (adult socket only): the guard checks the PIN and starts a fixed unit that leaves the request for recovery. See [os-image.md](os-image.md#recovery-and-factory-reset-session-22).
+
 ## Security
 
 - **Keys** are stored encrypted at rest: in the shell's store on a PC, in the guard's root-only folder on the device. They are handed to the AI service with each request and to nothing else: never to the launcher, a game or a kid session. In development they come from `.env`, which is gitignored. Keys are never logged, printed or sent anywhere but their own provider (CLAUDE.md rule 4).
@@ -245,6 +249,7 @@ The one path from the network to a root install, so it adds no listener, bus nam
 - **The app itself has no network on the device.** Only the AI service does. RetroArch has none either: it is built without networking code and runs in a sandbox with an empty network namespace.
 - **Screening happens on the device first.** Speech becomes text on the device, and the safety filter runs before any request leaves it.
 - **The launcher** has no direct network or file access either; everything goes through typed messages to shell main.
+- **Recovery and reset** need the adult PIN or the recovery code (a hash in the guard, its own lock), except for a data partition nothing can read; the wipe reads back as zeros (session 22).
 - **Updates** come only from signed A/B bundles; a system that doesn't bring the launcher up is rolled back (session 9, done: see [os-image.md](os-image.md)). The boot chain itself is not verified yet (Phase 1).
 
 ## Folder layout inside a package

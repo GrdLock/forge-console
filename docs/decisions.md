@@ -148,6 +148,12 @@ Newest first. When a decision changes, add a new entry rather than editing the o
 | 2026-12-28 | **Root verifies and installs from its own copy**; the guard only starts two fixed units | What is checked is what is installed; no setuid program, listener or D-Bus service, and no file name, path or version is taken from the app |
 | 2026-12-28 | A new system starts **only when an adult presses Restart**; older versions are refused | Installing never changes what boots; going back is recovery's job |
 | 2026-12-28 | **Release images carry only the release certificate** | No switch in a release console accepts the development key |
+| 2026-12-29 | **Recovery is the factory system as a squashfs** on its own partition, started with its own systemd target (session 22) | No second kernel or app to keep; RAUC never writes it; U-Boot and GRUB both read squashfs |
+| 2026-12-29 | Forgotten PIN: a **recovery code** (16 digits, shown once, a hash in the guard), or a reflash from a PC | The code sets a new PIN or erases; it is never logged or shown to a kid, and has its own lock |
+| 2026-12-29 | **Reset without the PIN only when /data won't mount** even after fsck, and only after holding A | Nothing there to protect or check; a repair that mounts is a normal mount and the PIN applies |
+| 2026-12-29 | **The wipe happens in recovery**; the launcher only leaves the request | A power cut carries on at the next start. Discard, read back as zeros, or zeros over the whole partition |
+| 2026-12-29 | Recovery buttons **Select + L + R**; reinstall **down to the factory version** with the PIN; backup to microSD later | The VMs stand in for the buttons with a FORGEKEYS disk |
+| 2026-12-29 | **Recovery changes only what was chosen** | Try again, reinstall and restart leave the mode, settings, children and lists alone; a new PIN changes only the PIN |
 | 2026-12-28 | 20% battery to download, 50% to install or restart, unless on the charger | |
 | 2026-12-25 | Games and ROMs come onto the device from a **microSD card** or from **Forge Home over Wi-Fi**, adults only (session 20) | ROMs, `.forge.json` bundles and zips of them; files are known by content, not name; PC Engine and headerless files need the adult to confirm the console |
 | 2026-12-25 | The card is **FAT32 or exFAT only**, mounted read-only by systemd | No Forge code runs as root for it, and the guard gains no power |

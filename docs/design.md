@@ -112,6 +112,10 @@ Simple games come first; the path to advanced games (part registry, a richer eng
 
 An adult opens **Updates** and presses each step: check, get it, install, restart. Updates come from the microSD card or from Forge Home. Only a signed, newer version is installed, the new system starts only on Restart, and one that doesn't come up is rolled back and the screen says so. Nothing is checked, fetched or shown while a game runs, and kid mode has no part of it. See [os-image.md](os-image.md#updates).
 
+### Recovery and factory reset
+
+When neither system starts, or Select, L and R are held while switching on, the device starts recovery: the factory system on its own read-only partition. It can try again, reinstall a signed system from the microSD card (back to the factory version at most), set a new PIN with the recovery code, show the last failed start's log, or erase everything. A factory reset (from Settings or recovery) needs the adult PIN or the recovery code, and erases so that nothing can be read back. Only a data partition that can't be read at all is erased without them, after A is held. Recovery changes nothing else, so a console in kid mode comes back in kid mode. See [os-image.md](os-image.md#recovery-and-factory-reset-session-22) and [install-and-recovery.md](install-and-recovery.md).
+
 ### Adult and kid modes
 
 Each mode is its own profile with its own games and settings. Leaving kid mode always needs the adult PIN.

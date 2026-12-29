@@ -53,6 +53,7 @@ Kid mode in the same VM, during the wall test: the app is running as the kid's L
 | `boot` (FAT, 64 MB) | The bootloader's files and its saved state: which slot to start and how many tries are left | The only place boot state lives |
 | `rootfs_a` (ext4) | System slot A, with its own kernel in `/boot` | Mounted read-only |
 | `rootfs_b` (ext4) | System slot B | An update is written to the slot that is not running |
+| `recovery` (squashfs, 512 MB) | Recovery: the factory system again, compressed and read-only (session 22) | No update writes it; RAUC doesn't know it as a slot |
 | `data` (ext4) | `/data`: Forge's data (`/data/forge`, one folder per user, see below) and the updater's records (`/data/rauc`) | Survives updates |
 
 ### Who runs what
@@ -171,6 +172,35 @@ To install a bundle by hand in a dev image: copy it to `/data`, then `rauc insta
 
 **Open:** an update server. Nothing publishes bundles yet, so the device has no URL setting and no code that asks a server. `UpdateSource` (`shell/src/updates/types.ts`) is where one plugs in; see [plans/session-21.md](plans/session-21.md).
 
+## Recovery and factory reset (session 22)
+
+Recovery is the factory system a second time, on its own read-only partition, started with `systemd.unit=forge-recovery.target` and `forge.recovery=<why>`. None of the normal system runs there: no guard, AI service, app session or network (every normal unit has `ConditionKernelCommandLine=!forge.recovery`).
+
+**When it starts.** The boot script (`boot.cmd` on U-Boot, `grub.cfg` on GRUB) starts it instead of a slot when:
+
+1. `FORGE_RECOVERY=reset` is in the bootloader's environment: an adult asked for a factory reset in Settings;
+2. Select, L and R are held at power-on. The VMs stand in for the buttons with a small disk labelled `FORGEKEYS` that holds the file `forge-held-select-l-r`; the device's U-Boot reads the real buttons (Phase 1);
+3. no slot has a try left.
+
+Starting recovery takes no slot's try. If recovery itself won't load, both slots get their tries back, so the device never ends in a loop. Recovery runs RAUC with `rauc.external`, so both slots count as not running and either can be written.
+
+**Who does what.**
+
+| Part | Runs as | What |
+| --- | --- | --- |
+| `forge-recovery-helper.service` (`recovery.mjs`, `device/src/recovery/`) | root, no IP sockets | Mounts `/data` (fsck first), checks the PIN or the recovery code with the guard's own records and lock, reinstalls, erases, gives the slots their tries back |
+| `forge-recovery-screen.service` (`recovery-screen.mjs`, `device/recovery/`) | `forge-recovery` (uid 1003) under `cage` | Shows and asks, over `/run/forge-recovery/ui.sock` (that user's alone). No network, no capabilities, and `/data`, `/boot/efi` and the card are out of its sight |
+
+The screen offers **Try again** (both slots get fresh tries, then a restart; nothing else changes), **Reinstall from the card** (a signed `.raucb` in the card's top folder, for this console, at the factory version or newer: going back to the factory version is allowed), **Forgot the PIN** (the recovery code sets a new PIN, and only the PIN), **Last start's log**, **Factory reset** and **Restart**.
+
+**What each needs.** Try again and Restart need nothing. Reinstall and the log need the adult PIN, and wrong tries count in the same lock as the launcher's, because it is the same record. A factory reset takes the PIN or the recovery code. A console with no PIN set erases after A is held for 3 seconds. When the data partition can't be read even after `e2fsck -p` and then `e2fsck -y`, nothing can be checked, so erasing (after holding A) is all recovery offers. A repair that lets it mount is a normal mount, and the PIN still applies.
+
+**The recovery code** is 16 digits, made in adult Settings with the PIN and shown there once. The guard keeps only a PBKDF2 hash (the PIN's own scheme, with its own lock that survives a restart). It is never logged, never in a kid view and never sent anywhere.
+
+**Factory reset.** From the launcher (adult, PIN, no game running, half the battery or the charger), the guard starts `forge-factory-reset.service`, a fixed root unit that only sets `FORGE_RECOVERY=reset` and restarts. Recovery does the erasing: the request stays set until the end, so a power cut carries on at the next start. It unmounts `/data`, runs `blkdiscard` and reads the partition back in 66 places; if the storage refused the discard or anything read back isn't zero, it writes zeros over the whole partition. Then `mkfs.ext4`, a note of how it erased (`/data/recovery/reset.json`: `discard` or `zero-fill`), the request cleared and both slots marked good. The console starts at first setup with the same system.
+
+**Logs of failed starts.** When a system doesn't come up, `boot-failed` saves the app's, the guard's and the AI service's last lines to `/data/forge/boot-log/` (root's, 0700, the newest three), through `/usr/share/forge/scrub-log.sed`, which takes out anything that looks like a key, a token, a PIN or a code. Recovery scrubs them again before showing them, behind the PIN.
+
 ## The tests
 
 `os/scripts/vm.py` starts the image in QEMU without a window and works through the serial console.
@@ -194,8 +224,20 @@ To install a bundle by hand in a dev image: copy it to `/data`, then `rauc insta
   5. kid mode shows nothing of it.
 
   Screenshots go to `~/forge-os/out/<target>/shots/update-*.png`.
+- **Recovery** (`test-recovery.sh`, session 22): uses the update test's bundles (or builds them) and a card holding a good, an older, a wrongly signed and a garbage bundle:
+  1. the kid's and the AI service's guard sockets are refused the reset and the recovery code, and no user can start the reset unit; the adult makes a recovery code, kept in a root-only file inside the VM so it never crosses the serial console; three wrong PINs erase nothing; the console goes to kid mode;
+  2. the recovery buttons start recovery: the factory system, read-only; no guard, AI service or session; the screen runs as `forge-recovery` with only loopback and no view of `/data`; the kid's user can't reach the helper;
+  3. two more wrong PINs in recovery lock the PIN, which is the launcher's own lock;
+  4. the wrongly signed, garbage and older bundles, and a path that isn't on the card, are refused;
+  5. Try again, pressed on the screen, starts the system in kid mode with not one of the guard's records changed;
+  6. the recovery code sets a new PIN, and only the PIN's record changes; the code is in no log; the old PIN no longer leaves kid mode and the new one does;
+  7. both slots made to fail land in recovery (`failed`); a broken superblock is repaired and the PIN is still asked; the good bundle is reinstalled from the card and its slot starts;
+  8. a factory reset from the launcher goes through recovery and back to first setup; a marker written before is nowhere on the raw partition afterwards, and the test prints which erase ran;
+  9. a data partition that fsck can't save is called damaged; only erasing is offered, after holding A; the console starts at first setup.
 
-CI does not build images. `tests/os.test.ts` checks what must stay true without a build: the three users can't log in; both sessions run as their own user with no network, no capabilities and writes only to their own data; the guard is root with two capabilities and no network; each socket belongs to one user; only the AI service keeps the network; RetroArch is built without networking and every retro package is pinned by sha256; the release variant has no console, no login and no socket test tool; the Electron version matches; only a signed bundle format is accepted; and no key is in the tree.
+  Screenshots go to `~/forge-os/out/<target>/shots/recovery-*.png`.
+
+CI does not build images. `tests/os.test.ts` checks what must stay true without a build: the three users can't log in; both sessions run as their own user with no network, no capabilities and writes only to their own data; the guard is root with two capabilities and no network; each socket belongs to one user; only the AI service keeps the network; RetroArch is built without networking and every retro package is pinned by sha256; the release variant has no console, no login and no socket test tool; the Electron version matches; only a signed bundle format is accepted; no key is in the tree; and (session 22) recovery is its own partition RAUC never writes, both boot scripts end in recovery and never in a loop, no normal unit runs in recovery, the recovery helper has no IP sockets and the screen nothing but its socket, the reset unit is fixed and only sets the request, and the saved boot logs are scrubbed, root's and out of the kid's sight.
 
 ## Files
 
@@ -214,6 +256,7 @@ CI does not build images. `tests/os.test.ts` checks what must stay true without 
 - **N64, Dreamcast and PSP cores** need the real GPU driver: Phase 1.
 - **Talk button and Claude sign-in** are not in the device app yet (they work in the simulator). API-key providers and the home PC work.
 - **An update server** and the release signing key: see Updates.
+- **Recovery on the device** (Phase 1): U-Boot reading Select, L and R on the board's GPIOs (the VMs use the `FORGEKEYS` disk), the battery level in recovery (the helper has none to read in a VM), reinstalling from a PC over USB-C, and the backup to microSD before a reset (later; see [install-and-recovery.md](install-and-recovery.md)).
 
 ## Before AI-written code runs on the device
 
