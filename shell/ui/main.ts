@@ -28,6 +28,7 @@ import { h, hideToast, toast } from "./dom.ts";
 import { createChildren } from "./children.ts";
 import { homePcScreen } from "./homepc.ts";
 import { createImportScreen } from "./import.ts";
+import { createUpdatesScreen } from "./updates.ts";
 import { createHome } from "./home.ts";
 import { createMaking } from "./making.ts";
 import { type Making, createMake } from "./create.ts";
@@ -69,6 +70,7 @@ type Screen =
   | "accounts"
   | "homepc"
   | "import"
+  | "updates"
   | "activity"
   | "drawings"
   | "draw"
@@ -106,6 +108,8 @@ let context: {
 } = {};
 // --- importing (session 20): the screen lives in import.ts ---
 const importCtl = createImportScreen({ ask, redraw: () => go("import"), go });
+// --- updating (session 21): the screen lives in updates.ts ---
+const updatesCtl = createUpdatesScreen({ ask, redraw: () => go("updates"), go });
 
 let poller: number | undefined;
 
@@ -125,6 +129,7 @@ async function refreshState(): Promise<void> {
 
 export async function go(next: Screen): Promise<void> {
   if (next !== "import") importCtl.leave();
+  if (next !== "updates") updatesCtl.leave();
   clearInterval(poller);
   poller = undefined;
   screen = next;
@@ -146,6 +151,7 @@ const TITLES: Record<Screen, string> = {
   accounts: "AI accounts",
   homepc: "Home PC",
   import: "Add games",
+  updates: "Updates",
   activity: "Activity",
   drawings: "My drawings",
   draw: "Draw your hero",
@@ -164,6 +170,7 @@ function back(): void {
   if (screen === "make" && makeCtl.back()) return;
   if (screen === "build" && makingCtl.back()) return;
   if (screen === "import" && importCtl.back()) return;
+  if (screen === "updates" && updatesCtl.locked()) return;
   const up: Partial<Record<Screen, Screen>> = {
     refine: "games",
     approvals: viewChild ? "child" : "settings",
@@ -183,6 +190,7 @@ function back(): void {
     accounts: "menu",
     homepc: "settings",
     import: "menu",
+    updates: "menu",
     activity: viewChild ? "child" : "menu",
   };
   if (screen !== "home") void go(up[screen] ?? "home");
@@ -289,6 +297,8 @@ function build(): Promise<HTMLElement> | HTMLElement {
       return homePcScreen(ask, () => go("homepc"));
     case "import":
       return importCtl.screen();
+    case "updates":
+      return updatesCtl.screen();
     case "activity":
       return activity();
     case "drawings":
@@ -634,6 +644,7 @@ function menu(): HTMLElement {
       tile("AI accounts", "Keys and providers", "accounts"),
       tile("Add games", "From a microSD card or your PC", "import"),
       tile("Home PC", "Pair a PC running Forge Home", "homepc"),
+      tile("Updates", "New versions of the console", "updates"),
       tile("Activity", "What kids asked for", "activity"),
       h(
         "button",
@@ -1686,6 +1697,7 @@ startNavigation(
   () => {
     if (screen === "play") return;
     if (screen === "import" && importCtl.start()) return;
+    if (screen === "updates" && updatesCtl.locked()) return;
     void go(screen === "menu" ? "home" : "menu");
   },
 );
@@ -1694,6 +1706,14 @@ startNavigation(
 await pollBuilds();
 setInterval(() => void pollBuilds(), 2500);
 await go("home");
+/** How the last update went, or one that is under way: shown to an adult at start-up. */
+async function showUpdate(): Promise<void> {
+  if (state.mode !== "adult") return;
+  const update = await rpc("update.state");
+  const stages = ["installing", "restarting", "updated", "rolled-back"];
+  if (update.ok && stages.includes(update.data.stage)) await go("updates");
+}
+await showUpdate();
 
 // --- children (session 18): the screens live in children.ts ---
 const { handOver, childrenList, handoverScreen, childScreen, whoScreen } = createChildren({

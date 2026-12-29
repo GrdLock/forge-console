@@ -58,6 +58,7 @@ import {
 } from "@forge/shell/host";
 import { readBuiltinCovers } from "@forge/shell/covers";
 import { importHost } from "@forge/shell/import";
+import { standInUpdates } from "@forge/shell/stand-in-updates";
 import { buildBundle } from "@forge/game-lib/build";
 import { checkPackage } from "@forge/game-lib";
 import { createServer } from "vite";
@@ -162,6 +163,12 @@ async function main(): Promise<void> {
     platform,
     retro: retro.catalog,
     imports: importHost({ romsDir, card: () => platform.card!() }),
+    // updates: a stand-in that installs and restarts nothing (a `.raucb` on the card is offered)
+    updates: {
+      dir: join(dataDir, "updates"),
+      card: () => platform.card!(),
+      control: standInUpdates({ dir: join(dataDir, "updates"), installMs: 4000 }),
+    },
     builtinGames: await readBuiltinGames(),
     builtinCovers: readBuiltinCovers(join(root, "assets", "covers")),
     createAi: process.env.FORGE_FAKE_AI

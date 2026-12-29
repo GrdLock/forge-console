@@ -1070,6 +1070,48 @@ button.hintbtn:focus {
   color: var(--text);
 }
 
+/* Updates (session 21). */
+.upanel {
+  padding: 28px 32px;
+}
+.upanel h2 {
+  margin: 0 0 6px;
+  font-size: 32px;
+}
+.uactions {
+  display: flex;
+  gap: 16px;
+  margin-top: 22px;
+}
+.uactions button {
+  min-width: 200px;
+  min-height: 56px;
+}
+.ulist {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.unotes {
+  white-space: pre-wrap;
+}
+.uwarn {
+  color: var(--accent);
+  font-weight: 700;
+}
+/* Over everything: at a restart there is nothing to press and nothing to read but this. */
+.updating {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  font-size: 24px;
+}
+
 /* Add games (session 20). */
 .imsources .imrow {
   display: grid;

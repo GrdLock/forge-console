@@ -19,6 +19,7 @@ import { fileStore } from "@forge/platform/node";
 import { createServer } from "vite";
 import { importHost } from "../src/import/importer.ts";
 import { createShell } from "../src/shell.ts";
+import { standInUpdates } from "../src/updates/stand-in.ts";
 import { readBuiltinCovers } from "../src/builtin-covers.ts";
 import { accessDataOf, remoteHome, remoteMaker } from "@forge/ai-service/remote";
 import { serveAi, trustedResolver } from "@forge/ai-service/remote/server";
@@ -70,7 +71,14 @@ if (process.env.FORGE_DEV_BUILTINS) {
     if (built.bundle) builtinGames.push(built.bundle);
   }
 }
+// Updates: a stand-in that installs and restarts nothing. A `.raucb` file in FORGE_CARD is offered.
+const updatesDir = join(dataDir, "updates");
 const shell = await createShell({
+  updates: {
+    dir: updatesDir,
+    card: async () => process.env.FORGE_CARD || undefined,
+    control: standInUpdates({ dir: updatesDir, installMs: 4000 }),
+  },
   platform,
   builtinGames,
   builtinCovers: readBuiltinCovers(join(shellDir, "..", "assets", "covers")),

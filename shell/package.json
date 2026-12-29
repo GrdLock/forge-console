@@ -8,7 +8,8 @@
     "./guard": "./src/guard/index.ts",
     "./host": "./src/host/index.ts",
     "./covers": "./src/builtin-covers.ts",
-    "./import": "./src/import/importer.ts"
+    "./import": "./src/import/importer.ts",
+    "./stand-in-updates": "./src/updates/stand-in.ts"
   },
   "scripts": {
     "launcher": "node dev/server.ts",

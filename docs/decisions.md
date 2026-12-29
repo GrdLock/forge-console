@@ -144,6 +144,11 @@ Newest first. When a decision changes, add a new entry rather than editing the o
 | 2026-12-09 | Must run **decent 3D games** | Drove the switch to RK3588S, 16 GB RAM, fan, bigger battery |
 | 2026-12-09 | Processor: **RK3588S compute module**, 16 GB RAM | Raspberry Pi CM5 rejected as too weak for 3D |
 | 2026-12-09 | AI builds from a hand-tuned **game kit**, never whole games from scratch | Plus an auto-test bot on every game |
+| 2026-12-28 | Updates come from a **microSD card** or **Forge Home**; no update server yet (session 21) | Nothing publishes bundles and there is no release key. `UpdateSource` is where a URL source plugs in |
+| 2026-12-28 | **Root verifies and installs from its own copy**; the guard only starts two fixed units | What is checked is what is installed; no setuid program, listener or D-Bus service, and no file name, path or version is taken from the app |
+| 2026-12-28 | A new system starts **only when an adult presses Restart**; older versions are refused | Installing never changes what boots; going back is recovery's job |
+| 2026-12-28 | **Release images carry only the release certificate** | No switch in a release console accepts the development key |
+| 2026-12-28 | 20% battery to download, 50% to install or restart, unless on the charger | |
 | 2026-12-25 | Games and ROMs come onto the device from a **microSD card** or from **Forge Home over Wi-Fi**, adults only (session 20) | ROMs, `.forge.json` bundles and zips of them; files are known by content, not name; PC Engine and headerless files need the adult to confirm the console |
 | 2026-12-25 | The card is **FAT32 or exFAT only**, mounted read-only by systemd | No Forge code runs as root for it, and the guard gains no power |
 | 2026-12-25 | Imports arrive **approved for no child**; an approved ROM id is forgotten before a file lands under it | Otherwise different bytes could arrive already approved |

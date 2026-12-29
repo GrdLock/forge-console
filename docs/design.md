@@ -77,7 +77,7 @@ A small, locked-down Linux image boots straight into one full-screen app. Users 
 | --- | --- | --- |
 | Bootloader | U-Boot with verified boot | Standard for ARM boards; signed images stop tampering |
 | Operating system | Custom Linux built with Buildroot | Boots in seconds, only what the device needs |
-| Updates | A/B partitions with signed RAUC updates (over the air later) | A failed update rolls back instead of bricking |
+| Updates | A/B partitions with signed RAUC updates, installed by an adult from the **Updates** screen (microSD card or Forge Home; an update server later) | A failed update rolls back instead of bricking |
 | Graphics | DRM/KMS + Vulkan and OpenGL ES drivers, no desktop | Full-screen, fast, low memory |
 | Shell app | Creator OS home: make, play, my games, gallery, settings | The product people actually see |
 | App runtime | Electron, full screen under the `cage` kiosk compositor; the same app is the PC simulator | Chromium has the best WebGL on Mali; one sandboxed renderer per game. See [architecture.md](architecture.md) |
@@ -107,6 +107,10 @@ Session 13d opened up the art styles and remade the shooter as *Sparkwing Squadr
 Session 13c built the fifth reference game, the first-person night-survival mystery *The Keeper of Wexley Hall* (`games/wexley/`), and the library family under it (`game-lib/src/horror/`, library 1.4): a night keeper in a closing museum of curiosities whose exhibits walk after midnight. The building is three floors joined by stairs (the halls and the Maritime Wing, the upper galleries, the Theatre and the Archive, and the boiler room, generator and cages below stairs), drawn as cells and dressed with 54 kinds of period furniture the page builds itself; furniture and props stand in the way of the keeper and the threats alike. Six nights each open a wing and wake a new exhibit with its own rule (the Lamplighter moves only unseen, the Diver hunts by sound, the Moth sees only a lit torch, the Troupe uses the vents, the Warden opens heavy doors), with rounds of tasks and puzzles, notes that give the answers, a camera monitor, and a Last Hour held at the lodge; the sixth is a finale with no Last Hour that ends at the front door. A compass and a journal map point to the current task on any floor, and the torch is a soft hand-held beam that lights what it hits. Nobody is shown hurt: a catch is a scare, and kid mode always plays the gentle setting. Its look is measured against the owner's own *Dead Hours* reference (dark but readable rooms, pools of lamplight, trim and believable surfaces).
 
 Simple games come first; the path to advanced games (part registry, a richer engine contract, an AI tool loop, recipe v2 with variables, levels and scripts) is in [advanced-games.md](advanced-games.md).
+
+### Updates
+
+An adult opens **Updates** and presses each step: check, get it, install, restart. Updates come from the microSD card or from Forge Home. Only a signed, newer version is installed, the new system starts only on Restart, and one that doesn't come up is rolled back and the screen says so. Nothing is checked, fetched or shown while a game runs, and kid mode has no part of it. See [os-image.md](os-image.md#updates).
 
 ### Adult and kid modes
 
