@@ -94,10 +94,12 @@ def qemu_command(
         # The recovery buttons' stand-in (session 22): a small disk labelled FORGEKEYS that the
         # boot scripts look at; holding the buttons is the file forge-held-select-l-r on it.
         # Read-only for the VM; the test changes it between starts. Added after the main disk,
-        # so U-Boot calls it "virtio 1".
+        # so U-Boot calls it "virtio 1". It needs a boot index too: once any device has one, OVMF
+        # connects only those, and GRUB would never see the disk. It has nothing to boot, so the
+        # main disk still starts.
         cmd += [
             "-drive", f"file={keys},format=raw,if=none,id=keys0,readonly=on",
-            "-device", "virtio-blk-pci,drive=keys0",
+            "-device", "virtio-blk-pci,drive=keys0,bootindex=1",
         ]  # fmt: skip
     if card:
         # A microSD slot with a card in it, read no faster than a slow card, so it can be pulled
@@ -392,7 +394,10 @@ class Vm:
         code, out = self.as_user(user, f"{tool} {sock} {shlex.quote(json.dumps(request))}", timeout)
         for line in reversed(out.splitlines()):
             if line.startswith(("{", "null")):
-                return json.loads(line) or {}
+                try:
+                    return json.loads(line) or {}
+                except ValueError:
+                    continue  # a kernel message printed into the middle of it
         raise Failed(f"no answer from {sock} as {user} ({code}): {out}")
 
     def users_of(self, want: str, skip: tuple[str, ...] = ()) -> set[str]:
@@ -1425,8 +1430,8 @@ def test_recovery(target: str, bundles: Path) -> None:
     make_card(target, card, {name: (bundles / source).read_bytes() for name, source in on_card.items()}, size)
 
     def hold(held: bool) -> None:
-        """Holds (or lets go of) Select, L and R for the next start."""
-        keys.unlink(missing_ok=True)
+        """Holds (or lets go of) Select, L and R for the next start. The file is rewritten in
+        place: QEMU keeps the one it opened, so a new file would never be seen."""
         make_card(target, keys, {HELD: b"held"} if held else {"none.txt": b"not held"}, 64, label="FORGEKEYS")
 
     hold(False)
@@ -1461,11 +1466,22 @@ def test_recovery(target: str, bundles: Path) -> None:
     def next_boot(before: str | None) -> None:
         vm.wait_until("the restart", lambda: vm.boot_id() not in (None, before), 300 * scale)
 
+    def answered() -> bool:
+        """The helper answers (it may be starting, or checking the data partition)."""
+        try:
+            return rec({"type": "state"}).get("ok") is True
+        except Failed:
+            return False
+
     def in_recovery(why: str) -> None:
         cmdline = vm.ok("cat /proc/cmdline")
+        vm.ok("dmesg -n 1")  # the kernel's messages would land in the middle of the answers
         expect(f"forge.recovery={why}" in cmdline and "root=PARTLABEL=recovery" in cmdline, f"recovery started ({why})")
         vm.wait_until("the recovery helper", lambda: vm.try_sh(f"test -S {REC}", 5) == (0, ""), 120 * scale)
         vm.wait_until("the recovery screen", lambda: vm.try_sh("systemctl is-active --quiet forge-recovery-screen.service", 5) == (0, ""), 120 * scale)
+        # The helper starts on its socket's first request and mounts /data then: ask it once, so
+        # what the test reads under /data is there.
+        vm.wait_until("the recovery helper's first answer", answered, 120 * scale)
 
     def state() -> dict:
         return rec({"type": "state"}).get("data", {})
@@ -1548,7 +1564,7 @@ def test_recovery(target: str, bundles: Path) -> None:
         next_boot(restart())
         vm.wait_shell(240 * scale)
         in_recovery("buttons")
-        expect(vm.ok("findmnt -n -o FSTYPE /") == "squashfs", "the factory system, read-only")
+        expect(vm.ok("awk '$2 == \"/\" {print $3}' /proc/mounts | tail -n 1") == "squashfs", "the factory system, read-only")
         for unit in ("forge-guard.service", "forge-ai.service", "forge-shell@kid.service", "forge-shell@adult.service"):
             expect(vm.sh(f"systemctl is-active {unit}")[1] != "active", f"{unit} isn't running")
         screen_users = vm.users_of("/opt/forge/electron/", skip=("recovery.mjs", "guardctl.mjs"))
@@ -1626,9 +1642,11 @@ def test_recovery(target: str, bundles: Path) -> None:
         time.sleep(3 * scale)
         shot("3-failed")
         # a one-off repair is a normal mount: the PIN still applies
-        vm.ok("systemctl stop forge-recovery-helper.service && umount /data && dd if=/dev/zero of=/dev/disk/by-partlabel/data bs=1024 seek=1 count=1 conv=notrunc 2>/dev/null && sync")
-        vm.ok("systemctl start forge-recovery-helper.service")
-        vm.wait_until("the recovery helper", lambda: vm.try_sh(f"test -S {REC}", 5) == (0, "") and state().get("data"), 120 * scale)
+        # the socket too: the screen keeps asking, and its socket would start the helper again
+        # in the middle of this
+        vm.ok("systemctl stop forge-recovery.socket forge-recovery-helper.service && umount /data && dd if=/dev/zero of=/dev/disk/by-partlabel/data bs=1024 seek=1 count=1 conv=notrunc 2>/dev/null && sync")
+        vm.ok("systemctl start forge-recovery.socket")
+        vm.wait_until("the recovery helper", answered, 120 * scale)
         view = state()
         expect(view.get("data") == "ok" and view.get("pin") == "set", "a broken superblock is repaired, and the PIN is still asked")
         expect(rec({"type": "reset", "held": True}).get("ok") is False, "so holding A erases nothing")
@@ -1636,7 +1654,10 @@ def test_recovery(target: str, bundles: Path) -> None:
         job = job_end()
         expect(job.get("phase") == "done" and job.get("version") == info["good"], f"{info['good']} went in")
         old = vm.boot_id()
-        rec({"type": "restart"})
+        try:
+            rec({"type": "restart"}, timeout=20)
+        except Failed:
+            pass  # the console may restart before the answer is back
         vm.closed = True
         next_boot(old)
         vm.wait_until("the Forge shell", vm.shell_ready, 300 * scale)
@@ -1671,9 +1692,9 @@ def test_recovery(target: str, bundles: Path) -> None:
         next_boot(restart())
         vm.wait_shell(240 * scale)
         in_recovery("buttons")
-        vm.ok("systemctl stop forge-recovery-helper.service && umount /data && dd if=/dev/zero of=/dev/disk/by-partlabel/data bs=4M 2>/dev/null; sync", 900 * scale)
-        vm.ok("systemctl start forge-recovery-helper.service")
-        vm.wait_until("the recovery helper", lambda: vm.try_sh(f"test -S {REC}", 5) == (0, "") and state().get("data"), 120 * scale)
+        vm.ok("systemctl stop forge-recovery.socket forge-recovery-helper.service && umount /data && dd if=/dev/zero of=/dev/disk/by-partlabel/data bs=4M 2>/dev/null; sync", 900 * scale)
+        vm.ok("systemctl start forge-recovery.socket")
+        vm.wait_until("the recovery helper", answered, 120 * scale)
         expect(state().get("data") == "damaged", "a partition that fsck can't save is called damaged")
         expect(rec({"type": "reinstall", "name": f"forge-{info['good']}.raucb", "held": True}).get("ok") is False, "only erasing is offered")
         expect(rec({"type": "reset"}).get("ok") is False, "and only after holding A")
