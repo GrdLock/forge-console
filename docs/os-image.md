@@ -186,10 +186,14 @@ To install a bundle by hand in a dev image: copy it to `/data`, then `rauc insta
   7. Imports (session 20). The VM has an SD card slot; the card images are made with the build's own `mkfs.vfat` and `mcopy`. The card is mounted read-only and only the adult's user can read it; the adult imports from it by keyboard; nothing is approved for any child; a ROM approved, deleted and imported again under the same name is approved for no child; the card is pulled in the middle of a large copy and nothing half-written remains; files come from the stand-in Forge Home and no copy stays anywhere but the ROM folder; the kid's sockets, user and session get none of it.
 
   Screenshots go to `~/forge-os/out/<target>/shots/wall-*.png`.
-- **Update** (`test-update.sh`): builds three bundles, then
-  1. installs a good update: the device restarts into slot B with the new version, marks it good, and the guard still has what it was told before the update;
-  2. installs a bad update (a build whose app never starts, `build.sh --broken`): the device tries it, gives up, and is back on the good system with the bad slot marked bad;
-  3. offers a bundle signed with another key, and a file of random bytes: both are refused and nothing changes.
+- **Update** (`test-update.sh`): builds three bundles (older, newer, broken), makes bad copies of the newer one, checks that a release keyring refuses the dev-signed bundle, then works through the **Updates** screen by keyboard:
+  1. the kid's and the AI service's guard sockets are refused every update request;
+  2. from a stand-in Forge Home: a bundle signed with another key, a file of random bytes, a truncated bundle and an older version are each refused on screen, and nothing changes (the older one by hand too);
+  3. a good update from the microSD card installs; a reboot before Restart starts the old system; Restart starts the new one, which is marked good, and the guard still has what it was told before;
+  4. a bad update (a build whose app never starts, `build.sh --broken`) from Forge Home installs, the device tries it, gives up, and is back on the good system with the screen saying so;
+  5. kid mode shows nothing of it.
+
+  Screenshots go to `~/forge-os/out/<target>/shots/update-*.png`.
 
 CI does not build images. `tests/os.test.ts` checks what must stay true without a build: the three users can't log in; both sessions run as their own user with no network, no capabilities and writes only to their own data; the guard is root with two capabilities and no network; each socket belongs to one user; only the AI service keeps the network; RetroArch is built without networking and every retro package is pinned by sha256; the release variant has no console, no login and no socket test tool; the Electron version matches; only a signed bundle format is accepted; and no key is in the tree.
 

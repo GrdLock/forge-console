@@ -518,6 +518,7 @@ def serve(folder: Path) -> tuple[http.server.ThreadingHTTPServer, int]:
 
 
 def fetch_and_install(vm: Vm, port: int, name: str, scale: int) -> tuple[int, str]:
+    """By hand, as someone with the dev image's serial console would."""
     # 10.0.2.2 is the PC as seen from the VM (QEMU's user network).
     vm.wait_until("the VM's network", lambda: vm.try_sh("ip route | grep -q default", 5) == (0, ""), 90)
     vm.ok(f"wget -q -O /data/update.raucb http://10.0.2.2:{port}/{name}", 600 * scale)
@@ -534,39 +535,179 @@ def reboot(vm: Vm) -> str | None:
 
 
 def test_update(target: str, bundles: Path) -> None:
+    """Session 21: updates through the Updates screen, by keyboard, from the home PC and the card."""
     print(f"Update test, {target}{'' if not slow(target) else ' (emulated, slow)'}")
     info = json.loads((bundles / "versions.json").read_text())
     scale = 6 if slow(target) else 1
+    shots = HOME / "out" / target / "shots"
+    files = Path(tempfile.mkdtemp(prefix="forge-update-"))
     server, port = serve(bundles)
-    vm = Vm(target, working_disk(target, fresh=True, name="test-update.img"))
+    helper = FakeHelper(files)
+    empty, full = files / "card-empty.img", files / "card-good.img"
+    make_card(target, empty, {"notes.txt": b"no update here"}, 64)
+    make_card(target, full, {f"forge-{info['good']}.raucb": (bundles / "good.raucb").read_bytes()}, 512)
+    vm = Vm(target, working_disk(target, fresh=True, name="test-update.img"), card=empty)
+    adult = lambda request, **kw: vm.ask("forge-adult", GUARD % "adult", request, **kw)  # noqa: E731
+    downloaded = "/data/forge/adult/store/updates/bundle.raucb"
+
+    def press(*keys: str) -> None:
+        for key in keys:
+            vm.key(key, hold=0.1 * scale)
+            time.sleep(1.5 * scale)
+
+    def shot(name: str) -> None:
+        vm.screenshot(shots / f"update-{name}.png")
+
+    def status() -> dict:
+        return adult({"type": "update.status"}).get("data", {})
+
+    def install() -> dict:
+        """Presses A on "Install" and waits for this install, not the last one, to end."""
+        before = status().get("id")
+        press("ret")
+
+        def ended() -> dict | None:
+            now = status()
+            return now if now.get("id") != before and now.get("phase") in ("refused", "ready") else None
+
+        return vm.wait_until("the install to end", ended, 900 * scale)
+
+    def restart() -> str | None:
+        """Presses A on "Restart now"; returns the boot it was pressed in."""
+        old = vm.boot_id()
+        vm.key("ret", hold=0.1 * scale)
+        shot("restarting")
+        vm.closed = True
+        return old
+
+    def offer(name: str | None, source: str | None = None) -> None:
+        helper.files.clear()
+        if name:
+            helper.files[secrets.token_hex(16)] = (name, (bundles / (source or name)).read_bytes())
+
+    def open_updates() -> None:
+        time.sleep(5 * scale)
+        press("m", "down", "down", "down", "ret")
+        time.sleep(2 * scale)
+
+    def get_it(label: str) -> None:
+        """From the offer's "Get it" to the download being whole."""
+        press("ret")
+        vm.wait_until(f"{label} to be fetched", lambda: vm.try_sh(f"test -e {downloaded}", 5) == (0, ""), 600 * scale)
+        time.sleep(3 * scale)
+
+    def new_boot(old: str | None) -> None:
+        vm.wait_until("the restart", lambda: vm.boot_id() not in (None, old), 240 * scale)
+        vm.wait_until("the Forge shell", vm.shell_ready, 150 * scale)
+
     try:
         boot_and_wait(vm, target)
         expect(vm.slot() == "A" and vm.version() == info["base"], f"starts on slot A with {info['base']}")
+        expect(vm.sh("grep -c '^activate-installed=false' /etc/rauc/system.conf")[1] == "1", "installing doesn't activate")
         # Something to find again afterwards: a record the guard keeps on the data partition.
-        marked = vm.ask("forge-adult", GUARD % "adult", {"type": "approvals.set", "kind": "apps", "id": "update.test", "approved": True})
+        marked = adult({"type": "approvals.set", "kind": "apps", "id": "update.test", "approved": True})
         expect(marked.get("ok") is True, "the guard saved a record before the update")
 
-        print(" 1. a good update")
-        code, out = fetch_and_install(vm, port, "good.raucb", scale)
-        expect(code == 0, "the signed bundle installs")
-        old = reboot(vm)
-        vm.wait_until("the updated system", lambda: vm.boot_id() not in (None, old), 240 * scale)
-        vm.wait_until("the Forge shell on the new system", vm.shell_ready, 150 * scale)
-        expect(vm.slot() == "B" and vm.version() == info["good"], f"now on slot B with {info['good']}")
-        vm.wait_until(
-            "the new system to be marked good",
-            lambda: vm.slot_status("B").get("boot_status") == "good",
-            120,
+        vm.wait_until("the VM's network", lambda: vm.try_sh("ip route | grep -q default", 5) == (0, ""), 90)
+        expect(adult({"type": "home.arm"}).get("ok") is True, "the adult presses Pair")
+        pairing = vm.ask("forge-adult", AI % "adult", {"op": "home.pair", "address": "10.0.2.2", "port": helper.port, "code": helper.code}, timeout=120)
+        expect(pairing.get("ok") is True and helper.token, "and the device pairs with the PC")
+
+        print(" 1. only the adult's socket can ask")
+        for user, sock in (("forge-kid", GUARD % "kid"), ("forge-ai", GUARD % "ai")):
+            for kind in ("update.status", "update.install", "update.restart"):
+                expect(refused(vm.ask(user, sock, {"type": kind})), f"{user} is refused {kind}")
+        expect(status() == {"running": info["base"], "phase": "none"}, "and nothing happened")
+        for command in ("ls /data/forge/update", "ls /data/forge/adult/store", "systemctl start forge-update-install.service"):
+            expect(vm.as_user("forge-kid", command)[0] != 0, f"forge-kid can't: {command}")
+
+        print(" 2. bundles the screen must refuse")
+        bad = (
+            ("wrongkey", "unsigned", "a bundle signed with another key"),
+            ("garbage", "unsigned", "a file that is not a bundle"),
+            ("truncated", "unsigned", "a truncated bundle"),
+            ("older", "older", "an older version, properly signed"),
         )
-        step("ok: the new system is marked good")
-        kept = vm.ask("forge-adult", GUARD % "adult", {"type": "approvals.get", "kind": "apps"})
+        for number, (name, reason, what) in enumerate(bad):
+            offer(f"{name}.raucb")
+            if number == 0:
+                open_updates()
+                shot("idle")
+                press("ret")
+            else:
+                # "Check again", then up to the new offer's "Get it".
+                press("down", "ret", "up")
+            time.sleep(3 * scale)
+            shot(f"found-{name}")
+            get_it(what)
+            expect(status().get("phase") in ("none", "refused"), "nothing is installed by fetching")
+            got = install()
+            expect(got.get("phase") == "refused" and got.get("reason") == reason, f"{what} is refused as {reason} ({got})")
+            time.sleep(3 * scale)
+            shot(f"refused-{name}")
+            expect(vm.sh(f"test -e {downloaded} -o -e /data/forge/update/staged.raucb")[0] != 0, "and the file is gone")
+            press("ret")
+        expect(vm.slot_status("B").get("boot_status") != "bad" and vm.slot() == "A", "the refused bundles changed nothing")
+        code, out = fetch_and_install(vm, port, "older.raucb", scale)
+        expect(code != 0, "an older version is refused by hand too (RAUC's own rule)")
+
+        print(" 3. a good update from the microSD card")
+        offer(None)
+
+        def card_mounted() -> bool:
+            r = vm.try_sh("grep -q ' /run/forge-card/sd ' /proc/mounts", 5)
+            return r is not None and r[0] == 0
+
+        vm.pull_card()
+        vm.wait_until("the empty card's mount to go", lambda: not card_mounted(), 60 * scale)
+        vm.insert_card(full)
+        vm.wait_until("the card to be mounted", card_mounted, 90 * scale)
+        press("down", "ret", "up")
+        time.sleep(3 * scale)
+        shot("found-card")
+        get_it("the card's update")
+        shot("downloaded")
+        before = status().get("id")
+        press("ret")
+        shot("installing")
+        got = vm.wait_until("the install to end", lambda: (now := status()).get("id") != before and now.get("phase") in ("refused", "ready") and now, 900 * scale)
+        expect(got.get("phase") == "ready" and got.get("to") == info["good"], f"installed, waiting for Restart ({got})")
+        expect(got.get("notes") == "The update test's new version.", "with the notes from the signed manifest")
+        time.sleep(3 * scale)
+        shot("ready")
+        expect(vm.rauc_status().get("boot_primary", "").endswith(".0"), "slot A is still the one to boot")
+
+        print(" 3b. switching off before Restart starts the old system")
+        old = reboot(vm)
+        new_boot(old)
+        expect(vm.slot() == "A" and vm.version() == info["base"], f"still slot A with {info['base']}")
+        expect(status().get("phase") == "ready", "and the update is still waiting")
+        open_updates()
+        new_boot(restart())
+        expect(vm.slot() == "B" and vm.version() == info["good"], f"Restart: now on slot B with {info['good']}")
+        vm.wait_until("the new system to be marked good", lambda: vm.slot_status("B").get("boot_status") == "good", 120 * scale)
+        expect(status().get("phase") == "updated", "the screen will say it updated")
+        time.sleep(6 * scale)
+        shot("updated")
+        press("ret")
+        kept = adult({"type": "approvals.get", "kind": "apps"})
         expect(kept.get("data", {}).get("ids") == ["update.test"], "the data partition survived the update")
 
-        print(" 2. a bad update (its shell never starts)")
-        code, out = fetch_and_install(vm, port, "broken.raucb", scale)
-        expect(code == 0, "the bundle installs (it is signed; it just doesn't work)")
+        print(" 4. a bad update (its shell never starts), from the home PC")
+        offer("broken.raucb")
+        vm.pull_card()
+        time.sleep(3 * scale)
+        open_updates()
+        shot("after-ok")
+        # The result was read: the screen starts over.
+        press("ret")
+        time.sleep(3 * scale)
+        get_it("the broken update")
+        got = install()
+        expect(got.get("phase") == "ready", f"the bundle installs (it is signed; it just doesn't work) ({got})")
+        time.sleep(3 * scale)
         mark = vm.log_mark()
-        old = reboot(vm)
+        old = restart()
         # The bad system restarts by itself; the bootloader prints which slot it starts each time.
         tries = 3 if target == "aarch64" else 1
 
@@ -581,18 +722,27 @@ def test_update(target: str, bundles: Path) -> None:
         expect(vm.version() == info["good"], f"back on {info['good']} with the shell up")
         expect(vm.slot_status("A").get("boot_status") == "bad", "the bad system is marked bad")
         expect(vm.slot_status("B").get("boot_status") == "good", "the good system is still marked good")
+        expect(status().get("phase") == "rolled-back", "the screen will say it rolled back")
+        time.sleep(6 * scale)
+        shot("rolled-back")
+        press("ret")
 
-        print(" 3. bundles that must be refused")
-        code, out = fetch_and_install(vm, port, "wrongkey.raucb", scale)
-        expect(code != 0, "a bundle signed with another key is refused")
-        code, out = fetch_and_install(vm, port, "garbage.raucb", scale)
-        expect(code != 0, "a file that is not a bundle is refused")
-        expect(vm.slot_status("B").get("boot_status") == "good", "the refused bundles changed nothing")
-        expect(vm.rauc_status().get("boot_primary", "").endswith(".1"), "slot B is still the one to boot")
+        print(" 5. kid mode shows nothing of it")
+        expect(adult({"type": "pin.set", "pin": PIN}).get("ok") is True, "the adult sets a PIN")
+        answer = adult({"type": "mode.enterKid"})
+        expect(answer.get("ok") is True, f"the adult hands the device to a child ({answer})")
+        vm.wait_until("the kid session", lambda: vm.shell_ready() and vm.sh("systemctl is-active --quiet forge-shell@kid.service")[0] == 0, 240 * scale)
+        time.sleep(8 * scale)
+        press("m")
+        time.sleep(2 * scale)
+        shot("kid-menu")
+        expect(refused(vm.ask("forge-kid", GUARD % "kid", {"type": "update.install"})), "the kid's socket still can't install")
     finally:
         vm.stop()
         server.shutdown()
-    print("PASS: update, rollback and signature check")
+        helper.server.shutdown()
+        shutil.rmtree(files, ignore_errors=True)
+    print("PASS: update from the card and the home PC, refusals, rollback")
 
 
 # --- test: the wall around kid mode -------------------------------------------------------------
