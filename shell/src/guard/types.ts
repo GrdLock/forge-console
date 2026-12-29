@@ -150,6 +150,23 @@ export interface Guard {
   /** The root side of updating (session 21). */
   readonly update: UpdateControl;
 
+  /**
+   * Factory reset and the recovery code (session 22). Adults only: the server refuses both other
+   * sockets, and a kid session can't get here from the launcher either.
+   */
+  readonly reset: {
+    /**
+     * Erase the console: everything on the data partition. With a PIN set the PIN must be right
+     * (the usual lock of wrong tries); with none, none is asked. The root side then restarts into
+     * recovery, which erases.
+     */
+    factory(pin: string | undefined): Promise<void>;
+    /** A new recovery code for the adult PIN, replacing any old one. It is returned once. */
+    makeCode(pin: string): Promise<string>;
+    /** Whether a recovery code exists, never the code. */
+    codeState(): Promise<{ made: boolean }>;
+  };
+
   readonly accounts: {
     view(): Promise<AccountsView>;
     setKey(provider: string, key: string): Promise<void>;

@@ -7,3 +7,5 @@ export * from "./server.ts";
 export * from "./types.ts";
 export * from "../updates/record.ts";
 export { ShellError } from "../errors.ts";
+export * from "../recovery-code.ts";
+export { createPinService, isValidPin, type PinService, type PinState } from "../pin.ts";

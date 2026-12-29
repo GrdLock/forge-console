@@ -15,6 +15,8 @@ export interface PinOptions {
   readonly key?: string;
   readonly baseLockMs?: number;
   readonly maxLockMs?: number;
+  /** What a valid entry looks like (default: 4 to 8 digits). The recovery code is 16 digits. */
+  readonly pattern?: RegExp;
 }
 
 interface PinRecord {
@@ -93,6 +95,8 @@ export function createPinService(
   const KEY_ = options.key ?? KEY;
   const BASE_ = options.baseLockMs ?? BASE_LOCK_MS;
   const MAX_ = options.maxLockMs ?? MAX_LOCK_MS;
+  const valid = (entry: unknown): entry is string =>
+    options.pattern ? typeof entry === "string" && options.pattern.test(entry) : isValidPin(entry);
   async function load(): Promise<{ state: PinState; record?: PinRecord }> {
     const raw = parseJson(await store.get(KEY_));
     if (raw === undefined) return { state: "none" };
@@ -118,7 +122,7 @@ export function createPinService(
     if (wait > 0)
       throw new ShellError("pin", `Too many wrong tries. Try again in ${wait} seconds.`);
     const ok =
-      isValidPin(pin) &&
+      valid(pin) &&
       sameHex(await derive(pin, fromHex(record.salt), record.iterations), record.hash);
     if (ok) {
       if (record.fails || record.lockouts) await save({ ...record, fails: 0, lockouts: 0 });
@@ -145,7 +149,7 @@ export function createPinService(
     verify,
     clear: () => store.delete(KEY_),
     async set(pin, oldPin) {
-      if (!isValidPin(pin)) throw new ShellError("invalid", "A PIN is 4 to 8 digits.");
+      if (!valid(pin)) throw new ShellError("invalid", "A PIN is 4 to 8 digits.");
       const { state } = await load();
       if (state === "corrupt")
         throw new ShellError("pin", "The PIN data is damaged. Reset the device's adult data.");

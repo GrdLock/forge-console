@@ -29,6 +29,7 @@ import {
 } from "../children.ts";
 import { ShellError } from "../errors.ts";
 import { createPinService, isValidPin } from "../pin.ts";
+import { createRecoveryCodes } from "../recovery-code.ts";
 import type { ChildCurrent, ChildProfile, Mode } from "../protocol.ts";
 import { createTimeTracker } from "../time-limits.ts";
 import type { UpdateControl } from "../updates/record.ts";
@@ -53,6 +54,16 @@ const noUpdates = async (): Promise<never> => {
 };
 const NO_UPDATES: UpdateControl = { status: noUpdates, install: noUpdates, restart: noUpdates };
 
+/** The root side of a factory reset (session 22): restart into recovery, which erases. */
+export interface ResetControl {
+  request(): Promise<void>;
+}
+const NO_RESET: ResetControl = {
+  request: async () => {
+    throw new ShellError("unavailable", "This console can't erase itself here.");
+  },
+};
+
 export interface LocalGuardOptions {
   readonly stores: GuardStores;
   readonly clock: Clock;
@@ -62,6 +73,8 @@ export interface LocalGuardOptions {
   readonly pinIterations?: number | undefined;
   /** Installing updates and restarting (the OS image, and stand-ins). Without it there are none. */
   readonly updates?: UpdateControl | undefined;
+  /** Restarting into recovery to erase (the OS image). Without it a reset is refused. */
+  readonly reset?: ResetControl | undefined;
 }
 
 /** The stores the guard uses when it shares a platform with the shell (PC hosts and tests). */
@@ -74,6 +87,7 @@ export const guardStoresOf = (platform: Platform): GuardStores => ({
 export async function createLocalGuard(options: LocalGuardOptions): Promise<Guard> {
   const { stores, clock } = options;
   const pin = createPinService(stores.policy, clock, options.pinIterations);
+  const codes = createRecoveryCodes(stores.policy, clock, options.pinIterations);
   const accounts = createAccounts(stores.policy, { secret: options.secret });
   await accounts.unlock();
 
@@ -319,6 +333,32 @@ export async function createLocalGuard(options: LocalGuardOptions): Promise<Guar
     },
 
     update: options.updates ?? NO_UPDATES,
+
+    reset: {
+      async factory(entered) {
+        if (mode !== "adult") throw new ShellError("forbidden", "Not allowed.");
+        const state = await pin.state();
+        // a damaged PIN record can't be checked here: that is what recovery and its code are for
+        if (state === "corrupt")
+          throw new ShellError("pin", "The PIN can't be checked. Use recovery to reset.");
+        if (state === "set") {
+          if (entered === undefined) throw new ShellError("pin", "Enter the PIN.");
+          await pin.verify(entered);
+        }
+        const phase = (await options.updates?.status().catch(() => undefined))?.phase;
+        if (phase === "installing" || phase === "restarting")
+          throw new ShellError("forbidden", "Wait until the update is done.");
+        await (options.reset ?? NO_RESET).request();
+      },
+      async makeCode(entered) {
+        if (mode !== "adult") throw new ShellError("forbidden", "Not allowed.");
+        if ((await pin.state()) !== "set")
+          throw new ShellError("pin", "Set a PIN first: the code is for when it is forgotten.");
+        await pin.verify(entered);
+        return codes.make();
+      },
+      codeState: async () => ({ made: (await codes.service.state()) === "set" }),
+    },
 
     art: createArtRecords(stores.policy, () => clock.now()),
 

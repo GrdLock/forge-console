@@ -174,6 +174,13 @@ export async function createRemoteGuard(send: GuardSend): Promise<RemoteGuard> {
         await call("update.restart");
       },
     },
+    reset: {
+      async factory(pin) {
+        await call("reset.factory", pin === undefined ? {} : { pin });
+      },
+      makeCode: async (pin) => (await call("recovery.code.make", { pin })).code,
+      codeState: () => call("recovery.code.state"),
+    },
     aiAccess: () => call("ai.access"),
     // The AI service removes keys from its own error text; this session never had them.
     scrub: async (text) => text,

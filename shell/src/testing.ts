@@ -261,6 +261,7 @@ export interface TestShellOptions {
   retro?: RomCatalog;
   imports?: ShellOptions["imports"];
   updates?: ShellOptions["updates"];
+  reset?: ShellOptions["reset"];
   builtinGames?: readonly unknown[];
   builtinCovers?: Record<string, string>;
 }
@@ -286,6 +287,7 @@ export async function testShell(opts: TestShellOptions = {}): Promise<TestShell>
     ...(opts.retro ? { retro: opts.retro } : {}),
     ...(opts.imports ? { imports: opts.imports } : {}),
     ...(opts.updates ? { updates: opts.updates } : {}),
+    ...(opts.reset ? { reset: opts.reset } : {}),
     ...(opts.builtinGames ? { builtinGames: opts.builtinGames } : {}),
     ...(opts.builtinCovers ? { builtinCovers: opts.builtinCovers } : {}),
     pinIterations: 2,
@@ -320,6 +322,7 @@ async function pairedShell(opts: TestShellOptions): Promise<TestShell> {
     secret: () => platform.secret(),
     pinIterations: 2,
     updates: opts.updates?.control,
+    reset: opts.reset,
   });
   let switched = false;
   const server = createGuardServer(helper, {

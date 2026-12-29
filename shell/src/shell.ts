@@ -29,7 +29,7 @@ import {
 import { screenText } from "@forge/ai-service/safety";
 import { MAX_PIECE_BYTES, parseFileList } from "@forge/home-link";
 import type { ImportDeps, ImportHost, ImportSource, Importer } from "./import/types.ts";
-import { createUpdates } from "./updates/manager.ts";
+import { INSTALL_BATTERY_PERCENT, createUpdates } from "./updates/manager.ts";
 import { type HomeOffers, cardSource, homeSource } from "./updates/sources.ts";
 import type { UpdateHost } from "./updates/types.ts";
 import type { KeyValueStore, Platform } from "@forge/platform";
@@ -46,7 +46,7 @@ import { scoped } from "./children.ts";
 import { type Levels, STRICT, effective, fits } from "./content.ts";
 import { type StoredDrawing, createDrawings } from "./drawings.ts";
 import { ShellError, isRecord, parseJson } from "./errors.ts";
-import { createLocalGuard, guardStoresOf } from "./guard/local.ts";
+import { type ResetControl, createLocalGuard, guardStoresOf } from "./guard/local.ts";
 import type { AiAccess, Guard } from "./guard/types.ts";
 import {
   BUILTIN_PREFIX,
@@ -119,6 +119,11 @@ export interface ShellOptions {
   readonly imports?: ImportHost;
   /** Updating the console (session 21): the adult session only. Without it there are no updates. */
   readonly updates?: UpdateHost;
+  /**
+   * The root side of a factory reset, for the default guard (session 22). The OS image's guard
+   * has its own; PC hosts have none, and a reset is refused there.
+   */
+  readonly reset?: ResetControl;
   /**
    * Builds the package maker for the current accounts (session 14). On a PC it is the AI
    * service's utility process; in the OS image `maker` is given instead, over the mode's socket.
@@ -223,6 +228,9 @@ const ACCESS: Record<RequestType, "both" | "adult"> = {
   "update.install": "adult",
   "update.restart": "adult",
   "update.seen": "adult",
+  "reset.factory": "adult",
+  "recovery.code.make": "adult",
+  "recovery.code.state": "adult",
   "retro.list": "both",
   "retro.play": "both",
   "play.check": "both",
@@ -358,6 +366,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       secret: () => platform.secret(),
       pinIterations: options.pinIterations,
       updates: options.updates?.control,
+      reset: options.reset,
     }));
   /**
    * The child in force, refreshed at the start of every request (the guard decides it, never a
@@ -1069,6 +1078,23 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
     "update.install": () => updates().install(),
     "update.restart": () => updates().restart(),
     "update.seen": (_m, req) => updates().seen(text(req, "id", 64)),
+
+    async "reset.factory"(_m, req) {
+      if (active !== undefined) throw new ShellError("forbidden", "Stop the game first.");
+      const b = platform.battery?.();
+      if (b && !b.charging && b.percent < INSTALL_BATTERY_PERCENT)
+        throw new ShellError("forbidden", "Plug in first: the battery is under half.");
+      const pin = req.pin;
+      if (pin !== undefined && typeof pin !== "string")
+        throw new ShellError("invalid", "Enter the PIN.");
+      await guard.reset.factory(pin);
+      return {};
+    },
+    async "recovery.code.make"(_m, req) {
+      if (typeof req.pin !== "string") throw new ShellError("invalid", "Enter the PIN.");
+      return { code: await guard.reset.makeCode(req.pin) };
+    },
+    "recovery.code.state": () => guard.reset.codeState(),
 
     "import.sources": () => imports().sources(),
     async "import.scan"(_m, req) {

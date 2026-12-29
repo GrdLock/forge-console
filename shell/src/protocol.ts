@@ -295,6 +295,14 @@ export interface Protocol {
   "update.install": [Empty, UpdateView];
   "update.restart": [Empty, UpdateView];
   "update.seen": [{ id: string }, UpdateView];
+  /**
+   * Factory reset and the recovery code (session 22), adults only. A reset takes the PIN (none
+   * when no PIN is set) and restarts into recovery, which erases; refused while a game runs.
+   */
+  "reset.factory": [{ pin?: string }, Empty];
+  /** A new recovery code for the PIN. The code is in this answer and nowhere else, once. */
+  "recovery.code.make": [{ pin: string }, { code: string }];
+  "recovery.code.state": [Empty, { made: boolean }];
   "retro.list": [Empty, { available: boolean; roms: RomSummary[] }];
   "retro.play": [{ id: string }, { playId: string; title: string }];
   "play.check": [{ playId: string }, { allowed: boolean; time: TimeStatus }];

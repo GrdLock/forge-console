@@ -15,6 +15,9 @@ import { type Systemctl, createSessions } from "./sessions.ts";
 import { createRecordControl } from "./update-record.ts";
 import { UPDATE_DIR, bootId, releaseVersion } from "./update-system.ts";
 
+/** The one unit a factory reset starts (os/board/forge/.../forge-factory-reset.service). */
+export const RESET_UNIT = "forge-factory-reset.service";
+
 export interface GuardHostOptions {
   /** Root's own folder: the PIN, the mode, the adult's records, the AI keys and their secret. */
   readonly guardDir: string;
@@ -59,6 +62,9 @@ export async function createGuardHost(options: GuardHostOptions): Promise<GuardH
       // root units of their own: the guard has neither the disks nor the rights to install
       start: (unit) => options.systemctl(["start", "--no-block", unit]),
     }),
+    // a fixed root unit (session 22): it leaves the bootloader a reset request and restarts, and
+    // recovery erases. The guard has neither the boot partition nor the disks.
+    reset: { request: () => options.systemctl(["start", "--no-block", RESET_UNIT]) },
   });
 
   const sessions = createSessions(options.systemctl, {

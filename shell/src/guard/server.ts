@@ -71,6 +71,9 @@ export const GUARD_ACCESS: Record<GuardRequestType, readonly Role[]> = {
   "update.status": ["adult"],
   "update.install": ["adult"],
   "update.restart": ["adult"],
+  "reset.factory": ["adult"],
+  "recovery.code.make": ["adult"],
+  "recovery.code.state": ["adult"],
 };
 
 export interface GuardServerHooks {
@@ -315,6 +318,16 @@ export function createGuardServer(guard: Guard, hooks: GuardServerHooks): GuardS
       await guard.update.restart();
       return {};
     },
+
+    async "reset.factory"(_role, req) {
+      const pin = req.pin === undefined ? undefined : str(req, "pin", 8);
+      await guard.reset.factory(pin);
+      return {};
+    },
+    async "recovery.code.make"(_role, req) {
+      return { code: await guard.reset.makeCode(str(req, "pin", 8)) };
+    },
+    "recovery.code.state": () => guard.reset.codeState(),
 
     "ai.access": () => guard.aiAccess(),
     "home.view": async () => ({ paired: await guard.home.view() }),

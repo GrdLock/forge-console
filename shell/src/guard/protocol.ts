@@ -103,6 +103,13 @@ export interface GuardProtocol {
   "update.status": [Empty, UpdateStatus];
   "update.install": [Empty, Empty];
   "update.restart": [Empty, Empty];
+  /**
+   * Factory reset and the recovery code (session 22). Adults only. `reset.factory` takes the PIN
+   * (none when no PIN is set); the code comes back once, in the answer that made it.
+   */
+  "reset.factory": [{ pin?: string }, Empty];
+  "recovery.code.make": [{ pin: string }, { code: string }];
+  "recovery.code.state": [Empty, { made: boolean }];
   /** Providers and keys. Only the AI service's socket gets an answer. */
   "ai.access": [Empty, AiAccess];
 }
