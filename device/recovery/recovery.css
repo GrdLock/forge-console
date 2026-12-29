@@ -253,6 +253,20 @@ ul.gone {
 #hints {
   white-space: pre;
 }
+#hints .k {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin: 0 6px 0 0;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 800;
+  font-size: 13px;
+  vertical-align: middle;
+}
 .log:focus {
   outline: 3px solid var(--accent);
 }

@@ -87,11 +87,17 @@ const REFUSAL: Record<JobRefusal, string> = {
   failed: "That didn't work. Nothing was changed.",
 };
 
+/** A slot's line: its version when RAUC knows it (a slot written at the factory has none). */
+function slotWord(s: RecoveryView["slots"][number]): string {
+  if (s.status === "bad") return s.version ? `${s.version} (didn't start)` : "didn't start";
+  return s.version ?? (s.status === "good" ? "installed" : "unknown");
+}
+
 function slotsCard(v: RecoveryView): string {
   const rows = v.slots
     .map(
       (s) =>
-        `<div class="row"><span>System ${s.name}</span><span class="${s.status === "bad" ? "bad" : ""}">${esc(s.version ?? "empty")}${s.status === "bad" ? " (didn't start)" : ""}</span></div>`,
+        `<div class="row"><span>System ${s.name}</span><span class="${s.status === "bad" ? "bad" : ""}">${esc(slotWord(s))}</span></div>`,
     )
     .join("");
   const data =
@@ -246,7 +252,11 @@ function render(): void {
         break;
     }
   app.innerHTML = html;
-  hints.textContent = hint;
+  // The font has no circled letters: draw each button as a round key, as the launcher does.
+  hints.innerHTML = esc(hint).replace(
+    /[ⒶⒷ]/g,
+    (c) => `<span class="k">${c === "Ⓐ" ? "A" : "B"}</span>`,
+  );
   const first = app.querySelector<HTMLElement>("button:not(:disabled), .log");
   first?.focus();
 }
