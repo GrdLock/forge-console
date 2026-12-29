@@ -1092,6 +1092,12 @@ button.hintbtn:focus {
   flex-direction: column;
   gap: 12px;
 }
+/* under "Get it", so the D-pad goes straight between them */
+.ulist .uactions {
+  justify-content: flex-end;
+  margin-top: 10px;
+  padding-right: 20px;
+}
 .unotes {
   white-space: pre-wrap;
 }
