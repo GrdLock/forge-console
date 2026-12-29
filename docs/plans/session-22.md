@@ -1,6 +1,6 @@
 # Session 22 plan: recovery mode and factory reset
 
-Written 2026-12-29. **For review; nothing is built yet.** Row 22 of [../game-quality-plan.md](../game-quality-plan.md). It follows the owner's plan in [../install-and-recovery.md](../install-and-recovery.md). Kid mode stays the strict default: a kid can reach the recovery screen, as anyone holding the console can, but it does nothing for them without the adult PIN, except try the system again.
+Written 2026-12-29. **Approved the same day with the recommended answers and six additions** (section 12). Row 22 of [../game-quality-plan.md](../game-quality-plan.md). It follows the owner's plan in [../install-and-recovery.md](../install-and-recovery.md). Kid mode stays the strict default: a kid can reach the recovery screen, as anyone holding the console can, but it does nothing for them without the adult PIN, except try the system again.
 
 ## 1. What exists
 
@@ -195,3 +195,18 @@ x86-64 first. aarch64 after, if the time allows, since it is several times slowe
 5. **The combo**: Select + L + R held at power-on? Recommended yes. On the board, those three need wiring to SoC GPIO so U-Boot can read them, and they must not clash with Rockchip's own ADC recovery key, which starts its USB download mode.
 6. **Reinstall may go back to any signed version at or above the factory one, with the PIN**? Recommended yes. The other choice: never below the newest ever installed, which needs a record outside `/data` and blocks the "go back to the last good one" case.
 7. **A reset from the launcher reboots and erases in recovery**, not in the running system? Recommended yes: one wipe path, nothing holds `/data`, and it survives a power cut part-way through.
+
+## 12. Decided
+
+All seven recommended answers in section 11 are accepted. The review added six rules:
+
+1. **A wipe that really erases.** After `blkdiscard`, recovery reads the partition back in sampled places. If `blkdiscard` failed, isn't supported, or the discarded blocks don't read back as zeros, recovery zero-fills the whole partition before `mkfs`, which is slow but sure. The helper records which path ran, `discard` or `zero-fill`. The VM's raw-partition marker scan must pass on either path, and the test report names the path.
+2. **Recovery changes only what was chosen.** Try again, reinstall and restart never touch the mode, settings, children or approved lists, so a console that was in kid mode comes back in kid mode. Setting a new PIN with the recovery code changes only the PIN record and its lock. A unit test compares every guard record before and after. A VM step checks that kid mode comes back after Try again.
+3. **The recovery code is a secret.**
+   - It is never logged, never printed on the serial console, never shown in a kid view and never written to the boot logs.
+   - Only its PBKDF2 hash is kept.
+   - It is shown once, in adult mode only, in the answer to the request that made it.
+   - Its lock is stored like the PIN's and survives a restart.
+4. **A `/data` that won't mount** is decided only after fsck was tried and the mount still failed. A one-off fsck repair after which the partition mounts counts as a normal mount, so the PIN still applies. A unit test pins that boundary.
+5. **The saved boot logs** stay behind the PIN. `boot-failed` scrubs anything that looks like a key or token (`sk-…`, `xai-…`, long hex or base64 runs, `Bearer …`, `key=`/`token=` values) before saving. A test feeds a fake key through the scrubber.
+6. **aarch64**: the recovery test runs there if it is practical; if not, the report says so plainly.
