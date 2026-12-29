@@ -97,8 +97,13 @@ function users(): Map<
 }
 
 describe("the image's users", () => {
-  it("are one per mode and one for the AI service, and nothing else", () => {
-    expect([...users().keys()].sort()).toEqual(["forge-adult", "forge-ai", "forge-kid"]);
+  it("are one per mode, one for the AI service and one for the recovery screen, and nothing else", () => {
+    expect([...users().keys()].sort()).toEqual([
+      "forge-adult",
+      "forge-ai",
+      "forge-kid",
+      "forge-recovery",
+    ]);
   });
 
   it("cannot log in and are in no admin group", () => {
@@ -124,6 +129,8 @@ describe("the image's users", () => {
     expect(all.get("forge-kid")?.groups).toEqual(["audio", "input", "seat", "video"]);
     // The AI service needs no screen, sound or buttons, and nobody's files.
     expect(all.get("forge-ai")?.groups).toEqual([]);
+    // The recovery screen needs a screen and buttons, and nobody's files.
+    expect(all.get("forge-recovery")?.groups).toEqual(["audio", "input", "seat", "video"]);
   });
 });
 
@@ -268,11 +275,17 @@ describe("the AI service", () => {
     expect(longRunning.sort()).toEqual([
       "forge-ai.service",
       "forge-guard.service",
+      "forge-recovery-helper.service",
+      "forge-recovery-screen.service",
       "forge-shell@.service",
     ]);
-    const networked = longRunning.filter(
-      (f) => unitValues(read(units, f), "PrivateNetwork")[0] !== "yes",
-    );
+    // no network: a namespace of its own, or (the recovery helper, whose mounts must be the
+    // system's) no IP sockets at all
+    const networked = longRunning.filter((f) => {
+      const text = read(units, f);
+      if (unitValues(text, "PrivateNetwork")[0] === "yes") return false;
+      return unitValues(text, "RestrictAddressFamilies")[0] !== "AF_UNIX AF_NETLINK";
+    });
     expect(networked).toEqual(["forge-ai.service"]);
   });
 
@@ -345,9 +358,16 @@ describe("the sockets", () => {
       name: "kid",
       service: "forge-ai.service",
     },
+    {
+      file: "forge-recovery.socket",
+      path: "/run/forge-recovery/ui.sock",
+      user: "forge-recovery",
+      name: "screen",
+      service: "forge-recovery-helper.service",
+    },
   ];
 
-  it("are exactly these five", () => {
+  it("are exactly these six", () => {
     expect(
       readdirSync(units)
         .filter((f) => f.endsWith(".socket"))
@@ -824,5 +844,118 @@ describe("updating in the image (session 21)", () => {
     expect(script).toContain("a release build refuses the development key");
     expect(script).toContain("version must be MAJOR.MINOR.PATCH");
     expect(read(os, "VERSION").trim()).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+});
+
+describe("recovery and factory reset (session 22)", () => {
+  const unit = (name: string) => read(units, name);
+  const genimage = (target: string) => read(board, `genimage-${target}.cfg`);
+
+  it("keeps the factory system on its own partition, which RAUC never writes", () => {
+    for (const target of ["aarch64", "x86_64"]) {
+      const text = genimage(target);
+      const order = [...text.matchAll(/^\s*partition (\w+)/gm)].map((m) => m[1]);
+      expect(order, target).toEqual(["boot", "rootfs_a", "rootfs_b", "recovery", "data"]);
+      expect(text).toMatch(/partition recovery \{[^}]*image = "rootfs\.squashfs"/);
+    }
+    const rauc = read(board, "rauc", "system.conf.in");
+    expect(rauc).not.toContain("recovery");
+    expect([...rauc.matchAll(/^\[slot\./gm)]).toHaveLength(2);
+    expect(read(os, "configs", "forge_common.config")).toMatch(/^BR2_TARGET_ROOTFS_SQUASHFS=y$/m);
+  });
+
+  it("starts recovery when asked, when the buttons are held or when no slot is left, never a loop", () => {
+    const uboot = read(board, "boot.cmd");
+    expect(uboot).toContain("FORGE_RECOVERY");
+    expect(uboot).toContain("forge-held-select-l-r");
+    expect(uboot).toContain("setenv forge_why failed");
+    expect(uboot).toContain("forge.recovery=${forge_why}");
+    // if recovery itself won't load, both slots get their tries back instead of a dead end
+    expect(uboot).toContain("starting over with 3 tries each");
+    const grub = read(board, "grub.cfg");
+    expect(grub).toContain("search --no-floppy --label FORGEKEYS");
+    expect(grub).toContain("WHY=failed");
+    expect(grub).toContain("forge.recovery=$WHY systemd.unit=forge-recovery.target");
+    expect(grub).toMatch(/save_env A_TRY B_TRY FORGE_RECOVERY/);
+    for (const text of [uboot, grub]) {
+      expect(text).toContain("rauc.external");
+      expect(text).toContain("root=PARTLABEL=recovery");
+    }
+  });
+
+  it("runs none of the normal system in recovery", () => {
+    for (const name of [
+      "data.mount",
+      "forge-data.service",
+      "forge-guard.service",
+      "forge-ai.service",
+      "forge-mark-good.path",
+      "forge-boot-watchdog.timer",
+      "forge-factory-reset.service",
+    ])
+      expect(unitValues(unit(name), "ConditionKernelCommandLine"), name).toEqual([
+        "!forge.recovery",
+      ]);
+    for (const name of [
+      "forge-recovery.socket",
+      "forge-recovery-helper.service",
+      "forge-recovery-screen.service",
+    ])
+      expect(unitValues(unit(name), "ConditionKernelCommandLine"), name).toEqual([
+        "forge.recovery",
+      ]);
+  });
+
+  it("gives the recovery helper no network, and the screen nothing but its socket", () => {
+    const helper = unit("forge-recovery-helper.service");
+    expect(unitValues(helper, "ExecStart")).toEqual([
+      "/opt/forge/electron/electron /opt/forge/app/recovery.mjs",
+    ]);
+    expect(unitValues(helper, "RestrictAddressFamilies")).toEqual(["AF_UNIX AF_NETLINK"]);
+    expect(unitValues(helper, "NoNewPrivileges")).toEqual(["yes"]);
+    const screen = unit("forge-recovery-screen.service");
+    expect(unitValues(screen, "User")).toEqual(["forge-recovery"]);
+    expect(unitValues(screen, "PrivateNetwork")).toEqual(["yes"]);
+    expect(unitValues(screen, "CapabilityBoundingSet")).toEqual([""]);
+    expect(unitValues(screen, "NoNewPrivileges")).toEqual(["yes"]);
+    expect(unitValues(screen, "InaccessiblePaths")).toEqual(["-/data -/boot/efi -/run/forge-card"]);
+    expect(unitValues(screen, "Environment")).toContain(
+      "FORGE_RECOVERY_SOCKET=/run/forge-recovery/ui.sock",
+    );
+  });
+
+  it("asks for a reset only through a fixed unit the guard starts, and erases only in recovery", () => {
+    const text = unit("forge-factory-reset.service");
+    expect(unitValues(text, "ExecStart")).toEqual(["/usr/libexec/forge/request-reset"]);
+    expect(unitValues(text, "PrivateNetwork")).toEqual(["yes"]);
+    expect(text).not.toContain("[Install]");
+    expect(read(board, "post-build.sh")).not.toContain("forge-factory-reset");
+    expect(read("device", "src", "guard-host.ts")).toContain(
+      'RESET_UNIT = "forge-factory-reset.service"',
+    );
+    const request = read(board, "rootfs-overlay", "usr", "libexec", "forge", "request-reset");
+    // it only leaves the request for recovery: nothing is erased from the running system
+    expect(request).toContain("fw_setenv FORGE_RECOVERY reset");
+    expect(request).toContain("set FORGE_RECOVERY=reset");
+    expect(request).not.toMatch(/mkfs|blkdiscard|dd |wipefs/);
+  });
+
+  it("erases with discard or zeros, tools the image carries", () => {
+    expect(read(board, "busybox.fragment")).toMatch(/^CONFIG_BLKDISCARD=y$/m);
+    const system = read("device", "src", "recovery", "system.ts");
+    expect(system).toContain('"blkdiscard"');
+    expect(system).toContain('"mkfs.ext4"');
+  });
+
+  it("keeps the saved logs of failed starts scrubbed, root's, and out of the kid's sight", () => {
+    const failed = read(board, "rootfs-overlay", "usr", "libexec", "forge", "boot-failed");
+    expect(failed).toContain("sed -E -f /usr/share/forge/scrub-log.sed");
+    expect(failed).toContain("chmod 0700");
+    expect(read(board, "rootfs-overlay", "usr", "libexec", "forge", "prepare-data")).toContain(
+      "install -d -m 0700 -o root -g root /data/forge/boot-log",
+    );
+    const kid = unit("forge-shell@kid.service.d/paths.conf");
+    for (const path of ["-/data/forge/boot-log", "-/data/recovery", "-/boot/efi"])
+      expect(kid).toContain(path);
   });
 });

@@ -5,6 +5,7 @@
   vm.py test-boot <target>                    boots, checks the shell came up, saves a screenshot
   vm.py test-update <target> <bundles-dir>    good update, bad update that rolls back, wrong key
   vm.py test-wall <target>                    kid mode's wall: users, files, sockets, PIN, a retro game
+  vm.py test-recovery <target> <bundles-dir>  recovery: buttons, failed slots, reinstall, a new PIN, reset
 
 The tests talk to the image's root console on the serial port, which only the dev variant has.
 Only the Python standard library is used.
@@ -59,7 +60,9 @@ def slow(target: str) -> bool:
     return target == "aarch64" or not has_kvm()
 
 
-def qemu_command(target: str, disk: Path, headless: bool, card: Path | None = None) -> list[str]:
+def qemu_command(
+    target: str, disk: Path, headless: bool, card: Path | None = None, keys: Path | None = None, discard: bool = False
+) -> list[str]:
     rd = run_dir(target)
     if target == "x86_64":
         vars_file = rd / "OVMF_VARS.fd"
@@ -80,13 +83,22 @@ def qemu_command(target: str, disk: Path, headless: bool, card: Path | None = No
             "-device", f"virtio-gpu-pci,{SCREEN}",
         ]  # fmt: skip
     cmd += [
-        "-drive", f"file={disk},format=raw,if=none,id=disk0",
+        "-drive", f"file={disk},format=raw,if=none,id=disk0" + (",discard=unmap" if discard else ""),
         # First to boot, so a card in the slot never becomes GRUB's first disk.
         "-device", "virtio-blk-pci,drive=disk0,bootindex=0",
         "-netdev", "user,id=net0", "-device", "virtio-net-pci,netdev=net0",
         "-device", "virtio-rng-pci",
         "-device", "virtio-keyboard-pci", "-device", "virtio-tablet-pci",
     ]  # fmt: skip
+    if keys:
+        # The recovery buttons' stand-in (session 22): a small disk labelled FORGEKEYS that the
+        # boot scripts look at; holding the buttons is the file forge-held-select-l-r on it.
+        # Read-only for the VM; the test changes it between starts. Added after the main disk,
+        # so U-Boot calls it "virtio 1".
+        cmd += [
+            "-drive", f"file={keys},format=raw,if=none,id=keys0,readonly=on",
+            "-device", "virtio-blk-pci,drive=keys0",
+        ]  # fmt: skip
     if card:
         # A microSD slot with a card in it, read no faster than a slow card, so it can be pulled
         # in the middle of a copy.
@@ -125,7 +137,9 @@ class Failed(Exception):
 class Vm:
     """A headless VM with a root shell on its serial port and QEMU's control socket."""
 
-    def __init__(self, target: str, disk: Path, card: Path | None = None):
+    def __init__(
+        self, target: str, disk: Path, card: Path | None = None, keys: Path | None = None, discard: bool = False
+    ):
         self.target = target
         rd = run_dir(target)
         for sock in ("serial.sock", "qmp.sock"):
@@ -134,7 +148,7 @@ class Vm:
         self.log_path = rd / f"{disk.stem}.serial.log"
         self.log = open(self.log_path, "wb")
         self.proc = subprocess.Popen(
-            qemu_command(target, disk, headless=True, card=card),
+            qemu_command(target, disk, headless=True, card=card, keys=keys, discard=discard),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=open(rd / "qemu.log", "wb"),
@@ -938,7 +952,7 @@ def listening(vm: "Vm") -> list[str]:
 HOME_MARKER = "HOME-PC-FILE-7391"
 
 
-def make_card(target: str, image: Path, files: dict[str, bytes], size_mb: int) -> None:
+def make_card(target: str, image: Path, files: dict[str, bytes], size_mb: int, label: str = "FORGECARD") -> None:
     """A FAT card image, made with the image build's own host tools (nothing is downloaded)."""
     host = HOME / "out" / target / "host"
     mkfs = next((p for p in (host / "sbin" / "mkfs.vfat", host / "sbin" / "mkfs.fat") if p.exists()), None)
@@ -948,7 +962,7 @@ def make_card(target: str, image: Path, files: dict[str, bytes], size_mb: int) -
     # QEMU wants an SD card's size to be a power of two.
     with open(image, "wb") as f:
         f.truncate(size_mb * 1024 * 1024)
-    subprocess.run([str(mkfs), "-F", "32", "-n", "FORGECARD", str(image)], check=True, capture_output=True)
+    subprocess.run([str(mkfs), "-F", "32", "-n", label, str(image)], check=True, capture_output=True)
     staged = image.with_suffix(".files")
     staged.mkdir()
     for name, data in files.items():
@@ -1380,6 +1394,308 @@ def test_wall(target: str) -> None:
     print("PASS: kid mode is walled off, and a retro game runs with no network")
 
 
+# --- test: recovery and factory reset (session 22) ---------------------------------------------
+REC = "/run/forge-recovery/ui.sock"
+# Where the test keeps the recovery code inside the VM: root's alone, on the data partition (the
+# reset erases it), so the code is never typed, printed or sent over the serial console.
+CODE_FILE = "/data/forge-test/code"
+HELD = "forge-held-select-l-r"
+NEW_PIN = "5678"
+
+
+def test_recovery(target: str, bundles: Path) -> None:
+    """Session 22: recovery by the buttons and by failed slots, refusals, reinstall, a new PIN, resets."""
+    print(f"Recovery test, {target}{'' if not slow(target) else ' (emulated, slow)'}")
+    info = json.loads((bundles / "versions.json").read_text())
+    scale = 6 if slow(target) else 1
+    shots = HOME / "out" / target / "shots"
+    files = Path(tempfile.mkdtemp(prefix="forge-recovery-"))
+    keys = files / "keys.img"
+    card = files / "card.img"
+    on_card = {
+        f"forge-{info['good']}.raucb": "good.raucb",
+        f"forge-{info['older']}.raucb": "older.raucb",
+        "other-key.raucb": "wrongkey.raucb",
+        "not-an-update.raucb": "garbage.raucb",
+    }
+    total = sum((bundles / source).stat().st_size for source in on_card.values()) // (1 << 20)
+    size = 64
+    while size < total + 64:
+        size *= 2
+    make_card(target, card, {name: (bundles / source).read_bytes() for name, source in on_card.items()}, size)
+
+    def hold(held: bool) -> None:
+        """Holds (or lets go of) Select, L and R for the next start."""
+        keys.unlink(missing_ok=True)
+        make_card(target, keys, {HELD: b"held"} if held else {"none.txt": b"not held"}, 64, label="FORGEKEYS")
+
+    hold(False)
+    # The x86-64 VM's disk takes discards (as eMMC does); the ARM64 one ignores them, so each
+    # target proves one way of erasing.
+    vm = Vm(target, working_disk(target, fresh=True, name="test-recovery.img"), card=card, keys=keys, discard=target == "x86_64")
+    adult = lambda request, **kw: vm.ask("forge-adult", GUARD % "adult", request, **kw)  # noqa: E731
+    kid = lambda request, **kw: vm.ask("forge-kid", GUARD % "kid", request, **kw)  # noqa: E731
+    rec = lambda request, **kw: vm.ask("forge-recovery", REC, request, **kw)  # noqa: E731
+    run_as = "systemd-run --quiet --wait --pipe --collect --description=forge-test -p NoNewPrivileges=yes -E ELECTRON_RUN_AS_NODE=1"
+    tool = "/opt/forge/electron/electron /opt/forge/app/guardctl.mjs"
+    marker = "FORGE-MARK-" + secrets.token_hex(6)
+
+    def session_up(mode: str) -> bool:
+        r = vm.try_sh(f"test -e /run/forge-{mode}/ready && systemctl is-active --quiet forge-shell@{mode}.service", 5)
+        return r is not None and r[0] == 0
+
+    def shot(name: str) -> None:
+        vm.screenshot(shots / f"recovery-{name}.png")
+
+    def press(*names: str) -> None:
+        for name in names:
+            vm.key(name, hold=0.1 * scale)
+            time.sleep(1.0 * scale)
+
+    def restart(command: str = "systemctl --no-block reboot") -> str | None:
+        before = vm.boot_id()
+        vm.try_sh(command, 5)
+        vm.closed = True
+        return before
+
+    def next_boot(before: str | None) -> None:
+        vm.wait_until("the restart", lambda: vm.boot_id() not in (None, before), 300 * scale)
+
+    def in_recovery(why: str) -> None:
+        cmdline = vm.ok("cat /proc/cmdline")
+        expect(f"forge.recovery={why}" in cmdline and "root=PARTLABEL=recovery" in cmdline, f"recovery started ({why})")
+        vm.wait_until("the recovery helper", lambda: vm.try_sh(f"test -S {REC}", 5) == (0, ""), 120 * scale)
+        vm.wait_until("the recovery screen", lambda: vm.try_sh("systemctl is-active --quiet forge-recovery-screen.service", 5) == (0, ""), 120 * scale)
+
+    def state() -> dict:
+        return rec({"type": "state"}).get("data", {})
+
+    def job_end() -> dict:
+        def ended() -> dict | None:
+            job = state().get("job") or {}
+            return job if job.get("phase") in ("done", "failed") else None
+
+        return vm.wait_until("the job to end", ended, 1200 * scale, every=5)
+
+    def with_code(fields: dict) -> dict:
+        """Sends the recovery code to the helper as the screen's user, read from root's file in the VM."""
+        body = json.dumps(fields)[1:-1]
+        command = (
+            f"c=$(cat {CODE_FILE}); req=$(printf '{{\"code\":\"%s\",%s}}' \"$c\" {shlex.quote(body)}); "
+            f"{run_as} -p User=forge-recovery -p Group=forge-recovery {tool} {REC} \"$req\" 2>&1"
+        )
+        code, out = vm.sh(command, 120 * scale)
+        for line in reversed(out.splitlines()):
+            if line.startswith("{"):
+                return json.loads(line)
+        raise Failed(f"no answer from the recovery helper ({code}): {out}")
+
+    def records() -> dict:
+        """The guard's records (policy and system), as a short hash per key: nothing secret is printed."""
+        js = (
+            "const fs=require('fs'),c=require('crypto');const o={};for(const n of ['policy','system']){let e={};"
+            "try{e=JSON.parse(fs.readFileSync('/data/forge/guard/'+n+'.json','utf8'))}catch{}"
+            "for(const[k,v]of Object.entries(e))o[n+'/'+k]=c.createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0,12)}"
+            "console.log(JSON.stringify(o))"
+        )
+        out = vm.ok(f"ELECTRON_RUN_AS_NODE=1 /opt/forge/electron/electron -e {shlex.quote(js)}", 60 * scale)
+        return json.loads(out.splitlines()[-1])
+
+    def changed(before: dict, after: dict) -> list[str]:
+        return sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
+
+    def code_nowhere(where: str) -> None:
+        found = vm.sh(f"journalctl -b --no-pager 2>/dev/null | grep -cF -f {CODE_FILE}")[1]
+        logs = vm.sh(f"cat /data/forge/boot-log/* 2>/dev/null | grep -cF -f {CODE_FILE}")[1]
+        expect(found == "0" and logs in ("0", ""), f"the recovery code is in no log ({where})")
+
+    def marks_on_disk() -> int:
+        vm.ok("sync; echo 3 > /proc/sys/vm/drop_caches")
+        # the marker is typed in two halves, so only the disk can hold it whole
+        half = len(marker) // 2
+        out = vm.sh(f"m='{marker[:half]}''{marker[half:]}'; grep -c -a \"$m\" /dev/disk/by-partlabel/data", 600 * scale)[1]
+        return int(out) if out.isdigit() else -1
+
+    try:
+        boot_and_wait(vm, target)
+
+        print(" 1. the launcher's reset and recovery code are the adult's alone")
+        expect(adult({"type": "pin.set", "pin": PIN}).get("ok") is True, "the adult sets a PIN")
+        for user, sock in (("forge-kid", GUARD % "kid"), ("forge-ai", GUARD % "ai")):
+            for request in ({"type": "reset.factory", "pin": PIN}, {"type": "recovery.code.make", "pin": PIN}, {"type": "recovery.code.state"}):
+                expect(refused(vm.ask(user, sock, request)), f"{user} is refused {request['type']}")
+        expect(vm.as_user("forge-kid", "systemctl start forge-factory-reset.service")[0] != 0, "forge-kid can't start the reset unit")
+        expect(vm.as_user("forge-adult", "systemctl start forge-factory-reset.service")[0] != 0, "nor can forge-adult, except through the guard")
+        made = vm.sh(
+            f"mkdir -p -m 0700 /data/forge-test && {run_as} -p User=forge-adult -p Group=forge-adult {tool} {GUARD % 'adult'} "
+            f"'{{\"type\":\"recovery.code.make\",\"pin\":\"{PIN}\"}}' 2>&1 | sed -n 's/.*\"code\":\"\\([0-9]*\\)\".*/\\1/p' > {CODE_FILE}; "
+            f"grep -cE '^[0-9]{{16}}$' {CODE_FILE}"
+        )[1]
+        expect(made == "1", "the adult makes a recovery code (kept here in root's file, never shown)")
+        expect(adult({"type": "recovery.code.state"}).get("data") == {"made": True}, "and the guard says one was made")
+        expect(vm.sh(f"grep -cF -f {CODE_FILE} /data/forge/guard/policy.json")[1] == "0", "the guard keeps only its hash")
+        for _ in range(3):
+            answer = adult({"type": "reset.factory", "pin": "0000"})
+            expect(answer.get("ok") is False and answer.get("code") == "pin", "a wrong PIN erases nothing")
+        expect(adult({"type": "approvals.set", "kind": "apps", "id": "recovery.test", "approved": True}).get("ok") is True, "the adult approves an app")
+        vm.ok(f"for i in $(seq 1 4000); do echo {marker[:6]}''{marker[6:]}; done > /data/forge/adult/store/marker.txt; sync")
+        expect(marks_on_disk() > 0, "a marker is on the raw data partition")
+        expect(adult({"type": "mode.enterKid"}).get("ok") is True, "the adult hands over to kid mode")
+        vm.wait_until("the kid session", lambda: session_up("kid"), 240 * scale)
+
+        print(" 2. holding Select, L and R")
+        hold(True)
+        next_boot(restart())
+        vm.wait_shell(240 * scale)
+        in_recovery("buttons")
+        expect(vm.ok("findmnt -n -o FSTYPE /") == "squashfs", "the factory system, read-only")
+        for unit in ("forge-guard.service", "forge-ai.service", "forge-shell@kid.service", "forge-shell@adult.service"):
+            expect(vm.sh(f"systemctl is-active {unit}")[1] != "active", f"{unit} isn't running")
+        screen_users = vm.users_of("/opt/forge/electron/", skip=("recovery.mjs", "guardctl.mjs"))
+        expect(screen_users == {"forge-recovery"}, f"the screen runs as forge-recovery ({sorted(screen_users)})")
+        pid = vm.main_pid("forge-recovery-screen.service")
+        expect(vm.interfaces(pid) == {"lo"}, "the screen has no network")
+        expect(vm.sh(f"ls /proc/{pid}/root/data/forge >/dev/null 2>&1")[0] != 0, "the screen can't see the data partition")
+        expect(vm.ask("forge-kid", REC, {"type": "state"}).get("ok") is False, "forge-kid can't reach the recovery helper")
+        view = state()
+        expect(view.get("why") == "buttons" and view.get("data") == "ok" and view.get("pin") == "set" and view.get("code") == "set", "the helper sees the data, a PIN and a code")
+        time.sleep(3 * scale)
+        shot("1-buttons")
+
+        print(" 3. the PIN's lock is the guard's own")
+        for _ in range(2):
+            rec({"type": "log", "pin": "0000"})
+        expect(state().get("pinLockedSeconds", 0) > 0, "three wrong tries in the launcher and two here lock it")
+        expect(rec({"type": "log", "pin": PIN}).get("ok") is False, "the right PIN waits too")
+        time.sleep(35)
+        expect(rec({"type": "log", "pin": PIN}).get("ok") is True, "after the wait, the right PIN shows the log")
+
+        print(" 4. bad updates are refused")
+        for name, refusal in (("other-key.raucb", "unsigned"), ("not-an-update.raucb", "unsigned"), (f"forge-{info['older']}.raucb", "older")):
+            expect(rec({"type": "reinstall", "name": name, "pin": PIN}).get("ok") is True, f"{name} is checked")
+            job = job_end()
+            expect(job.get("phase") == "failed" and job.get("refusal") == refusal, f"{name} is refused ({job.get('refusal')})")
+        expect(rec({"type": "reinstall", "name": "../../data/forge/guard/policy.json", "pin": PIN}).get("ok") is True and job_end().get("refusal") == "missing", "a path that isn't on the card is refused")
+        press("down", "ret")
+        time.sleep(3 * scale)
+        shot("2-card")
+        press("esc")
+
+        print(" 5. Try again changes nothing")
+        before = records()
+        hold(False)
+        press("up", "up")
+        old = vm.boot_id()
+        press("ret")
+        vm.closed = True
+        next_boot(old)
+        vm.wait_until("the kid session", lambda: session_up("kid"), 300 * scale)
+        expect("forge.recovery" not in vm.ok("cat /proc/cmdline"), "the system starts again")
+        diff = changed(before, records())
+        expect(diff == [], f"no record changed: the console is still in kid mode with its settings ({diff})")
+
+        print(" 6. a forgotten PIN")
+        hold(True)
+        next_boot(restart())
+        vm.wait_shell(240 * scale)
+        in_recovery("buttons")
+        before = records()
+        answer = with_code({"type": "pin.new", "pin": NEW_PIN})
+        expect(answer.get("ok") is True, "the recovery code sets a new PIN")
+        diff = changed(before, records())
+        expect("policy/pin" in diff and set(diff) <= {"policy/pin", "policy/recoverycode"}, f"and only the PIN changed ({diff})")
+        code_nowhere("recovery")
+        hold(False)
+        next_boot(restart())
+        vm.wait_until("the kid session", lambda: session_up("kid"), 300 * scale)
+        code_nowhere("the system")
+        expect(kid({"type": "mode.enterAdult", "pin": PIN}).get("ok") is False, "the old PIN no longer leaves kid mode")
+        expect(kid({"type": "mode.enterAdult", "pin": NEW_PIN}).get("ok") is True, "the new one does")
+        vm.wait_until("the adult session", lambda: session_up("adult"), 240 * scale)
+
+        print(" 7. both slots fail")
+        if target == "x86_64":
+            vm.ok("grub-editenv /boot/efi/EFI/BOOT/grubenv set A_TRY=1 B_TRY=1")
+        else:
+            vm.ok("fw_setenv BOOT_A_LEFT 0 && fw_setenv BOOT_B_LEFT 0")
+        mark = vm.log_mark()
+        next_boot(restart())
+        vm.wait_shell(240 * scale)
+        in_recovery("failed")
+        expect(vm.log_count("Forge: no slot", mark) > 0, "the boot script found no slot left and started recovery")
+        time.sleep(3 * scale)
+        shot("3-failed")
+        # a one-off repair is a normal mount: the PIN still applies
+        vm.ok("systemctl stop forge-recovery-helper.service && umount /data && dd if=/dev/zero of=/dev/disk/by-partlabel/data bs=1024 seek=1 count=1 conv=notrunc 2>/dev/null && sync")
+        vm.ok("systemctl start forge-recovery-helper.service")
+        vm.wait_until("the recovery helper", lambda: vm.try_sh(f"test -S {REC}", 5) == (0, "") and state().get("data"), 120 * scale)
+        view = state()
+        expect(view.get("data") == "ok" and view.get("pin") == "set", "a broken superblock is repaired, and the PIN is still asked")
+        expect(rec({"type": "reset", "held": True}).get("ok") is False, "so holding A erases nothing")
+        expect(rec({"type": "reinstall", "name": f"forge-{info['good']}.raucb", "pin": NEW_PIN}).get("ok") is True, "the adult reinstalls from the card")
+        job = job_end()
+        expect(job.get("phase") == "done" and job.get("version") == info["good"], f"{info['good']} went in")
+        old = vm.boot_id()
+        rec({"type": "restart"})
+        vm.closed = True
+        next_boot(old)
+        vm.wait_until("the Forge shell", vm.shell_ready, 300 * scale)
+        expect(vm.version() == info["good"], f"the console starts {info['good']}")
+
+        print(" 8. a factory reset from the launcher")
+        if session_up("kid"):
+            expect(kid({"type": "mode.enterAdult", "pin": NEW_PIN}).get("ok") is True, "back to adult mode")
+            vm.wait_until("the adult session", lambda: session_up("adult"), 240 * scale)
+        expect(marks_on_disk() > 0, "the marker is still on the raw partition")
+        mark = vm.log_mark()
+        old = vm.boot_id()
+        expect(adult({"type": "reset.factory", "pin": NEW_PIN}).get("ok") is True, "the adult asks for a factory reset with the PIN")
+        vm.closed = True
+        next_boot(old)
+        vm.wait_shell(240 * scale)
+        # recovery erases and restarts by itself; the next start is the system's
+        vm.wait_until("the start after the reset", lambda: (r := vm.try_sh("cat /proc/cmdline", 5)) is not None and "forge.recovery" not in r[1], 1800 * scale, every=10)
+        expect(vm.log_count("Forge: recovery (reset)", mark) > 0, "recovery carried out the reset")
+        vm.wait_until("the Forge shell", vm.shell_ready, 300 * scale)
+        erase = json.loads(vm.ok("cat /data/recovery/reset.json")).get("erase")
+        expect(erase in ("discard", "zero-fill"), f"the data partition was erased by {erase}")
+        print(f"  erase path: {erase}")
+        expect(marks_on_disk() == 0, "no marker is left anywhere on the raw partition")
+        expect(vm.sh(f"test -e {CODE_FILE}")[0] != 0, "nor anything the test left there")
+        expect(adult({"type": "state"}).get("data", {}).get("pinSet") is False, "the console is at first setup: no PIN")
+        expect("recovery.test" not in (adult({"type": "approvals.get", "kind": "apps"}).get("data", {}).get("ids") or []), "and no approvals")
+        expect(adult({"type": "recovery.code.state"}).get("data") == {"made": False}, "and no recovery code")
+
+        print(" 9. a data partition that won't mount")
+        hold(True)
+        next_boot(restart())
+        vm.wait_shell(240 * scale)
+        in_recovery("buttons")
+        vm.ok("systemctl stop forge-recovery-helper.service && umount /data && dd if=/dev/zero of=/dev/disk/by-partlabel/data bs=4M 2>/dev/null; sync", 900 * scale)
+        vm.ok("systemctl start forge-recovery-helper.service")
+        vm.wait_until("the recovery helper", lambda: vm.try_sh(f"test -S {REC}", 5) == (0, "") and state().get("data"), 120 * scale)
+        expect(state().get("data") == "damaged", "a partition that fsck can't save is called damaged")
+        expect(rec({"type": "reinstall", "name": f"forge-{info['good']}.raucb", "held": True}).get("ok") is False, "only erasing is offered")
+        expect(rec({"type": "reset"}).get("ok") is False, "and only after holding A")
+        # the screen reads the state again when it starts
+        vm.ok("systemctl restart forge-recovery-screen.service")
+        time.sleep(10 * scale)
+        shot("4-damaged")
+        hold(False)
+        old = vm.boot_id()
+        expect(rec({"type": "reset", "held": True}).get("ok") is True, "holding A erases it")
+        vm.closed = True
+        next_boot(old)
+        vm.wait_shell(240 * scale)
+        vm.wait_until("the start after the reset", lambda: (r := vm.try_sh("cat /proc/cmdline", 5)) is not None and "forge.recovery" not in r[1], 1800 * scale, every=10)
+        vm.wait_until("the Forge shell", vm.shell_ready, 300 * scale)
+        expect(adult({"type": "state"}).get("data", {}).get("pinSet") is False, "and the console starts at first setup")
+    finally:
+        vm.stop()
+        shutil.rmtree(files, ignore_errors=True)
+    print("PASS: recovery by the buttons and by failed slots, refusals, reinstall, a new PIN, resets")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -1394,6 +1710,9 @@ def main() -> None:
     update.add_argument("bundles", type=Path)
     wall = sub.add_parser("test-wall")
     wall.add_argument("target", choices=TARGETS)
+    recovery = sub.add_parser("test-recovery")
+    recovery.add_argument("target", choices=TARGETS)
+    recovery.add_argument("bundles", type=Path)
     args = parser.parse_args()
 
     try:
@@ -1407,6 +1726,8 @@ def main() -> None:
             test_update(args.target, args.bundles)
         if args.command == "test-wall":
             test_wall(args.target)
+        if args.command == "test-recovery":
+            test_recovery(args.target, args.bundles)
     except Failed as error:
         print(f"FAIL: {error}\n  serial logs: {run_dir(args.target)}/*.serial.log", file=sys.stderr)
         sys.exit(1)
