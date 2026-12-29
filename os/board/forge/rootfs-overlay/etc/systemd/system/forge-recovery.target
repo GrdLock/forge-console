@@ -1,0 +1,11 @@
+# Recovery mode (session 22). The bootloader starts the recovery partition, the factory system as
+# a squashfs, with systemd.unit=forge-recovery.target when a reset was asked for, the recovery
+# buttons were held, or no system slot has a try left. None of the normal system runs: no guard,
+# no AI service, no app session, no network. The helper (root) decides everything; the screen
+# (its own user) only shows and asks.
+[Unit]
+Description=Forge recovery
+Requires=basic.target
+After=basic.target
+Wants=forge-recovery.socket forge-recovery-helper.service forge-recovery-screen.service seatd.service getty.target
+AllowIsolate=yes

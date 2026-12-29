@@ -26,3 +26,5 @@ install -d -m 0750 -o root -g forge-kid /data/forge/kid-roms
 install -d -m 0700 -o root -g root /data/rauc
 # Root's: the copy of an update that is being installed, and the record of the last one.
 install -d -m 0700 -o root -g root /data/forge/update
+# Root's: the last failed starts' log lines, which recovery shows an adult after the PIN.
+install -d -m 0700 -o root -g root /data/forge/boot-log

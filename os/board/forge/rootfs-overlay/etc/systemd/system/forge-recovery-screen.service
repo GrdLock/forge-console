@@ -1,0 +1,52 @@
+# The recovery screen (session 22): the Forge app in recovery mode, as its own user, under cage.
+# It sees nothing of the data partition, the boot partition or the card, has no network, and can
+# only ask the recovery helper, on the socket this user alone can open.
+[Unit]
+Description=Forge recovery screen
+ConditionKernelCommandLine=forge.recovery
+After=systemd-user-sessions.service seatd.service forge-recovery.socket
+Wants=seatd.service
+Requires=forge-recovery.socket
+ConditionPathExists=/dev/tty1
+Conflicts=getty@tty1.service
+
+[Service]
+User=forge-recovery
+Group=forge-recovery
+ExecStart=/usr/bin/cage -d -- /opt/forge/electron/electron --ozone-platform=wayland $FORGE_ELECTRON_FLAGS
+Restart=always
+RestartSec=2
+
+Environment=HOME=/run/forge-recovery-screen
+Environment=XDG_RUNTIME_DIR=/run/forge-recovery-screen
+Environment=XDG_CONFIG_HOME=/run/forge-recovery-screen/config
+Environment=XDG_CACHE_HOME=/run/forge-recovery-screen/cache
+Environment=FORGE_RECOVERY_SOCKET=/run/forge-recovery/ui.sock
+Environment=LIBSEAT_BACKEND=seatd
+Environment=WLR_LIBINPUT_NO_DEVICES=1
+EnvironmentFile=/etc/forge/shell.env
+RuntimeDirectory=forge-recovery-screen
+RuntimeDirectoryMode=0700
+
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+
+PrivateNetwork=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+InaccessiblePaths=-/data -/boot/efi -/run/forge-card
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+UMask=0077

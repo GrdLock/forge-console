@@ -1,0 +1,14 @@
+# The recovery helper's socket for the recovery screen, owned by that one user (session 22). Being
+# able to open it is what tells the helper who is asking, as with the guard.
+[Unit]
+Description=Forge recovery socket (screen)
+ConditionKernelCommandLine=forge.recovery
+
+[Socket]
+ListenStream=/run/forge-recovery/ui.sock
+SocketUser=forge-recovery
+SocketGroup=forge-recovery
+SocketMode=0600
+DirectoryMode=0755
+FileDescriptorName=screen
+Service=forge-recovery-helper.service

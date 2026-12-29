@@ -1,0 +1,27 @@
+# The recovery helper (session 22), root, in recovery only. It mounts the data partition itself
+# (fsck first), checks the adult PIN or the recovery code with the guard's own records and lock,
+# reinstalls a system from a signed bundle on the microSD card, erases the data partition for a
+# factory reset, and gives the slots their tries back. It answers the screen on one socket.
+#
+# No network at all (no IP sockets). It needs the disks and mounts, so it keeps root's other
+# rights; and it shares the system's view of mounts, so the card mount and its own /data mount
+# are the same ones everybody sees.
+[Unit]
+Description=Forge recovery helper
+ConditionKernelCommandLine=forge.recovery
+Requires=forge-recovery.socket
+After=forge-recovery.socket boot-efi.mount
+Wants=boot-efi.mount
+
+[Service]
+ExecStart=/opt/forge/electron/electron /opt/forge/app/recovery.mjs
+Environment=ELECTRON_RUN_AS_NODE=1
+Restart=always
+RestartSec=1
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+UMask=0077

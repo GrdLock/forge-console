@@ -1,0 +1,12 @@
+#!/bin/sh
+# forge-factory-reset.service: leaves the bootloader a reset request and restarts. Recovery finds
+# the request, erases the data partition and clears it (session 22).
+set -eu
+if grep -q '^bootloader=uboot' /etc/rauc/system.conf; then
+	fw_setenv FORGE_RECOVERY reset
+else
+	grub-editenv /boot/efi/EFI/BOOT/grubenv set FORGE_RECOVERY=reset
+fi
+sync
+echo "forge: factory reset asked for, restarting into recovery" >/dev/kmsg
+systemctl --no-block reboot

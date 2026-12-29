@@ -23,6 +23,19 @@ if [ -e /run/forge-good ]; then
 	exit 0
 fi
 echo "forge: shell did not come up ($why), restarting" >/dev/kmsg
+# Recovery shows an adult (after the PIN) why the last starts failed (session 22): the last lines,
+# with anything that looks like a key, a token or a code taken out, three failures kept. Only
+# root can read the folder.
+if grep -q ' /data ' /proc/mounts; then
+	logs=/data/forge/boot-log
+	if mkdir -p "$logs" && chmod 0700 "$logs"; then
+		{
+			echo "why: $why"
+			journalctl -b -u 'forge-shell@*' -u forge-guard.service -u forge-ai.service -n 60 --no-pager -o cat 2>&1
+		} | sed -E -f /usr/share/forge/scrub-log.sed >"$logs/$(date +%Y%m%d-%H%M%S).log" 2>/dev/null || true
+		ls -1 "$logs" | sort -r | tail -n +4 | while read -r old; do rm -f "$logs/$old"; done
+	fi
+fi
 # A dev image says why on the serial console, since the log itself is gone after the restart.
 if grep -q '^VARIANT=dev$' /etc/forge-release; then
 	{

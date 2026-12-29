@@ -1,3 +1,4 @@
 forge-adult 1000 forge-adult 1000 * - /bin/false video,audio,input,seat,forge-kid Forge adult mode
 forge-kid 1001 forge-kid 1001 * - /bin/false video,audio,input,seat Forge kid mode
 forge-ai 1002 forge-ai 1002 * - /bin/false - Forge AI service
+forge-recovery 1003 forge-recovery 1003 * - /bin/false video,audio,input,seat Forge recovery screen

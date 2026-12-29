@@ -5,6 +5,8 @@
 # mode, swapping the two on a mode change. No network, no screen, plain Node (no Electron app).
 [Unit]
 Description=Forge guard (PIN, mode, adult records, AI keys)
+# Not in recovery (session 22): there the recovery helper is the only one on the data partition.
+ConditionKernelCommandLine=!forge.recovery
 Requires=forge-data.service forge-guard-adult.socket forge-guard-kid.socket forge-guard-ai.socket
 After=data.mount forge-data.service forge-guard-adult.socket forge-guard-kid.socket forge-guard-ai.socket
 

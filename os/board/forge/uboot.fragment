@@ -19,3 +19,6 @@ CONFIG_EFI_PARTITION=y
 CONFIG_BOOTDELAY=-2
 CONFIG_USE_BOOTCOMMAND=y
 CONFIG_BOOTCOMMAND="virtio scan; if load virtio 0:1 ${scriptaddr} boot.scr; then source ${scriptaddr}; fi; echo Forge: no boot script; sleep 5; reset"
+# Recovery (session 22) is a squashfs: read its kernel from there.
+CONFIG_FS_SQUASHFS=y
+CONFIG_CMD_SQUASHFS=y

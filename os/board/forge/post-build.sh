@@ -37,7 +37,7 @@ for dir in systemd/system systemd/network forge sysctl.d udev/rules.d; do
 	find "$TARGET_DIR/etc/$dir" -type d -exec chmod 0755 {} +
 	find "$TARGET_DIR/etc/$dir" -type f -exec chmod 0644 {} +
 done
-chmod 0644 "$TARGET_DIR/usr/lib/tmpfiles.d/forge.conf"
+chmod 0644 "$TARGET_DIR/usr/lib/tmpfiles.d/forge.conf" "$TARGET_DIR/usr/share/forge/scrub-log.sed"
 # The one-user shell of earlier builds is gone: two sessions, started by forge-guard.
 rm -f "$TARGET_DIR/etc/systemd/system/forge-shell.service" \
 	"$TARGET_DIR/etc/systemd/system/forge-boot-failed.service" \

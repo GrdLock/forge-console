@@ -1,0 +1,3 @@
+# BusyBox applets Forge adds to Buildroot's default set.
+# A factory reset (session 22) discards the data partition before it is made again.
+CONFIG_BLKDISCARD=y

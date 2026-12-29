@@ -1,0 +1,22 @@
+# A factory reset an adult asked for from the launcher, with the PIN (session 22). Only forge-guard
+# starts it, after checking the PIN, and nothing is passed to it. It asks the bootloader to start
+# recovery, which erases the data partition, and restarts. Nothing is erased here.
+[Unit]
+Description=Forge factory reset: restart into recovery to erase
+ConditionKernelCommandLine=!forge.recovery
+RequiresMountsFor=/boot/efi
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/forge/request-reset
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+UMask=0077

@@ -1,6 +1,8 @@
 # The data partition: everything that outlives an update (games, settings, saves).
 [Unit]
 Description=Forge data partition
+# Not in recovery (session 22): there the recovery helper is the only one on the data partition.
+ConditionKernelCommandLine=!forge.recovery
 After=systemd-fsck@dev-disk-by\x2dpartlabel-data.service
 Wants=systemd-fsck@dev-disk-by\x2dpartlabel-data.service
 

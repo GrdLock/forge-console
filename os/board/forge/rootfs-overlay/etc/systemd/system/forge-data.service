@@ -1,6 +1,8 @@
 # Makes the folders on the data partition that the shell and the updater use.
 [Unit]
 Description=Forge data folders
+# Not in recovery (session 22): there the recovery helper is the only one on the data partition.
+ConditionKernelCommandLine=!forge.recovery
 RequiresMountsFor=/data
 After=data.mount
 

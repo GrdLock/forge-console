@@ -5,6 +5,8 @@
 # Started on the first request (socket activation). Plain Node, no Electron app.
 [Unit]
 Description=Forge AI service
+# Not in recovery (session 22): recovery runs none of the normal system.
+ConditionKernelCommandLine=!forge.recovery
 Requires=forge-ai-adult.socket forge-ai-kid.socket
 After=data.mount forge-guard-ai.socket forge-ai-adult.socket forge-ai-kid.socket network.target
 Wants=forge-guard-ai.socket

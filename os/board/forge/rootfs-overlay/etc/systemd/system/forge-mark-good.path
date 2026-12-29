@@ -2,6 +2,8 @@
 # wildcard: systemd can't watch for a file inside a folder that it only knows by pattern.
 [Unit]
 Description=Wait for the Forge shell to come up
+# Not in recovery (session 22): recovery runs none of the normal system.
+ConditionKernelCommandLine=!forge.recovery
 
 [Path]
 PathExists=/run/forge-adult/ready
