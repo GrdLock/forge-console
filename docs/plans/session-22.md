@@ -210,3 +210,31 @@ All seven recommended answers in section 11 are accepted. The review added six r
 4. **A `/data` that won't mount** is decided only after fsck was tried and the mount still failed. A one-off fsck repair after which the partition mounts counts as a normal mount, so the PIN still applies. A unit test pins that boundary.
 5. **The saved boot logs** stay behind the PIN. `boot-failed` scrubs anything that looks like a key or token (`sk-…`, `xai-…`, long hex or base64 runs, `Bearer …`, `key=`/`token=` values) before saving. A test feeds a fake key through the scrubber.
 6. **aarch64**: the recovery test runs there if it is practical; if not, the report says so plainly.
+
+## 13. Built
+
+Done on 2026-12-29: everything in sections 2 to 9 and the six rules of section 12. Where each part lives is in [os-image.md](../os-image.md#recovery-and-factory-reset-session-22) and [architecture.md](../architecture.md).
+
+**Tests.**
+
+- **Unit tests.** `device/src/recovery/` has 30: the fsck boundary, that only the chosen records change, the shared PIN lock, refused reinstalls, both erase paths, no answer before the data check, and that the code never appears in an answer or a log. The scrubber runs the image's own `sed` rules on a fake key. `shell/src/guard/reset.test.ts` and `shell/src/reset.test.ts` add 13 more. `tests/os.test.ts` checks the image's recovery rules.
+- **x86-64.** `boot`, `wall`, `update` and `recovery` pass on the same final image. The factory reset took the **discard** path: discarded blocks read back as zeros, and no marker was left on the raw partition.
+- **aarch64.** `boot`, `wall` and `update` pass, and U-Boot's three tries and rollback still work with the new `boot.cmd`. The recovery test passed sections 1 to 7 and started section 8, the factory reset. Recovery erased by **zero-fill**, because the VM's disk ignores discards. The console then came back at first setup. After that start the VM's serial console took no input, so the test could not go on, and the cause was not found. QEMU's own screenshot shows first setup. After a restart, a check by hand found `reset.json` saying `zero-fill`, no marker anywhere on the raw partition, and the test's files gone. Section 9, a data partition fsck can't save, did not run on aarch64; it passes on x86-64.
+
+**Found on the way, and fixed.**
+
+- The helper used to answer before its data check finished. A held reset sent during a slow fsck would then have been let through without the PIN. Now no request is answered until the check is done, and a unit test holds that.
+- The recovery screen waited for Electron's `ready` at the top of its file. `main.mjs` waits for that file, so the screen never opened. Its window is now opened inside `main()`, as the launcher's is, and a test guards both.
+- Buildroot doesn't rebuild GRUB or U-Boot when only their modules or fragment change, so the images had neither squashfs nor search. `build.sh` now starts the bootloader over when those change, as it already did for the kernel.
+- The VM harness:
+  - the keys disk is rewritten in place, so QEMU sees the change;
+  - the keys disk gets a boot index, so the firmware connects it;
+  - the recovery socket is stopped along with the helper;
+  - a restart is not waited on for an answer.
+
+**Still open.**
+
+- Why the aarch64 serial console stopped taking input after the reset.
+- The real buttons, battery and USB-C reinstall need the board (Phase 1).
+- Backup to microSD before a reset comes later.
+- The test's "other key" certificate warns that it expires within a month. It is only ever refused, but it should be remade with a longer life.
