@@ -4,7 +4,7 @@ How the simulator, shell, game kit, adapter and AI service fit together and talk
 
 ## In one paragraph
 
-Forge is one **Electron** app. Its main process (the **shell**) owns the screen, the profiles and every game. The launcher UI is one renderer. Each game runs in its **own locked-down renderer** with no network and no file access, loading the **Babylon adapter**, the **game kit** and that game's **recipe**. The **AI service** runs in a separate Node process: it is the only thing that talks to AI providers, and it gets the keys with each request. Everything the shell needs from the hardware (buttons, mic, battery, Wi-Fi, storage) comes through the **platform** interface, which the **simulator** implements on a PC and `device/` implements on Linux. The same shell code runs in both places.
+Forge is one **Electron** app. Its main process (the **shell**) owns the screen, the profiles and every game. The launcher UI is one renderer. Each game runs in its **own locked-down renderer** with no network and no file access, loading the **Babylon adapter**, the **game kit** and that game's **recipe**. The **AI service** runs in a separate Node process: it is the only thing that talks to AI providers, and it gets the keys (and a Claude sign-in for Claude Code's own program, session 23) with each request. Everything the shell needs from the hardware (buttons, mic, battery, Wi-Fi, storage) comes through the **platform** interface, which the **simulator** implements on a PC and `device/` implements on Linux. The same shell code runs in both places.
 
 From session 11, games are also **game packages**: data plus small code modules on the **Forge game library** (`game-lib/`). In the game renderer the library and the game's code run in a **Web Worker** and send a **scene** each step; an adapter draws it (`adapters/pixi/` for 2D, `adapters/babylon/` for 3D). Recipes keep running as before. See "Game runtime 2" below and [plans/session-10.md](plans/session-10.md).
 
@@ -20,7 +20,7 @@ flowchart TB
     Game["Game renderer (one per running game)<br/>adapter + game kit + recipe<br/>sandbox, no network, no files"]
     Retro["RetroArch (native process)<br/>on the device: in bubblewrap, no network"]
   end
-  Guard["Guard (root helper, device only)<br/>PIN · mode · settings · approved lists<br/>history · AI keys · starts the sessions"]
+  Guard["Guard (root helper, device only)<br/>PIN · mode · settings · approved lists<br/>history · AI keys · Claude sign-in · starts the sessions"]
   AI["AI service (own process; own Linux user on the device)<br/>pipeline · safety filter · auto-test bot · providers"]
   Platform["Platform service<br/>simulator on PC · Linux on device"]
   Droid["Waydroid (container, Phase 1)"]

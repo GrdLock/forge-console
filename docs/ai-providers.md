@@ -6,7 +6,7 @@ Nothing about the AI account is built into the device. In adult mode, an **AI ac
 
 | Option | How it works | Notes |
 | --- | --- | --- |
-| Sign in with Claude (subscription) | The device shows a link or code; the owner finishes signing in on their phone through Anthropic's own sign-in page | Runs the unmodified Claude Code / Agent SDK. For the owner's own personal use only (see below) |
+| Sign in with Claude (subscription) | The device shows a QR code and the address; the owner signs in on their phone at Anthropic's own page and types the code it gives | Runs the unmodified Claude Code / Agent SDK. For the owner's own personal use only (see below) |
 | Claude API key | Pay-as-you-go key from the Claude Console | Set a monthly spending cap |
 | OpenAI API key | Pay-as-you-go | OpenAI's own tool may also allow ChatGPT plan sign-in; check its current rules before relying on it |
 | xAI API key | Pay-as-you-go | |
@@ -23,6 +23,16 @@ Keys are stored encrypted on the device and only ever sent to their own provider
 - These rules change; re-check before relying on them:
   - https://code.claude.com/docs/en/legal-and-compliance
   - https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan
+
+## How the sign-in works (session 23)
+
+An adult presses **Sign in to Claude** on the AI accounts screen. The AI service runs Claude Code's own `claude auth login`, unmodified, and passes on only the address it prints (https, on Anthropic's hosts). The owner signs in on a phone and types the code on the console's keyboard. Forge never sees a password.
+
+- The sign-in is stored as AI keys are: encrypted by the guard (device) or the shell (PC), and sent only to the AI service. While a task runs, the service holds it as a file in memory, because that is what the program reads; a refreshed one is written back to the store.
+- **Sign out** runs `claude auth logout` and removes the stored copy, whatever the program answered.
+- **Expiry:** a sign-in Anthropic refuses is marked ended. The fallback provider takes over, and adult screens say to sign in again.
+- On a PC with no Forge sign-in, the provider still uses that PC's own Claude Code login (development only). The device uses Forge's and no other.
+- Open: the code has to be typed, and there is no on-screen keyboard.
 
 ## Provider layer design
 

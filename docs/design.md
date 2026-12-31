@@ -160,7 +160,7 @@ A hybrid: a strong cloud model writes and edits games; small on-device models ha
 | Quick offline tweaks | On device | A 1 to 4 billion parameter quantized model on the NPU |
 | 3D models and art | Cloud first | Built-in low-poly library; cloud text-to-3D |
 
-AI accounts are covered in [ai-providers.md](ai-providers.md).
+AI accounts are covered in [ai-providers.md](ai-providers.md). A Claude subscription is signed in from the device itself (session 23): the adult scans a QR code, signs in at Anthropic's own page on a phone and types the code. The sign-in is kept like the keys and is adult-only.
 
 ### Running costs
 

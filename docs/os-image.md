@@ -239,11 +239,15 @@ The screen offers **Try again** (both slots get fresh tries, then a restart; not
 
 CI does not build images. `tests/os.test.ts` checks what must stay true without a build: the three users can't log in; both sessions run as their own user with no network, no capabilities and writes only to their own data; the guard is root with two capabilities and no network; each socket belongs to one user; only the AI service keeps the network; RetroArch is built without networking and every retro package is pinned by sha256; the release variant has no console, no login and no socket test tool; the Electron version matches; only a signed bundle format is accepted; no key is in the tree; and (session 22) recovery is its own partition RAUC never writes, both boot scripts end in recovery and never in a loop, no normal unit runs in recovery, the recovery helper has no IP sockets and the screen nothing but its socket, the reset unit is fixed and only sets the request, and the saved boot logs are scrubbed, root's and out of the kid's sight.
 
+## Claude Code's program (session 23)
+
+`os/package/forge-claude` installs `/opt/forge/claude/claude` from Anthropic's npm package for the target, at the Agent SDK's version and with the sha512 in `pnpm-lock.yaml` (`tests/os.test.ts` keeps them equal). It is not stripped (that would destroy it). It adds about 230 MB to each system slot and about 80 MB to the compressed recovery system. Only `forge-ai` has a use for it: the service's unit names it and gives it a memory folder for the sign-in while in use. It is Anthropic's program under Anthropic's terms, so an image that holds it isn't to be handed on (see [ai-providers.md](ai-providers.md)). `pnpm os:test <target> wall` signs in with a stand-in program, and gives the real one a made-up sign-in to see it told as ended.
+
 ## Files
 
 - `os/configs/`: Buildroot settings, one shared file and one per target. `build.sh` fails if any setting does not take effect.
 - `os/board/forge/`: files added to the system (`rootfs-overlay/`: systemd units and helper scripts), the disk layouts, the boot scripts (`boot.cmd` for U-Boot, `grub.cfg`), kernel and U-Boot settings, and the two scripts Buildroot runs (`post-build.sh`, `post-image.sh`).
-- `os/package/`: `forge-electron`, `forge-app`, `forge-retroarch` and one `forge-libretro-*` package per emulator core.
+- `os/package/`: `forge-electron`, `forge-app`, `forge-claude`, `forge-retroarch` and one `forge-libretro-*` package per emulator core.
 - `os/scripts/`: setup, build, run and the tests. A dev image also carries `guardctl.mjs`, which sends one request to a Forge socket; the wall test uses it and a release image doesn't have it.
 - `os/VERSION`: the image version.
 
@@ -254,7 +258,8 @@ CI does not build images. `tests/os.test.ts` checks what must stay true without 
 - **The kid time limit is counted by the app.** The guard keeps the minutes used, so a kid session can't reset them, but a broken-into kid app could stop counting. The wall is about data, keys and the network.
 - **The real device:** its bootloader build, GPU driver, screen, buttons, sound, and a data partition that grows to fill the storage. Phase 1, on the dev board. RetroArch's sound and the device pad's button codes can't be proved in a VM (it has no sound card and no pad).
 - **N64, Dreamcast and PSP cores** need the real GPU driver: Phase 1.
-- **Talk button and Claude sign-in** are not in the device app yet (they work in the simulator). API-key providers and the home PC work.
+- **The talk button** is not in the device app yet (it works in the simulator): it needs the dev board's mic.
+- **Typing on the device:** there is no on-screen keyboard, so the Claude sign-in's code (like API keys) needs a real one.
 - **An update server** and the release signing key: see Updates.
 - **Recovery on the device** (Phase 1): U-Boot reading Select, L and R on the board's GPIOs (the VMs use the `FORGEKEYS` disk), the battery level in recovery (the helper has none to read in a VM), reinstalling from a PC over USB-C, and the backup to microSD before a reset (later; see [install-and-recovery.md](install-and-recovery.md)).
 
