@@ -1119,6 +1119,122 @@ def refused(answer: dict) -> bool:
     return answer.get("ok") is False and answer.get("code") == "forbidden"
 
 
+# A stand-in for Claude Code's sign-in commands (session 23): the same two commands, no account
+# and nothing sent anywhere. The tokens it writes are made up.
+CLAUDE_TOKEN = "wall-claude-token"
+CLAUDE_STAND_IN = """#!/bin/sh
+config="$CLAUDE_CONFIG_DIR/.credentials.json"
+case "$2" in
+login)
+  echo "Open this to sign in: https://claude.ai/oauth/authorize?test=wall"
+  read -r code
+  [ "$code" = "wall-good-code#state" ] || exit 1
+  id=$(cat /proc/sys/kernel/random/uuid)
+  end=$(( $(date +%s) + 3600 ))
+  oauth='{"claudeAiOauth":{"accessToken":"TOKEN-a-%s","refreshToken":"TOKEN-r-%s","expiresAt":%s000,"scopes":["user:inference"],"subscriptionType":"max"}}'
+  printf "$oauth" "$id" "$id" "$end" > "$config"
+  ;;
+logout) rm -f "$config" ;;
+esac
+""".replace("TOKEN", CLAUDE_TOKEN)
+
+
+def test_claude_signin(vm: "Vm", files: Path, port: int, scale: int) -> None:
+    """Session 23: an adult signs in to Claude. Claude Code's own program runs as forge-ai under
+    the service's sandbox; a whole sign-in is then driven with a stand-in, and the real program is
+    given the made-up sign-in to see that Anthropic's refusal is told as an ended sign-in."""
+    adult = lambda request, **kw: vm.ask("forge-adult", GUARD % "adult", request, **kw)  # noqa: E731
+    kid = lambda request, **kw: vm.ask("forge-kid", GUARD % "kid", request, **kw)  # noqa: E731
+    ai_adult = lambda request, **kw: vm.ask("forge-adult", AI % "adult", request, **kw)  # noqa: E731
+    ai_kid = lambda request, **kw: vm.ask("forge-kid", AI % "kid", request, **kw)  # noqa: E731
+    program = "/opt/forge/claude/claude"
+    in_use = "/run/forge-signin"
+    drop = "/run/systemd/system/forge-ai.service.d"
+
+    def state() -> str | None:
+        return adult({"type": "accounts.view"}).get("data", {}).get("claude")
+
+    def left_over() -> str:
+        return vm.sh(f"find {in_use} -type f 2>/dev/null | cat")[1]
+
+    def stored_in_the_open() -> str:
+        # The last letter in brackets, so the search does not find its own command line.
+        return vm.sh(f"grep -rl '{CLAUDE_TOKEN[:-1]}[{CLAUDE_TOKEN[-1]}]' /data /tmp /run/forge-signin 2>/dev/null", 180)[1]
+
+    def stand_in(on: bool) -> None:
+        if on:
+            vm.ok(f"mkdir -p {drop} && printf '[Service]\\nEnvironment=FORGE_CLAUDE_CODE=/run/forge-test/claude\\n' > {drop}/test.conf")
+        else:
+            vm.ok(f"rm -rf {drop}")
+        vm.ok("systemctl daemon-reload && systemctl restart forge-ai.service", 90 * scale)
+
+    def sign_in(code: str = "wall-good-code#state") -> tuple[dict, dict]:
+        started = ai_adult({"op": "claude.start"}, timeout=120)
+        return started, ai_adult({"op": "claude.code", "code": code}, timeout=120)
+
+    print(" 1c. a Claude sign-in (session 23)")
+    expect(vm.owner(program).endswith(" root"), "Claude Code's program is part of the read-only system")
+    code, out = vm.as_user("forge-ai", f"HOME=/tmp {program} --version 2>&1", 120)
+    expect(code == 0 and "Claude Code" in out, f"and forge-ai can run it ({out})")
+
+    # The real program, started by the service under its own sandbox. No code is given to it.
+    before = listening(vm)
+    started = ai_adult({"op": "claude.start"}, timeout=180)
+    url = started.get("result", {}).get("url", "")
+    expect(url.startswith("https://claude.ai/") or url.startswith("https://claude.com/"), f"the real program gives an address at Anthropic's ({urllib.parse.urlsplit(url).netloc})")
+    expect(vm.users_of("--claudeai") == {"forge-ai"}, "it runs as forge-ai")
+    pending = listening(vm)
+    loopback = [a for a in set(pending) - set(before) if a.split()[-1].startswith(("0100007F:", "00000000000000000000000001000000:"))]
+    step(f"note: while signing in, new loopback sockets: {loopback}")
+    expect(sorted(set(pending) - set(before)) == sorted(loopback), f"and nothing new listens on the network (before {before}, during {pending})")
+    for op in ("claude.start", "claude.code", "claude.cancel", "claude.signOut"):
+        answer = ai_kid({"op": op, "code": "wall-good-code#state"})
+        expect(answer.get("ok") is False and "result" not in answer, f"the kid's socket can't do {op} ({answer.get('kind')})")
+    for request in ({"type": "signin.arm"}, {"type": "signin.forget"}, {"type": "signin.save", "credentials": "x"}, {"type": "signin.update", "was": "x", "next": None}):
+        expect(refused(kid(request)), f"the kid's guard socket can't do {request['type']}")
+    for request in ({"type": "signin.save", "credentials": "x"}, {"type": "signin.update", "was": "x", "next": None}):
+        expect(refused(adult(request)), f"nor can the adult's do {request['type']}: only the AI service's")
+    expect(ai_adult({"op": "claude.cancel"}).get("ok") is True, "the adult cancels")
+    vm.wait_until("the program to stop", lambda: vm.users_of("--claudeai") == set(), 30 * scale)
+    expect(left_over() == "", "and nothing is left of it")
+
+    # A whole sign-in, with the stand-in.
+    (files / "claude").write_text(CLAUDE_STAND_IN, newline="\n")
+    vm.ok(f"mkdir -p /run/forge-test && wget -q -O /run/forge-test/claude http://10.0.2.2:{port}/claude && chmod 755 /run/forge-test/claude", 60 * scale)
+    stand_in(True)
+    _, answer = sign_in()
+    expect(answer.get("ok") is False and state() == "none", f"a sign-in isn't kept until an adult presses Sign in ({answer.get('kind')})")
+    expect(adult({"type": "signin.arm"}).get("ok") is True, "the adult presses Sign in")
+    started, answer = sign_in("not-the-code")
+    expect(answer.get("ok") is False and state() == "none", "a wrong code is refused")
+    started, answer = sign_in()
+    expect(answer.get("ok") is True and state() == "signed-in", f"the right one signs in ({answer})")
+    expect(CLAUDE_TOKEN not in json.dumps([started, answer, adult({"type": "accounts.view"})]), "no answer holds the sign-in")
+    expect(stored_in_the_open() == "", "it is sealed even in root's own files, and nowhere else")
+    expect(left_over() == "", "and no file of it is left in the service's folder")
+
+    # The real program with the made-up sign-in: Anthropic refuses it. (This one needs the
+    # internet, which the VM has through the PC.)
+    stand_in(False)
+    expect(adult({"type": "accounts.setChoice", "main": "claude-subscription", "fallback": None}).get("ok") is True, "the adult picks the subscription")
+    answer = ai_adult({"op": "plan", "request": "a cat game"}, timeout=400)
+    expect(answer.get("ok") is False and "sign-in has ended" in json.dumps(answer), f"a refused sign-in is told as ended ({answer})")
+    expect(state() == "ended", f"and the screen shows it ({state()})")
+    expect(left_over() == "", "nothing is left in the service's folder")
+    expect(stored_in_the_open() == "", "nor anywhere else in the open")
+
+    stand_in(True)
+    expect(adult({"type": "signin.arm"}).get("ok") is True and sign_in()[1].get("ok") is True and state() == "signed-in", "signing in again works")
+    expect(ai_adult({"op": "claude.signOut"}, timeout=120).get("ok") is True, "signing out")
+    expect(adult({"type": "signin.forget"}).get("ok") is True and state() == "none", "removes it")
+    expect(left_over() == "" and stored_in_the_open() == "", "with nothing left behind")
+    # One stays stored, for the kid-mode checks below.
+    expect(adult({"type": "signin.arm"}).get("ok") is True and sign_in()[1].get("ok") is True, "the adult signs in once more, to stay")
+    stand_in(False)
+    vm.ok("rm -rf /run/forge-test")  # it holds the made-up token the kid search looks for
+    expect(adult({"type": "accounts.setChoice", "main": "ollama", "fallback": None}).get("ok") is True, "and picks the provider it had before")
+
+
 def test_wall(target: str) -> None:
     print(f"Wall test, {target}{'' if not slow(target) else ' (emulated, slow)'}")
     scale = 6 if slow(target) else 1
@@ -1209,6 +1325,8 @@ def test_wall(target: str) -> None:
         after = listening(vm)
         expect(after == before, f"after pairing the device listens on nothing new (before {before}, after {after})")
 
+        test_claude_signin(vm, files, port, scale)
+
         expect(adult({"type": "mode.enterKid"}).get("ok") is True, "the adult switches to kid mode")
         vm.wait_until("the kid session", lambda: session_up("kid"), 240 * scale)
 
@@ -1241,9 +1359,9 @@ def test_wall(target: str) -> None:
         expect(out.strip() == "Wall Test.nes", "and sees no other ROM")
         # The last letter in brackets, so the search does not find its own command line (systemd
         # keeps that in a file under /run while the command runs).
-        secrets_ = " ".join(f"-e '{text[:-1]}[{text[-1]}]'" for text in (FAKE_KEY, "PRIVATE-GAME-TEXT"))
+        secrets_ = " ".join(f"-e '{text[:-1]}[{text[-1]}]'" for text in (FAKE_KEY, "PRIVATE-GAME-TEXT", CLAUDE_TOKEN))
         code, out = vm.as_user("forge-kid", f"grep -rl {secrets_} /data /run /etc /opt/forge/app /tmp 2>/dev/null", 180)
-        expect(out.strip() == "", "nothing forge-kid can read holds the AI key or the adult's private game")
+        expect(out.strip() == "", "nothing forge-kid can read holds the AI key, the Claude sign-in or the adult's private game")
 
         for sock in (GUARD % "adult", GUARD % "ai", AI % "adult"):
             answer = vm.ask("forge-kid", sock, {"type": "hello", "op": "status"})
