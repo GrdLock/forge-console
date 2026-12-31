@@ -20,7 +20,11 @@ export interface AiProcess {
   stop(): void;
 }
 
-export function aiProcess(start: () => AiChild): AiProcess {
+/** `onEvent` gets what the child says on its own (a refreshed or ended Claude sign-in). */
+export function aiProcess(
+  start: () => AiChild,
+  onEvent?: (event: Record<string, unknown>) => void,
+): AiProcess {
   let child: AiChild | undefined;
   let nextId = 1;
   const waiting = new Map<number, { resolve(v: unknown): void; reject(e: Error): void }>();
@@ -36,7 +40,12 @@ export function aiProcess(start: () => AiChild): AiProcess {
     child = started;
     started.on("message", (message) => {
       if (typeof message !== "object" || message === null) return;
-      const { id, response } = message as { id?: unknown; response?: unknown };
+      const { id, response, event } = message as {
+        id?: unknown;
+        response?: unknown;
+        event?: unknown;
+      };
+      if (typeof event === "string") return onEvent?.(message as Record<string, unknown>);
       const w = typeof id === "number" ? waiting.get(id) : undefined;
       if (!w) return;
       waiting.delete(id as number);

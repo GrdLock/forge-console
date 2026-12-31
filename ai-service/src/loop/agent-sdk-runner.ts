@@ -3,6 +3,9 @@
  * owner's own Claude login (docs/ai-providers.md). Our tools are its only tools, served from
  * an in-process MCP server; Claude Code's built-in tools, settings files and saved sessions
  * are all off. Any API key in the environment is removed so the subscription is used.
+ *
+ * With a sign-in of Forge's own (session 23) the program reads it from a private folder for the
+ * length of the run; without one, a PC's own Claude Code login serves.
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,6 +17,8 @@ import {
   tool,
 } from "@anthropic-ai/claude-agent-sdk";
 import { ProviderDownError, scrubSecrets } from "../providers/types.ts";
+import type { ClaudeLogin } from "../signin/holder.ts";
+import { subscriptionEnv } from "../signin/program.ts";
 import { callTool } from "../tools.ts";
 import { type Cost, NO_COST } from "../types.ts";
 import { priceOf } from "../budget.ts";
@@ -27,16 +32,28 @@ export interface AgentSdkOptions {
   /** For tests: stand-ins for the SDK's `query` and `createSdkMcpServer`. */
   readonly query?: typeof query;
   readonly createServer?: typeof createSdkMcpServer;
+  /** Forge's stored sign-in; left out, the program uses the login the PC already has. */
+  readonly login?: ClaudeLogin;
 }
 
-/** Environment for the Claude Code process: the parent's, minus API credentials. */
-function subscriptionEnv(): Record<string, string | undefined> {
-  const env: Record<string, string | undefined> = { ...process.env };
-  delete env.ANTHROPIC_API_KEY;
-  delete env.ANTHROPIC_AUTH_TOKEN;
-  delete env.CLAUDECODE;
-  return env;
-}
+/** The sign-in has ended, or nobody signed in: said to an adult, never with any detail. */
+export const SIGN_IN_ENDED = "Your Claude sign-in has ended. Sign in again in AI accounts.";
+export const NOT_SIGNED_IN = "Nobody is signed in to Claude. Sign in in AI accounts.";
+
+/**
+ * What the program reports when it is the provider that failed, not the work: the fallback
+ * provider takes the task. (It marks such a run "success" with an error flag, then throws.)
+ */
+const DOWN: Readonly<Record<string, string>> = {
+  authentication_failed: "not signed in",
+  oauth_org_not_allowed: "this account may not use Claude Code",
+  account_on_hold: "the account is on hold",
+  verification_required: "the account needs verifying on claude.ai",
+  billing_error: "there is a billing problem",
+  rate_limit: "the plan's limit is reached",
+  overloaded: "Claude is overloaded",
+  server_error: "Claude can't be reached",
+};
 
 export function agentSdkRunner(options: AgentSdkOptions = {}): Runner {
   const run = options.query ?? query;
@@ -75,6 +92,11 @@ export function agentSdkRunner(options: AgentSdkOptions = {}): Runner {
       const abort = new AbortController();
       const timer = setTimeout(() => abort.abort(), req.budget.maxSeconds * 1000);
       req.signal?.addEventListener("abort", () => abort.abort());
+      const lease = options.login ? await options.login.open() : undefined;
+      if (lease === null) {
+        clearTimeout(timer);
+        throw new ProviderDownError(NOT_SIGNED_IN);
+      }
       // An empty working folder, so no project files or instructions are picked up.
       const cwd = mkdtempSync(join(tmpdir(), "forge-ai-"));
 
@@ -83,6 +105,13 @@ export function agentSdkRunner(options: AgentSdkOptions = {}): Runner {
       let end: RunResult["end"] = "stopped";
       let detail: string | undefined;
       let gotResult = false;
+      let down: string | undefined;
+      const unavailable = (why: string) =>
+        new ProviderDownError(
+          why === "authentication_failed" && lease
+            ? SIGN_IN_ENDED
+            : `Claude (subscription) is not available: ${DOWN[why]}`,
+        );
       try {
         const messages = run({
           prompt: req.images?.length ? withImages(req.prompt, req.images) : req.prompt,
@@ -102,7 +131,10 @@ export function agentSdkRunner(options: AgentSdkOptions = {}): Runner {
             maxBudgetUsd: req.budget.maxUsd,
             abortController: abort,
             cwd,
-            env: subscriptionEnv(),
+            env: subscriptionEnv(lease?.configDir),
+            ...(process.env.FORGE_CLAUDE_CODE
+              ? { pathToClaudeCodeExecutable: process.env.FORGE_CLAUDE_CODE }
+              : {}),
             ...(options.model ? { model: options.model } : {}),
             ...(req.effort ? { effort: req.effort } : {}),
             ...(req.think === false ? { thinking: { type: "disabled" as const } } : {}),
@@ -110,6 +142,7 @@ export function agentSdkRunner(options: AgentSdkOptions = {}): Runner {
         });
         for await (const message of messages) {
           if (message.type === "assistant") {
+            down = message.error && message.error in DOWN ? message.error : undefined;
             // counted as the run goes, so a run stopped by the time budget (no result message
             // comes then) still reports what it used; the result message replaces this
             for (const b of message.message.content)
@@ -145,6 +178,7 @@ export function agentSdkRunner(options: AgentSdkOptions = {}): Runner {
           }
         }
       } catch (e) {
+        if (down && !done) throw unavailable(down);
         if (abort.signal.aborted && !done) {
           end = "over-budget";
           detail = `ran for ${req.budget.maxSeconds} seconds`;
@@ -165,8 +199,10 @@ export function agentSdkRunner(options: AgentSdkOptions = {}): Runner {
       } finally {
         clearTimeout(timer);
         rmSync(cwd, { recursive: true, force: true });
+        await lease?.release(down === "authentication_failed" && !done);
       }
       if (done) end = "done";
+      else if (down) throw unavailable(down);
       return {
         end,
         cost: { ...cost, seconds: (performance.now() - started) / 1000 },

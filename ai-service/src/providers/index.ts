@@ -50,8 +50,10 @@ export function createRunner(choice: ProviderChoice, keys: KeySource): Runner {
   const missing = (what: string) => new ProviderDownError(`${choice.id} is not set up: no ${what}`);
   if (isCloud(choice.id) && cloudOff()) throw new ProviderDownError("cloud is off");
   switch (choice.id) {
-    case "claude-subscription":
-      return agentSdkRunner(model ? { model } : {});
+    case "claude-subscription": {
+      const login = keys.claude?.();
+      return agentSdkRunner({ ...(model ? { model } : {}), ...(login ? { login } : {}) });
+    }
     case "claude": {
       const apiKey = keys.anthropic();
       if (!apiKey) throw missing("Claude API key");

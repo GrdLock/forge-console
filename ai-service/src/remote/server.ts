@@ -8,6 +8,8 @@
  *    belongs to the socket and the keys come from the guard; whatever the message claims about
  *    either is not even read.
  */
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { checkLevels, clampToHard, STRICT } from "@forge/game-lib/content";
 import type { Audience } from "../prompts/make.ts";
 import { PLAN_STYLES, type PlanStyle } from "../style.ts";
@@ -30,6 +32,8 @@ import {
 import { type AiService, type AiServiceConfig, createAiService } from "../service.ts";
 import { AiError, type Mode, normalizeMode } from "../types.ts";
 import type { AiResponse, AiStatus } from "./protocol.ts";
+import { type ClaudeAccount, createClaudeAccount } from "../signin/account.ts";
+import { SignInError } from "../signin/login.ts";
 import { designSchema } from "../make/design.ts";
 import { madeBeforeListSchema } from "../make/before.ts";
 import { gamePickSchema } from "../make/pick.ts";
@@ -59,6 +63,8 @@ export interface AiSession {
   readonly homeMaker?: Maker;
   /** The paired home PC, with its token; never sent back in kid mode. */
   readonly home?: Pairing;
+  /** The stored Claude credential, for sign-out (adults only); never sent back. */
+  readonly signIn?: string;
   /** The adult's route setting (session 19). */
   readonly route: Route;
   /** A cloud provider is chosen and allowed (not whether the internet answers). */
@@ -109,6 +115,7 @@ export function sessionFor(
   mode: Mode,
   create: CreateService,
   createMakerFn: CreateMaker = createMaker,
+  claude?: ClaudeAccount,
 ): AiSession {
   if (!isRecord(raw) || !isProviderId(raw.main))
     throw new AiError("provider-down", "No AI account is set up.");
@@ -120,14 +127,18 @@ export function sessionFor(
     optional(k.ollamaHost),
   ];
   const home = parsePairing(k.home) ?? undefined;
+  const signIn = optional(k.claudeSignIn);
   const keys: KeySource = {
+    ...(claude ? { claude: () => claude.login(signIn) } : {}),
     anthropic: () => anthropic,
     openai: () => openai,
     xai: () => xai,
     ollamaHost: () => ollamaHost,
     home: () => home,
   };
-  const secrets = [anthropic, openai, xai, home?.token].filter((s): s is string => s !== undefined);
+  const secrets = [anthropic, openai, xai, home?.token, signIn].filter(
+    (s): s is string => s !== undefined,
+  );
   const route = routeOf(raw.route);
   // the child's levels: held to the hard maximum, damaged or missing means Strict
   const audience: Audience | undefined = mode === "kid" ? audienceOf(raw.kidLevels) : undefined;
@@ -149,6 +160,7 @@ export function sessionFor(
           homeMaker: createMakerFn(audience ? { ...homeProviders, audience } : homeProviders),
         }
       : {}),
+    ...(signIn && mode === "adult" ? { signIn } : {}),
     route,
     cloud: route.cloud && isCloud(raw.main) && !cloudOff(),
     ...(audience ? { audience } : {}),
@@ -161,9 +173,10 @@ export function sessionFor(
 export function trustedResolver(
   create: CreateService = createAiService,
   createMakerFn?: CreateMaker,
+  claude?: ClaudeAccount,
 ): AiResolver {
   return (message) =>
-    sessionFor(message.access, normalizeMode(message.mode), create, createMakerFn);
+    sessionFor(message.access, normalizeMode(message.mode), create, createMakerFn, claude);
 }
 
 /** The mode is fixed (it is the socket's) and the keys are fetched; the message decides neither. */
@@ -172,6 +185,7 @@ export function fixedResolver(
   access: () => Promise<unknown>,
   create: CreateService = createAiService,
   createMakerFn?: CreateMaker,
+  claude?: ClaudeAccount,
 ): AiResolver {
   return async () => {
     let raw: unknown;
@@ -180,7 +194,7 @@ export function fixedResolver(
     } catch {
       throw new AiError("provider-down", "The AI accounts could not be read.");
     }
-    return sessionFor(raw, mode, create, createMakerFn);
+    return sessionFor(raw, mode, create, createMakerFn, claude);
   };
 }
 
@@ -197,6 +211,13 @@ export interface ServeOptions {
    * which is trusted with the keys anyway, in an adult's answer only.
    */
   readonly saveHome?: (pairing: Pairing) => Promise<void>;
+  /** The Claude sign-in (session 23); left out, the sign-in ops aren't offered. */
+  readonly claude?: ClaudeAccount;
+  /**
+   * Keeps a new sign-in in the guard (the OS image): it then never leaves this process except to
+   * be stored. Left out (a PC), it goes back to shell main, in an adult's answer only.
+   */
+  readonly saveSignIn?: (credentials: string) => Promise<void>;
   /** For tests: how helpers are found (the real one broadcasts). */
   readonly discoverHome?: typeof discover;
 }
@@ -210,6 +231,7 @@ const HOME_OPS = new Set([
   "home.fileDone",
   "make.route",
 ]);
+const CLAUDE_OPS = new Set(["claude.start", "claude.code", "claude.cancel", "claude.signOut"]);
 const MAKE_OPS = new Set([
   "make.questions",
   "make.design",
@@ -534,6 +556,38 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
     return null;
   }
 
+  /** Signing in and out of Claude: an adult's alone, whatever the message says. */
+  async function claudeOp(message: Message, session: AiSession): Promise<unknown> {
+    if (session.mode !== "adult") throw new AiError("blocked", "Only a grown-up can sign in.");
+    const claude = options.claude;
+    if (!claude) throw new AiError("provider-down", "Claude sign-in isn't available here.");
+    try {
+      switch (message.op) {
+        case "claude.start":
+          return await claude.start();
+        case "claude.code": {
+          if (!shortText(message.code, 600)) return null;
+          const credentials = await claude.code(message.code);
+          if (options.saveSignIn) {
+            await options.saveSignIn(credentials);
+            return {};
+          }
+          return { credentials };
+        }
+        case "claude.cancel":
+          await claude.cancel();
+          return {};
+        case "claude.signOut":
+          if (session.signIn) await claude.signOut(session.signIn);
+          return {};
+      }
+      return null;
+    } catch (e) {
+      if (e instanceof SignInError) throw new AiError("refused", e.message);
+      throw e;
+    }
+  }
+
   async function run(message: Message): Promise<AiResponse> {
     if (message.op === "status")
       return { ok: true, result: options.status?.() ?? { online: true } };
@@ -548,9 +602,11 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
     }
     const isMake = typeof message.op === "string" && MAKE_OPS.has(message.op);
     const isHome = typeof message.op === "string" && HOME_OPS.has(message.op);
+    const isClaude = typeof message.op === "string" && CLAUDE_OPS.has(message.op);
     if (
       !isMake &&
       !isHome &&
+      !isClaude &&
       message.op !== "plan" &&
       message.op !== "build" &&
       message.op !== "refine"
@@ -560,8 +616,9 @@ export function serveAi(resolve: AiResolver, options: ServeOptions = {}): AiServ
     let session: AiSession | undefined;
     try {
       session = await resolve(message);
-      if (isMake || isHome) {
-        const result = await (isMake ? make(message, session) : homeOp(message, session));
+      if (isMake || isHome || isClaude) {
+        const work = isMake ? make : isHome ? homeOp : claudeOp;
+        const result = await work(message, session);
         return result === null ? bad() : { ok: true, result };
       }
       const { service, mode } = session;
@@ -623,7 +680,13 @@ interface ParentPort {
 export function serveParent(create?: CreateService): boolean {
   const port = (process as unknown as { parentPort?: ParentPort }).parentPort;
   if (!port) return false;
-  const server = serveAi(trustedResolver(create));
+  // a refreshed or ended sign-in goes back to the parent, which holds the stored one
+  const claude = createClaudeAccount({
+    baseDir: join(tmpdir(), "forge-signin"),
+    required: false,
+    changed: async (was, next) => port.postMessage({ event: "claude.changed", was, next }),
+  });
+  const server = serveAi(trustedResolver(create, undefined, claude), { claude });
   port.on("message", (event) => {
     const { id, message } = (event.data ?? {}) as { id?: unknown; message?: unknown };
     void server(message).then((response) => port.postMessage({ id, response }));

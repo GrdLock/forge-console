@@ -15,6 +15,8 @@ export interface AiAccessData {
     readonly ollamaHost?: string;
     /** The paired home PC with its token (session 19): only ever towards the service. */
     readonly home?: unknown;
+    /** Claude Code's credential file (session 23): only ever towards the service. */
+    readonly claudeSignIn?: string;
   };
   /** Which tiers an adult allows (session 19); left out, all are on. */
   readonly route?: {

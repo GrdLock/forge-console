@@ -72,6 +72,8 @@ export function accessDataOf(
     readonly kidLevels?: { readonly levels: Record<string, number>; readonly band: string };
     /** The adult's route setting (session 19). */
     readonly route?: AiAccessData["route"];
+    /** The stored Claude sign-in (session 23). */
+    readonly claudeSignIn?: string;
   },
 ): AiAccessData {
   const keys = {
@@ -80,6 +82,7 @@ export function accessDataOf(
     xai: config.keys.xai(),
     ollamaHost: config.keys.ollamaHost(),
     home: config.keys.home?.(),
+    claudeSignIn: config.claudeSignIn,
   };
   return {
     main: config.main.id,
@@ -355,6 +358,41 @@ export function remoteHome(send: AiSend, extra?: () => Record<string, unknown>):
     },
     async fileDone(mode, id, ok) {
       await call({ op: "home.fileDone", id, ok }, mode);
+    },
+  };
+}
+
+/** Signing in to Claude (session 23): an adult's, and the AI service refuses it to a kid. */
+export interface RemoteClaude {
+  start(mode: unknown): Promise<{ url: string }>;
+  /** `credentials` comes back only where shell main keeps them (a PC). */
+  code(mode: unknown, code: string): Promise<{ credentials?: string }>;
+  cancel(mode: unknown): Promise<void>;
+  signOut(mode: unknown): Promise<void>;
+}
+
+export function remoteClaude(send: AiSend, extra?: () => Record<string, unknown>): RemoteClaude {
+  const call = async (message: Record<string, unknown>, mode: unknown) => {
+    const r = await ask(send, { ...extra?.(), mode, ...message });
+    if (!isRecord(r)) throw new AiError("provider-down", "The AI service gave no answer.");
+    return r;
+  };
+  return {
+    async start(mode) {
+      const r = await call({ op: "claude.start" }, mode);
+      if (typeof r.url !== "string")
+        throw new AiError("provider-down", "Claude's sign-in didn't start.");
+      return { url: r.url };
+    },
+    async code(mode, code) {
+      const r = await call({ op: "claude.code", code }, mode);
+      return typeof r.credentials === "string" ? { credentials: r.credentials } : {};
+    },
+    async cancel(mode) {
+      await call({ op: "claude.cancel" }, mode);
+    },
+    async signOut(mode) {
+      await call({ op: "claude.signOut" }, mode);
     },
   };
 }
