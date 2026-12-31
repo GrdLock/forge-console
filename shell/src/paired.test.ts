@@ -11,3 +11,4 @@ await import("./retro.test.ts");
 await import("./accounts.test.ts");
 await import("./import-shell.test.ts");
 await import("./updates.test.ts");
+await import("./claude-signin.test.ts");

@@ -54,10 +54,13 @@ describe("kid mode is default-deny", () => {
   });
 
   it("covers every request type exactly once", () => {
-    expect(KID_ALLOWED.size + ADULT_ONLY.length).toBe(71);
+    expect(KID_ALLOWED.size + ADULT_ONLY.length).toBe(75);
     for (const t of ADULT_ONLY) expect(KID_ALLOWED.has(t)).toBe(false);
     // session 22: the factory reset and the recovery code are the adult's alone
     for (const t of ["reset.factory", "recovery.code.make", "recovery.code.state"])
+      expect(ADULT_ONLY).toContain(t);
+    // session 23: signing in to and out of Claude, likewise
+    for (const t of ["claude.start", "claude.code", "claude.cancel", "claude.signOut"])
       expect(ADULT_ONLY).toContain(t);
   });
 

@@ -29,6 +29,7 @@ import { createChildren } from "./children.ts";
 import { homePcScreen } from "./homepc.ts";
 import { createImportScreen } from "./import.ts";
 import { createUpdatesScreen } from "./updates.ts";
+import { createClaudeSection } from "./claude.ts";
 import { recoveryCodeSection, resetScreen } from "./reset.ts";
 import { createHome } from "./home.ts";
 import { createMaking } from "./making.ts";
@@ -112,6 +113,10 @@ let context: {
 const importCtl = createImportScreen({ ask, redraw: () => go("import"), go });
 // --- updating (session 21): the screen lives in updates.ts ---
 const updatesCtl = createUpdatesScreen({ ask, redraw: () => go("updates"), go });
+// --- signing in to Claude (session 23): part of the AI accounts screen, in claude.ts ---
+const claudeCtl = createClaudeSection({ ask, redraw: () => go("accounts") });
+/** An adult was told the sign-in ended; told again only after it ends again. */
+let toldSignInEnded = false;
 
 let poller: number | undefined;
 
@@ -137,7 +142,14 @@ export async function go(next: Screen): Promise<void> {
   screen = next;
   if (["home", "menu", "settings", "children", "handover"].includes(next)) viewChild = undefined;
   await refreshState();
+  // a sign-in under way belongs to the adult who started it
+  if (state.mode === "kid") claudeCtl.reset();
   await render();
+  if (!state.signInEnded) toldSignInEnded = false;
+  else if (!toldSignInEnded && next !== "accounts") {
+    toldSignInEnded = true;
+    toast("Your Claude sign-in has ended. Sign in again in AI accounts.");
+  }
 }
 
 const TITLES: Record<Screen, string> = {
@@ -647,7 +659,11 @@ function menu(): HTMLElement {
     tiles.push(
       tile("Children", "Levels, time and who plays", "children"),
       tile("Settings", "PIN, AI limit, sharing", "settings"),
-      tile("AI accounts", "Keys and providers", "accounts"),
+      tile(
+        "AI accounts",
+        state.signInEnded ? "Claude sign-in ended" : "Keys and providers",
+        "accounts",
+      ),
       tile("Add games", "From a microSD card or your PC", "import"),
       tile("Home PC", "Pair a PC running Forge Home", "homepc"),
       tile("Updates", "New versions of the console", "updates"),
@@ -1479,6 +1495,7 @@ async function accounts(): Promise<HTMLElement> {
   const main = choice(view.main, false);
   const fallback = choice(view.fallback, true);
   root.append(
+    claudeCtl.section(view),
     h("h3", {}, "Which AI makes games"),
     h(
       "div",

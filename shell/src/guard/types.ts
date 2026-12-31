@@ -48,6 +48,8 @@ export interface AiAccess {
     readonly ollamaHost?: string;
     /** The paired home PC with its token (session 19). */
     readonly home?: Pairing;
+    /** Claude Code's credential file (session 23). */
+    readonly claudeSignIn?: string;
   };
   /** Which tiers the adult allows (session 19). */
   readonly route: RouteSetting;
@@ -184,6 +186,19 @@ export interface Guard {
     /** An adult is about to pair: a pairing may be saved for the next 10 minutes. */
     arm(): Promise<void>;
     save(pairing: unknown): Promise<void>;
+    forget(): Promise<void>;
+  };
+  /**
+   * The Claude subscription sign-in (session 23), kept like the AI keys and never shown. A new
+   * one is saved only while an adult has armed it and the device is in adult mode; on the device
+   * only the AI service saves or refreshes one, straight from its own socket.
+   */
+  readonly signIn: {
+    /** An adult is signing in: a sign-in may be saved for the next 15 minutes. */
+    arm(): Promise<void>;
+    save(credentials: unknown): Promise<void>;
+    /** A refresh (or null: it ended), taken only if `was` still names the stored one. */
+    update(was: string, next: string | null): Promise<void>;
     forget(): Promise<void>;
   };
   /**

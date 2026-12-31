@@ -111,12 +111,14 @@ describe("who may ask the guard for what", () => {
     });
   });
 
-  it("gives the AI service the keys, the art check's stamp and a pairing, and nothing else", () => {
+  it("gives the AI service the keys, the art check's stamp, a pairing and a Claude sign-in, and nothing else", () => {
     expect(TYPES.filter((t) => GUARD_ACCESS[t].includes("ai")).sort()).toEqual([
       "ai.access",
       "art.stamp",
       "hello",
       "home.save",
+      "signin.save",
+      "signin.update",
     ]);
     expect(GUARD_ACCESS["art.stamp"]).toEqual(["ai"]);
     expect(GUARD_ACCESS["art.allow"]).toEqual(["adult"]);

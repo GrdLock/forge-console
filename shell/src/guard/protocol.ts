@@ -96,6 +96,13 @@ export interface GuardProtocol {
   "home.forget": [Empty, Empty];
   /** A new or moved pairing. Only the AI service's socket, only while armed in adult mode. */
   "home.save": [{ pairing: unknown }, Empty];
+  /** An adult starts signing in to Claude: for 15 minutes the AI service may save the sign-in. */
+  "signin.arm": [Empty, Empty];
+  "signin.forget": [Empty, Empty];
+  /** A new sign-in. Only the AI service's socket, only while armed in adult mode. */
+  "signin.save": [{ credentials: string }, Empty];
+  /** A refreshed or ended one (null). Only the AI service's socket; `was` must still match. */
+  "signin.update": [{ was: string; next: string | null }, Empty];
   /**
    * Updating (session 21). Adults only, and none of them takes a field: what is installed is the
    * one file the adult's session downloaded, verified by root.

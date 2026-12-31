@@ -1,0 +1,3 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the QR code > stays as the reader accepted it 1`] = `"ac6bf101dcfb09e50ffaf43f7141b7cd82372bf928012fcae07cf1b4de97c806"`;

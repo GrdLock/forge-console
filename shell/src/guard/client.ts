@@ -165,6 +165,21 @@ export async function createRemoteGuard(send: GuardSend): Promise<RemoteGuard> {
         await call("home.forget");
       },
     },
+    signIn: {
+      async arm() {
+        await call("signin.arm");
+      },
+      // like the pairing: asked like anything else, and refused to a session
+      async save(credentials) {
+        await call("signin.save", { credentials: String(credentials) });
+      },
+      async update(was, next) {
+        await call("signin.update", { was, next });
+      },
+      async forget() {
+        await call("signin.forget");
+      },
+    },
     update: {
       status: () => call("update.status"),
       async install() {

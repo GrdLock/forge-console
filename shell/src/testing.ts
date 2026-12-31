@@ -1,6 +1,6 @@
 /** Test and dev helpers: a shell on an in-memory platform with a fake AI service. */
 import type { AiService } from "@forge/ai-service";
-import type { JobPollData, RemoteMaker } from "@forge/ai-service/remote";
+import type { JobPollData, RemoteClaude, RemoteMaker } from "@forge/ai-service/remote";
 import { sha256Hex } from "@forge/game-lib";
 import { tinyBundle, tinyFolder } from "@forge/game-lib/testing";
 import type { RomCatalog, RomEntry } from "@forge/emulator";
@@ -264,6 +264,8 @@ export interface TestShellOptions {
   reset?: ShellOptions["reset"];
   builtinGames?: readonly unknown[];
   builtinCovers?: Record<string, string>;
+  /** Signing in to Claude. A paired shell keeps the result as the device's AI service does. */
+  claude?: RemoteClaude;
 }
 
 let paired = false;
@@ -284,6 +286,7 @@ export async function testShell(opts: TestShellOptions = {}): Promise<TestShell>
   const shell = await createShell({
     platform,
     createAi: opts.createAi ?? (() => ai.service),
+    ...(opts.claude ? { claude: opts.claude } : {}),
     ...(opts.retro ? { retro: opts.retro } : {}),
     ...(opts.imports ? { imports: opts.imports } : {}),
     ...(opts.updates ? { updates: opts.updates } : {}),
@@ -367,6 +370,19 @@ async function pairedShell(opts: TestShellOptions): Promise<TestShell> {
       ) as unknown as AiService)
     : fake.service;
 
+  // on the device the AI service hands a new sign-in to the guard itself
+  const onDevice = (claude: RemoteClaude): RemoteClaude => ({
+    ...claude,
+    async code(mode, code) {
+      const { credentials } = await claude.code(mode, code);
+      const answer = (await socket("ai")({ type: "signin.save", credentials } as never)) as {
+        ok: boolean;
+      };
+      if (!answer.ok) throw new Error("the guard refused the sign-in");
+      return {};
+    },
+  });
+
   async function session(): Promise<Shell> {
     const role: Role = helper.mode();
     const { guard, approvedGames } = await createRemoteGuard(socket(role));
@@ -374,6 +390,7 @@ async function pairedShell(opts: TestShellOptions): Promise<TestShell> {
       platform,
       guard,
       ai,
+      ...(opts.claude ? { claude: onDevice(opts.claude) } : {}),
       stores: {
         adult: role === "kid" ? approvedGamesStore(approvedGames) : platform.stores.adult,
         kid: platform.stores.kid,
@@ -403,6 +420,7 @@ async function pairedShell(opts: TestShellOptions): Promise<TestShell> {
     retroLaunch: (playId) => current.retroLaunch(playId),
     resumeBuilds: () => current.resumeBuilds(),
     buildsIdle: () => current.buildsIdle(),
+    signInChanged: (event) => current.signInChanged(event),
   };
   const call = async (type: string, fields?: Record<string, unknown>) =>
     (await handle({ type, ...fields })) as Response;
@@ -419,4 +437,43 @@ async function pairedShell(opts: TestShellOptions): Promise<TestShell> {
 export function data<T>(r: Response<T>): T {
   if (!r.ok) throw new Error(`expected ok, got ${r.code}: ${r.message}`);
   return r.data;
+}
+
+/** A sign-in that is shaped like Claude Code's credential file and holds nothing real. */
+export const FAKE_SIGN_IN = JSON.stringify({
+  claudeAiOauth: {
+    accessToken: "sk-ant-oat01-forge-fake-access",
+    refreshToken: "sk-ant-ort01-forge-fake-refresh",
+    expiresAt: 4_102_444_800_000,
+  },
+});
+
+/** The code `fakeClaude` accepts. */
+export const FAKE_CODE = "forge-good-code#state";
+
+/** A stand-in for signing in: a made-up address, one right code. */
+export function fakeClaude(calls: string[] = []): RemoteClaude {
+  return {
+    async start() {
+      calls.push("start");
+      return {
+        url: `https://claude.ai/oauth/authorize?code=true&client_id=forge-stand-in&response_type=code&scope=user%3Ainference&code_challenge=${"A".repeat(43)}&state=${"b".repeat(43)}`,
+      };
+    },
+    async code(_mode, code) {
+      calls.push("code");
+      if (code.trim() !== FAKE_CODE)
+        throw Object.assign(new Error("That code didn't work. Start the sign-in again."), {
+          name: "AiError",
+          kind: "refused",
+        });
+      return { credentials: FAKE_SIGN_IN };
+    },
+    async cancel() {
+      calls.push("cancel");
+    },
+    async signOut() {
+      calls.push("signOut");
+    },
+  };
 }

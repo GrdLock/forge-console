@@ -23,7 +23,7 @@ import { standInUpdates } from "../src/updates/stand-in.ts";
 import { readBuiltinCovers } from "../src/builtin-covers.ts";
 import { accessDataOf, remoteHome, remoteMaker } from "@forge/ai-service/remote";
 import { serveAi, trustedResolver } from "@forge/ai-service/remote/server";
-import { fakeAi, fakeMaker } from "../src/testing.ts";
+import { fakeAi, fakeClaude, fakeMaker } from "../src/testing.ts";
 
 const shellDir = resolve(import.meta.dirname, "..");
 const dataDir = process.env.FORGE_SHELL_DEV_DATA ?? join(shellDir, "..", ".forge", "shell-dev");
@@ -104,7 +104,11 @@ const shell = await createShell({
         createHome: (config: Parameters<typeof accessDataOf>[0]) =>
           remoteHome(serveAi(trustedResolver()), () => ({ access: accessDataOf(config) })),
       }
-    : { maker: fakeMaker(), buildWait: () => new Promise<void>((r) => setTimeout(r, 1500)) }),
+    : {
+        maker: fakeMaker(),
+        claude: fakeClaude(),
+        buildWait: () => new Promise<void>((r) => setTimeout(r, 1500)),
+      }),
 });
 void shell.resumeBuilds();
 

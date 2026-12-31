@@ -65,6 +65,10 @@ export const GUARD_ACCESS: Record<GuardRequestType, readonly Role[]> = {
   "home.arm": ["adult"],
   "home.forget": ["adult"],
   "home.save": ["ai"],
+  "signin.arm": ["adult"],
+  "signin.forget": ["adult"],
+  "signin.save": ["ai"],
+  "signin.update": ["ai"],
   "art.stamp": ["ai"],
   "art.allow": ["adult"],
   "art.covers": ["adult", "kid"],
@@ -330,6 +334,23 @@ export function createGuardServer(guard: Guard, hooks: GuardServerHooks): GuardS
     "recovery.code.state": () => guard.reset.codeState(),
 
     "ai.access": () => guard.aiAccess(),
+    async "signin.arm"() {
+      await guard.signIn.arm();
+      return {};
+    },
+    async "signin.forget"() {
+      await guard.signIn.forget();
+      return {};
+    },
+    async "signin.save"(_role, req) {
+      await guard.signIn.save(str(req, "credentials", 16_000));
+      return {};
+    },
+    async "signin.update"(_role, req) {
+      const next = req.next === null ? null : str(req, "next", 16_000);
+      await guard.signIn.update(str(req, "was", 64), next);
+      return {};
+    },
     "home.view": async () => ({ paired: await guard.home.view() }),
     async "home.arm"() {
       await guard.home.arm();

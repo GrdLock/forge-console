@@ -38,6 +38,8 @@ import type { Guard } from "./types.ts";
 
 /** How long an adult's "pair a home PC" lets a pairing be saved. */
 export const HOME_ARM_MS = 10 * 60 * 1000;
+/** Claude Code gives a sign-in ten minutes; typing the code may take a moment more. */
+const SIGN_IN_ARM_MS = 15 * 60_000;
 
 /** Where the guard keeps its records. On a PC these are the adult, kid and system stores. */
 export interface GuardStores {
@@ -148,6 +150,7 @@ export async function createLocalGuard(options: LocalGuardOptions): Promise<Guar
 
   /** Until when a pairing may be saved (an adult armed it); 0 is never. */
   let homeArmedUntil = 0;
+  let signInArmedUntil = 0;
 
   // Start in adult mode only when that is clearly right; every doubt means kid mode.
   const pinState = await pin.state();
@@ -383,6 +386,22 @@ export async function createLocalGuard(options: LocalGuardOptions): Promise<Guar
       },
       forget: () => accounts.forgetHome(),
     },
+    signIn: {
+      async arm() {
+        signInArmedUntil = clock.now() + SIGN_IN_ARM_MS;
+      },
+      async save(credentials) {
+        if (mode !== "adult" || clock.now() > signInArmedUntil)
+          throw new ShellError("forbidden", "Not allowed.");
+        await accounts.saveSignIn(credentials);
+        signInArmedUntil = 0;
+      },
+      update: (was, next) => accounts.updateSignIn(was, next),
+      async forget() {
+        signInArmedUntil = 0;
+        await accounts.forgetSignIn();
+      },
+    },
     async aiAccess() {
       const choice = accounts.choice();
       const source = accounts.keySource();
@@ -392,6 +411,7 @@ export async function createLocalGuard(options: LocalGuardOptions): Promise<Guar
         xai: source.xai(),
         ollamaHost: source.ollamaHost(),
         home: source.home?.(),
+        claudeSignIn: accounts.signIn(),
       };
       const settings = await loadSettings(stores.policy);
       return {

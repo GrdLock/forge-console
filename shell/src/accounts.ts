@@ -6,6 +6,9 @@
  *
  * The paired home PC (session 19) is kept the same way: its token is a key like the others, and
  * the launcher sees only the PC's name, address and when it was paired.
+ *
+ * So is the Claude sign-in (session 23): Claude Code's own credential file, sealed, handed only
+ * towards the AI service. The launcher sees "signed in", "ended" or neither.
  */
 import type { KeySource } from "@forge/ai-service";
 import type { KeyValueStore, Platform } from "@forge/platform";
@@ -23,6 +26,26 @@ const KEYS = "keys";
 const CHOICE = "accounts";
 const HOME = "home";
 const MAX_KEY = 400;
+const SIGN_IN = "claude-signin";
+const MAX_SIGN_IN = 16_000;
+
+/** A credential file that still holds its tokens. */
+function isSignIn(v: unknown): v is string {
+  if (typeof v !== "string" || v.length > MAX_SIGN_IN) return false;
+  const oauth = (parseJson(v) as { claudeAiOauth?: unknown } | undefined)?.claudeAiOauth;
+  return (
+    isRecord(oauth) &&
+    typeof oauth.accessToken === "string" &&
+    oauth.accessToken !== "" &&
+    typeof oauth.refreshToken === "string" &&
+    oauth.refreshToken !== ""
+  );
+}
+
+async function sha256(text: string): Promise<string> {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -57,6 +80,16 @@ export interface Accounts {
   /** Keeps a pairing (checked; anything that isn't one is refused). */
   saveHome(pairing: unknown): Promise<void>;
   forgetHome(): Promise<void>;
+  /** Keeps a new Claude sign-in (anything that isn't one is refused). */
+  saveSignIn(credentials: unknown): Promise<void>;
+  /**
+   * A refreshed credential, or null for one that has ended: taken only if the stored one is still
+   * the one it came from (`was` is its SHA-256), so a sign-out is never undone.
+   */
+  updateSignIn(was: string, next: string | null): Promise<void>;
+  forgetSignIn(): Promise<void>;
+  /** The stored credential, for the AI service only. */
+  signIn(): string | undefined;
   /** For the AI service. Reads the live in-memory keys. */
   keySource(): KeySource;
   /** Text with any saved key removed, for error messages. */
@@ -67,6 +100,20 @@ export function createAccounts(store: KeyValueStore, platform: Pick<Platform, "s
   let keys: Partial<Record<KeyProvider, string>> = {};
   let choice: Choice = { ...DEFAULT_CHOICE };
   let home: Pairing | undefined;
+  let signIn: { credentials?: string; ended?: boolean } | undefined;
+
+  async function keepSignIn(next: typeof signIn): Promise<void> {
+    signIn = next;
+    if (next) await seal(SIGN_IN, next);
+    else await store.delete(SIGN_IN);
+  }
+  // one change at a time: a refresh and a sign-out must not cross
+  let queue: Promise<unknown> = Promise.resolve();
+  const inTurn = <T>(run: () => Promise<T>): Promise<T> => {
+    const out = queue.then(run, run);
+    queue = out.catch(() => undefined);
+    return out;
+  };
 
   const cryptoKey = async () =>
     crypto.subtle.importKey("raw", (await platform.secret()) as BufferSource, "AES-GCM", false, [
@@ -130,6 +177,14 @@ export function createAccounts(store: KeyValueStore, platform: Pick<Platform, "s
       keys = await loadKeys();
       choice = loadChoice(parseJson(await store.get(CHOICE)));
       home = parsePairing(await unseal(HOME)) ?? undefined;
+      const stored = await unseal(SIGN_IN);
+      signIn = !isRecord(stored)
+        ? undefined
+        : isSignIn(stored.credentials)
+          ? { credentials: stored.credentials }
+          : stored.ended === true
+            ? { ended: true }
+            : undefined;
     },
     homeView: () => (home ? viewPairing(home) : null),
     async saveHome(pairing) {
@@ -142,6 +197,20 @@ export function createAccounts(store: KeyValueStore, platform: Pick<Platform, "s
       home = undefined;
       await store.delete(HOME);
     },
+    saveSignIn: (credentials) =>
+      inTurn(async () => {
+        if (!isSignIn(credentials)) throw new ShellError("invalid", "That isn't a sign-in.");
+        await keepSignIn({ credentials });
+      }),
+    updateSignIn: (was, next) =>
+      inTurn(async () => {
+        const current = signIn?.credentials;
+        if (!current || (await sha256(current)) !== was) return;
+        if (next === null) await keepSignIn({ ended: true });
+        else if (isSignIn(next)) await keepSignIn({ credentials: next });
+      }),
+    forgetSignIn: () => inTurn(() => keepSignIn(undefined)),
+    signIn: () => signIn?.credentials,
     choice: () => ({ ...choice }),
     view: () => ({
       providers: PROVIDERS.map((id) => ({
@@ -152,6 +221,7 @@ export function createAccounts(store: KeyValueStore, platform: Pick<Platform, "s
       main: choice.main,
       fallback: choice.fallback,
       ollamaHost: choice.ollamaHost,
+      claude: signIn?.credentials ? "signed-in" : signIn?.ended ? "ended" : "none",
     }),
     async setKey(provider, key) {
       if (!isKeyProvider(provider))
@@ -190,7 +260,10 @@ export function createAccounts(store: KeyValueStore, platform: Pick<Platform, "s
     }),
     scrub(text) {
       let out = text;
-      for (const k of [...Object.values(keys), home?.token])
+      const tokens = signIn?.credentials
+        ? (signIn.credentials.match(/sk-ant-[A-Za-z0-9_-]+/g) ?? [])
+        : [];
+      for (const k of [...Object.values(keys), home?.token, ...tokens])
         if (k) out = out.split(k).join("[key]");
       return out;
     },

@@ -148,6 +148,8 @@ export interface ShellState {
   readonly switching?: Mode;
   /** Whether this mode's drawings may be shown to the AI. */
   readonly drawingsToAi: boolean;
+  /** Adult mode only: the Claude sign-in stopped working and needs doing again. */
+  readonly signInEnded?: boolean;
 }
 
 /** One of the player's drawings. */
@@ -205,7 +207,11 @@ export interface RouteSetting {
   readonly homeBuilds: boolean;
 }
 
+/** The Claude subscription sign-in: nothing of it but whether there is one. */
+export type ClaudeSignInState = "none" | "signed-in" | "ended";
+
 export interface AccountsView {
+  readonly claude: ClaudeSignInState;
   readonly providers: readonly {
     readonly id: ProviderName;
     /** An API key is saved. The key itself is never sent to the launcher. */
@@ -415,6 +421,14 @@ export interface Protocol {
   "accounts.clearKey": [{ provider: KeyProvider }, AccountsView];
   "accounts.setChoice": [{ main: ProviderName; fallback: ProviderName | null }, AccountsView];
   "accounts.setOllamaHost": [{ host: string }, AccountsView];
+  /**
+   * Signing in to a Claude subscription (session 23), all adult only. `start` gives the address
+   * of Anthropic's sign-in page; `code` is what that page shows afterwards.
+   */
+  "claude.start": [Empty, { url: string }];
+  "claude.code": [{ code: string }, AccountsView];
+  "claude.cancel": [Empty, AccountsView];
+  "claude.signOut": [Empty, AccountsView];
   /**
    * The home PC (session 19), all adult only: what is paired, the route setting, and what each
    * tier can do now. Kid mode never sees the PC, its address, the route or money.

@@ -12,7 +12,7 @@ import {
   type ProviderChoice,
   familyAllowed,
 } from "@forge/ai-service";
-import type { HeroData, RemoteHome, RemoteMaker } from "@forge/ai-service/remote";
+import type { HeroData, RemoteClaude, RemoteHome, RemoteMaker } from "@forge/ai-service/remote";
 import { BUILD_BATTERY_PERCENT, type Builds, createBuilds, tooMuchForKids } from "./builds.ts";
 import type { RomCatalog, RomEntry } from "@forge/emulator";
 import { cleanSaveData } from "@forge/game-kit";
@@ -141,6 +141,12 @@ export interface ShellOptions {
    * The home PC through the AI service (session 19), made like `createMaker` on a PC, or given
    * over the mode's socket in the OS image. Without one there is no home tier.
    */
+  /**
+   * Signing in to Claude through the AI service (session 23): made per request on a PC, or given
+   * in the OS image. Without one there is no signing in.
+   */
+  readonly createClaude?: (config: AiHostConfig) => RemoteClaude;
+  readonly claude?: RemoteClaude;
   readonly createHome?: (config: {
     main: ProviderChoice;
     fallback?: ProviderChoice;
@@ -174,6 +180,17 @@ const keySourceOf = (keys: AiAccess["keys"]): KeySource => ({
   home: () => keys.home,
 });
 
+const signInOf = (access: AiAccess) =>
+  access.keys.claudeSignIn ? { claudeSignIn: access.keys.claudeSignIn } : {};
+
+/** What a PC host needs to hand the AI service with a sign-in request. */
+export interface AiHostConfig {
+  readonly main: ProviderChoice;
+  readonly fallback?: ProviderChoice;
+  readonly keys: KeySource;
+  readonly claudeSignIn?: string;
+}
+
 export interface Shell {
   mode(): Mode;
   /** The IPC entry point: any value in, a typed response out. Never throws. */
@@ -193,6 +210,11 @@ export interface Shell {
   retroLaunch(playId: unknown): Promise<RetroLaunch | undefined>;
   /** Carries on with builds that were cut off (the host calls it once at start, not awaited). */
   resumeBuilds(): Promise<void>;
+  /**
+   * The AI service on a PC refreshed the Claude sign-in, or found it ended (`next` null). On the
+   * device it tells the guard itself.
+   */
+  signInChanged(event: Record<string, unknown>): Promise<void>;
   /** Resolves once no build is running (tests). */
   buildsIdle(): Promise<void>;
 }
@@ -278,6 +300,10 @@ const ACCESS: Record<RequestType, "both" | "adult"> = {
   "accounts.clearKey": "adult",
   "accounts.setChoice": "adult",
   "accounts.setOllamaHost": "adult",
+  "claude.start": "adult",
+  "claude.code": "adult",
+  "claude.cancel": "adult",
+  "claude.signOut": "adult",
   "home.get": "adult",
   "home.find": "adult",
   "home.pair": "adult",
@@ -752,8 +778,20 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       time,
       pinLockedSeconds: g.pinLockedSeconds,
       drawingsToAi: guard.mode() === "adult" || g.kidDrawings,
+      // only an adult's session is told, and only an adult's guard would answer
+      ...(guard.mode() === "adult" && (await signInEnded()) ? { signInEnded: true } : {}),
       ...(switching ? { switching } : {}),
     };
+  }
+
+  const signInEnded = async () =>
+    (await guard.accounts.view().catch(() => undefined))?.claude === "ended";
+
+  async function claudeLink(): Promise<RemoteClaude> {
+    if (options.claude) return options.claude;
+    if (!options.createClaude)
+      throw new ShellError("ai", "Claude sign-in isn't available here.", "provider-down");
+    return options.createClaude(await aiConfig());
   }
 
   async function ai(): Promise<AiService> {
@@ -764,6 +802,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       main: { id: access.main },
       ...(access.fallback ? { fallback: { id: access.fallback } } : {}),
       keys: keySourceOf(access.keys),
+      ...signInOf(access),
     });
   }
 
@@ -774,6 +813,7 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       main: { id: access.main },
       ...(access.fallback ? { fallback: { id: access.fallback } } : {}),
       keys: keySourceOf(access.keys),
+      ...signInOf(access),
       kidDrawings: access.kidDrawings,
       kidLevels: access.kidLevels,
       route: access.route,
@@ -1768,6 +1808,37 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       await guard.accounts.setOllamaHost(String(req.host));
       return guard.accounts.view();
     },
+
+    async "claude.start"() {
+      const link = await claudeLink();
+      // the guard keeps a sign-in only for a while after this
+      await guard.signIn.arm();
+      return aiCall("adult", "sign in to Claude", () => link.start("adult"));
+    },
+    async "claude.code"(_m, req) {
+      const code = text(req, "code", 600);
+      const link = await claudeLink();
+      await guard.signIn.arm();
+      const out = await aiCall("adult", "sign in to Claude", () => link.code("adult", code));
+      // on a PC the AI service hands it back to keep; on the device it went to the guard itself
+      if (out.credentials !== undefined) await guard.signIn.save(out.credentials);
+      return guard.accounts.view();
+    },
+    async "claude.cancel"() {
+      const link = await claudeLink();
+      await aiCall("adult", "stop signing in", () => link.cancel("adult"));
+      return guard.accounts.view();
+    },
+    async "claude.signOut"() {
+      // Anthropic is told where possible; the stored sign-in goes either way
+      try {
+        await (await claudeLink()).signOut("adult");
+      } catch {
+        /* offline, or no AI service */
+      }
+      await guard.signIn.forget();
+      return guard.accounts.view();
+    },
   };
 
   /** The child an adult's list request is about (none: the active child). */
@@ -1826,6 +1897,11 @@ export async function createShell(options: ShellOptions): Promise<Shell> {
       } catch {
         return false;
       }
+    },
+    async signInChanged(event) {
+      const { was, next } = event;
+      if (typeof was !== "string" || (next !== null && typeof next !== "string")) return;
+      await guard.signIn.update(was, next).catch(() => undefined);
     },
     resumeBuilds: () => builds.resume(),
     buildsIdle: () => builds.idle(),
