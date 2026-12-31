@@ -42,16 +42,12 @@ mkdirSync(out, { recursive: true });
 
 // Programs that run on Node: each one file, so the image needs no node_modules. `main` runs in
 // Electron; the helpers are run by the same Electron binary as plain Node (ELECTRON_RUN_AS_NODE).
-const programs: { name: string; entry: string; alias?: Record<string, string> }[] = [
+const programs: { name: string; entry: string }[] = [
   { name: "main", entry: join(device, "electron", "entry.ts") },
   { name: "launcher-main", entry: join(device, "electron", "main.ts") },
   { name: "recovery-screen", entry: join(device, "electron", "recovery-main.ts") },
-  {
-    name: "ai",
-    entry: join(device, "helper", "ai.ts"),
-    // Claude sign-in needs Claude Code's own program, which the image doesn't carry yet.
-    alias: { "@anthropic-ai/claude-agent-sdk": join(device, "src", "agent-sdk-stub.ts") },
-  },
+  // Claude Code's own program is not bundled: the image installs it (os/package/forge-claude).
+  { name: "ai", entry: join(device, "helper", "ai.ts") },
   { name: "guard", entry: join(device, "helper", "guard.ts") },
   { name: "guardctl", entry: join(device, "helper", "guardctl.ts") },
   { name: "update", entry: join(device, "helper", "update.ts") },
@@ -61,7 +57,6 @@ for (const program of programs) {
   await build({
     ...common,
     root,
-    resolve: { alias: program.alias ?? {} },
     ssr: { noExternal: true },
     build: {
       ssr: program.entry,

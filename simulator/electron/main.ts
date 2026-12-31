@@ -29,6 +29,7 @@ import {
   accessDataOf,
   aiProcess,
   remoteAi,
+  remoteClaude,
   remoteHome,
   remoteMaker,
 } from "@forge/ai-service/remote";
@@ -40,6 +41,7 @@ import {
   type SpeechOutcome,
   createShell,
   fakeAi,
+  fakeClaude,
   fakeMaker,
 } from "@forge/shell";
 import {
@@ -149,10 +151,14 @@ async function main(): Promise<void> {
   };
   // The AI service runs in its own process (started on first use). Shell main passes the mode
   // and, from its encrypted store, the keys with each call; nothing else in the app sees them.
-  const ai = aiProcess(() =>
-    utilityProcess.fork(join(root, "ai-service", "src", "remote", "process.ts"), [], {
-      serviceName: "Forge AI service",
-    }),
+  const ai = aiProcess(
+    () =>
+      utilityProcess.fork(join(root, "ai-service", "src", "remote", "process.ts"), [], {
+        serviceName: "Forge AI service",
+      }),
+    (event) => {
+      if (event.event === "claude.changed") void shell.signInChanged(event);
+    },
   );
   const fake = fakeAi();
   // the look check's hidden picture window, set up once the game sessions are (below)
@@ -176,8 +182,10 @@ async function main(): Promise<void> {
       : (config) => remoteAi(ai.send, () => ({ access: accessDataOf(config) })),
     // game packages are built in the background by the same process (session 14)
     ...(process.env.FORGE_FAKE_AI
-      ? { maker: fakeMaker() }
+      ? { maker: fakeMaker(), claude: fakeClaude() }
       : {
+          createClaude: (config: Parameters<typeof accessDataOf>[0]) =>
+            remoteClaude(ai.send, () => ({ access: accessDataOf(config) })),
           createMaker: (config: Parameters<typeof accessDataOf>[0]) =>
             remoteMaker(ai.send, () => ({ access: accessDataOf(config) })),
           createHome: (config: Parameters<typeof accessDataOf>[0]) =>

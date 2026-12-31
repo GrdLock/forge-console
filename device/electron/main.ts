@@ -41,6 +41,7 @@ import {
   aiProcess,
   remoteAi,
   remoteAiStatus,
+  remoteClaude,
   remoteHome,
   remoteMaker,
 } from "@forge/ai-service/remote";
@@ -52,6 +53,7 @@ import {
   createRemoteGuard,
   createShell,
   fakeAi,
+  fakeClaude,
   fakeMaker,
 } from "@forge/shell";
 import {
@@ -196,6 +198,8 @@ async function main(): Promise<void> {
             },
           }
         : {}),
+      // signing in to Claude is the AI service's to do: it keeps the result in the guard itself
+      claude: process.env.FORGE_FAKE_AI ? fakeClaude() : remoteClaude(channel.send),
       ...(process.env.FORGE_FAKE_AI ? {} : { home: remoteHome(channel.send) }),
       // The adult's games are in a folder the kid's user can't read. The helper hands over the
       // approved ones, one at a time, and nothing else of the adult's.
@@ -206,8 +210,11 @@ async function main(): Promise<void> {
   } else {
     // On a PC: the AI service is a child of this app, started on first use. This app holds the
     // keys (encrypted) and passes them, with the mode, on each call.
-    const child = aiProcess(() =>
-      utilityProcess.fork(join(appDir, "ai.mjs"), [], { serviceName: "Forge AI service" }),
+    const child = aiProcess(
+      () => utilityProcess.fork(join(appDir, "ai.mjs"), [], { serviceName: "Forge AI service" }),
+      (event) => {
+        if (event.event === "claude.changed") void shell.signInChanged(event);
+      },
     );
     aiChild = child;
     shellOptions = {
@@ -218,8 +225,10 @@ async function main(): Promise<void> {
         ? () => fake.service
         : (config) => remoteAi(child.send, () => ({ access: accessDataOf(config) })),
       ...(process.env.FORGE_FAKE_AI
-        ? { maker: fakeMaker() }
+        ? { maker: fakeMaker(), claude: fakeClaude() }
         : {
+            createClaude: (config: Parameters<typeof accessDataOf>[0]) =>
+              remoteClaude(child.send, () => ({ access: accessDataOf(config) })),
             createMaker: (config: Parameters<typeof accessDataOf>[0]) =>
               remoteMaker(child.send, () => ({ access: accessDataOf(config) })),
             createHome: (config: Parameters<typeof accessDataOf>[0]) =>

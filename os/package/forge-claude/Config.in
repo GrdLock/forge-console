@@ -1,0 +1,10 @@
+config BR2_PACKAGE_FORGE_CLAUDE
+	bool "forge-claude"
+	depends on BR2_PACKAGE_FORGE_APP
+	depends on BR2_TOOLCHAIN_USES_GLIBC
+	help
+	  Claude Code's own program, unmodified, from Anthropic's npm
+	  package, installed to /opt/forge/claude. The AI service runs it
+	  for a Claude subscription sign-in and for making games with it.
+	  It is Anthropic's, under Anthropic's terms: an image holding it
+	  is for the owner's own console and is not handed on.

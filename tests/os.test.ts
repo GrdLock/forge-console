@@ -968,3 +968,41 @@ describe("recovery and factory reset (session 22)", () => {
       expect(kid).toContain(path);
   });
 });
+
+describe("Claude sign-in in the image (session 23)", () => {
+  const sdk = (
+    JSON.parse(
+      read("ai-service", "node_modules", "@anthropic-ai", "claude-agent-sdk", "package.json"),
+    ) as {
+      version: string;
+    }
+  ).version;
+  const mk = read(os, "package", "forge-claude", "forge-claude.mk");
+  const hashes = read(os, "package", "forge-claude", "forge-claude.hash");
+
+  it("carries Claude Code at the SDK's version, with the lockfile's own hashes", () => {
+    expect(/^FORGE_CLAUDE_VERSION = (.+)$/m.exec(mk)?.[1]).toBe(sdk);
+    const lock = read("pnpm-lock.yaml");
+    for (const arch of ["x64", "arm64"]) {
+      const integrity = new RegExp(
+        `claude-agent-sdk-linux-${arch}@${sdk.replaceAll(".", "\\.")}':\\s+resolution: \\{integrity: sha512-([^}]+)\\}`,
+      ).exec(lock)?.[1];
+      expect(integrity, arch).toBeDefined();
+      const hex = Buffer.from(integrity!, "base64").toString("hex");
+      expect(hashes).toContain(`sha512  ${hex}  claude-agent-sdk-linux-${arch}-${sdk}.tgz`);
+    }
+  });
+
+  it("installs it unstripped, and only the AI service is told where it is", () => {
+    expect(mk).toContain("/opt/forge/claude/claude");
+    expect(read(os, "configs", "forge_common.config")).toMatch(
+      /^BR2_STRIP_EXCLUDE_DIRS="[^"]*opt\/forge\/claude/m,
+    );
+    expect(read(os, "Config.in")).toContain("package/forge-claude/Config.in");
+    const unit = read(units, "forge-ai.service");
+    expect(unitValues(unit, "Environment")).toContain("FORGE_CLAUDE_CODE=/opt/forge/claude/claude");
+    // the sign-in in use is in memory, the service's alone
+    expect(unitValues(unit, "RuntimeDirectory")).toEqual(["forge-signin"]);
+    expect(unitValues(unit, "RuntimeDirectoryMode")).toEqual(["0700"]);
+  });
+});
