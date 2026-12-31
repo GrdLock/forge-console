@@ -93,7 +93,7 @@ One session per row, in order. When a session is done and checked, its ⬜ becom
 | ✅ | 20 | Getting games and ROMs onto the device: import from microSD, and from the PC helper over Wi-Fi (its screens in the same branded design as session 19's). The device fetches from the helper; nothing on the device accepts connections (see os-image.md). Imports land unapproved for kid mode | Sonnet, plan mode |
 | ✅ | 21 | Updates screen: check, download, verify the signature, install to the other slot, restart. Never during play; the adult chooses when | Sonnet |
 | ✅ | 22 | Recovery mode and factory reset in the OS image, tested in the VMs (see [install-and-recovery.md](install-and-recovery.md)) | Opus, high, plan mode |
-| ⬜ | 23 | Claude sign-in in the device app (works in the x86-64 VM: the AI service has the network). The talk button waits for the dev board, which has a mic | Sonnet |
+| ✅ | 23 | Claude sign-in in the device app (done: proved in the x86-64 VM with a stand-in for the account; the owner's real sign-in is still to be done). The talk button waits for the dev board, which has a mic | Sonnet |
 | ⬜ | 24 | Forge Studio in the PC helper: make a much larger custom game on the PC with the strongest models available, refine it by hand and with the AI, check it fits the handheld, then send it to the console (see Forge Studio) | Opus, plan mode |
 
 ### Checklist
@@ -123,7 +123,7 @@ One session per row, in order. When a session is done and checked, its ⬜ becom
 - [x] 20. Games and ROMs onto the device (microSD and Forge Home; proved in the simulator and the x86-64 VM)
 - [x] 21. Updates screen (microSD and Forge Home; proved through the screen in the x86-64 VM. Open: an update server and the release key)
 - [x] 22. Recovery mode and factory reset (proved in the x86-64 VM; on aarch64 through the reset, see `docs/plans/session-22.md` section 13)
-- [ ] 23. Claude sign-in in the device app
+- [x] 23. Claude sign-in in the device app (the wall, boot, update and recovery tests pass in the x86-64 VM; not yet signed in with a real account)
 - [ ] 24. Forge Studio in the PC helper
 
 Still for the dev board (Phase 1 in [design.md](design.md)): Waydroid and Android stores, the small AI model on the NPU, the talk button on the device, and flashing the device over USB.

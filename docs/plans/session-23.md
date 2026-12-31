@@ -69,3 +69,15 @@ The program is Anthropic's, under Anthropic's terms: fine for the owner's own co
 ## 8. Limits
 
 There is still no on-screen keyboard, so the code (about 90 characters) needs a real one, in the VM and on a PC fine. On the handheld that is open, with API keys and every other text field.
+
+## 9. Results (2026-12-30)
+
+Built as planned, with one change: the guard keeps the adult's "I am signing in" for 15 minutes, not 10.
+
+- `pnpm check`'s parts pass: 239 test files, 2591 tests, 16 skipped.
+- x86-64 VM: `wall` (215 checks), `boot`, `update` and `recovery` pass.
+- In the VM the real program (2.1.341) runs as `forge-ai`, gives an address on claude.ai and, given a made-up sign-in, has it refused by Anthropic, which shows as ended. A whole sign-in was driven through the AI socket and the guard with a stand-in program.
+- While `auth login` waits, the program listens on one loopback port. Nothing on the network; the app's sessions have a network namespace of their own and can't reach it.
+- Sizes (x86-64): target 870 MB in the 1024 MB filesystem, recovery squashfs 380 of 512 MB, bundle 388 MB.
+
+Not done: a sign-in with a real account (the owner's), the QR code scanned by a phone from the device screen, and an aarch64 build.
