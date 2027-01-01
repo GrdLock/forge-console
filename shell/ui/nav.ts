@@ -24,8 +24,26 @@ const KEYS: Readonly<Record<string, string>> = {
 };
 const PAD_BUTTONS = ["a", "b", ...Array<string>(10).fill(""), "up", "down", "left", "right"];
 
+/**
+ * A panel over the screen (the on-screen keyboard): while one is open, focus stays inside it and
+ * the buttons that do more than move and press go to it.
+ */
+export interface Layer {
+  readonly root: HTMLElement;
+  back(): void;
+  extra(which: Extra): void;
+}
+let layer: Layer | undefined;
+export function openLayer(opened: Layer): () => void {
+  layer = opened;
+  return () => {
+    if (layer === opened) layer = undefined;
+  };
+}
+
 function focusables(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+  const within: ParentNode = layer?.root ?? document;
+  return [...within.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
     (el) => el.offsetParent !== null,
   );
 }
@@ -94,7 +112,9 @@ export function startNavigation(
   subscribeButtons?: (listener: (button: string, pressed: boolean) => void) => void,
   onStart: () => void = () => undefined,
 ): void {
+  const goBack = () => (layer ? layer.back() : onBack());
   const extra = (which: Extra) => {
+    if (layer) return layer.extra(which);
     if (which === "start") return onStart();
     if (which === "l") return shoulder(-1);
     if (which === "r") return shoulder(1);
@@ -112,7 +132,7 @@ export function startNavigation(
     const d = dirs[button];
     if (d) moveFocus(d[0], d[1]);
     else if (button === "a") (document.activeElement as HTMLElement | null)?.click();
-    else if (button === "b" || button === "select") onBack();
+    else if (button === "b" || button === "select") goBack();
     else if (["x", "y", "start", "l", "r"].includes(button)) extra(button as Extra);
   });
   document.addEventListener("keyup", (e) => {
@@ -147,7 +167,7 @@ export function startNavigation(
       moveFocus(d[0], d[1]);
     } else if (e.key === "Escape") {
       e.preventDefault();
-      onBack();
+      goBack();
     }
   });
 
@@ -168,7 +188,7 @@ export function startNavigation(
       press(14, () => moveFocus(-1, 0));
       press(15, () => moveFocus(1, 0));
       press(0, () => (document.activeElement as HTMLElement | null)?.click());
-      press(1, onBack);
+      press(1, goBack);
       press(2, () => extra("x"));
       press(3, () => extra("y"));
       press(9, () => extra("start"));

@@ -35,6 +35,7 @@ import { createHome } from "./home.ts";
 import { createMaking } from "./making.ts";
 import { type Making, createMake } from "./create.ts";
 import { drawScreen, thumb } from "./draw.ts";
+import { startKeyboard } from "./keyboard.ts";
 import { startNavigation } from "./nav.ts";
 import { createVoice, isYes } from "./voice.ts";
 
@@ -1715,6 +1716,7 @@ if (bridge) {
   });
 }
 
+startKeyboard();
 startNavigation(
   back,
   bridge

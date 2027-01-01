@@ -1221,3 +1221,87 @@ button.hintbtn:focus {
   letter-spacing: 6px;
   margin: 4px 0 8px;
 }
+
+/* The on-screen keyboard: along the bottom, over whatever screen has the field. */
+.osk {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 20px 14px;
+  background: var(--panel);
+  border-top: 3px solid var(--accent);
+}
+.osk-line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.osk-line small {
+  max-width: 340px;
+  font-size: 16px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.osk-shown {
+  flex: 1;
+  white-space: pre;
+  overflow: hidden;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: #0a0d18;
+  font-size: 22px;
+  line-height: 1.3;
+  min-height: 45px;
+}
+.osk-shown .caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  vertical-align: text-bottom;
+  background: var(--accent);
+}
+.osk-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.osk-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.osk button.osk-key {
+  flex: 0 0 112px;
+  height: 58px;
+  padding: 0;
+  font-size: 24px;
+  white-space: pre;
+}
+.osk button.osk-key.wide {
+  flex-basis: 176px;
+  font-size: 20px;
+}
+.osk button.osk-key.space {
+  flex-basis: 416px;
+  font-size: 20px;
+}
+.osk button.osk-key.on {
+  background: var(--soft);
+  color: var(--bg);
+}
+.osk button.osk-key.primary {
+  background: var(--accent);
+  color: #0e1220;
+}
+.osk button.osk-key:focus {
+  border-color: var(--text);
+}
+.osk.digits .osk-key {
+  flex-basis: 176px;
+}
