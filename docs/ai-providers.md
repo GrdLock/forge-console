@@ -32,7 +32,7 @@ An adult presses **Sign in to Claude** on the AI accounts screen. The AI service
 - **Sign out** runs `claude auth logout` and removes the stored copy, whatever the program answered.
 - **Expiry:** a sign-in Anthropic refuses is marked ended. The fallback provider takes over, and adult screens say to sign in again.
 - On a PC with no Forge sign-in, the provider still uses that PC's own Claude Code login (development only). The device uses Forge's and no other.
-- Open: the code has to be typed, and there is no on-screen keyboard.
+- The code is typed on the launcher's on-screen keyboard (session 23b), or a real one.
 
 ## Provider layer design
 

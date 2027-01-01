@@ -259,7 +259,7 @@ CI does not build images. `tests/os.test.ts` checks what must stay true without 
 - **The real device:** its bootloader build, GPU driver, screen, buttons, sound, and a data partition that grows to fill the storage. Phase 1, on the dev board. RetroArch's sound and the device pad's button codes can't be proved in a VM (it has no sound card and no pad).
 - **N64, Dreamcast and PSP cores** need the real GPU driver: Phase 1.
 - **The talk button** is not in the device app yet (it works in the simulator): it needs the dev board's mic.
-- **Typing on the device:** there is no on-screen keyboard, so the Claude sign-in's code (like API keys) needs a real one.
+- **Typing on the device:** the launcher has its own on-screen keyboard (session 23b), for the Claude sign-in's code, API keys and every other text field.
 - **An update server** and the release signing key: see Updates.
 - **Recovery on the device** (Phase 1): U-Boot reading Select, L and R on the board's GPIOs (the VMs use the `FORGEKEYS` disk), the battery level in recovery (the helper has none to read in a VM), reinstalling from a PC over USB-C, and the backup to microSD before a reset (later; see [install-and-recovery.md](install-and-recovery.md)).
 

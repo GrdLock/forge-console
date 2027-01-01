@@ -68,7 +68,7 @@ The program is Anthropic's, under Anthropic's terms: fine for the owner's own co
 
 ## 8. Limits
 
-There is still no on-screen keyboard, so the code (about 90 characters) needs a real one, in the VM and on a PC fine. On the handheld that is open, with API keys and every other text field.
+There was no on-screen keyboard, so the code (about 90 characters) needed a real one. Session 23b added it ([session-23b.md](session-23b.md)).
 
 ## 9. Results (2026-12-30)
 
