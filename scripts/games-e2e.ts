@@ -4,6 +4,7 @@
  *
  *   - a built-in game (2D, and the 3D racer) is not listed or playable in kid mode until an adult approves it,
  *   - once approved it plays in its own sandboxed renderer (and the page can't eval or connect),
+ *   - approval never beats a child's content levels (Sparkwing stays hidden from a Strict child),
  *   - kid mode has no test hook, adult mode does,
  *   - B (J) goes back inside it and Select (Right Shift) leaves it from any screen, and
  *   - the daily time limit stops package play.
@@ -17,6 +18,8 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { type Browser, type Page, chromium } from "playwright";
+import { presetOf } from "../game-lib/src/content.ts";
+import type { ChildProfile } from "../shell/src/protocol.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const sim = join(root, "simulator");
@@ -91,12 +94,29 @@ type Res = { ok: boolean; code?: string; data?: Record<string, unknown> };
 const ipc = (request: object) =>
   inPage<Res>("/shell/ui/", `window.forge.ipc(${JSON.stringify(request)})`);
 
+/** An adult changes the one child of a fresh install ("Player 1", who starts on Strict). */
+async function changeChild(change: { preset?: string; dailyMinutes?: number }): Promise<boolean> {
+  const list = (await ipc({ type: "children.list" })).data?.children as ChildProfile[];
+  const { id, name, colour, preset, levels, dailyMinutes } = list[0]!;
+  const next = change.preset ? presetOf(change.preset) : undefined;
+  const child = {
+    id,
+    name,
+    colour,
+    preset: next?.id ?? preset,
+    levels: next?.levels ?? levels,
+    dailyMinutes: change.dailyMinutes ?? dailyMinutes,
+  };
+  return (await ipc({ type: "children.save", child })).ok;
+}
+
 async function shot(name: string) {
   await pageFor("forge-game://")?.screenshot({ path: join(out, `${name}.png`) });
 }
 
 try {
-  await waitFor("the launcher", () => hasPage("/shell/ui/"));
+  // the first load builds the page server's modules, which can take far longer than a screen does
+  await waitFor("the launcher", () => hasPage("/shell/ui/"), 120000);
   await waitFor("the shell", async () => (await ipc({ type: "state" })).ok === true);
 
   // --- adult sets a PIN; the built-in game is listed as a read-only package -------------------
@@ -556,6 +576,16 @@ try {
     (await ipc({ type: "approvals.set", kind: "games", id: "builtin-sparkwing", approved: true }))
       .ok,
   );
+  // Sparkwing has mild realistic fighting, which Strict doesn't allow: approval isn't enough.
+  await ipc({ type: "mode.enterKid" });
+  const strict = await ipc({ type: "game.play", id: "builtin-sparkwing" });
+  check(
+    "kid: a Strict child can't play Sparkwing even when approved",
+    !strict.ok && strict.code === "not-found",
+    strict,
+  );
+  await ipc({ type: "mode.enterAdult", pin: "1234" });
+  check("adult sets the child to 10 to 12", await changeChild({ preset: "age10" }));
   await ipc({ type: "mode.enterKid" });
   const splay = await ipc({ type: "game.play", id: "builtin-sparkwing" });
   check("kid: Sparkwing plays once approved", splay.ok && splay.data?.kind === "package", splay);
@@ -628,12 +658,10 @@ try {
   await inPage("/shell/ui/", "window.forge.game.close()");
 
   // --- the time limit stops package play ----------------------------------------------------------
+  // The limit is the child's own, not the `kidDailyMinutes` setting (that one is the guest's).
   const used = ((await ipc({ type: "state" })).data?.time as { usedMinutes: number }).usedMinutes;
   const limit = Math.ceil(used) + 3;
-  check(
-    `kid limit set to ${limit} (used ${used})`,
-    (await ipc({ type: "settings.set", kidDailyMinutes: limit })).ok,
-  );
+  check(`kid limit set to ${limit} (used ${used})`, await changeChild({ dailyMinutes: limit }));
   check("kid mode for the limit run", (await ipc({ type: "mode.enterKid" })).ok);
   const lp = await ipc({ type: "game.play", id: "builtin-lumi" });
   check("kid: plays while time remains", lp.ok, lp);
